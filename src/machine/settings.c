@@ -130,6 +130,12 @@ void settings_reset_values(uint8_t *nv)
     settings_fix_checksum(nv);
 }
 
+void settings_reset_values_from(uint8_t *nv, const uint8_t *factory)
+{
+    memcpy(nv + SET_FIRST, factory + SET_FIRST, SET_LAST - SET_FIRST + 1);
+    settings_fix_checksum(nv);
+}
+
 int settings_read_file(const char *path, uint8_t *nv)
 {
     uint8_t buf[SETTINGS_EEPROM_SIZE + 1];

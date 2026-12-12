@@ -22,8 +22,9 @@ int soundtest_count(void);
 const SoundEntry *soundtest_entry(int i);
 void soundtest_entry_name(const SoundEntry *e, char *buf, int len);
 
-/* Carga las ROMs y arranca el subsistema de sonido. Devuelve 0 si todo bien. */
-int soundtest_open(const char *rom_dir, int cpu_mode, char *err, int errlen);
+/* Carga las ROMs de la versión 'game_set' (o la que haya, ver machine_pick_set) y arranca el subsistema
+ * de sonido. Devuelve 0 si todo bien. */
+int soundtest_open(const char *rom_dir, const char *game_set, int cpu_mode, char *err, int errlen);
 void soundtest_close(void);
 
 void soundtest_play(int index);

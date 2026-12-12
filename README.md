@@ -1,6 +1,6 @@
 # The Simpsons (Konami, 1991) — recompilación estática
 
-Recompilador estático del arcade *The Simpsons* (set `simpsons` de MAME) a C99
+Recompilador estático del arcade *The Simpsons* (set `simpsons` de MAME y sus 8 clones) a C99
 portable, con el hardware de la placa reimplementado y un launcher para Windows.
 
 El programa de la CPU principal (Konami 053248, derivado del 6809) se traduce
@@ -11,7 +11,8 @@ puede quitar del binario.
 ## Requisitos
 
 - CMake 3.20 o posterior y un compilador C99/C++17 (probado con clang 23 y Ninja en Windows).
-- Las ROMs del set `simpsons` de MAME (no se incluyen). Por omisión se buscan en `simpsons/`.
+- Las ROMs de MAME (no se incluyen), como mínimo el set `simpsons`. Por omisión se buscan en `simpsons/`.
+  Las demás versiones son opcionales (ver «Versiones del juego»).
 
 ## Compilar
 
@@ -34,13 +35,77 @@ Opciones de CMake:
 | `SIMPSONS_WITH_INTERP` | `ON` | Incluye el intérprete. Con `OFF`, el binario contiene solo código recompilado. |
 | `SIMPSONS_BUILD_GUI` | `ON` | Construye `simpsons.exe` (ventana y launcher). |
 | `SIMPSONS_ROM_DIR` | `simpsons/` | Carpeta de ROMs para la recompilación y la ruta inicial del launcher. |
-| `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` | Puntos de entrada descubiertos en ejecución. |
+| `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` | Cobertura del set principal; la de cada clon es `coverage/<set>_cov.txt`, en la misma carpeta. |
+| `SIMPSONS_SETS` | `auto` | Versiones que se recompilan: `auto` (todas las que tengan sus ROMs completas en `SIMPSONS_ROM_DIR`) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
+
+## Versiones del juego
+
+El programa trae recompiladas varias versiones de MAME y, al arrancar, el launcher lista solo las que
+de verdad puedes jugar: las que están recompiladas en este ejecutable **y** cuyas ROMs están completas
+en la carpeta (se comprueba el nombre y el tamaño de cada archivo; si un CRC no coincide se avisa,
+pero se permite jugar).
+
+| Set de MAME | Nombre en el launcher | Jugadores |
+|---|---|---|
+| `simpsons` (principal) | The Simpsons (4 jugadores, Mundo, versión 1) | 4 |
+| `simpsons4pe` | 4 jugadores, Mundo, versión 2 | 4 |
+| `simpsons4pe2` | 4 jugadores, Mundo, versión 3 | 4 |
+| `simpsons4pa` | 4 jugadores, Asia | 4 |
+| `simpsons2p` | 2 jugadores, Mundo, versión 1 | 2 |
+| `simpsons2p2` | 2 jugadores, Mundo, versión 2 | 2 |
+| `simpsons2p3` | 2 jugadores, Mundo, versión 3 | 2 |
+| `simpsons2pa` | 2 jugadores, Asia | 2 |
+| `simpsons2pj` | 2 jugadores, Japón | 2 |
+
+La lista vive en `src/machine/romsets.def` (nombres de archivo y CRC de MAME); la leen tanto el código C
+como CMake.
+
+**Carpetas.** `simpsons/` es el set principal y contiene los programas, el Z80, los gráficos y los
+sonidos compartidos. Cada clon va en una subcarpeta con su nombre (`simpsons/simpsons2pj/`) y solo
+necesita los archivos que cambian; el resto se busca en la carpeta del principal y en las de los demás
+sets, primero por nombre y después por CRC (así sirven los archivos con otro nombre pero el mismo
+contenido, por ejemplo `072-v02.16c` y `072-g02.16c`). También sirven los sets completos de MAME.
+
+**Qué se recompila.** Cada versión tiene su propio código recompilado, porque el programa de la CPU
+cambia entre versiones. Los bloques idénticos byte a byte se comparten, así que el binario crece mucho
+menos que 9 veces, y el Z80 se recompila una sola vez por cada ROM de audio distinta (`072-e03.6g` y
+`072-g03.6g`). CMake decide qué versiones se construyen al configurar:
+
+```powershell
+cmake -S . -B build -DSIMPSONS_SETS=simpsons;simpsons2pj
+```
+
+Con `auto` (el valor por omisión) se recompilan todas las que tengan sus ROMs completas en ese momento;
+si agregas ROMs después, vuelve a configurar con `cmake -S . -B build`. Al configurar, CMake imprime
+`Versiones que se recompilan: ...`. Si no hay ninguna completa, falla con un mensaje claro.
+
+**Qué cambia al jugar otra versión.**
+
+- La EEPROM es una por versión: `nvram/<set>.nv`. Si no existe, se crea con los valores de fábrica de
+  esa versión (los de 2 jugadores traen otros valores que los de 4). «Ajustes del juego» del launcher
+  y del menú del juego editan la EEPROM de la versión que tengas elegida.
+- Los estados guardados llevan anotada la versión. Cargar uno de otra versión se rechaza con un mensaje
+  («la ranura N es de otra versión del juego (...)»); los estados viejos, sin anotación, se toman como
+  del set principal. La ranura (`states/simpsons_N.sst`) es compartida, así que guardar en una versión
+  sobrescribe la ranura de otra.
+- Los **mods** solo existen para el set principal, porque sus ganchos son direcciones de ese programa.
+  En las demás versiones el botón «Mods» del launcher aparece desactivado, la página «Mods» del menú
+  del juego avisa que no está disponible y el modo Validación tampoco admite mods.
+- Las versiones de 2 jugadores solo tienen los controles y las monedas de los jugadores 1 y 2.
+- Las partidas suspendidas son de una versión: si cambias de versión en el launcher, «Jugar» empieza
+  una partida nueva.
+
+**Línea de comandos.** `simpsons-cli --set simpsons2pj` y `simpsons.exe --play` con `set=simpsons2pj` en
+`simpsons.ini` eligen la versión (si la guardada no está disponible se usa la principal o, si tampoco, la
+primera que haya). `simpsons-cli --list-sets` muestra qué ROMs hay y qué está recompilado. El antiguo
+`--set I=V` para los ajustes de la EEPROM ahora se llama `--setting I=V` (`--set I=V` se sigue aceptando).
 
 ## Jugar
 
 Ejecuta `build/simpsons.exe`. El launcher te deja elegir:
 
 - la carpeta de ROMs;
+- la versión del juego (solo aparecen las jugables; se guarda como `set=` en `simpsons.ini`);
 - la escala, la pantalla completa y el suavizado;
 - la pantalla ancha 16:9 (ver más abajo);
 - el sonido y el volumen;
@@ -95,8 +160,8 @@ monedas por crédito, moneda extra para iniciar, sonido en la atracción, pantal
 salida mono/estéreo y botones Start). Hay dos formas de cambiarlos:
 
 - En el launcher, «Ajustes del juego…» abre una ventana con un desplegable por ajuste,
-  «Restablecer valores de fábrica», «Aceptar» y «Cancelar». Edita `nvram/simpsons.nv`
-  (lo crea con los valores de fábrica si no existe) y se usan en la próxima partida
+  «Restablecer valores de fábrica», «Aceptar» y «Cancelar». Edita `nvram/<set>.nv`
+  de la versión elegida (lo crea con los valores de fábrica de esa versión si no existe) y se usan en la próxima partida
   nueva. Si hay una partida suspendida y cambias algo, esa partida se descarta (el
   botón pasa a «Jugar»): su EEPROM vieja no se mezcla con los ajustes nuevos ni
   sobrescribe tu edición al terminar.
@@ -110,7 +175,7 @@ prueba del propio juego (F2) también funciona, pero su pantalla de opciones usa
 que quizá no esté recompilado (hace falta el modo Descubrimiento).
 
 `simpsons.exe --play` salta el launcher. La configuración se guarda en
-`simpsons.ini` y la EEPROM en `nvram/simpsons.nv`, ambas junto al ejecutable.
+`simpsons.ini` y la EEPROM en `nvram/<set>.nv` (`nvram/simpsons.nv` para el principal), ambas junto al ejecutable.
 
 ## Cómo funciona
 
@@ -118,7 +183,7 @@ que quizá no esté recompilado (hace falta el modo Descubrimiento).
    C. Esa tabla es la única fuente de la semántica: de ella salen tanto el
    intérprete como el código recompilado.
 2. `tools/recomp/recomp.cpp` recorre el código desde los vectores de reset e
-   interrupción y desde los puntos de `coverage/simpsons_cov.txt`. Sigue los
+   interrupción y desde los puntos de `coverage/simpsons_cov.txt` (o `coverage/<set>_cov.txt`). Sigue los
    cambios de banco (`SETLN`) y genera una función C por bloque básico.
 3. `src/cpu/kruntime.c` despacha los bloques por (banco, PC) y tiene cuatro modos:
    - **Recompilado**: solo código nativo. Si falta un bloque, se detiene.
@@ -151,7 +216,18 @@ prueba y recorre sus menús al azar), usa este script:
 bash tools/discover.sh build
 ```
 
-Itera hasta que no aparezca código nuevo.
+Itera hasta que no aparezca código nuevo. Cada versión tiene su cobertura en `coverage/<set>_cov.txt`
+(la del principal es `simpsons_cov.txt`). Para descubrir otras versiones:
+
+```powershell
+bash tools/discover.sh --set simpsons2pj,simpsons4pa build
+bash tools/discover.sh --set all build
+```
+
+Los escenarios de cada versión (los de 2 jugadores omiten los de 3 y 4) corren en paralelo, con
+cobertura temporal que se anexa al archivo de la versión. Para una versión nueva conviene sembrar su
+cobertura desde la del principal: `simpsons-recomp --rom-dir simpsons --seed simpsons <set> --cov coverage/simpsons_cov.txt --seed-out coverage/<set>_cov.txt`
+copia solo las entradas donde el código es idéntico en las dos ROMs.
 
 ### Herramienta de línea de comandos
 

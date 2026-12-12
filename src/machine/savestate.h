@@ -20,7 +20,10 @@ void state_save(const Machine *m, uint8_t *buf);
 int state_load(Machine *m, const uint8_t *buf, size_t len);
 
 int state_save_file(const Machine *m, const char *path);
-/* 0 si se cargó, -1 si no existe o no se pudo leer, -2 si es de otra versión. */
+/* 0 si se cargó, -1 si no existe o no se pudo leer, -2 si es de otra versión del programa (el
+ * formato del estado cambió) y -3 si es de otra versión del juego (otro set de MAME); en ese
+ * caso state_file_set() dice de cuál. */
 int state_load_file(Machine *m, const char *path);
+const char *state_file_set(void);
 
 #endif

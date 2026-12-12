@@ -34,6 +34,8 @@ typedef struct Machine {
     uint8_t *sprites;  /* 0x400000 */
     uint8_t *pcm;      /* 0x140000 */
     uint8_t eeprom_default[128];
+    int romset;                /* índice de la versión cargada (romsets.h); no forma parte del estado */
+    int nplayers;              /* jugadores del gabinete: 4 o 2; no forma parte del estado */
 
     /* CPU principal */
     KCpu cpu;
@@ -68,7 +70,18 @@ extern unsigned g_dbg_snd[4]; /* depuración: escrituras YM, K053260 (Z80), K053
 
 /* Carga las ROMs del set 'simpsons' desde un directorio. Devuelve 0 si
  * todo salió bien; en caso contrario escribe el motivo en err. */
-int machine_load_roms(Machine *m, const char *dir, char *err, int errlen);
+int machine_load_roms(Machine *m, const char *dir, char *err, int errlen); /* versión principal */
+/* Carga las ROMs de la versión 'set' (índice de romsets.h; ver romset_locate para la búsqueda). */
+int machine_load_set(Machine *m, int set, const char *dir, char *err, int errlen);
+/* Versiones del juego que se pueden jugar con las ROMs de 'dir': las que tienen todos sus archivos (con el
+ * tamaño correcto) Y están recompiladas en este binario. Escribe sus índices (romsets.h) en 'idx' y
+ * devuelve cuántas son. */
+int machine_available_sets(const char *dir, int *idx, int max);
+/* Índice de la versión 'wanted' (id) si está disponible; si no, la principal; si tampoco, la primera
+ * disponible; -1 si no hay ninguna. */
+int machine_pick_set(const char *dir, const char *wanted);
+/* EEPROM de fábrica de la versión (128 bytes, el archivo .nv de MAME). Devuelve 0 o -1 si no se encuentra. */
+int machine_factory_nvram(const char *dir, int set, uint8_t *out);
 void machine_free_roms(Machine *m);
 void machine_attach_chips(Machine *m); /* chips globales -> ROMs de m (tras cargar un estado) */
 void machine_reset(Machine *m);

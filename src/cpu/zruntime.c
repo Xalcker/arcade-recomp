@@ -74,25 +74,42 @@ int z80_take_irq(Z80 *z)
 
 static ZFn s_map[0x8000];
 static int s_ready;
+static const ZEntry *s_ztab;
+static int s_zn;
 static char s_err[256];
 static uint64_t s_zvalidated;
-
-static void zinit(void)
-{
-    for (int i = 0; i < z_block_count; i++)
-        s_map[z_block_table[i].pc & 0x7FFF] = z_block_table[i].fn;
-    s_ready = 1;
-}
-
-int zruntime_blocks(void) { return z_block_count; }
-const char *zruntime_error(void) { return s_err[0] ? s_err : NULL; }
-uint64_t zruntime_validated(void) { return s_zvalidated; }
-
 #ifdef SIMPSONS_WITH_INTERP
 static uint16_t s_seq = 0xFFFF; /* pc que sigue a la última instrucción interpretada */
 static uint16_t s_last;         /* pc de la última entrada despachada */
 static uint8_t s_seen[0x8000];
+#endif
 
+static void zinit(void)
+{
+    memset(s_map, 0, sizeof s_map);
+    for (int i = 0; i < s_zn; i++)
+        s_map[s_ztab[i].pc & 0x7FFF] = s_ztab[i].fn;
+    s_ready = 1;
+}
+
+/* Tabla del Z80 de la versión elegida (la llama kruntime_select_set). */
+void zruntime_select(const struct ZEntry *table, int count)
+{
+    s_ztab = table;
+    s_zn = count;
+    s_ready = 0;
+    s_err[0] = 0;
+#ifdef SIMPSONS_WITH_INTERP
+    memset(s_seen, 0, sizeof s_seen);
+    s_seq = 0xFFFF;
+#endif
+}
+
+int zruntime_blocks(void) { return s_zn; }
+const char *zruntime_error(void) { return s_err[0] ? s_err : NULL; }
+uint64_t zruntime_validated(void) { return s_zvalidated; }
+
+#ifdef SIMPSONS_WITH_INTERP
 static void note_missing(uint16_t pc, uint16_t from)
 {
     if (pc >= 0x8000 || s_seen[pc])

@@ -13,9 +13,6 @@ typedef struct ZEntry {
     ZFn fn;
 } ZEntry;
 
-extern const ZEntry z_block_table[];
-extern const int z_block_count;
-
 /* Condición de salida tras cada instrucción: se acabó el tiempo asignado o
  * toca un NMI programado. Así el código recompilado se detiene exactamente
  * donde lo haría el intérprete. */

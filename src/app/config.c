@@ -99,6 +99,7 @@ void config_defaults(Config *c)
     c->volume = 80;
     c->mods = 0;
     c->mod_stage = 1;
+    snprintf(c->game_set, sizeof c->game_set, "simpsons");
     memcpy(c->keys, def, sizeof def);
 }
 
@@ -134,6 +135,8 @@ int config_load(Config *c, const char *path)
         char *k = trim(s), *v = trim(eq + 1);
         if (!strcmp(k, "rom_dir"))
             snprintf(c->rom_dir, sizeof c->rom_dir, "%s", v);
+        else if (!strcmp(k, "set"))
+            snprintf(c->game_set, sizeof c->game_set, "%s", v);
         else if (!strcmp(k, "coverage_file"))
             snprintf(c->coverage_file, sizeof c->coverage_file, "%s", v);
         else if (!strcmp(k, "scale"))
@@ -180,6 +183,7 @@ int config_save(const Config *c, const char *path)
         return -1;
     fprintf(f, "# Configuración de The Simpsons (recompilación estática)\n");
     fprintf(f, "rom_dir=%s\n", c->rom_dir);
+    fprintf(f, "set=%s\n", c->game_set);
     fprintf(f, "coverage_file=%s\n", c->coverage_file);
     fprintf(f, "scale=%d\nfullscreen=%d\nsmooth=%d\nwide=%d\n", c->scale, c->fullscreen, c->smooth, c->wide);
     fprintf(f, "mode=%s\naudio=%d\nvolume=%d\n", s_modes[c->mode & 3], c->audio, c->volume);

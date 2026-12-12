@@ -415,15 +415,15 @@ bool write_if_changed(const std::string &path, const std::string &text)
 } /* namespace */
 
 /* Punto de entrada desde recomp.cpp */
-int z80_recompile(const std::string &romdir, const std::string &outdir, const std::vector<std::string> &covs)
+/* 'audio' es la imagen de 128 KB del programa del Z80; 'leader' da nombre a zgen_<leader>.c y a sus tablas. */
+int z80_recompile(const std::vector<uint8_t> &audio, const std::string &outdir, const std::string &leader,
+                  const std::vector<std::string> &covs)
 {
-    std::vector<uint8_t> rom;
-    std::string rp = romdir + "/072-e03.6g";
-    if (!read_file(rp, rom) || rom.size() < 0x8000) {
-        fprintf(stderr, "error: no se pudo leer %s\n", rp.c_str());
+    if (audio.size() < 0x8000) {
+        fprintf(stderr, "error: el programa del Z80 mide menos de 32 KB\n");
         return 1;
     }
-    zrom.assign(rom.begin(), rom.begin() + 0x8000);
+    zrom.assign(audio.begin(), audio.begin() + 0x8000);
 
     std::set<uint16_t> entries = { 0x0000, 0x0038, 0x0066 };
     int ncov = 0;
@@ -565,7 +565,7 @@ int z80_recompile(const std::string &romdir, const std::string &outdir, const st
     std::string out;
     out += "/* Generado por simpsons-recomp a partir de la ROM del Z80. NO EDITAR. */\n";
     out += "#include \"zgen.h\"\n\n";
-    std::string table = "const ZEntry z_block_table[] = {\n";
+    std::string table = f("const ZEntry z_block_table_%s[] = {\n", leader.c_str());
     int nins = 0;
     for (auto &fn : funcs) {
         std::set<uint16_t> here(fn.begin(), fn.end());
@@ -614,12 +614,13 @@ int z80_recompile(const std::string &romdir, const std::string &outdir, const st
     }
     table += "};\n";
     out += table;
-    out += f("const int z_block_count = %d;\n", nins);
+    out += f("const int z_block_count_%s = %d;\n", leader.c_str(), nins);
 
     std::string report = f("Z80: %d instrucciones en %zu funciones (%d entradas de cobertura)\n", nins, funcs.size(), ncov);
     for (auto &n : notes)
         report += "  " + n + "\n";
-    if (!write_if_changed(outdir + "/zgen.c", out) || !write_if_changed(outdir + "/zgen_report.txt", report)) {
+    if (!write_if_changed(outdir + "/zgen_" + leader + ".c", out) ||
+        !write_if_changed(outdir + "/zgen_" + leader + "_report.txt", report)) {
         fprintf(stderr, "error: no se pudo escribir en %s\n", outdir.c_str());
         return 1;
     }

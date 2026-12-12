@@ -11,7 +11,17 @@ enum {
     KMODE_VALIDATE      /* recompilado comparado instrucción a instrucción con el intérprete */
 };
 
-/* Inicializa las tablas de despacho. Devuelve el número de bloques. */
+/* Versiones recompiladas en este binario (CMake recompila las que encuentra en SIMPSONS_ROM_DIR).
+ * kruntime_select_set elige la que usarán kruntime_init y el despachador del Z80; devuelve 0 o -1
+ * si esa versión no está recompilada. Sin elección previa, kruntime_init usa «simpsons» o la primera. */
+int kruntime_set_count(void);
+const char *kruntime_set_id(int i);
+int kruntime_has_set(const char *id);
+int kruntime_total_blocks(void); /* bloques de todas las versiones (los compartidos cuentan en cada una) */
+int kruntime_select_set(const char *id);
+const char *kruntime_current_set(void);
+
+/* Inicializa las tablas de despacho de la versión elegida. Devuelve el número de bloques. */
 int kruntime_init(int mode);
 int kruntime_mode(void);
 int kruntime_has_interp(void);
@@ -30,6 +40,8 @@ void kruntime_note_key(uint32_t key, uint32_t from); /* banco 0xFE = Z80 */
 void kruntime_resync(void);
 
 /* Despachador del Z80 (zruntime.c); usa el mismo modo que la CPU principal. */
+struct ZEntry;
+void zruntime_select(const struct ZEntry *table, int count); /* tabla del Z80 de la versión elegida */
 int zruntime_blocks(void);
 const char *zruntime_error(void);
 uint64_t zruntime_validated(void);

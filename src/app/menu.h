@@ -40,6 +40,7 @@ typedef struct Menu {
     int msel;            /* fila elegida en la página de mods */
     uint32_t mods;       /* MOD_* (src/mods/mods_flags.h) */
     int mod_stage;       /* 1..8; 1 = empezar normal */
+    int mods_off;        /* 1 = esta versión del juego no admite mods (ver menu_set_mods_off) */
     int ssel;            /* fila elegida en la página de ajustes */
     uint8_t cfg[MENU_SETTINGS];  /* índice de valor de cada ajuste (settings_get) */
     uint8_t cfg0[MENU_SETTINGS]; /* los de la EEPROM al abrir la página, para detectar cambios */
@@ -60,6 +61,9 @@ void menu_open(Menu *m, int slot, int volume, int fullscreen, uint32_t used_mask
 void menu_set_message(Menu *m, const char *text_utf8);
 /* Mods activos al abrir el menú (llamar después de menu_open). */
 void menu_set_mods(Menu *m, uint32_t mods, int stage);
+/* Marca que la versión del juego en curso no admite mods (los ganchos son del set principal); llamar
+ * después de menu_open. «Mods» solo muestra un aviso. */
+void menu_set_mods_off(Menu *m, int off);
 /* Ajustes del juego: cargar desde / volcar a una imagen de EEPROM (settings.h).
  * menu_load_settings hay que llamarlo después de menu_open; menu_store_settings
  * no corrige la suma de verificación. */

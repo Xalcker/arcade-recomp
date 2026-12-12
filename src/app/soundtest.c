@@ -2,6 +2,7 @@
 #include "resample.h"
 #include "../platform/platform.h"
 #include "../machine/simpsons.h"
+#include "../machine/romsets.h"
 #include "../cpu/kruntime.h"
 #include <stdio.h>
 #include <string.h>
@@ -60,11 +61,17 @@ static int s_qn, s_gap;
 static Resampler s_rs;
 static int s_loud_frames; /* cuadros desde el último que sonó */
 
-int soundtest_open(const char *rom_dir, int cpu_mode, char *err, int errlen)
+int soundtest_open(const char *rom_dir, const char *game_set, int cpu_mode, char *err, int errlen)
 {
     soundtest_close();
     g_m = &s_m;
-    if (machine_load_roms(&s_m, rom_dir, err, errlen))
+    int set = machine_pick_set(rom_dir, game_set); /* el Z80 de cada versión es distinto */
+    if (set < 0) {
+        snprintf(err, (size_t)errlen, "No hay ninguna versión del juego completa en esa carpeta de ROMs.");
+        return -1;
+    }
+    kruntime_select_set(romset_get(set)->id);
+    if (machine_load_set(&s_m, set, rom_dir, err, errlen))
         return -1;
     kruntime_init(cpu_mode);
     machine_sound_reset(&s_m);

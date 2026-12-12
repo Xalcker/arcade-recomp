@@ -50,7 +50,13 @@ void menu_open(Menu *m, int slot, int volume, int fullscreen, uint32_t used_mask
     m->volume = volume;
     m->fullscreen = fullscreen;
     m->used = used_mask;
+    m->mods_off = 0;
     m->message[0] = 0;
+}
+
+void menu_set_mods_off(Menu *m, int off)
+{
+    m->mods_off = off;
 }
 
 void menu_set_message(Menu *m, const char *text)
@@ -226,6 +232,10 @@ MenuAction menu_input(Menu *m, unsigned keys)
 #ifdef SIMPSONS_NO_MODS
             menu_set_message(m, "esta versión se compiló sin mods");
 #else
+            if (m->mods_off) {
+                menu_set_message(m, "los mods no están disponibles en esta versión del juego");
+                return MENU_NONE;
+            }
             m->page = 2;
             m->msel = 0;
             menu_set_message(m, "los mods no se guardan en los estados");

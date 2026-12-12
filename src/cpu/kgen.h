@@ -22,9 +22,6 @@ typedef struct KBlockEntry {
     KBlockFn fn;
 } KBlockEntry;
 
-extern const KBlockEntry k_block_table[];
-extern const int k_block_count;
-
 /* Ganchos de mods (src/mods/hooks.txt): ver mods_flags.h. La tabla la genera el
  * recompilador; el intérprete la consulta con el mismo significado del valor
  * devuelto (0 ejecutar, 1 omitir, 2 el gancho ya fijó PC). */

@@ -14,6 +14,7 @@
 #include "../machine/savestate.h"
 #include "../machine/rewind.h"
 #include "../machine/settings.h"
+#include "../machine/romsets.h"
 #include "../cpu/kruntime.h"
 #include "../mods/mods.h"
 #include "../video/video.h"
@@ -30,6 +31,7 @@ static Machine s_m;
 static char s_exe_dir[512];
 static int s_session;              /* hay una partida en curso (suspendida o no) */
 static char s_session_rom[512];    /* carpeta de ROMs con que se cargó */
+static int s_session_set;          /* versión del juego de la partida en curso (índice de romsets.h) */
 static uint8_t *s_suspended;       /* estado al suspender (el launcher puede usar los chips) */
 static int s_slot;
 static Rewind *s_rw;               /* historial para rebobinar (Retroceso); NULL si no hay memoria */
@@ -108,6 +110,18 @@ static void wide_refresh(void)
         video_render_wide(g_video_wide_frame, s_m.palram, g_video_wide);
 }
 
+/* «2 jugadores, Japón» a partir de «The Simpsons (2 jugadores, Japón)». */
+static void short_title(int set, char *out, int len)
+{
+    const RomSet *rs = romset_get(set);
+    const char *t = rs ? rs->title : "";
+    const char *p = strchr(t, '(');
+    snprintf(out, (size_t)len, "%s", p ? p + 1 : t);
+    size_t n = strlen(out);
+    if (n && out[n - 1] == ')')
+        out[n - 1] = 0;
+}
+
 /* Devuelve 1 si se cargó el estado. */
 static int load_slot(int slot, char *note, int len)
 {
@@ -118,8 +132,15 @@ static int load_slot(int slot, char *note, int len)
         kruntime_resync();
         wide_refresh();
         snprintf(note, (size_t)len, "ranura %d cargada", slot);
+    } else if (r == -3) {
+        /* el estado es de otro set de MAME: el programa es distinto y no se puede mezclar */
+        int o = romset_find(state_file_set());
+        char vn[64];
+        short_title(o, vn, sizeof vn);
+        snprintf(note, (size_t)len, "la ranura %d es de otra versión del juego (%s) y no se puede cargar", slot,
+                 o >= 0 ? vn : state_file_set());
     } else if (r == -2) {
-        snprintf(note, (size_t)len, "la ranura %d es de otra versión y no se puede cargar", slot);
+        snprintf(note, (size_t)len, "la ranura %d es de otra versión del programa y no se puede cargar", slot);
     } else {
         snprintf(note, (size_t)len, "la ranura %d está vacía", slot);
     }
@@ -188,11 +209,13 @@ enum { GAME_SUSPEND = 0, GAME_QUIT = 1, GAME_ENDED = 2 };
 static void nvram_path(char *dir, int dlen, char *path, int plen)
 {
     path_join(dir, dlen, s_exe_dir, "nvram");
-    path_join(path, plen, dir, "simpsons.nv");
+    char name[64];
+    snprintf(name, sizeof name, "%s.nv", romset_get(s_m.romset)->id); /* una EEPROM por versión del juego */
+    path_join(path, plen, dir, name);
 }
 
 /*
- * El launcher puede editar nvram/simpsons.nv («Ajustes del juego…») mientras hay una partida
+ * El launcher puede editar nvram/<set>.nv («Ajustes del juego…») mientras hay una partida
  * suspendida. Regla: esa edición manda. s_nv_known guarda la EEPROM tal como la partida la
  * cargó o la guardó por última vez; si el archivo es distinto, lo cambió el launcher. Entonces
  * la partida suspendida no vuelve a escribir el archivo (end_session) y no se puede continuar:
@@ -240,14 +263,23 @@ static int run_game(Config *cfg, int resume, char *msg, int msglen)
 {
     char err[512];
     msg[0] = 0;
-    if (resume && (!s_session || strcmp(s_session_rom, cfg->rom_dir)))
-        resume = 0; /* cambiaron las ROMs: partida nueva */
+    /* versión del juego: la elegida si está completa en la carpeta y recompilada; si no, la principal o la primera */
+    int want = machine_pick_set(cfg->rom_dir, cfg->game_set);
+    if (want < 0) {
+        snprintf(msg, (size_t)msglen,
+                 "No hay ninguna versión del juego completa en esa carpeta de ROMs (y recompilada en este programa).");
+        return GAME_ENDED;
+    }
+    snprintf(cfg->game_set, sizeof cfg->game_set, "%s", romset_get(want)->id);
+    if (resume && (!s_session || strcmp(s_session_rom, cfg->rom_dir) || s_session_set != want))
+        resume = 0; /* cambiaron las ROMs o la versión: partida nueva */
     if (resume && nv_edited_outside())
         resume = 0; /* cambiaron los ajustes del juego en el launcher: partida nueva */
     if (!resume) {
         end_session();
         g_m = &s_m;
-        if (machine_load_roms(&s_m, cfg->rom_dir, err, sizeof err)) {
+        kruntime_select_set(cfg->game_set);
+        if (machine_load_set(&s_m, want, cfg->rom_dir, err, sizeof err)) {
             snprintf(msg, (size_t)msglen, "No se pudieron cargar las ROMs: %s", err);
             return GAME_ENDED;
         }
@@ -261,15 +293,20 @@ static int run_game(Config *cfg, int resume, char *msg, int msglen)
         s_nv_known_ok = 1;
         machine_reset(&s_m);
         snprintf(s_session_rom, sizeof s_session_rom, "%s", cfg->rom_dir);
+        s_session_set = want;
         s_session = 1;
     } else {
         /* el modo de CPU puede haber cambiado: el estado no depende de él */
+        kruntime_select_set(cfg->game_set); /* la prueba de sonido del launcher pudo elegir otra versión */
         kruntime_init(cfg->mode);
         if (s_suspended)
             state_load(&s_m, s_suspended, state_size());
         machine_attach_chips(&s_m);
         kruntime_resync();
     }
+
+    /* los ganchos de los mods son direcciones del set principal; las demás versiones juegan sin mods */
+    mods_set((cfg->mode == KMODE_VALIDATE || want != ROMSET_PARENT) ? 0 : cfg->mods, cfg->mod_stage);
 
     /* pantalla ancha: 48 columnas más por lado (384x224 mostrado a 16:9); el cuadro
      * original (s_m.frame) no cambia */
@@ -281,7 +318,8 @@ static int run_game(Config *cfg, int resume, char *msg, int msglen)
 
     static const char *const mode_tag[4] = { "recompilado", "descubrimiento", "intérprete", "validación" };
     char title[160];
-    snprintf(title, sizeof title, "The Simpsons — %s", mode_tag[cfg->mode & 3]);
+    snprintf(title, sizeof title, "%s — %s", want == ROMSET_PARENT ? "The Simpsons" : romset_get(want)->title,
+             mode_tag[cfg->mode & 3]);
     if (plat_video_open(title, vw, SCREEN_H, cfg->scale, cfg->fullscreen, cfg->smooth)) {
         snprintf(msg, (size_t)msglen, "No se pudo crear la ventana del juego.");
         return GAME_SUSPEND;
@@ -323,6 +361,7 @@ static int run_game(Config *cfg, int resume, char *msg, int msglen)
                     menu_open(&menu, s_slot, cfg->volume, plat_video_fullscreen(), slots_mask());
                     menu_load_settings(&menu, s_m.eeprom.mem);
                     menu_set_mods(&menu, g_mods, g_mod_stage);
+                    menu_set_mods_off(&menu, want != ROMSET_PARENT);
                 }
             } else {
                 unsigned keys = menu_read_keys(pads, pads_prev, plat_time());
@@ -543,11 +582,13 @@ static int run_game(Config *cfg, int resume, char *msg, int msglen)
         end_session();
     }
     if (cfg->mode == KMODE_DISCOVER || (cfg->mode != KMODE_INTERP && kruntime_new_entries() > 0)) {
-        int n = kruntime_save_coverage(cfg->coverage_file);
+        char covpath[700];
+        romset_coverage_path(cfg->coverage_file, want, covpath, sizeof covpath); /* un archivo por versión */
+        int n = kruntime_save_coverage(covpath);
         if (n > 0 && !msg[0])
             snprintf(msg, (size_t)msglen,
                      "Se descubrieron %d puntos de entrada nuevos y se guardaron en %s. "
-                     "Vuelve a compilar para recompilarlos.", n, cfg->coverage_file);
+                     "Vuelve a compilar para recompilarlos.", n, covpath);
     }
     if (msg[0] && cfg->mode == KMODE_RECOMP && strstr(msg, "Falta"))
         snprintf(msg + strlen(msg), (size_t)(msglen - (int)strlen(msg)),
@@ -574,7 +615,8 @@ int app_main(int argc, char **argv)
         if (!strcmp(argv[i], "--play"))
             skip = 1;
 
-    int nblocks = kruntime_init(KMODE_RECOMP);
+    kruntime_init(KMODE_RECOMP);
+    int nblocks = kruntime_total_blocks();
     char msg[1024] = "";
     for (;;) {
         int choice = LAUNCH_NEW;

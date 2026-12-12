@@ -12,6 +12,7 @@
  *   rearme de NMI FA00, K053260 FC00, banco FE00.
  */
 #include "simpsons.h"
+#include "romsets.h"
 #include "memlog.h"
 #include "../cpu/kruntime.h"
 #include "../video/k052109.h"
@@ -31,22 +32,18 @@ unsigned g_dbg_snd[4];
 /* Carga de ROMs                                                        */
 /* ------------------------------------------------------------------ */
 
-static uint32_t crc32_buf(const uint8_t *p, size_t n)
-{
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; i++) {
-        c ^= p[i];
-        for (int k = 0; k < 8; k++)
-            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
-    }
-    return ~c;
-}
-
-static int load_file(const char *dir, const char *name, size_t size, uint32_t crc,
+/* Carga un archivo de ROM de la versión 'set' (ver romset_locate: busca en la carpeta del set,
+ * en la raíz y en las de las demás versiones, también por los nombres alternativos). */
+static int load_file(const char *dir, int set, const char *name, size_t size, uint32_t crc,
                      uint8_t **out, char *err, int errlen)
 {
-    char path[1024];
-    snprintf(path, sizeof path, "%s/%s", dir, name);
+    char path[1280];
+    RomFile rf = { name, crc };
+    if (romset_locate(dir, set, &rf, size, path, sizeof path)) {
+        snprintf(err, (size_t)errlen, "No se encontró %s/%s (%u bytes) para «%s»", dir, name, (unsigned)size,
+                 romset_get(set)->id);
+        return -1;
+    }
     FILE *f = fopen(path, "rb");
     if (!f) {
         snprintf(err, (size_t)errlen, "No se encontró %s", path);
@@ -60,10 +57,49 @@ static int load_file(const char *dir, const char *name, size_t size, uint32_t cr
         free(buf);
         return -1;
     }
-    if (crc && crc32_buf(buf, size) != crc)
+    if (crc && romset_crc32(buf, size) != crc)
         fprintf(stderr, "aviso: %s tiene un CRC distinto al esperado (%08X)\n", name, crc);
     *out = buf;
     return 0;
+}
+
+int machine_available_sets(const char *dir, int *idx, int max)
+{
+    int n = 0;
+    for (int i = 0; i < romset_count() && n < max; i++) {
+        char why[160];
+        if (kruntime_has_set(romset_get(i)->id) && romset_check(dir, i, why, sizeof why) == 0)
+            idx[n++] = i;
+    }
+    return n;
+}
+
+int machine_factory_nvram(const char *dir, int set, uint8_t *out)
+{
+    const RomSet *rs = romset_get(set);
+    char path[1280];
+    if (!rs || romset_locate(dir, set, &rs->nv, ROMSET_NV_SIZE, path, sizeof path))
+        return -1;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return -1;
+    size_t n = fread(out, 1, ROMSET_NV_SIZE, f);
+    fclose(f);
+    return n == ROMSET_NV_SIZE ? 0 : -1;
+}
+
+int machine_pick_set(const char *dir, const char *wanted)
+{
+    int idx[32];
+    int n = machine_available_sets(dir, idx, 32);
+    int w = wanted ? romset_find(wanted) : -1;
+    for (int i = 0; i < n; i++)
+        if (idx[i] == w)
+            return w;
+    for (int i = 0; i < n; i++)
+        if (idx[i] == ROMSET_PARENT)
+            return ROMSET_PARENT;
+    return n ? idx[0] : -1;
 }
 
 void machine_free_roms(Machine *m)
@@ -76,20 +112,28 @@ void machine_free_roms(Machine *m)
 
 int machine_load_roms(Machine *m, const char *dir, char *err, int errlen)
 {
-    static const struct { const char *name; uint32_t crc; } prog[4] = {
-        { "072-g02.16c", 0x580ce1d6 }, { "072-g01.17c", 0x9f843def },
-        { "072-j13.13c", 0xaade2abd }, { "072-j12.15c", 0x479e12f2 },
-    };
+    return machine_load_set(m, ROMSET_PARENT, dir, err, errlen);
+}
+
+int machine_load_set(Machine *m, int set, const char *dir, char *err, int errlen)
+{
+    const RomSet *rs = romset_get(set);
     uint8_t *b;
+    if (!rs) {
+        snprintf(err, (size_t)errlen, "Versión del juego desconocida.");
+        return -1;
+    }
     machine_free_roms(m); /* por si se carga de nuevo desde el launcher */
+    m->romset = set;
+    m->nplayers = rs->players;
     for (int i = 0; i < 4; i++) {
-        if (load_file(dir, prog[i].name, 0x20000, prog[i].crc, &b, err, errlen))
+        if (load_file(dir, set, rs->prog[i].name, 0x20000, rs->prog[i].crc, &b, err, errlen))
             return -1;
         memcpy(m->maincpu + i * 0x20000, b, 0x20000);
         free(b);
     }
     /* Z80: los primeros 32 KB en 0, el resto a partir de 0x10000 */
-    if (load_file(dir, "072-e03.6g", 0x20000, 0, &b, err, errlen))
+    if (load_file(dir, set, rs->audio.name, 0x20000, rs->audio.crc, &b, err, errlen))
         return -1;
     memset(m->audiocpu, 0xFF, sizeof m->audiocpu);
     memcpy(m->audiocpu, b, 0x8000);
@@ -98,9 +142,9 @@ int machine_load_roms(Machine *m, const char *dir, char *err, int errlen)
 
     /* tiles: palabras de 32 bits, b07 en los bytes 0-1, b06 en los 2-3 */
     uint8_t *t07, *t06;
-    if (load_file(dir, "072-b07.18h", 0x80000, 0xba1ec910, &t07, err, errlen))
+    if (load_file(dir, set, "072-b07.18h", 0x80000, 0xba1ec910, &t07, err, errlen))
         return -1;
-    if (load_file(dir, "072-b06.16h", 0x80000, 0xcf2bbcab, &t06, err, errlen)) {
+    if (load_file(dir, set, "072-b06.16h", 0x80000, 0xcf2bbcab, &t06, err, errlen)) {
         free(t07);
         return -1;
     }
@@ -121,7 +165,7 @@ int machine_load_roms(Machine *m, const char *dir, char *err, int errlen)
     };
     m->sprites = (uint8_t *)malloc(0x400000);
     for (int r = 0; r < 4; r++) {
-        if (load_file(dir, spr[r].name, 0x100000, spr[r].crc, &b, err, errlen))
+        if (load_file(dir, set, spr[r].name, 0x100000, spr[r].crc, &b, err, errlen))
             return -1;
         for (int i = 0; i < 0x80000; i++) {
             m->sprites[i * 8 + r * 2] = b[i * 2];
@@ -132,16 +176,16 @@ int machine_load_roms(Machine *m, const char *dir, char *err, int errlen)
 
     /* PCM del K053260 */
     m->pcm = (uint8_t *)malloc(0x140000);
-    if (load_file(dir, "072-d05.1f", 0x100000, 0x1397a73b, &b, err, errlen))
+    if (load_file(dir, set, "072-d05.1f", 0x100000, 0x1397a73b, &b, err, errlen))
         return -1;
     memcpy(m->pcm, b, 0x100000);
     free(b);
-    if (load_file(dir, "072-d04.1d", 0x40000, 0x78778013, &b, err, errlen))
+    if (load_file(dir, set, "072-d04.1d", 0x40000, 0x78778013, &b, err, errlen))
         return -1;
     memcpy(m->pcm + 0x100000, b, 0x40000);
     free(b);
 
-    if (load_file(dir, "simpsons.12c.nv", 128, 0xec3f0449, &b, err, errlen))
+    if (load_file(dir, set, rs->nv.name, 128, rs->nv.crc, &b, err, errlen))
         return -1;
     memcpy(m->eeprom_default, b, 128);
     free(b);
@@ -204,7 +248,8 @@ int machine_save_nvram(Machine *m, const char *path)
 static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
 {
     switch (a) {
-    case 0x1F80: return (uint8_t)~(m->in.coin & 0x0F);
+    case 0x1F80: /* las versiones de 2 jugadores no tienen monedas 3 y 4 */
+        return (uint8_t)~(m->in.coin & (m->nplayers == 2 ? 0x03 : 0x0F));
     case 0x1F81: {
         uint8_t v = 0xCE;
         if (!m->in.service) v |= 0x01;
@@ -213,6 +258,8 @@ static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
         return v;
     }
     case 0x1F90: case 0x1F91: case 0x1F92: case 0x1F93:
+        if (m->nplayers == 2 && a >= 0x1F92)
+            return 0xFF; /* sin jugadores 3 y 4: puertos sin usar */
         return (uint8_t)~m->in.player[a - 0x1F90];
     case 0x1FC4:
         if (side_effects) {

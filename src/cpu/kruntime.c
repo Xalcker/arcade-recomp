@@ -11,6 +11,7 @@
  */
 #include "kruntime.h"
 #include "kgen.h"
+#include "kset.h"
 #include "konami_isa.h"
 #include "../machine/memlog.h"
 #include <stdio.h>
@@ -35,25 +36,81 @@ static int s_nnew;
 static uint8_t s_seen_fixed[0x8000];
 static uint8_t s_seen_banked[64][0x2000];
 
+static int s_set = -1; /* versión cuyo código se usa (índice de k_set_code) */
+
+int kruntime_set_count(void) { return k_set_code_count; }
+const char *kruntime_set_id(int i) { return i >= 0 && i < k_set_code_count ? k_set_code[i].id : NULL; }
+
+int kruntime_total_blocks(void)
+{
+    int t = 0;
+    for (int i = 0; i < k_set_code_count; i++)
+        t += *k_set_code[i].nblocks;
+    return t;
+}
+
+int kruntime_has_set(const char *id)
+{
+    for (int i = 0; i < k_set_code_count; i++)
+        if (!strcmp(k_set_code[i].id, id))
+            return 1;
+    return 0;
+}
+
+/* Elige la versión cuyo código recompilado se usa. Devuelve 0, o -1 si esa versión no se
+ * recompiló en este binario. Las entradas de cobertura pendientes de la versión anterior se
+ * descartan: guárdalas antes (kruntime_save_coverage). */
+int kruntime_select_set(const char *id)
+{
+    for (int i = 0; i < k_set_code_count; i++) {
+        if (strcmp(k_set_code[i].id, id))
+            continue;
+        if (i != s_set) {
+            s_set = i;
+            s_nnew = 0;
+            s_last_key = 0xFFFFFFFFu;
+            memset(s_seen_fixed, 0, sizeof s_seen_fixed);
+            memset(s_seen_banked, 0, sizeof s_seen_banked);
+            zruntime_select(k_set_code[i].zblocks, *k_set_code[i].znblocks);
+        }
+        return 0;
+    }
+    return -1;
+}
+
+const char *kruntime_current_set(void)
+{
+    return s_set >= 0 ? k_set_code[s_set].id : NULL;
+}
+
 int kruntime_init(int mode)
 {
+    if (s_set < 0 && k_set_code_count > 0) {
+        /* sin elección previa: el set principal, si se recompiló, o el primero */
+        if (kruntime_select_set("simpsons"))
+            kruntime_select_set(k_set_code[0].id);
+    }
+    if (s_set < 0)
+        return 0;
+    const KBlockEntry *tab = k_set_code[s_set].blocks;
+    const int ntab = *k_set_code[s_set].nblocks;
     memset(s_fixed, 0, sizeof s_fixed);
     memset(s_banked, 0, sizeof s_banked);
-    for (int i = 0; i < k_block_count; i++) {
-        uint32_t key = k_block_table[i].key;
+    for (int i = 0; i < ntab; i++) {
+        uint32_t key = tab[i].key;
         int bank = (int)(key >> 16) & 0xFF;
         uint16_t pc = (uint16_t)key;
         if (bank == 0xFF && pc >= 0x8000)
-            s_fixed[pc - 0x8000] = k_block_table[i].fn;
+            s_fixed[pc - 0x8000] = tab[i].fn;
         else if (bank < 64 && pc >= 0x6000 && pc < 0x8000)
-            s_banked[bank][pc - 0x6000] = k_block_table[i].fn;
+            s_banked[bank][pc - 0x6000] = tab[i].fn;
     }
 #ifndef SIMPSONS_WITH_INTERP
     mode = KMODE_RECOMP;
 #endif
     s_mode = mode;
     s_error[0] = 0;
-    return k_block_count;
+    return ntab;
 }
 
 int kruntime_mode(void) { return s_mode; }

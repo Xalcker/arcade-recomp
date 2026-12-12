@@ -8,7 +8,11 @@
  *                [--menu-shot a.png [--menu-sel N] [--menu-slot N] [--menu-vol N] [--menu-msg texto]]
  *                                    dibuja el menú del juego sobre el cuadro final (más a.png a 3x: a_x3.png)
  *                [--menu-page 1|2]   (con --menu-shot) abre «Ajustes del juego» (1) o «Mods» (2)
- *                [--set I=V ...]     cambia el ajuste I (0-7) antes de arrancar y corrige la suma de la EEPROM
+ *                [--set ID]          versión del juego (set de MAME: simpsons, simpsons2pj...); por omisión simpsons.
+ *                                    Con --mode discover y sin --cov, la cobertura va a coverage/ID_cov.txt
+ *                [--list-sets]       lista las versiones con ROMs completas en --rom-dir y las recompiladas en el binario
+ *                [--setting I=V ...] cambia el ajuste I (0-7) antes de arrancar y corrige la suma de la EEPROM
+ *                                    (también se acepta --set I=V, por compatibilidad)
  *                [--nvram f] [--nvram-out f]  carga / guarda la EEPROM (128 bytes)
  *                [--settings-dump] [--settings-factory-check]  muestra los ajustes / compara la imagen de fábrica
  *                [--rewind-test N]  graba N cuadros, rebobina y comprueba que todo es idéntico
@@ -21,6 +25,7 @@
 #include "../../src/machine/rewind.h"
 #include "../../src/app/menu.h"
 #include "../../src/machine/settings.h"
+#include "../../src/machine/romsets.h"
 #include "modtest.h"
 #include <time.h>
 #include "../../src/cpu/kruntime.h"
@@ -169,6 +174,7 @@ static const char *s_menu_shot;
 static int s_menu_sel, s_menu_slot = 3, s_menu_vol = 70;
 static const char *s_menu_msg = "";
 static int s_menu_page;           /* 1 = ajustes del juego, 2 = mods (--menu-page) */
+static int s_menu_mods_off;       /* la versión elegida no admite mods */
 static const uint8_t *s_menu_nv;  /* EEPROM de la que salen los valores de los ajustes */
 
 static void write_menu_shot(const uint32_t *frame)
@@ -179,6 +185,7 @@ static void write_menu_shot(const uint32_t *frame)
     if (s_menu_nv)
         menu_load_settings(&menu, s_menu_nv);
     menu_set_mods(&menu, g_mods, g_mod_stage);
+    menu_set_mods_off(&menu, s_menu_mods_off);
     if (s_menu_page == 1 || s_menu_page == 2) {
         for (int i = 0; i < (s_menu_page == 1 ? 6 : 7); i++) /* hasta «Ajustes del juego» o «Mods» */
             menu_input(&menu, MI_DOWN);
@@ -455,6 +462,8 @@ int main(int argc, char **argv)
     ModStats ms = { 0 };
     int hash_frames = 0, hash_every = 1000, mod_stats = 0, stats_every = 600;
     const char *hash_log = NULL;
+    const char *game_set = "simpsons";
+    int list_sets = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--rom-dir") && i + 1 < argc) romdir = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
@@ -489,15 +498,22 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--eeprom-nodummy")) eeprom_dummy_bit = 0;
         else if (!strcmp(argv[i], "--nvram") && i + 1 < argc) nvram_path = argv[++i];
         else if (!strcmp(argv[i], "--nvram-out") && i + 1 < argc) nvram_out = argv[++i];
-        else if (!strcmp(argv[i], "--set") && i + 1 < argc) {
-            /* --set I=V: ajuste I (0..7, ver settings.c) con el valor V, antes de arrancar */
+        else if (!strcmp(argv[i], "--list-sets")) list_sets = 1;
+        else if ((!strcmp(argv[i], "--set") || !strcmp(argv[i], "--setting")) && i + 1 < argc) {
+            /* --setting I=V: ajuste I (0..7, ver settings.c) con el valor V, antes de arrancar;
+             * --set ID: versión del juego (un valor con la forma I=V se toma como ajuste, como antes) */
             int si, sv;
-            if (sscanf(argv[++i], "%d=%d", &si, &sv) != 2 || si < 0 || si >= SETTINGS_COUNT || nsets >= SETTINGS_COUNT) {
-                fprintf(stderr, "--set espera I=V con I entre 0 y %d\n", SETTINGS_COUNT - 1);
-                return 2;
+            const char *val = argv[++i];
+            if (!strcmp(argv[i - 1], "--set") && !strchr(val, 0x3D)) {
+                game_set = val;
+            } else {
+                if (sscanf(val, "%d=%d", &si, &sv) != 2 || si < 0 || si >= SETTINGS_COUNT || nsets >= SETTINGS_COUNT) {
+                    fprintf(stderr, "%s espera I=V con I entre 0 y %d\n", argv[i - 1], SETTINGS_COUNT - 1);
+                    return 2;
+                }
+                set_idx[nsets] = si;
+                set_val[nsets++] = sv;
             }
-            set_idx[nsets] = si;
-            set_val[nsets++] = sv;
         }
         else if (!strcmp(argv[i], "--settings-dump")) settings_dump = 1;
         else if (!strcmp(argv[i], "--settings-factory-check")) settings_factory_cmp = 1;
@@ -544,6 +560,28 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+    if (list_sets) {
+        for (int i = 0; i < romset_count(); i++) {
+            char why[160] = "";
+            int ok = romset_check(romdir, i, why, sizeof why) == 0;
+            printf("%-13s %-3s %-9s %s%s%s\n", romset_get(i)->id, ok ? "ROM" : "---", kruntime_has_set(romset_get(i)->id) ? "compilado" : "sin-codigo",
+                   romset_get(i)->title, ok ? "" : " — ", why);
+        }
+        return 0;
+    }
+    int set = romset_find(game_set);
+    if (set < 0) {
+        fprintf(stderr, "--set: versión desconocida «%s» (usa --list-sets)\n", game_set);
+        return 2;
+    }
+    if (kruntime_select_set(game_set)) {
+        fprintf(stderr, "La versión «%s» no está recompilada en este binario (usa --list-sets).\n", game_set);
+        return 2;
+    }
+    if (set != ROMSET_PARENT && (g_mods || s_nmod_events)) {
+        fprintf(stderr, "Los mods solo están disponibles en la versión principal (simpsons).\n");
+        return 2;
+    }
     if (mode != KMODE_RECOMP && !kruntime_has_interp()) {
         fprintf(stderr, "Este binario se compiló sin intérprete; solo admite --mode recomp.\n");
         return 2;
@@ -561,13 +599,16 @@ int main(int argc, char **argv)
     static Machine m;
     char err[512];
     g_m = &m;
-    if (machine_load_roms(&m, romdir, err, sizeof err)) {
+    if (machine_load_set(&m, set, romdir, err, sizeof err)) {
         fprintf(stderr, "error: %s\n", err);
         return 1;
     }
     menu_set_tiles(m.tiles, 0x100000);
     int nb = kruntime_init(mode);
+    printf("versión: %s — %s\n", game_set, romset_get(set)->title);
     printf("bloques recompilados: %d\n", nb);
+    if (players > m.nplayers)
+        players = m.nplayers; /* las versiones de 2 jugadores solo tienen 2 juegos de controles */
     eeprom_init(&m.eeprom, m.eeprom_default);
     if (nvram_path && machine_load_nvram(&m, nvram_path))
         fprintf(stderr, "no se pudo cargar la NVRAM %s\n", nvram_path);
@@ -575,7 +616,9 @@ int main(int argc, char **argv)
         /* la imagen de fábrica calculada debe ser idéntica a simpsons.12c.nv */
         uint8_t fac[SETTINGS_EEPROM_SIZE];
         settings_factory(fac);
-        printf("imagen de fábrica calculada %s simpsons.12c.nv\n",
+        if (set != ROMSET_PARENT)
+            settings_reset_values_from(fac, m.eeprom_default); /* las demás versiones traen otros valores de fábrica */
+        printf("imagen de fábrica calculada %s el .nv de MAME de la versión\n",
                memcmp(fac, m.eeprom_default, sizeof fac) ? "DIFIERE de" : "idéntica a");
     }
     if (nsets) {
@@ -592,6 +635,7 @@ int main(int argc, char **argv)
         }
     }
     s_menu_nv = m.eeprom.mem;
+    s_menu_mods_off = set != ROMSET_PARENT;
     machine_reset(&m);
 
     if (sound_scan) {
@@ -655,6 +699,12 @@ int main(int argc, char **argv)
         }
         if (state_path && f == load_at) {
             int lr = state_load_file(&m, state_path);
+            if (lr == -3) {
+                int o = romset_find(state_file_set());
+                fprintf(stderr, "%s es un estado de otra versión del juego (%s) y no se puede cargar en «%s»\n", state_path,
+                        o >= 0 ? romset_get(o)->title : state_file_set(), game_set);
+                return 1;
+            }
             if (lr) { fprintf(stderr, "no se pudo cargar %s (%d)\n", state_path, lr); return 1; }
             kruntime_resync();
             printf("estado cargado en el cuadro %d\n", f);
@@ -718,8 +768,11 @@ int main(int argc, char **argv)
     for (int i = 0; i < 16; i++)
         printf(" %02X", g_k053251.regs[i]);
     printf("\n");
-    if (!cov && mode == KMODE_DISCOVER)
-        cov = SIMPSONS_DEFAULT_COV;
+    char covpath[700];
+    if (!cov && mode == KMODE_DISCOVER) {
+        romset_coverage_path(SIMPSONS_DEFAULT_COV, set, covpath, sizeof covpath);
+        cov = covpath;
+    }
     if (cov) {
         int n = kruntime_save_coverage(cov);
         printf("entradas nuevas de cobertura: %d -> %s\n", n, cov);

@@ -8,6 +8,8 @@
 #include "../cpu/kruntime.h"
 #include "soundtest.h"
 #include "../machine/settings.h"
+#include "../machine/simpsons.h"
+#include "../machine/romsets.h"
 #include "../mods/mods_flags.h"
 #include <commctrl.h>
 #include <shlobj.h>
@@ -15,10 +17,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define VER_ROW 34 /* alto extra del grupo de ROMs por la fila «Versión del juego» */
+
 enum {
     ID_ROMDIR = 100, ID_BROWSE, ID_ROMSTATUS, ID_SCALE, ID_FULL, ID_SMOOTH, ID_AUDIO, ID_VOLUME,
     ID_VOLLABEL, ID_MODE, ID_MODEINFO, ID_PLAYER, ID_KEYLIST, ID_KEYSET, ID_KEYDEF, ID_KEYHINT,
-    ID_PLAY, ID_QUIT, ID_SOUNDTEST, ID_NEWGAME, ID_SETTINGS, ID_MODS, ID_WIDE
+    ID_PLAY, ID_QUIT, ID_SOUNDTEST, ID_NEWGAME, ID_SETTINGS, ID_MODS, ID_WIDE, ID_VERSION
 };
 
 static Config *s_cfg;
@@ -29,6 +33,8 @@ static int s_result, s_done;
 static int s_capture = -1; /* acción que espera una tecla */
 static int s_has_interp;
 static int s_can_resume; /* hay una partida suspendida */
+static char s_session_set[32]; /* versión de la partida suspendida (la de cfg al abrir el launcher) */
+static int s_no_versions;      /* no hay ninguna versión jugable en la carpeta de ROMs */
 static double s_ui; /* escala por DPI */
 
 static const wchar_t *const s_mode_names[4] = {
@@ -68,16 +74,97 @@ static void set_text_utf8(int id, const char *s)
     }
 }
 
+/* Id de la versión elegida en el combo ("" si no hay ninguna). */
+static const char *selected_set_id(void)
+{
+    int sel = (int)SendMessageW(item(ID_VERSION), CB_GETCURSEL, 0, 0);
+    if (sel < 0)
+        return "";
+    LRESULT d = SendMessageW(item(ID_VERSION), CB_GETITEMDATA, (WPARAM)sel, 0);
+    const RomSet *rs = d == CB_ERR ? NULL : romset_get((int)d);
+    return rs ? rs->id : "";
+}
+
+/* ¿El botón principal retoma la partida suspendida? Solo si es de la versión que está elegida. */
+static int resume_active(void)
+{
+    return s_can_resume && !strcmp(s_session_set, selected_set_id());
+}
+
+static void update_play_buttons(void)
+{
+    int resume = resume_active();
+    SetWindowTextW(item(ID_PLAY), resume ? L"Continuar" : L"Jugar");
+    if (item(ID_NEWGAME))
+        ShowWindow(item(ID_NEWGAME), resume ? SW_SHOW : SW_HIDE);
+    EnableWindow(item(ID_PLAY), !s_no_versions);
+#ifndef SIMPSONS_NO_MODS
+    /* los ganchos de los mods son del set principal: las demás versiones juegan sin mods */
+    BOOL mods_ok = !strcmp(selected_set_id(), romset_get(ROMSET_PARENT)->id);
+    EnableWindow(item(ID_MODS), mods_ok);
+    SetWindowTextW(item(ID_MODS), mods_ok ? L"Mods…" : L"Mods (no disponibles)");
+#endif
+}
+
+/* Llena el combo con las versiones jugables de la carpeta de ROMs: las que tienen todos sus archivos y
+ * están recompiladas en este programa. Conserva la elección si sigue disponible. */
+static void fill_versions(void)
+{
+    wchar_t wdir[512];
+    char dir[1024];
+    int idx[32];
+    GetWindowTextW(item(ID_ROMDIR), wdir, 512);
+    w32_utf8(wdir, dir, sizeof dir);
+    HWND cb = item(ID_VERSION);
+    const char *keep = (int)SendMessageW(cb, CB_GETCOUNT, 0, 0) > 0 ? selected_set_id() : s_work.game_set;
+    char keep_id[32];
+    snprintf(keep_id, sizeof keep_id, "%s", keep);
+    SendMessageW(cb, CB_RESETCONTENT, 0, 0);
+    int n = machine_available_sets(dir, idx, 32);
+    int sel = 0;
+    for (int i = 0; i < n; i++) {
+        wchar_t *w = w32_wide(romset_get(idx[i])->title);
+        int pos = (int)SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)(w ? w : L""));
+        SendMessageW(cb, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)idx[i]);
+        free(w);
+    }
+    /* la elegida si sigue disponible; si no, la principal; si tampoco, la primera */
+    for (int i = 0; i < n; i++)
+        if (!strcmp(romset_get(idx[i])->id, keep_id))
+            sel = i;
+    if (n > 0 && strcmp(romset_get(idx[sel])->id, keep_id))
+        for (int i = 0; i < n; i++)
+            if (idx[i] == ROMSET_PARENT)
+                sel = i;
+    s_no_versions = n == 0;
+    if (n == 0)
+        SendMessageW(cb, CB_SETITEMDATA, (WPARAM)SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)L"(ninguna versión completa en esta carpeta)"), (LPARAM)-1);
+    SendMessageW(cb, CB_SETCURSEL, (WPARAM)sel, 0);
+    EnableWindow(cb, n > 0);
+
+    /* cuántas más tienen ROMs pero no están recompiladas en este programa */
+    int not_built = 0;
+    for (int i = 0; i < romset_count(); i++) {
+        char why[160];
+        if (!kruntime_has_set(romset_get(i)->id) && romset_check(dir, i, why, sizeof why) == 0)
+            not_built++;
+    }
+    wchar_t t[200];
+    if (n == 0)
+        _snwprintf(t, 200, L"No se encuentran las ROMs de ninguna versión del juego en esa carpeta.");
+    else if (n == 1)
+        _snwprintf(t, 200, L"Se encontró 1 versión jugable.%ls", not_built ? L" Hay otras con ROMs que no están recompiladas." : L"");
+    else
+        _snwprintf(t, 200, L"Se encontraron %d versiones jugables.%ls", n, not_built ? L" Hay otras con ROMs que no están recompiladas." : L"");
+    t[199] = 0;
+    SetWindowTextW(item(ID_ROMSTATUS), t);
+    update_play_buttons();
+}
+
 static void update_rom_status(void)
 {
-    wchar_t wdir[512], path[600];
-    GetWindowTextW(item(ID_ROMDIR), wdir, 512);
-    _snwprintf(path, 600, L"%s\\072-g02.16c", wdir);
-    path[599] = 0;
-    DWORD a = GetFileAttributesW(path);
-    SetWindowTextW(item(ID_ROMSTATUS), a != INVALID_FILE_ATTRIBUTES
-                   ? L"Se encontró el set simpsons (versión mundial de 4 jugadores)."
-                   : L"No se encuentran las ROMs del set simpsons en esa carpeta.");
+    if (item(ID_VERSION))
+        fill_versions();
 }
 
 static void fill_keys(void)
@@ -166,6 +253,8 @@ static void collect(void)
     s_work.volume = (int)SendMessageW(item(ID_VOLUME), TBM_GETPOS, 0, 0);
     int m = (int)SendMessageW(item(ID_MODE), CB_GETCURSEL, 0, 0);
     s_work.mode = m < 0 ? KMODE_RECOMP : m;
+    if (selected_set_id()[0])
+        snprintf(s_work.game_set, sizeof s_work.game_set, "%s", selected_set_id());
 }
 
 /* ------------------------------------------------------------------ */
@@ -272,7 +361,7 @@ static void run_soundtest(void)
     char err[512] = "";
     collect();
     SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
-    if (soundtest_open(s_work.rom_dir, s_work.mode, err, sizeof err)) {
+    if (soundtest_open(s_work.rom_dir, s_work.game_set, s_work.mode, err, sizeof err)) {
         wchar_t *w = w32_wide(err);
         MessageBoxW(s_win, w ? w : L"", L"Prueba de sonido", MB_OK | MB_ICONERROR);
         free(w);
@@ -368,6 +457,7 @@ enum { GS_COMBO0 = 400, GS_RESET = 420, GS_OK, GS_CANCEL };
 static HWND s_gs;                  /* ventana de ajustes del juego */
 static int s_gs_done, s_gs_ok;
 static uint8_t s_gs_nv[SETTINGS_EEPROM_SIZE];
+static uint8_t s_gs_factory[SETTINGS_EEPROM_SIZE]; /* EEPROM de fábrica de la versión elegida */
 
 static void gs_nvram_path(char *dir, int dlen, char *path, int plen)
 {
@@ -375,7 +465,7 @@ static void gs_nvram_path(char *dir, int dlen, char *path, int plen)
     if (plat_exe_dir(exe, sizeof exe))
         snprintf(exe, sizeof exe, ".");
     snprintf(dir, (size_t)dlen, "%s%snvram", exe, plat_path_sep());
-    snprintf(path, (size_t)plen, "%s%ssimpsons.nv", dir, plat_path_sep());
+    snprintf(path, (size_t)plen, "%s%s%s.nv", dir, plat_path_sep(), s_work.game_set); /* una EEPROM por versión */
 }
 
 static void gs_fill(void)
@@ -401,7 +491,7 @@ static LRESULT CALLBACK gamesettings_wndproc(HWND h, UINT msg, WPARAM wp, LPARAM
         switch (LOWORD(wp)) {
         case GS_RESET:
             gs_collect();
-            settings_reset_values(s_gs_nv);
+            settings_reset_values_from(s_gs_nv, s_gs_factory);
             gs_fill();
             return 0;
         case GS_OK: case IDOK:
@@ -553,16 +643,44 @@ static void run_mods(void)
     SetForegroundWindow(s_win);
 }
 
-/* Edita nvram/simpsons.nv (se crea con los valores de fábrica si no existe). */
+/* Edita nvram/<set>.nv de la versión elegida (se crea con los valores de fábrica si no existe). */
 static void run_game_settings(void)
 {
     char dir[600], path[700];
     uint8_t orig[SETTINGS_EEPROM_SIZE];
+    collect(); /* para saber la versión elegida y la carpeta de ROMs */
+    int set = romset_find(s_work.game_set);
+    if (set < 0 || machine_factory_nvram(s_work.rom_dir, set, s_gs_factory))
+        settings_factory(s_gs_factory); /* sin el archivo de fábrica de la versión: valores del set principal */
     gs_nvram_path(dir, sizeof dir, path, sizeof path);
     int exists = settings_read_file(path, s_gs_nv) == 0;
     if (!exists)
-        settings_factory(s_gs_nv);
+        memcpy(s_gs_nv, s_gs_factory, sizeof s_gs_nv);
     memcpy(orig, s_gs_nv, sizeof orig);
+    wchar_t wtitle[160], wnote[420];
+    {
+        const RomSet *rs = romset_get(set);
+        const char *t = rs ? strchr(rs->title, 0x28) : NULL; /* «(» */
+        char tt[128];
+        snprintf(tt, sizeof tt, "Ajustes del juego — %s", t ? t + 1 : "");
+        size_t n = strlen(tt);
+        if (t && n && tt[n - 1] == 0x29)
+            tt[n - 1] = 0;
+        wchar_t *w = w32_wide(tt);
+        _snwprintf(wtitle, 160, L"%ls", w ? w : L"Ajustes del juego");
+        wtitle[159] = 0;
+        free(w);
+        wchar_t *wid = w32_wide(s_work.game_set);
+        _snwprintf(wnote, 420,
+                   resume_active()
+                   ? L"Hay una partida suspendida: si cambias algún ajuste se descartará y «Jugar» empezará una partida "
+                     L"nueva con los ajustes nuevos."
+                   : L"Los cambios se guardan en nvram\\%ls.nv y se usan en la próxima partida nueva. En el juego, "
+                     L"Esc > «Ajustes del juego» los cambia y reinicia al instante.",
+                   wid ? wid : L"");
+        wnote[419] = 0;
+        free(wid);
+    }
 
     HINSTANCE inst = GetModuleHandleW(NULL);
     static int registered;
@@ -585,7 +703,7 @@ static void run_game_settings(void)
     GetWindowRect(s_win, &pr);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     s_gs = CreateWindowExW(WS_EX_CONTROLPARENT | WS_EX_DLGMODALFRAME, L"SimpsonsGameSettings",
-                           L"Ajustes del juego", style,
+                           wtitle, style,
                            pr.left + ((pr.right - pr.left) - ww) / 2, pr.top + px(60), ww, wh, s_win, NULL, inst, NULL);
     if (!s_gs)
         return;
@@ -609,12 +727,7 @@ static void run_game_settings(void)
             first = cb;
     }
     gs_fill();
-    gs_ctl(L"STATIC", s_can_resume
-           ? L"Hay una partida suspendida: si cambias algún ajuste se descartará y «Jugar» empezará una partida "
-             L"nueva con los ajustes nuevos."
-           : L"Los cambios se guardan en nvram\\simpsons.nv y se usan en la próxima partida nueva. En el juego, "
-             L"Esc > «Ajustes del juego» los cambia y reinicia al instante.",
-           SS_LEFT, 14, 54 + 8 * 32 + 6, W - 28, 52, 0);
+    gs_ctl(L"STATIC", wnote, SS_LEFT, 14, 54 + 8 * 32 + 6, W - 28, 52, 0);
     int by = H - 14 - 30;
     gs_ctl(L"BUTTON", L"Restablecer valores de fábrica", WS_TABSTOP | BS_PUSHBUTTON, 14, by, 210, 30, GS_RESET);
     gs_ctl(L"BUTTON", L"Aceptar", WS_TABSTOP | BS_DEFPUSHBUTTON, W - 14 - 90 - 8 - 90, by, 90, 30, GS_OK);
@@ -644,14 +757,13 @@ static void run_game_settings(void)
         return;
     plat_make_dir(dir);
     if (settings_write_file(path, s_gs_nv)) {
-        MessageBoxW(s_win, L"No se pudo guardar nvram\\simpsons.nv.", L"Ajustes del juego", MB_OK | MB_ICONERROR);
+        MessageBoxW(s_win, L"No se pudo guardar el archivo de ajustes de la carpeta nvram.", L"Ajustes del juego", MB_OK | MB_ICONERROR);
         return;
     }
-    if (changed && s_can_resume) {
+    if (changed && resume_active()) {
         /* la partida suspendida queda descartada (main.c lo comprueba al comparar la EEPROM) */
         s_can_resume = 0;
-        SetWindowTextW(item(ID_PLAY), L"Jugar");
-        ShowWindow(item(ID_NEWGAME), SW_HIDE);
+        update_play_buttons();
     }
 }
 
@@ -664,6 +776,7 @@ static LRESULT CALLBACK launcher_wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case ID_BROWSE: browse(); return 0;
         case ID_ROMDIR: if (code == EN_CHANGE) update_rom_status(); return 0;
         case ID_MODE: if (code == CBN_SELCHANGE) update_mode_info(); return 0;
+        case ID_VERSION: if (code == CBN_SELCHANGE) update_play_buttons(); return 0;
         case ID_PLAYER: if (code == CBN_SELCHANGE) fill_keys(); return 0;
         case ID_KEYLIST: if (code == LBN_DBLCLK) start_capture(); return 0;
         case ID_KEYSET: start_capture(); return 0;
@@ -687,7 +800,7 @@ static LRESULT CALLBACK launcher_wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case IDOK:
             collect();
             *s_cfg = s_work;
-            s_result = s_can_resume ? LAUNCH_CONTINUE : LAUNCH_NEW;
+            s_result = resume_active() ? LAUNCH_CONTINUE : LAUNCH_NEW;
             s_done = 1;
             return 0;
         case ID_QUIT:
@@ -736,8 +849,8 @@ static void build_ui(int nblocks, const char *message)
     SendMessageW(GetWindow(s_win, GW_CHILD), WM_SETFONT, (WPARAM)s_font_title, TRUE);
     {
         char sub[200];
-        snprintf(sub, sizeof sub, "Recompilación estática del Konami 053248 a C · %d bloques nativos · "
-                 "intérprete %s", nblocks, s_has_interp ? "incluido" : "no incluido");
+        snprintf(sub, sizeof sub, "Recompilación estática a C · %d bloques nativos en %d versiones · "
+                 "intérprete %s", nblocks, kruntime_set_count(), s_has_interp ? "incluido" : "no incluido");
         HWND c = ctl(L"STATIC", L"", SS_LEFT, 16, 42, W - 32, 18, 0);
         wchar_t *w = w32_wide(sub);
         SetWindowTextW(c, w);
@@ -745,18 +858,21 @@ static void build_ui(int nblocks, const char *message)
     }
 
     int y = 70;
-    ctl(L"BUTTON", L"ROMs", BS_GROUPBOX, 10, y, W - 20, 84, 0);
-    ctl(L"STATIC", L"Carpeta del set simpsons (MAME):", SS_LEFT, 22, y + 20, 300, 18, 0);
+    ctl(L"BUTTON", L"ROMs y versión del juego", BS_GROUPBOX, 10, y, W - 20, 84 + VER_ROW, 0);
+    ctl(L"STATIC", L"Carpeta de las ROMs de MAME (el set simpsons y, en subcarpetas, sus clones):", SS_LEFT, 22, y + 20,
+        W - 44, 18, 0);
     HWND e = ctl(L"EDIT", L"", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 22, y + 38, W - 150, 24, ID_ROMDIR);
     ctl(L"BUTTON", L"Examinar…", WS_TABSTOP | BS_PUSHBUTTON, W - 120, y + 37, 98, 26, ID_BROWSE);
-    ctl(L"STATIC", L"", SS_LEFT, 22, y + 64, W - 44, 16, ID_ROMSTATUS);
+    ctl(L"STATIC", L"Versión del juego:", SS_LEFT, 22, y + 72, 120, 18, 0);
+    ctl(L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 144, y + 68, W - 144 - 22, 260, ID_VERSION);
+    ctl(L"STATIC", L"", SS_LEFT, 22, y + 64 + VER_ROW, W - 44, 16, ID_ROMSTATUS);
     {
         wchar_t *w = w32_wide(s_work.rom_dir);
         SetWindowTextW(e, w);
         free(w);
     }
 
-    y += 94;
+    y += 94 + VER_ROW;
     ctl(L"BUTTON", L"Video y sonido", BS_GROUPBOX, 10, y, W - 20, 92, 0);
     ctl(L"STATIC", L"Escala de la ventana:", SS_LEFT, 22, y + 24, 130, 18, 0);
     HWND sc = ctl(L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 156, y + 20, 80, 200, ID_SCALE);
@@ -830,7 +946,7 @@ static void build_ui(int nblocks, const char *message)
     ctl(L"BUTTON", L"Prueba de sonido…", WS_TABSTOP | BS_PUSHBUTTON, 16, y, 150, 32, ID_SOUNDTEST);
     ctl(L"BUTTON", L"Ajustes del juego…", WS_TABSTOP | BS_PUSHBUTTON, 174, y, 150, 32, ID_SETTINGS);
 #ifndef SIMPSONS_NO_MODS
-    ctl(L"BUTTON", L"Mods…", WS_TABSTOP | BS_PUSHBUTTON, 332, y, 100, 32, ID_MODS);
+    ctl(L"BUTTON", L"Mods…", WS_TABSTOP | BS_PUSHBUTTON, 332, y, 170, 32, ID_MODS);
 #endif
     y += 40;
     HWND play = ctl(L"BUTTON", s_can_resume ? L"Continuar" : L"Jugar", WS_TABSTOP | BS_DEFPUSHBUTTON, W - 236, y,
@@ -853,6 +969,7 @@ int launcher_run(Config *cfg, int nblocks, int has_interp, const char *message, 
     s_work = *cfg;
     s_has_interp = has_interp;
     s_can_resume = can_resume;
+    snprintf(s_session_set, sizeof s_session_set, "%s", can_resume ? cfg->game_set : "");
     s_done = 0;
     s_result = 0;
     s_capture = -1;
@@ -880,7 +997,7 @@ int launcher_run(Config *cfg, int nblocks, int has_interp, const char *message, 
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     int extra = (message && *message) ? 0 : -40;
-    RECT r = { 0, 0, px(540), px(782 + extra) };
+    RECT r = { 0, 0, px(540), px(782 + VER_ROW + extra) };
     AdjustWindowRect(&r, style, FALSE);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     s_win = CreateWindowExW(WS_EX_CONTROLPARENT, L"SimpsonsLauncher", L"The Simpsons — Launcher", style,

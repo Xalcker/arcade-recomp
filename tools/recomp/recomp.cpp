@@ -6,10 +6,19 @@
  *       Genera el intérprete de referencia a partir de las mismas plantillas
  *       de semántica que usa el recompilador (no depende de la ROM).
  *
- *   simpsons-recomp --rom-dir <dir> --out <dir> [--cov <archivo>]...
- *       Analiza el programa de la CPU principal desde los vectores (y desde
- *       los puntos de entrada descubiertos en tiempo de ejecución que traiga
- *       el archivo de cobertura) y genera un archivo C por banco.
+ *   simpsons-recomp --rom-dir <dir> --out <dir> --set ID[:LIDER_Z80] [--cov a] [--hooks h] ...
+ *       Recompila una o varias versiones del juego (cada --set abre una; los --cov y
+ *       --hooks que le siguen son suyos). Analiza el programa de la CPU principal
+ *       desde los vectores (y desde los puntos de entrada descubiertos en tiempo de
+ *       ejecución que traiga la cobertura) y genera, por versión, kgen_ID_pNN.c (17
+ *       archivos: zona fija y grupos de 4 bancos) y kgen_ID_table.c. Los bloques cuyo
+ *       C es idéntico en dos versiones son una sola función (la define la primera).
+ *       Las versiones con el mismo LIDER_Z80 (mismo programa de sonido) comparten
+ *       zgen_LIDER.c, con la unión de sus entradas Z: de cobertura.
+ *
+ *   simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta
+ *       Siembra la cobertura de una versión con las entradas de otra que caen en
+ *       código idéntico (ahorra iteraciones de descubrimiento).
  *
  * Direcciones de código:
  *   0x8000-0xFFFF  fija (región 0x78000-0x7FFFF)          -> banco 0xFF
@@ -25,10 +34,12 @@
 #include <set>
 #include <map>
 #include <deque>
+#include <unordered_map>
 #include <algorithm>
 
 extern "C" {
 #include "konami_isa.h"
+#include "romsets.h"
 }
 
 static const int FIXED = 0xFF;
@@ -654,7 +665,7 @@ static bool load_hooks(const std::string &path)
 static std::string gen_block(const Loc &l, int *ninsn)
 {
     std::string o, decls;
-    o += fmt("void %s(KCpu *c)\n{\n    uint16_t ea;\n    (void)ea;\n", fn_name(l).c_str());
+    o += "void @FN@(KCpu *c)\n{\n    uint16_t ea;\n    (void)ea;\n";
     uint16_t pc = l.pc;
     int bank = l.bank;
     int n = 0;
@@ -801,13 +812,138 @@ static bool load_cov(const std::string &path)
     return true;
 }
 
-int z80_recompile(const std::string &romdir, const std::string &outdir, const std::vector<std::string> &covs);
+int z80_recompile(const std::vector<uint8_t> &audio, const std::string &outdir, const std::string &leader,
+                  const std::vector<std::string> &covs);
+
+/* ------------------------------------------------------------------ */
+/* Versiones                                                            */
+/* ------------------------------------------------------------------ */
+
+static const int NPARTS = 17; /* zona fija + grupos de 4 bancos */
+static int part_of(int bank) { return bank == FIXED ? 0 : 1 + bank / 4; }
+
+struct SetJob {
+    std::string id, zleader;
+    int idx = -1;
+    std::vector<std::string> covs;
+    std::string hooks;
+    std::vector<uint8_t> audio;
+};
+
+static void reset_analysis()
+{
+    g_entries.clear();
+    g_visited.clear();
+    g_work.clear();
+    g_unresolved.clear();
+    g_bad.clear();
+    g_speculative = 0;
+    g_tables = 0;
+    g_table_entries = 0;
+    g_hooks.clear();
+}
+
+/* Imágenes de la CPU principal (0x80000) y del Z80 (128 KB) de una versión. */
+static bool load_set_images(const std::string &root, int idx, std::vector<uint8_t> &mainrom, std::vector<uint8_t> &audio)
+{
+    const RomSet *rs = romset_get(idx);
+    mainrom.assign(0x80000, 0xFF);
+    for (int i = 0; i < 5; i++) {
+        const RomFile &rf = i < 4 ? rs->prog[i] : rs->audio;
+        char p[1280];
+        std::vector<uint8_t> d;
+        if (romset_locate(root.c_str(), idx, &rf, ROMSET_PROG_SIZE, p, sizeof p) || !read_file(p, d) ||
+            d.size() != ROMSET_PROG_SIZE) {
+            fprintf(stderr, "error: no se encontró %s (128 KB) de «%s» bajo %s\n", rf.name, rs->id, root.c_str());
+            return false;
+        }
+        if (romset_crc32(d.data(), d.size()) != rf.crc)
+            fprintf(stderr, "aviso: %s de «%s» tiene un CRC distinto al esperado (%08X)\n", rf.name, rs->id, rf.crc);
+        if (i < 4)
+            memcpy(&mainrom[(size_t)i * 0x20000], d.data(), 0x20000);
+        else
+            audio = d;
+    }
+    return true;
+}
+
+/* Siembra la cobertura de 'to' con las entradas de 'from' cuyo código es idéntico en ambas ROMs. */
+static int seed_coverage(const std::string &root, const std::string &from, const std::string &to,
+                         const std::string &cov_from, const std::string &cov_to)
+{
+    int fi = romset_find(from.c_str()), ti = romset_find(to.c_str());
+    if (fi < 0 || ti < 0) {
+        fprintf(stderr, "error: versión desconocida (%s -> %s)\n", from.c_str(), to.c_str());
+        return 2;
+    }
+    std::vector<uint8_t> fm, fa, tm, ta;
+    if (!load_set_images(root, fi, fm, fa) || !load_set_images(root, ti, tm, ta))
+        return 1;
+    FILE *in = fopen(cov_from.c_str(), "r");
+    if (!in) {
+        fprintf(stderr, "error: no se puede leer %s\n", cov_from.c_str());
+        return 1;
+    }
+    std::string out = fmt("# Entradas sembradas desde %s (solo donde el código es idéntico), banco:pc\n", from.c_str());
+    std::set<std::string> seen;
+    char line[256];
+    int kept = 0, dropped = 0;
+    const int WIN = 24;
+    while (fgets(line, sizeof line, in)) {
+        unsigned pc;
+        char bk[16];
+        if (line[0] == '#' || sscanf(line, "%15[^:]:%x", bk, &pc) != 2)
+            continue;
+        bool same = true;
+        std::string key;
+        if (bk[0] == 'Z' || bk[0] == 'z') {
+            if (pc >= 0x8000)
+                continue;
+            for (int i = 0; i < WIN && pc + i < 0x8000; i++)
+                if (fa[pc + i] != ta[pc + i])
+                    same = false;
+            key = fmt("Z:%04X", pc);
+        } else {
+            bool fixed = bk[0] == 'F' || bk[0] == 'f' || pc >= 0x8000;
+            unsigned b = fixed ? 0 : (unsigned)strtoul(bk, nullptr, 16) & 0x3F;
+            if (pc < 0x6000)
+                continue;
+            for (int i = 0; i < WIN; i++) {
+                unsigned a = (pc + (unsigned)i) & 0xFFFF;
+                size_t off;
+                if (a >= 0x8000)
+                    off = 0x78000 + (a - 0x8000);
+                else if (a >= 0x6000 && !fixed)
+                    off = (size_t)b * 0x2000 + (a - 0x6000);
+                else
+                    continue;
+                if (fm[off] != tm[off])
+                    same = false;
+            }
+            key = fixed ? fmt("F:%04X", pc) : fmt("%02X:%04X", b, pc);
+        }
+        if (!same) {
+            dropped++;
+            continue;
+        }
+        if (seen.insert(key).second) {
+            out += key + "\n";
+            kept++;
+        }
+    }
+    fclose(in);
+    if (!write_text(cov_to, out))
+        return 1;
+    printf("siembra %s -> %s: %d entradas conservadas, %d descartadas (código distinto)\n", from.c_str(),
+           to.c_str(), kept, dropped);
+    return 0;
+}
 
 int main(int argc, char **argv)
 {
-    std::string romdir, outdir;
-    std::vector<std::string> covs;
-    std::string disasm_at, hooks_file;
+    std::string romdir, outdir, seed_cov, seed_out, seed_from, seed_to;
+    std::vector<SetJob> jobs;
+    std::string disasm_at;
     int disasm_n = 0;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
@@ -817,10 +953,29 @@ int main(int argc, char **argv)
             romdir = argv[++i];
         else if (a == "--out" && i + 1 < argc)
             outdir = argv[++i];
-        else if (a == "--cov" && i + 1 < argc)
-            covs.push_back(argv[++i]);
-        else if (a == "--hooks" && i + 1 < argc)
-            hooks_file = argv[++i];
+        else if (a == "--set" && i + 1 < argc) {
+            SetJob j;
+            std::string v = argv[++i];
+            size_t c = v.find(':');
+            j.id = v.substr(0, c);
+            j.zleader = c == std::string::npos ? j.id : v.substr(c + 1);
+            jobs.push_back(j);
+        } else if (a == "--cov" && i + 1 < argc) {
+            if (jobs.empty())
+                seed_cov = argv[++i];
+            else
+                jobs.back().covs.push_back(argv[++i]);
+        } else if (a == "--hooks" && i + 1 < argc) {
+            if (jobs.empty()) {
+                fprintf(stderr, "error: --hooks va después de --set\n");
+                return 2;
+            }
+            jobs.back().hooks = argv[++i];
+        } else if (a == "--seed" && i + 2 < argc) {
+            seed_from = argv[++i];
+            seed_to = argv[++i];
+        } else if (a == "--seed-out" && i + 1 < argc)
+            seed_out = argv[++i];
         else if (a == "--disasm" && i + 2 < argc) {
             disasm_at = argv[++i];
             disasm_n = atoi(argv[++i]);
@@ -830,34 +985,39 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+    if (!seed_from.empty()) {
+        if (romdir.empty() || seed_cov.empty() || seed_out.empty()) {
+            fprintf(stderr, "uso: simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta\n");
+            return 2;
+        }
+        return seed_coverage(romdir, seed_from, seed_to, seed_cov, seed_out);
+    }
     if (!disasm_at.empty() && outdir.empty())
         outdir = ".";
-    if (romdir.empty() || outdir.empty()) {
-        fprintf(stderr, "uso: simpsons-recomp --rom-dir <dir> --out <dir> [--cov archivo]\n"
+    if (!disasm_at.empty() && jobs.empty()) {
+        SetJob j;
+        j.id = "simpsons";
+        j.zleader = j.id;
+        jobs.push_back(j);
+    }
+    if (romdir.empty() || outdir.empty() || jobs.empty()) {
+        fprintf(stderr, "uso: simpsons-recomp --rom-dir <dir> --out <dir> --set ID[:LIDER_Z80] [--cov archivo] [--hooks archivo] [--set ...]\n"
+                        "     simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta\n"
                         "     simpsons-recomp --gen-interp <salida.c>\n");
         return 2;
     }
-
-    static const char *files[4] = { "072-g02.16c", "072-g01.17c", "072-j13.13c", "072-j12.15c" };
-    g_rom.assign(0x80000, 0xFF);
-    for (int i = 0; i < 4; i++) {
-        std::vector<uint8_t> d;
-        std::string p = romdir + "/" + files[i];
-        if (!read_file(p, d) || d.size() != 0x20000) {
-            fprintf(stderr, "error: no se pudo leer %s (se esperan 128 KB)\n", p.c_str());
-            return 1;
+    for (SetJob &j : jobs) {
+        j.idx = romset_find(j.id.c_str());
+        if (j.idx < 0) {
+            fprintf(stderr, "error: versión desconocida: %s\n", j.id.c_str());
+            return 2;
         }
-        memcpy(&g_rom[(size_t)i * 0x20000], d.data(), 0x20000);
     }
 
-    /* Vectores: reset, NMI, IRQ, FIRQ */
-    static const uint16_t vecs[] = { 0xFFFE, 0xFFFC, 0xFFF8, 0xFFF6 };
-    for (uint16_t v : vecs) {
-        uint16_t t = (uint16_t)(code_byte(FIXED, v) << 8 | code_byte(FIXED, (uint16_t)(v + 1)));
-        if (region_of(t) == 2)
-            add_entry({ FIXED, t }, -1);
-    }
     if (!disasm_at.empty()) {
+        std::vector<uint8_t> au;
+        if (!load_set_images(romdir, jobs[0].idx, g_rom, au))
+            return 1;
         unsigned bk = 0, pc = 0;
         if (sscanf(disasm_at.c_str(), "%x:%x", &bk, &pc) != 2)
             return 2;
@@ -875,86 +1035,154 @@ int main(int argc, char **argv)
         }
         return 0;
     }
-    for (auto &cv : covs)
-        load_cov(cv);
-    if (!hooks_file.empty() && !load_hooks(hooks_file))
-        return 1;
-    analyze();
 
-    /* Generar un archivo por banco */
-    std::map<int, std::string> files_out;
-    std::string table;
-    int nblocks = 0, ninsn_total = 0;
-    for (const Loc &l : g_entries) {
-        int n = 0;
-        std::string &dst = files_out[l.bank];
-        if (dst.empty()) {
-            dst += "/* Generado por simpsons-recomp a partir de la ROM. NO EDITAR. */\n";
-            dst += "#include \"kgen.h\"\n\n";
-        }
-        dst += gen_block(l, &n);
-        ninsn_total += n;
-        nblocks++;
-    }
+    /* Una función por texto de C distinto: la define la primera versión que lo genera. */
+    std::unordered_map<std::string, std::string> canon;
+    std::map<std::string, std::string> outfiles;
+    std::string hooks_text;
+    bool have_hooks = false;
+    int total_blocks = 0, total_shared = 0;
 
-    std::string hdr = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
-    for (const Loc &l : g_entries)
-        hdr += fmt("void %s(KCpu *c);\n", fn_name(l).c_str());
-    hdr += "\nconst KBlockEntry k_block_table[] = {\n";
-    for (const Loc &l : g_entries)
-        hdr += fmt("    { 0x%02X%04Xu, %s },\n", l.bank & 0xFF, l.pc, fn_name(l).c_str());
-    hdr += "};\n";
-    hdr += fmt("const int k_block_count = %d;\n", nblocks);
-
-    /* Siempre se escriben los 65 archivos (aunque estén vacíos) para que el
-     * sistema de construcción tenga una lista fija de salidas. */
-    std::string cmake_list;
-    for (int b = 0; b <= 64; b++) {
-        int key = b == 64 ? FIXED : b;
-        std::string name = key == FIXED ? "kgen_fixed.c" : fmt("kgen_bank%02X.c", key);
-        std::string text = files_out.count(key) ? files_out[key]
-                                                : std::string("/* Generado por simpsons-recomp. Banco sin código descubierto. */\n"
-                                                              "#include \"kgen.h\"\n");
-        if (!write_text(outdir + "/" + name, text))
+    for (SetJob &job : jobs) {
+        std::vector<uint8_t> au;
+        if (!load_set_images(romdir, job.idx, g_rom, au))
             return 1;
-        cmake_list += name + "\n";
-    }
-    if (!write_text(outdir + "/kgen_table.c", hdr))
-        return 1;
+        job.audio = au;
+        reset_analysis();
 
-    /* Tabla de ganchos (la usa el intérprete y la comprobación de arranque). */
-    {
-        std::string hk = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
-        for (auto &kv : g_hooks) {
-            if (!kv.second.used) {
-                fprintf(stderr, "error: el gancho %s (%s) no cae en ningún bloque recompilado\n",
-                        kv.second.name.c_str(), locstr(kv.first).c_str());
+        /* Vectores: reset, NMI, IRQ, FIRQ */
+        static const uint16_t vecs[] = { 0xFFFE, 0xFFFC, 0xFFF8, 0xFFF6 };
+        for (uint16_t v : vecs) {
+            uint16_t t = (uint16_t)(code_byte(FIXED, v) << 8 | code_byte(FIXED, (uint16_t)(v + 1)));
+            if (region_of(t) == 2)
+                add_entry({ FIXED, t }, -1);
+        }
+        for (auto &cv : job.covs)
+            load_cov(cv);
+        if (!job.hooks.empty()) {
+            if (have_hooks) {
+                fprintf(stderr, "error: solo una versión puede llevar ganchos de mods\n");
                 return 1;
             }
-            hk += fmt("int %s(KCpu *c);\n", kv.second.name.c_str());
+            if (!load_hooks(job.hooks))
+                return 1;
         }
-        hk += "\nconst KHookEntry k_hook_table[] = {\n";
-        for (auto &kv : g_hooks)
-            hk += fmt("    { 0x%02X%04Xu, (%s), %s },\n", kv.first.bank & 0xFF, kv.first.pc, kv.second.mask.c_str(),
-                      kv.second.name.c_str());
-        hk += "    { 0, 0, 0 }\n};\n";
-        hk += fmt("const int k_hook_count = %d;\n", (int)g_hooks.size());
-        if (!write_text(outdir + "/kgen_hooks.c", hk))
-            return 1;
-    }
-    cmake_list += "kgen_table.c\n";
-    write_text(outdir + "/kgen_files.txt", cmake_list);
+        analyze();
 
-    std::string rep;
-    rep += fmt("bloques: %d\ninstrucciones generadas: %d\n\n", nblocks, ninsn_total);
-    rep += "Saltos sin resolver estaticamente (se descubren en ejecucion):\n";
-    std::sort(g_unresolved.begin(), g_unresolved.end());
-    g_unresolved.erase(std::unique(g_unresolved.begin(), g_unresolved.end()), g_unresolved.end());
-    for (auto &s : g_unresolved)
-        rep += "  " + s + "\n";
-    write_text(outdir + "/kgen_report.txt", rep);
-    printf("recompilados %d bloques (%d instrucciones), %d entradas especulativas, %zu avisos\n",
-           nblocks, ninsn_total, g_speculative, g_unresolved.size());
-    printf("tablas de saltos: %d (%d destinos)\n", g_tables, g_table_entries);
-    return z80_recompile(romdir, outdir, covs);
+        std::vector<std::string> parts(NPARTS);
+        std::vector<std::pair<Loc, std::string>> table;
+        int nblocks = 0, nshared = 0, ninsn_total = 0;
+        for (const Loc &l : g_entries) {
+            int n = 0;
+            std::string text = gen_block(l, &n);
+            auto it = canon.find(text);
+            std::string name;
+            if (it == canon.end()) {
+                name = l.bank == FIXED ? fmt("kb_%s_F_%04X", job.id.c_str(), l.pc)
+                                       : fmt("kb_%s_%02X_%04X", job.id.c_str(), l.bank, l.pc);
+                canon.emplace(text, name);
+                parts[part_of(l.bank)] += replace_all(text, "@FN@", name);
+                ninsn_total += n;
+            } else {
+                name = it->second;
+                nshared++;
+            }
+            table.push_back({ l, name });
+            nblocks++;
+        }
+
+        for (int p = 0; p < NPARTS; p++) {
+            std::string text = "/* Generado por simpsons-recomp a partir de la ROM. NO EDITAR. */\n#include \"kgen.h\"\n\n" +
+                               parts[p];
+            if (!write_text(outdir + "/" + fmt("kgen_%s_p%02d.c", job.id.c_str(), p), text))
+                return 1;
+        }
+        std::string hdr = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
+        std::set<std::string> declared;
+        for (auto &e : table)
+            if (declared.insert(e.second).second)
+                hdr += fmt("void %s(KCpu *c);\n", e.second.c_str());
+        hdr += fmt("\nconst KBlockEntry k_block_table_%s[] = {\n", job.id.c_str());
+        for (auto &e : table)
+            hdr += fmt("    { 0x%02X%04Xu, %s },\n", e.first.bank & 0xFF, e.first.pc, e.second.c_str());
+        hdr += "};\n";
+        hdr += fmt("const int k_block_count_%s = %d;\n", job.id.c_str(), nblocks);
+        if (!write_text(outdir + "/" + fmt("kgen_%s_table.c", job.id.c_str()), hdr))
+            return 1;
+
+        if (!g_hooks.empty()) {
+            std::string hk = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
+            for (auto &kv : g_hooks) {
+                if (!kv.second.used) {
+                    fprintf(stderr, "error: el gancho %s (%s) no cae en ningún bloque recompilado\n",
+                            kv.second.name.c_str(), locstr(kv.first).c_str());
+                    return 1;
+                }
+                hk += fmt("int %s(KCpu *c);\n", kv.second.name.c_str());
+            }
+            hk += "\nconst KHookEntry k_hook_table[] = {\n";
+            for (auto &kv : g_hooks)
+                hk += fmt("    { 0x%02X%04Xu, (%s), %s },\n", kv.first.bank & 0xFF, kv.first.pc, kv.second.mask.c_str(),
+                          kv.second.name.c_str());
+            hk += "    { 0, 0, 0 }\n};\n";
+            hk += fmt("const int k_hook_count = %d;\n", (int)g_hooks.size());
+            hooks_text = hk;
+            have_hooks = true;
+        }
+
+        std::string rep;
+        rep += fmt("versión: %s\nbloques: %d (%d compartidos con versiones anteriores)\ninstrucciones generadas: %d\n\n",
+                   job.id.c_str(), nblocks, nshared, ninsn_total);
+        rep += "Saltos sin resolver estaticamente (se descubren en ejecucion):\n";
+        std::sort(g_unresolved.begin(), g_unresolved.end());
+        g_unresolved.erase(std::unique(g_unresolved.begin(), g_unresolved.end()), g_unresolved.end());
+        for (auto &s : g_unresolved)
+            rep += "  " + s + "\n";
+        write_text(outdir + "/" + fmt("kgen_%s_report.txt", job.id.c_str()), rep);
+        printf("%s: recompilados %d bloques (%d instrucciones propias, %d compartidos), %d entradas especulativas, "
+               "%zu avisos, tablas de saltos %d (%d destinos)\n",
+               job.id.c_str(), nblocks, ninsn_total, nshared, g_speculative, g_unresolved.size(), g_tables,
+               g_table_entries);
+        total_blocks += nblocks;
+        total_shared += nshared;
+    }
+
+    /* Tabla de ganchos de los mods (la usa el intérprete): vacía si ninguna versión los lleva. */
+    if (!have_hooks)
+        hooks_text = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n"
+                     "const KHookEntry k_hook_table[] = { { 0, 0, 0 } };\nconst int k_hook_count = 0;\n";
+    if (!write_text(outdir + "/kgen_hooks.c", hooks_text))
+        return 1;
+
+    /* Z80: una tabla por programa de sonido distinto (todas las versiones con el mismo líder) */
+    std::vector<std::string> leaders;
+    for (SetJob &j : jobs)
+        if (std::find(leaders.begin(), leaders.end(), j.zleader) == leaders.end())
+            leaders.push_back(j.zleader);
+    for (const std::string &ld : leaders) {
+        const SetJob *lead = nullptr;
+        for (SetJob &j : jobs)
+            if (j.id == ld)
+                lead = &j;
+        if (!lead) {
+            fprintf(stderr, "error: el líder del Z80 %s no está entre las versiones\n", ld.c_str());
+            return 2;
+        }
+        std::vector<std::string> covs;
+        for (SetJob &j : jobs) {
+            if (j.zleader != ld)
+                continue;
+            if (j.audio != lead->audio) {
+                fprintf(stderr, "error: %s no tiene el mismo programa de sonido que %s\n", j.id.c_str(), ld.c_str());
+                return 2;
+            }
+            covs.insert(covs.end(), j.covs.begin(), j.covs.end());
+        }
+        int rc = z80_recompile(lead->audio, outdir, ld, covs);
+        if (rc)
+            return rc;
+    }
+    printf("total: %d bloques en %zu versiones (%d compartidos entre versiones)\n", total_blocks, jobs.size(),
+           total_shared);
+    return 0;
 }
