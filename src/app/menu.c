@@ -270,13 +270,13 @@ static int utf8_decode(const char *s, uint32_t *out, int max)
  * Fuente del propio juego, leída en tiempo de ejecución de las ROM de tiles
  * (los mismos tiles de 8x8 y 4 bpp que usa la capa FIX para su texto). Solo se
  * guardan aquí los códigos de tile, nunca los píxeles de la fuente:
- *   0x162-0x16B  dígitos 0-9    (fuente lisa de un solo pen, 7 filas)
- *   0x170-0x189  letras A-Z     (el juego no tiene minúsculas; se usan las mayúsculas)
- *   0x6E, 0x70, 0x74, 0x75, 0x77-0x7D  signos de puntuación (ver k_rom_punct)
- * Los signos son de la otra fuente del juego, la de trazo irregular con sombra
- * (pen 1 trazo, pen 2 sombra inferior): la fuente lisa no los trae. Los signos
- * que el juego no tiene (< > %) usan font8x8 como respaldo, glifo por glifo.
- * Se descartó la fuente irregular para letras y dígitos porque a 1x se lee mal.
+ *   0x00-0x09  dígitos 0-9
+ *   0x11-0x2A  letras A-Z  (el juego no tiene minúsculas; se usan las mayúsculas)
+ *   0x0C, 0x0E, 0x6E, 0x70, 0x74, 0x75, 0x77-0x7D  signos (ver k_rom_punct)
+ * Todo es de la fuente estilizada del juego, la de trazo irregular con sombra
+ * (pen 1 trazo, pen 2 sombra inferior). Los signos que el juego no tiene
+ * (< > %) usan font8x8 como respaldo, glifo por glifo. El juego también trae
+ * una fuente lisa (dígitos 0x162-0x16B, letras 0x170-0x189) que no se usa.
  */
 typedef struct Glyph {
     uint8_t main[10];  /* trazo; filas 0-1 reservadas para el acento, 2-9 el glifo */
@@ -320,9 +320,9 @@ void menu_set_tiles(const uint8_t *tiles, size_t size)
     if (!tiles || size < (size_t)0x190 * 32)
         return;
     for (int i = 0; i < 10; i++)
-        rom_put(tiles, '0' + i, 0x162u + (unsigned)i);
+        rom_put(tiles, '0' + i, 0x00u + (unsigned)i);
     for (int i = 0; i < 26; i++)
-        rom_put(tiles, 'A' + i, 0x170u + (unsigned)i);
+        rom_put(tiles, 'A' + i, 0x11u + (unsigned)i);
     for (size_t i = 0; i < sizeof k_rom_punct / sizeof k_rom_punct[0]; i++)
         rom_put(tiles, k_rom_punct[i].ch, k_rom_punct[i].code);
     s_rom.ready = 1;
