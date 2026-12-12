@@ -1,0 +1,86 @@
+/* Placa de The Simpsons (Konami, 1991): mapa de memoria y planificación. */
+#ifndef SIMPSONS_H
+#define SIMPSONS_H
+
+#include <stdint.h>
+#include "../cpu/konami_cpu.h"
+#include "../cpu/z80.h"
+#include "eeprom.h"
+
+#define MAIN_CLOCK 3000000.0
+#define Z80_CLOCK 3579545.0
+#define LINES_PER_FRAME 264
+#define MAIN_CYCLES_PER_LINE 192
+#define FRAME_RATE (6000000.0 / (384.0 * 264.0))
+#define SOUND_RATE (Z80_CLOCK / 64.0)
+
+/* Bits de entrada (lógica positiva: 1 = presionado) */
+enum {
+    IN_LEFT = 0x01, IN_RIGHT = 0x02, IN_UP = 0x04, IN_DOWN = 0x08,
+    IN_B1 = 0x10, IN_B2 = 0x20, IN_START = 0x80
+};
+
+typedef struct Inputs {
+    uint8_t player[4]; /* IN_* */
+    uint8_t coin;      /* bit n = moneda del jugador n */
+    uint8_t service;   /* interruptor de prueba */
+} Inputs;
+
+typedef struct Machine {
+    /* ROMs */
+    uint8_t maincpu[0x80000];
+    uint8_t audiocpu[0x28000];
+    uint8_t *tiles;    /* 0x100000 */
+    uint8_t *sprites;  /* 0x400000 */
+    uint8_t *pcm;      /* 0x140000 */
+    uint8_t eeprom_default[128];
+
+    /* CPU principal */
+    KCpu cpu;
+    uint8_t ram[0x2000];       /* 0x4000-0x5FFF */
+    uint8_t palram[0x1000];
+    uint8_t spriteram[0x1000];
+    uint8_t ram3000[0x1000];
+    uint8_t bank;              /* banco de ROM en 0x6000-0x7FFF */
+    uint8_t vbank;             /* bits de la ventana de video */
+    uint8_t firq_enable;
+    int firq_start, firq_end;  /* ciclos de la línea en que cambia la FIRQ (-1 = no) */
+
+    /* CPU de sonido */
+    Z80 z80;
+    uint8_t zram[0x800];
+    uint8_t zbank;
+    double sound_acc;
+    double z80_acc;            /* fracción de ciclos del Z80 pendiente entre líneas */
+
+    Eeprom eeprom;
+    Inputs in;
+
+    uint32_t frame[288 * 224];  /* SCREEN_W x SCREEN_H */
+    int16_t audio[2 * 2048];   /* muestras estéreo del último cuadro */
+    int audio_count;
+
+    uint64_t frame_no;
+} Machine;
+
+extern Machine *g_m;
+extern unsigned g_dbg_snd[4]; /* depuración: escrituras YM, K053260 (Z80), K053260 (CPU principal) */
+
+/* Carga las ROMs del set 'simpsons' desde un directorio. Devuelve 0 si
+ * todo salió bien; en caso contrario escribe el motivo en err. */
+int machine_load_roms(Machine *m, const char *dir, char *err, int errlen);
+void machine_free_roms(Machine *m);
+void machine_attach_chips(Machine *m); /* chips globales -> ROMs de m (tras cargar un estado) */
+void machine_reset(Machine *m);
+void machine_run_frame(Machine *m);
+
+/* Modo solo sonido: Z80 + YM2151 + K053260, sin CPU principal ni video. */
+void machine_sound_reset(Machine *m);
+void machine_sound_command(Machine *m, uint8_t cmd, uint8_t param);
+void machine_run_sound_frame(Machine *m);
+
+/* Persistencia de la EEPROM */
+int machine_load_nvram(Machine *m, const char *path);
+int machine_save_nvram(Machine *m, const char *path);
+
+#endif

@@ -1,0 +1,10 @@
+# Archivos del juego: nunca se versionan
+/simpsons/
+/muestras/
+*.zip
+*.nv
+*.wav
+
+# Builds y caché
+/build*/
+/.cache/
