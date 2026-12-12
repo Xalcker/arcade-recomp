@@ -1,6 +1,8 @@
 # Archivos del juego: nunca se versionan
 /simpsons/
 /muestras/
+/sprites_out/
+*.png
 *.zip
 *.nv
 *.wav
