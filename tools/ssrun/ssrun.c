@@ -22,10 +22,14 @@
 #include "ss_placa.h"
 #include "ss_recomp.h"
 #include "metrica.h"
+#include "ss_video.h"
 
 static Ss interprete, recompilado;   /* ~1 MB cada uno: static para no llenar la pila */
 static long forzar_wd = -1;          /* cuadro en que caduca el watchdog (prueba del reinicio) */
 static unsigned cred_max, cred_min = 255;
+static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
+static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
+static unsigned no_impl;             /* usos de funciones de vídeo sin dibujar */
 
 static void vigilar(Ss *g, long k)
 {
@@ -35,13 +39,91 @@ static void vigilar(Ss *g, long k)
     if (k > 600 && c < cred_min) cred_min = c;
 }
 
+/* PNG sin compresión (bloques «stored» de zlib): suficiente para mirar la imagen */
+static void png_trozo(FILE *f, const char *tipo, const u8 *datos, u32 n)
+{
+    u8 *b = malloc((size_t)n + 4);
+    u8 cab[4] = { (u8)(n >> 24), (u8)(n >> 16), (u8)(n >> 8), (u8)n };
+    memcpy(b, tipo, 4);
+    if (n) memcpy(b + 4, datos, n);
+    uint32_t crc = ss_crc32(b, (size_t)n + 4);
+    u8 pie[4] = { (u8)(crc >> 24), (u8)(crc >> 16), (u8)(crc >> 8), (u8)crc };
+    fwrite(cab, 1, 4, f);
+    fwrite(b, 1, (size_t)n + 4, f);
+    fwrite(pie, 1, 4, f);
+    free(b);
+}
+
+static int escribir_png(const char *ruta, const u8 *rgb, int w, int h)
+{
+    size_t fila = (size_t)w * 3 + 1, n = fila * (size_t)h;
+    u8 *crudo = malloc(n);
+    u8 *z = malloc(n + n / 65535 * 5 + 64);
+    if (!crudo || !z) { free(crudo); free(z); return 1; }
+    for (int y = 0; y < h; y++) {
+        crudo[(size_t)y * fila] = 0;
+        memcpy(crudo + (size_t)y * fila + 1, rgb + (size_t)y * (size_t)w * 3, (size_t)w * 3);
+    }
+    size_t zn = 0;
+    z[zn++] = 0x78; z[zn++] = 0x01;
+    for (size_t p = 0; p < n; ) {
+        size_t t = n - p > 65535 ? 65535 : n - p;
+        z[zn++] = (p + t == n);
+        z[zn++] = (u8)t; z[zn++] = (u8)(t >> 8); z[zn++] = (u8)~t; z[zn++] = (u8)(~t >> 8);
+        memcpy(z + zn, crudo + p, t);
+        zn += t; p += t;
+    }
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n; i++) { a = (a + crudo[i]) % 65521u; b = (b + a) % 65521u; }
+    uint32_t ad = b << 16 | a;
+    z[zn++] = (u8)(ad >> 24); z[zn++] = (u8)(ad >> 16); z[zn++] = (u8)(ad >> 8); z[zn++] = (u8)ad;
+    FILE *f = fopen(ruta, "wb");
+    if (!f) { free(crudo); free(z); return 1; }
+    static const u8 firma[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+    u8 ihdr[13] = { (u8)(w >> 24), (u8)(w >> 16), (u8)(w >> 8), (u8)w, (u8)(h >> 24), (u8)(h >> 16), (u8)(h >> 8), (u8)h, 8, 2, 0, 0, 0 };
+    fwrite(firma, 1, 8, f);
+    png_trozo(f, "IHDR", ihdr, 13);
+    png_trozo(f, "IDAT", z, (u32)zn);
+    png_trozo(f, "IEND", NULL, 0);
+    fclose(f);
+    free(crudo); free(z);
+    return 0;
+}
+
+static SsVideo *vid;
+
+static int activar_video(Ss *g, const char *carpeta)
+{
+    if (!png_dir) return 0;
+    char err[256];
+    vid = ss_video_nuevo();
+    if (!vid || ss_video_cargar(vid, carpeta, err, sizeof err)) {
+        fprintf(stderr, "FALLA: %s\n", vid ? err : "sin memoria");
+        return 1;
+    }
+    g->video = vid;
+    return 0;
+}
+
+/* Guarda un PNG cada png_cada cuadros (el cuadro k ya corrió) */
+static void foto(Ss *g, long k)
+{
+    (void)g;
+    if (!png_dir || !vid || (k + 1) % png_cada) return;
+    static u8 rgb[SS_ANCHO * SS_ALTO * 3];
+    if (!ss_video_dibujar(vid, rgb, &no_impl)) return;
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", png_dir, k + 1);
+    if (escribir_png(ruta, rgb, SS_ANCHO, SS_ALTO)) fprintf(stderr, "no se pudo escribir %s\n", ruta);
+}
+
 static void entrada(Ss *g, long cuadro, unsigned seed)
 {
     ss_pulsar_monedas(g, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
     u8 mascara = (u8)(1u << (((cuadro / 40) * 7u + seed) % 8u));
     /* Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida (medido en startprobe: RAM 0x104044 de 1 a 0) */
-    if (cuadro >= 500 && cuadro < 510) mascara = 0x10;
-    ss_pulsar(g, 0, mascara, cuadro % 40 < 8 || (cuadro >= 500 && cuadro < 510));
+    if (cuadro >= 800 && cuadro < 810) mascara = 0x10;
+    ss_pulsar(g, 0, mascara, cuadro % 40 < 8 || (cuadro >= 800 && cuadro < 810));
 }
 
 static int cargar(Ss *g, const char *carpeta)
@@ -92,6 +174,8 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--diff")) { diff = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--frames")) { frames = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--forzar-wd")) { forzar_wd = strtol(argv[++i], NULL, 10); continue; }
+        if (i + 1 < argc && !strcmp(a, "--png")) { png_dir = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--cada")) { png_cada = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--seed")) { seed = (unsigned)strtoul(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) { traza = argv[++i]; continue; }
         if (a[0] == '-') { fprintf(stderr, "opción desconocida: %s\n", a); uso(stderr); return 2; }
@@ -123,7 +207,7 @@ int main(int argc, char **argv)
 
     if (!diff && !recomp) {
         /* Intérprete: con traza si se pidió */
-        if (cargar(&interprete, carpeta)) return 1;
+        if (cargar(&interprete, carpeta) || activar_video(&interprete, carpeta)) return 1;
         u32 *t = NULL;
         if (traza) {
             t = calloc(SS_ROM_SIZE / 2, sizeof *t);
@@ -134,6 +218,7 @@ int main(int argc, char **argv)
             entrada(&interprete, k, seed);
             vigilar(&interprete, k);
             ss_cuadro(&interprete);
+            foto(&interprete, k);
         }
         printf("%ld cuadros con el intérprete, %llu ciclos del 68000\n", frames, (unsigned long long)interprete.cyc);
         if (traza) {
@@ -154,12 +239,13 @@ int main(int argc, char **argv)
     }
 
     if (recomp) {
-        if (cargar(&recompilado, carpeta)) return 1;
+        if (cargar(&recompilado, carpeta) || activar_video(&recompilado, carpeta)) return 1;
         metrica_reiniciar(&recompilado);
         for (long k = 0; k < frames; k++) {
             entrada(&recompilado, k, seed);
             vigilar(&recompilado, k);
             ss_cuadro_nativo(&recompilado);
+            foto(&recompilado, k);
         }
         printf("%ld cuadros con el código recompilado, %llu ciclos del 68000\n", frames,
                (unsigned long long)recompilado.cyc);

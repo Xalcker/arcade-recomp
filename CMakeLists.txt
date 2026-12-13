@@ -22,6 +22,7 @@ add_library(ss_core STATIC
   src/machine/ss_placa.c
   src/machine/ss_prot.c
   src/machine/ss_sonido.c
+  src/machine/ss_video.c
   src/common/sha1.c)
 target_include_directories(ss_core PUBLIC
   src/machine
@@ -45,6 +46,8 @@ add_executable(test_eeprom tests/machine/test_eeprom.c)
 target_link_libraries(test_eeprom PRIVATE ss_core)
 add_executable(test_io tests/machine/test_io.c)
 target_link_libraries(test_io PRIVATE ss_core)
+add_executable(test_video tests/machine/test_video.c)
+target_link_libraries(test_video PRIVATE ss_core)
 add_executable(test_sonido tests/machine/test_sonido.c)
 target_link_libraries(test_sonido PRIVATE ss_core)
 
@@ -58,6 +61,7 @@ add_test(NAME load COMMAND test_load)
 add_test(NAME eeprom COMMAND test_eeprom)
 add_test(NAME io COMMAND test_io)
 add_test(NAME sonido COMMAND test_sonido)
+add_test(NAME video COMMAND test_video)
 
 # Código recompilado (F3): ssrecomp genera el C de Sunset Riders desde tu set, en el build. No se versiona: sale en
 # build/ssrecomp/gen. Si el set no está, no se construyen ssrun ni la prueba recomp_diff.
@@ -106,6 +110,8 @@ if(IS_DIRECTORY "${SS_ROMS}")
 
   # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
   add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --diff --frames 300)
+  # El dibujo con tus gráficos: la pantalla de Konami con PRESS START tiene que dar siempre la misma imagen
+  add_test(NAME video_roms COMMAND test_video "${SS_ROMS}")
 else()
   message(STATUS "Sin set ssriders en ${SS_ROMS}: no se genera el código recompilado (ssrun y recomp_diff no se construyen)")
 endif()

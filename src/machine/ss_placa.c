@@ -5,6 +5,7 @@
 #include "ss.h"
 #include "ss_placa.h"
 #include "ss_sonido.h"
+#include "ss_video.h"
 
 void ss_encender(Ss *g, const u8 *eeprom)
 {
@@ -26,6 +27,7 @@ void ss_reset(Ss *g)
 /* La IRQ de vblank: solo si el juego tiene habilitado el bit 2 de 0x1D00 */
 static void vblank_inicio(Ss *g)
 {
+    if (g->video) ss_video_vblank(g);          /* la foto del vídeo para el dibujo (MAME dibuja al empezar el vblank) */
     if (g->irq_k52109 & 0x04u) {
         g->cpu.ipl = 4;
         g->est_irq++;
@@ -52,10 +54,16 @@ int ss_despues(Ss *g)
     return t >= SS_CICLOS_CUADRO;
 }
 
-void ss_cuadro(Ss *g)
+void ss_cuadro_inicio(Ss *g)
 {
     g->cuadro_ini = g->cyc;
     g->vblank_hecho = 0;
+    if (g->video) ss_video_inicio_cuadro(g);   /* el scroll se toma al terminar el vblank anterior */
+}
+
+void ss_cuadro(Ss *g)
+{
+    ss_cuadro_inicio(g);
     m68k_run(g, ss_despues);
     g->cuadros++;
 }

@@ -28,6 +28,41 @@ static u16 mem_rd(const u8 *m, u32 off)
     return (u16)((m[off] << 8) | m[off + 1]);
 }
 
+/* Sprites: el K053245 solo ve 0x800 bytes de los 0x4000 de la RAM (a la CPU le llegan todos). A1, A5 y A6 no
+ * llegan al chip: la palabra i del chip es la palabra ((i & 7) << 1) | ((i >> 3) << 6) de la RAM (MAME:
+ * k053245_scattered_word_r/w en tmnt2.cpp). */
+static void k53245_copiar(Ss *g)
+{
+    for (u32 i = 0; i < 0x400u; i++) {
+        u32 w = ((i & 7u) << 1) | ((i >> 3) << 6);
+        g->k53245_buf[i] = (u16)((g->spr[2 * w] << 8) | g->spr[2 * w + 1]);
+    }
+}
+
+static void k53245_limpiar(Ss *g)
+{
+    for (u32 i = 0; i < 0x400u; i += 8) g->k53245_buf[i] = 0;     /* la palabra 0 de cada sprite: activo y prioridad */
+}
+
+/* Registros del K053244 (0x5A0000): A1 no está conectado, así que 0x5A0002 es un espejo de 0x5A0000. El registro
+ * r vive en el byte 2*(r & ~1) + (r & 1) y tocar el 6 copia la RAM de sprites al búfer, el 7 lo limpia. */
+static void k53244_wr(Ss *g, u32 off, u16 dato, u16 lanes)
+{
+    off &= ~2u;
+    mem_wr(g->k53244, off, dato, lanes);
+    if (off == 12u) {
+        if (lanes & SS_LANE_PAR)   k53245_copiar(g);
+        if (lanes & SS_LANE_IMPAR) k53245_limpiar(g);
+    }
+}
+
+static u16 k53244_rd(Ss *g, u32 off)
+{
+    off &= ~2u;
+    if (off == 12u) { k53245_limpiar(g); k53245_copiar(g); return 0; }   /* MAME evalúa los dos accesos; el juego los usa para escribir */
+    return mem_rd(g->k53244, off);
+}
+
 static int vblank(const Ss *g)
 {
     return (g->cyc - g->cuadro_ini) >= SS_CICLOS_VBLANK;
@@ -132,7 +167,7 @@ u16 ss_io_rd(Ss *g, u32 a, u16 lanes)
     if (a >= 0x1C0500u && a < 0x1C0580u) return mem_rd(g->ram1c, a - 0x1C0500u);
     if (a == 0x1C0800u) return ss_prot_rd(g);
     if (a >= 0x1C0802u && a < 0x1C0804u) { g->unmapped++; return 0xFFFFu; }   /* no hay lectura aquí */
-    if (a >= 0x5A0000u && a < 0x5A0020u) return mem_rd(g->k53244, a - 0x5A0000u);
+    if (a >= 0x5A0000u && a < 0x5A0020u) return k53244_rd(g, a - 0x5A0000u);
     if (a >= 0x5C0600u && a < 0x5C0604u) {
         /* K053260, solo el byte bajo (umask 0x00FF de MAME): cada palabra tiene dos puertos del lado del
          * juego; el que se lee es el 2 + (palabra & 1), que el Z80 escribe. Sin Z80 hasta F5 (ss_encender). */
@@ -157,7 +192,7 @@ void ss_io_wr(Ss *g, u32 a, u16 dato, u16 lanes)
     if (a == 0x1C0400u) { watchdog_toca(g); return; }
     if (a >= 0x1C0500u && a < 0x1C0580u) { mem_wr(g->ram1c, a - 0x1C0500u, dato, lanes); return; }
     if (a >= 0x1C0800u && a < 0x1C0804u) { ss_prot_wr(g, (a - 0x1C0800u) >> 1); return; }
-    if (a >= 0x5A0000u && a < 0x5A0020u) { mem_wr(g->k53244, a - 0x5A0000u, dato, lanes); return; }
+    if (a >= 0x5A0000u && a < 0x5A0020u) { k53244_wr(g, a - 0x5A0000u, dato, lanes); return; }
     if (a >= 0x5C0600u && a < 0x5C0604u) {
         /* K053260: el byte bajo va al puerto 0 o 1 del lado del juego (MAME: portdata[offset & 1]) */
         g->est_sonido++;

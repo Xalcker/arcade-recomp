@@ -15,4 +15,7 @@ void ss_cuadro(Ss *g);
  * intérprete y el código recompilado (ss_recomp.h), en el mismo orden. */
 int ss_despues(Ss *g);
 
+/* Lo que pasa al empezar cada cuadro (lo llaman ss_cuadro y ss_cuadro_nativo) */
+void ss_cuadro_inicio(Ss *g);
+
 #endif

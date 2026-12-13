@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F3 (recompilación) con criterio cumplido en las pruebas medidas.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Falta ver la imagen (F4) y el sonido (F5). Detalles en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: F3 (recompilación) cumplida y F4 (vídeo) dibujado, sin referencia de MAME para compararlo.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Falta el sonido (F5). Detalles en [docs/PLAN.md](docs/PLAN.md).
 
 ## Lo que no incluye
 

@@ -24,10 +24,10 @@ int ss_nativo(Ss *g)
     return r;
 }
 
+
 void ss_cuadro_nativo(Ss *g)
 {
-    g->cuadro_ini = g->cyc;
-    g->vblank_hecho = 0;
+    ss_cuadro_inicio(g);
     m68k_run_hybrid(g, ss_despues, ss_nativo);
     g->cuadros++;
 }

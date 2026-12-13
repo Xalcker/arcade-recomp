@@ -78,9 +78,27 @@ pasa 5 de 5, incluida `recomp_diff` (300 cuadros). `sscheck` sigue dando el crit
 Con `--forzar-wd 400` el watchdog caduca en ese cuadro y el reinicio coincide en ambos caminos durante 900 cuadros;
 la métrica ya reparte los ciclos de la ruta nativa. Lo que no está probado: (1) el reinicio por watchdog solo se probó forzado,
 no se vio en una corrida normal; (2) el código que el juego copia a la RAM no se analiza (`ram_lookup` devuelve 0); no apareció en las corridas;
-(3) la entrada de prueba arranca la partida (los bits 4 y 5 de P1 gastan el crédito de 0x104044, de 1 a 0), pero
+(3) la entrada de prueba arranca la partida (Start en el cuadro 800 tras una moneda en el 600), pero
 no he comprobado qué nivel o pantalla alcanza; con la partida arrancada, 3000 cuadros y 3 semillas dan 68,8 millones
 de instrucciones nativas y 0 interpretadas, y el intérprete coincide en 3000 cuadros (semilla 3); (4) el Z80 sigue en el intérprete: F3 mide solo el 68000.
+
+**Estado de F4 (dibujo hecho y mirado a ojo; sin referencia de MAME para compararlo).** `src/machine/ss_video.c` dibuja
+las tres capas del K052109 (con scroll normal, por filas y por columnas), los sprites del K053245 (tamaños, zoom,
+espejos, volteos, rechazo por Z, prioridades contra las capas), el K053251 (bases de color y orden de las capas) y la
+paleta xBGR_555 con el atenuado y las sombras de la placa. Escribe de nuevo las reglas de MAME (`tmnt2.cpp`,
+`k052109.cpp`, `k053244_k053245.cpp`, `k053251.cpp`). Carga y verifica (CRC-32 y SHA-1) las cuatro ROMs de gráficos.
+La placa toma dos fotos del estado, como MAME: el scroll al empezar el cuadro y el resto al empezar el vblank. `ssrun
+--png carpeta --cada N` guarda imágenes. Vistas: el patrón de rejilla del arranque, la pantalla de Konami con «PRESS
+START», la selección de personaje (Steve), el cartel de Simon Greedwell y el comienzo del nivel 1. La imagen del
+intérprete y la del código recompilado coinciden byte a byte. `ctest` pasa 7 de 7, con `video` (búfer de sprites y
+registros del K053244, sin ROMs) y `video_roms` (CRC de la imagen del cuadro 750).
+Lo que no está: (1) no tengo una referencia de MAME, así que «sin diferencias visibles» no está comprobado, solo que
+las pantallas se reconocen; (2) los factores de sombra (0,6) y resaltado (1,5) los puse de memoria, sin confirmarlos en
+el código de MAME, y el modo resaltado de los sprites con sombra no lo he visto en pantalla; (3) el scroll por filas y
+columnas a la vez y la imagen volteada no se dibujan (`ss_video_dibujar` los cuenta; no aparecieron); (4) el
+RMRD (leer la ROM de tiles desde la RAM del K052109) no está; (5) la escena del nivel 1 queda fija: el 68000 se queda
+casi todo el tiempo en un bucle de espera en 0x1578 (la cola de tareas de 0x104540 vacía) y no salen los jugadores. Ya
+ocurría antes de F4 y no sé su causa (¿el sonido, que aún no responde?); se investiga en F5 y F6.
 
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 

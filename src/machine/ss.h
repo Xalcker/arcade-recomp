@@ -60,6 +60,8 @@ typedef struct Ss {
     u8   k52109[0x4000];        /* chip de tiles 0x600000-0x603FFF: byte par en [0..0x1FFF], byte impar en [0x2000..] */
     u8   k53244[0x20];          /* registros de sprites 0x5A0000 */
     u8   k53251[0x20];          /* prioridad 0x5C0700 (solo bytes impares) */
+    u16  k53245_buf[0x400];     /* búfer de sprites del K053245 (128 sprites de 8 palabras): se copia de la RAM al tocar el registro 6 */
+    struct SsVideo *video;      /* NULL, o el renderizador (ss_video.h): toma una foto del vídeo al empezar el cuadro y el vblank */
     u8   k53260[4];             /* K053260 0x5C0600: latches y estado (solo bytes impares); lado del Z80 en ss_sonido.c */
     u8   ram1c[0x80];           /* 0x1C0500-0x1C057F */
     u8   reg_1c0200;            /* último valor escrito en 0x1C0200 (dimmer y banco de sprites: F4) */
