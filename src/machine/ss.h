@@ -92,7 +92,6 @@ typedef struct Ss {
     /* Audio: una muestra cada 64 ciclos del reloj de los chips (55930 Hz, estéreo), generada al ritmo del Z80 */
     u64  aud_n;                 /* muestras generadas desde el encendido */
     int16_t aud_anillo[2 * SS_AUD_ANILLO];   /* últimas muestras (izquierda, derecha) para quien las lea */
-    FILE *z80_log;              /* NULL, o archivo donde anotar las escrituras del Z80 a los chips de sonido (ssrun --log-sonido) */
     u64  aud_leidas;            /* muestras que ya entregó ss_audio_leer */
 
     /* E/S */
