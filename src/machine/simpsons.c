@@ -249,15 +249,22 @@ int machine_save_nvram(Machine *m, const char *path)
 /* Volcado por cuadro (simpsons-cli --dump-frames)                      */
 /* ------------------------------------------------------------------ */
 
-/* Mismo formato que tools/mame_frames.lua. Un cuadro es una entrada a la IRQ de la CPU principal:
- *   H cuadro ram zram   FNV-1a de 32 bits de la RAM de trabajo y de la RAM del Z80, al entrar en el cuadro
- *   W cuadro dir valor  escritura en 1FC6 (código) o 1FC7 (parámetro) del K053260
- *   I cuadro            lectura de 1FC4 (pide la IRQ del Z80)
+/* Formato v1 del oráculo (arcade-recomp, docs/ORACULO.md); lo mismo escribe tools/mame_frames.lua. Un cuadro es una
+ * entrada a la IRQ de la CPU principal, con el contexto ya apilado y antes del manejador:
+ *   H cuadro ram zram                 FNV-1a de 32 bits de la RAM de trabajo (0x4000-0x5FFF) y de la del Z80
+ *   W cuadro main 1fc6|1fc7 valor     escritura de la CPU principal en un puerto del K053260
+ *   R cuadro main 1fc4 valor          lectura que pide la IRQ del Z80
+ *   R cuadro main 1f81|1fca valor     las primeras `primeras` lecturas (por omisión 128; estado inicial: EEPROM y vigilancia)
+ *   W cuadro audio f800|f801|fc00-fc2f valor   (solo con chips = 1) escrituras del Z80 al YM2151 y al K053260
  * Las escrituras y lecturas anteriores a la primera IRQ llevan cuadro 0. */
+#define DUMP_PRIMERAS 128 /* por omisión */
 static FILE *s_dump;
 static uint64_t s_dump_samples; /* entradas a la IRQ contadas */
 static uint64_t s_dump_max;     /* 0 = sin límite */
 static int s_dump_done;         /* ya se alcanzó el límite: no se escribe nada más */
+static int s_dump_chips;        /* también las escrituras del Z80 a los chips de sonido */
+static unsigned s_dump_n1f81, s_dump_n1fca; /* lecturas ya anotadas de esas direcciones */
+static unsigned s_dump_primeras; /* cuántas anotar de cada una */
 
 static uint32_t fnv1a32(const uint8_t *b, size_t n)
 {
@@ -267,15 +274,27 @@ static uint32_t fnv1a32(const uint8_t *b, size_t n)
     return h;
 }
 
-int machine_dump_open(const char *path, uint64_t max_samples)
+int machine_dump_open(const char *path, uint64_t max_samples, int chips, unsigned primeras)
 {
-    s_dump = fopen(path, "w");
+    s_dump = fopen(path, "wb"); /* binario: LF también en Windows, como pide el formato */
     if (!s_dump)
         return -1;
     s_dump_samples = 0;
     s_dump_max = max_samples;
     s_dump_done = 0;
-    fprintf(s_dump, "# simpsons (recompilador): hash FNV-1a de 32 bits\n");
+    s_dump_chips = chips;
+    s_dump_primeras = primeras;
+    s_dump_n1f81 = s_dump_n1fca = 0;
+    const RomSet *rs = g_m ? romset_get(g_m->romset) : NULL;
+    fprintf(s_dump,
+            "# oraculo 1\n# juego simpsons\n# set %s\n# emisor recomp simpsons-cli\n# hash fnv1a32\n"
+            "# region ram main 4000 2000\n# region zram audio f000 800\n# region ram_sin_pila main 4000 1db0\n"
+            "# nota ram_sin_pila deja fuera 5db0-5fff: los marcos de pila de la IRQ dependen del punto exacto donde llega\n"
+            "# observa W main 1fc6 1fc7\n# observa R main 1fc4 1fc4\n"
+            "# observa R main 1f81 1f81 primeras %d\n# observa R main 1fca 1fca primeras %d\n",
+            rs ? rs->id : "simpsons", primeras, primeras);
+    if (chips)
+        fputs("# observa W audio f800 f801\n# observa W audio fc00 fc2f\n", s_dump);
     return 0;
 }
 
@@ -288,7 +307,7 @@ void machine_dump_close(void)
 {
     if (!s_dump)
         return;
-    fprintf(s_dump, "# cuadros %llu, fotogramas %llu\n", (unsigned long long)s_dump_samples,
+    fprintf(s_dump, "# fin cuadros %llu fotogramas %llu\n", (unsigned long long)s_dump_samples,
             (unsigned long long)(g_m ? g_m->frame_no : 0));
     fclose(s_dump);
     s_dump = NULL;
@@ -304,23 +323,42 @@ void k_irq_taken(void)
         return;
     }
     s_dump_samples++;
-    fprintf(s_dump, "H %llu %08x %08x\n", (unsigned long long)s_dump_samples,
-            (unsigned)fnv1a32(g_m->ram, sizeof g_m->ram), (unsigned)fnv1a32(g_m->zram, sizeof g_m->zram));
+    fprintf(s_dump, "H %llu %08x %08x %08x\n", (unsigned long long)s_dump_samples,
+            (unsigned)fnv1a32(g_m->ram, sizeof g_m->ram), (unsigned)fnv1a32(g_m->zram, sizeof g_m->zram),
+            (unsigned)fnv1a32(g_m->ram, 0x1db0));
 }
 
 static void dump_cmd_w(uint16_t a, uint8_t v)
 {
     if (s_dump && !s_dump_done)
-        fprintf(s_dump, "W %llu %04X %02X\n", (unsigned long long)s_dump_samples, (unsigned)a, (unsigned)v);
+        fprintf(s_dump, "W %llu main %04x %02x\n", (unsigned long long)s_dump_samples, (unsigned)a, (unsigned)v);
 }
 
-static void dump_irq_r(void)
+/* Escritura del Z80 al YM2151 (F800-F801) o al K053260 (FC00-FC2F) */
+static void dump_audio_w(uint16_t a, uint8_t v)
 {
-    if (s_dump && !s_dump_done)
-        fprintf(s_dump, "I %llu\n", (unsigned long long)s_dump_samples);
+    if (s_dump && s_dump_chips && !s_dump_done)
+        fprintf(s_dump, "W %llu audio %04x %02x\n", (unsigned long long)s_dump_samples, (unsigned)a, (unsigned)v);
 }
 
-static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
+/* Lecturas observadas de la CPU principal (solo las reales, con efectos) */
+static void dump_read(uint16_t a, uint8_t v)
+{
+    if (!s_dump || s_dump_done)
+        return;
+    if (a == 0x1F81) {
+        if (s_dump_n1f81++ >= s_dump_primeras)
+            return;
+    } else if (a == 0x1FCA) {
+        if (s_dump_n1fca++ >= s_dump_primeras)
+            return;
+    } else if (a != 0x1FC4) {
+        return;
+    }
+    fprintf(s_dump, "R %llu main %04x %02x\n", (unsigned long long)s_dump_samples, (unsigned)a, (unsigned)v);
+}
+
+static uint8_t io_read_raw(Machine *m, uint16_t a, int side_effects)
 {
     switch (a) {
     case 0x1F80: /* las versiones de 2 jugadores no tienen monedas 3 y 4 */
@@ -338,7 +376,6 @@ static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
         return (uint8_t)~m->in.player[a - 0x1F90];
     case 0x1FC4:
         if (side_effects) {
-            dump_irq_r();
             m->z80.irq_line = 1;
             m->z80.irq_hold = 1;
         }
@@ -352,6 +389,14 @@ static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
     default:
         return k052109_read(a);
     }
+}
+
+static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
+{
+    uint8_t v = io_read_raw(m, a, side_effects);
+    if (side_effects)
+        dump_read(a, v);
+    return v;
 }
 
 static int is_io(uint16_t a)
@@ -552,6 +597,7 @@ void z80_wr(uint16_t a, uint8_t v)
     }
     if (a == 0xF800 || a == 0xF801) {
         g_dbg_snd[0]++;
+        dump_audio_w(a, v);
         ym2151_write(a & 1, v);
         return;
     }
@@ -570,6 +616,7 @@ void z80_wr(uint16_t a, uint8_t v)
     }
     if (a >= 0xFC00 && a < 0xFC30) {
         g_dbg_snd[1]++;
+        dump_audio_w(a, v);
         k053260_write(a - 0xFC00, v);
         return;
     }
