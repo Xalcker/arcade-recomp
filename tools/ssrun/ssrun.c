@@ -39,7 +39,9 @@ static void entrada(Ss *g, long cuadro, unsigned seed)
 {
     ss_pulsar_monedas(g, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
     u8 mascara = (u8)(1u << (((cuadro / 40) * 7u + seed) % 8u));
-    ss_pulsar(g, 0, mascara, cuadro % 40 < 8);
+    /* Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida (medido en startprobe: RAM 0x104044 de 1 a 0) */
+    if (cuadro >= 500 && cuadro < 510) mascara = 0x10;
+    ss_pulsar(g, 0, mascara, cuadro % 40 < 8 || (cuadro >= 500 && cuadro < 510));
 }
 
 static int cargar(Ss *g, const char *carpeta)

@@ -78,8 +78,9 @@ pasa 5 de 5, incluida `recomp_diff` (300 cuadros). `sscheck` sigue dando el crit
 Con `--forzar-wd 400` el watchdog caduca en ese cuadro y el reinicio coincide en ambos caminos durante 900 cuadros;
 la métrica ya reparte los ciclos de la ruta nativa. Lo que no está probado: (1) el reinicio por watchdog solo se probó forzado,
 no se vio en una corrida normal; (2) el código que el juego copia a la RAM no se analiza (`ram_lookup` devuelve 0); no apareció en las corridas;
-(3) no he verificado que la entrada de prueba llegue a la partida, solo que recorre el código (el byte de 0x104044
-llega a 170 en la corrida, así que no es solo un contador de créditos); (4) el Z80 sigue en el intérprete: F3 mide solo el 68000.
+(3) la entrada de prueba arranca la partida (los bits 4 y 5 de P1 gastan el crédito de 0x104044, de 1 a 0), pero
+no he comprobado qué nivel o pantalla alcanza; con la partida arrancada, 3000 cuadros y 3 semillas dan 68,8 millones
+de instrucciones nativas y 0 interpretadas, y el intérprete coincide en 3000 cuadros (semilla 3); (4) el Z80 sigue en el intérprete: F3 mide solo el 68000.
 
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
