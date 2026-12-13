@@ -137,6 +137,7 @@ class PruebasFicha(Base):
         self.assertEqual(sets["demoa"][0], "demo")
         self.assertEqual([r.nombre for r in sets["demoa"][1]], ["demoa1.bin", "demo2.bin"])
         self.assertEqual(sets["demoa"][1][1].merge, "demo2.bin")
+        self.assertIn("un tramo por cada lado", campos["Regiones del oráculo"])
         self.assertIn("er5911_8", campos["Almacenamiento"])
         self.assertIn(comun.PENDIENTE, campos["CPU principal"])
         self.assertIn("Motorola MC68000", campos["CPU principal"])
@@ -296,6 +297,18 @@ class PruebasValidar(Base):
         self.assertIn("falta una región `*_sin_pila`", salida)
         self.escribir("ficha.md", texto.replace("- ram main 0 100\n", "- ram main 0 100\n\nSin pila: no aplica porque no usa IRQ.\n"))
         self.assertEqual(self.validar()[0], 0)
+
+    def test_dos_tramos_sin_pila(self):
+        # pila en medio de la RAM: un tramo por cada lado (el caso de Sunset)
+        texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")
+        texto = texto.replace("- dato\n", "- ram_baja_sin_pila main 0 a00\n- ram_alta_sin_pila main e00 3200\n")
+        self.escribir("ficha.md", texto)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0, salida)
+        self.assertEqual(
+            [r[0] for r in comun.regiones_de_ficha(comun.parsear_ficha(texto)[1]["Regiones del oráculo"])],
+            ["ram_baja_sin_pila", "ram_alta_sin_pila"],
+        )
 
     def test_titulo_id_y_carpeta_deben_coincidir(self):
         self.escribir("ficha.md", self.leer("ficha.md").replace("# Ficha: demo", "# Ficha: otro"))

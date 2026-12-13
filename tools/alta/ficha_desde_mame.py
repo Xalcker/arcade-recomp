@@ -162,7 +162,8 @@ def generar_ficha(version, maquinas, padre):
         "- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): %s." % (PENDIENTE, PENDIENTE),
         "Regiones del oráculo": "Una línea por región, con el formato de `# region` del volcado: `- nombre fuente dirección tamaño` "
         "(hexadecimal).\nDebe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea "
-        "`Sin pila: no aplica porque …`.\n\n- %s" % PENDIENTE,
+        "`Sin pila: no aplica porque …`.\nSi la pila queda en medio de la RAM, un tramo por cada lado "
+        "(por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.\n\n- %s" % PENDIENTE,
         "Procedencia": _procedencia(p, principal),
     }
     partes = [
