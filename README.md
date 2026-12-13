@@ -267,16 +267,21 @@ build/simpsons-cli.exe --sound-scan 00 EF 900
 
 ### Comparar con MAME
 
-`--dump-frames` del recompilador y `tools/mame_frames.lua` (MAME 0.289, set `simpsons`) escriben el mismo
-formato, una línea por evento:
+`--dump-frames` del recompilador y `tools/mame_frames.lua` (MAME 0.289, set `simpsons`) escriben el **formato v1 del
+oráculo**, que se define en `docs/ORACULO.md` del repo `arcade-recomp` y es el mismo que usa Sunset Riders. Es un archivo
+de texto, una línea por evento (LF en todas las plataformas):
 
-- `H cuadro ram zram`: hash FNV-1a de 32 bits de la RAM de trabajo (`0x4000`–`0x5FFF`) y de la RAM del Z80
-  (`0xF000`–`0xF7FF`), al entrar en la IRQ.
-- `W cuadro dir valor`: escritura de la CPU principal en `0x1FC6` o `0x1FC7` (comandos del K053260).
-- `I cuadro`: lectura de `0x1FC4`, que pide la IRQ al Z80.
+- `H cuadro ram zram ram_sin_pila`: hash FNV-1a de 32 bits de la RAM de trabajo (`0x4000`–`0x5FFF`), de la RAM del Z80
+  (`0xF000`–`0xF7FF`) y de la RAM de trabajo sin la cima de la pila (`0x4000`–`0x5DAF`), al entrar en la IRQ.
+- `W cuadro main dir valor`: escritura de la CPU principal en `0x1FC6` o `0x1FC7` (comandos del K053260).
+- `R cuadro main 1fc4 valor`: lectura de `0x1FC4`, que pide la IRQ al Z80.
+- `R cuadro main 1f81 valor` y `R cuadro main 1fca valor`: las primeras 128 lecturas de cada una (estado inicial: EEPROM
+  y vigilancia).
+- `W cuadro audio dir valor`: solo con `--dump-chips` (o `SIMPSONS_CHIPS=1` en MAME), escrituras del Z80 al YM2151
+  (`F800`–`F801`) y al K053260 (`FC00`–`FC2F`).
 
-El «cuadro» no es un cuadro de vídeo: cuenta las entradas a la IRQ de la CPU principal. El volcado del
-recompilador se corta al llegar a `--dump-samples` entradas.
+El «cuadro» no es un cuadro de vídeo: cuenta las entradas a la IRQ de la CPU principal. El volcado del recompilador se
+corta al llegar a `--dump-samples` entradas. `--dump-reads N` cambia cuántas lecturas de `1F81` y `1FCA` se anotan.
 
 Genera el del recompilador desde la raíz del repo:
 
@@ -297,14 +302,24 @@ Luego ejecuta MAME desde la raíz del repo, sustituyendo la ruta de `mame.exe`:
 $env:SIMPSONS_DUMP = "build\mame_frames.txt"; $env:SIMPSONS_FRAMES = "3600"; & "C:\ruta\a\mame0289\mame.exe" simpsons -rompath "$PWD" -video none -sound none -nothrottle -str 120 -keyboardprovider none -mouseprovider none -joystickprovider none -lightgunprovider none -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script tools\mame_frames.lua
 ```
 
-Compara los dos archivos:
+Compara los dos archivos con el comparador único de `arcade-recomp` (solo Python 3, sin dependencias; dice el primer
+cuadro y la primera región que difieren):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\comparar_cuadros.ps1 build\mame_frames.txt build\recomp_frames.txt
+python ..\arcade-recomp\tools\oraculo\oraculo.py comparar build\mame_frames.txt build\recomp_frames.txt
 ```
 
+Los volcados anteriores (`# simpsons…`, líneas `H`, `W` e `I` sin `main`) se pasan con `oraculo.py importar`, y
+`oraculo.py legado --crlf` reproduce el formato anterior byte a byte: el volcado de referencia de 3600 entradas del
+recompilador tenía SHA-256 `6b70328efff88c78be25aa94f60139da0c1903fc4020b277e4b8676c80407ff7` en ese formato con CRLF
+(el modo texto de Windows), y el de MAME `6d736d971f5cb23d9fb19a75e653211c4cd1eaa2fd9397c3a420f90c66c81606`.
+
 Los dos volcados son deterministas (dos corridas dan el mismo archivo), pero **todavía no coinciden**. En
-3600 entradas, las líneas `W` e `I` difieren en 3 de 135 y ningún hash de RAM es igual. Lo que falta:
+3600 entradas, las líneas de sonido (`W` e `R 1fc4`) difieren en 3 de 135 y ningún hash de `ram` ni de `zram` es igual;
+las lecturas de `1F81` y `1FCA` (estado inicial) sí coinciden, y `ram_sin_pila` difiere solo en 38 cuadros (el primero,
+el 6). La explicación completa, con las mediciones, está en `docs/SIMPSONS-DIVERGENCIA.md` del repo `arcade-recomp`:
+`TST` con direccionamiento extendido cuesta un ciclo más en MAME que en `k_cycles` (issue 2) y la IRQ entra en otro punto
+del bucle principal, lo que cambia la cima de la pila (issues 1 y 3). Los issues:
 
 - [La RAM no coincide con MAME desde el primer cuadro](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)
 - [El recompilador entra en la primera IRQ antes que MAME](https://github.com/Xalcker/simpsons-arcade-recomp/issues/2)

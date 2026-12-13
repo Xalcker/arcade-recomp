@@ -96,9 +96,11 @@ void machine_run_sound_frame(Machine *m);
 int machine_load_nvram(Machine *m, const char *path);
 int machine_save_nvram(Machine *m, const char *path);
 
-/* Volcado por cuadro (simpsons-cli --dump-frames): mismo formato que tools/mame_frames.lua.
- * machine_dump_open: 0 si se abre el archivo; max_samples = 0 significa sin límite de cuadros. */
-int machine_dump_open(const char *path, uint64_t max_samples);
+/* Volcado por cuadro (simpsons-cli --dump-frames): formato v1 del oráculo (arcade-recomp, docs/ORACULO.md), el mismo
+ * que escribe tools/mame_frames.lua. machine_dump_open: 0 si se abre el archivo; max_samples = 0 significa sin límite
+ * de cuadros; chips = 1 anota también las escrituras del Z80 al YM2151 y al K053260; primeras = cuántas lecturas de
+ * 0x1F81 y de 0x1FCA se anotan (estado inicial; 128 por omisión en el CLI). */
+int machine_dump_open(const char *path, uint64_t max_samples, int chips, unsigned primeras);
 int machine_dump_done(void);
 void machine_dump_close(void);
 

@@ -4,8 +4,10 @@
  *   simpsons-cli [--rom-dir dir] [--frames N] [--mode recomp|discover|interp|validate]
  *                [--shot archivo.png] [--shot-every N] [--cov archivo] [--coin-at N] [--wav archivo]
  *                [--start-at N] [--autoplay] [--players N]
- *                [--dump-frames archivo [--dump-samples N]]  volcado por cuadro (formato de tools/mame_frames.lua);
- *                                    --dump-samples corta tras N entradas a la IRQ (cuadros), como MAME
+ *                [--dump-frames archivo [--dump-samples N] [--dump-chips] [--dump-reads N]]  volcado por cuadro (formato v1 del oráculo,
+ *                                    el de tools/mame_frames.lua); --dump-samples corta tras N entradas a la IRQ (cuadros),
+ *                                    como MAME; --dump-chips anota también las escrituras del Z80 a los chips de sonido;
+ *                                    --dump-reads N, las N primeras lecturas de 0x1F81 y 0x1FCA (128 por omisión)
  *                [--state archivo --save-at N --load-at N]
  *                [--menu-shot a.png [--menu-sel N] [--menu-slot N] [--menu-vol N] [--menu-msg texto]]
  *                                    dibuja el menú del juego sobre el cuadro final (más a.png a 3x: a_x3.png)
@@ -467,7 +469,7 @@ int main(int argc, char **argv)
     const char *game_set = "simpsons";
     int list_sets = 0;
     const char *dump_path = NULL;
-    int dump_samples = 0;
+    int dump_samples = 0, dump_chips = 0, dump_reads = 128;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--rom-dir") && i + 1 < argc) romdir = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
@@ -550,6 +552,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--load-at") && i + 1 < argc) load_at = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--dump-frames") && i + 1 < argc) dump_path = argv[++i];
         else if (!strcmp(argv[i], "--dump-samples") && i + 1 < argc) dump_samples = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--dump-chips")) dump_chips = 1;
+        else if (!strcmp(argv[i], "--dump-reads") && i + 1 < argc) dump_reads = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--rewind-test") && i + 1 < argc) rewind_test = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--sound-scan") && i + 3 < argc) {
             sound_scan = 1;
@@ -692,7 +696,8 @@ int main(int argc, char **argv)
     }
     if (mod_stats)
         ms_init(&ms, stats_every);
-    if (dump_path && machine_dump_open(dump_path, (uint64_t)(dump_samples > 0 ? dump_samples : 0))) {
+    if (dump_path && machine_dump_open(dump_path, (uint64_t)(dump_samples > 0 ? dump_samples : 0), dump_chips,
+                                          (unsigned)(dump_reads > 0 ? dump_reads : 0))) {
         fprintf(stderr, "no se pudo abrir %s\n", dump_path);
         return 1;
     }
