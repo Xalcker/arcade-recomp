@@ -1,0 +1,109 @@
+/*
+ * Carga del programa de ssriders. Cada archivo es una mitad de la ROM: los de «par» van a
+ * 0x000000-0x07FFFF y los de «alto» a 0x080000-0x0BFFFF. Los pares de bytes pares vienen del
+ * primer archivo y los impares del segundo.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "sha1.h"
+#include "ss_load.h"
+
+#define TAM_PAR  0x40000u   /* 064eac02.8e y 064eac03.8g: 256 KB cada uno */
+#define TAM_ALTO 0x20000u   /* 064eab04.10e y 064eab05.10g: 128 KB cada uno */
+#define BASE_ALTO 0x80000u
+
+typedef struct {
+    const char *nombre;     /* archivo en la carpeta del set */
+    size_t tam;
+    uint32_t crc;           /* CRC-32 de MAME */
+    const char *sha1;       /* SHA-1 de MAME */
+} Archivo;
+
+enum { AC02, AC03, AB04, AB05, ARCHIVOS };
+
+static const Archivo programa[ARCHIVOS] = {
+    { "064eac02.8e",  TAM_PAR,  0x5a5425f4u, "213226558d772f3ae573ee851b881536ce2faa2a" },
+    { "064eac03.8g",  TAM_PAR,  0x093c00fbu, "208a3688504bad3bc23135ceb0f15226dd98558e" },
+    { "064eab04.10e", TAM_ALTO, 0xef2315bdu, "2c8b11321cb5fdb78d760fabca666c0d8cc5b298" },
+    { "064eab05.10g", TAM_ALTO, 0x51d6fbc4u, "e80de7d155b7f263c48ef4ae2702059be3c18e76" },
+};
+
+uint32_t ss_crc32(const void *datos, size_t n)
+{
+    const u8 *p = datos;
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; i++) {
+        c ^= p[i];
+        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+/* Lee el archivo completo; devuelve el número de bytes leídos (puede ser mayor que tam si sobra) */
+static size_t leer(const char *ruta, u8 *buf, size_t tam)
+{
+    FILE *f = fopen(ruta, "rb");
+    if (!f) return (size_t)-1;
+    size_t n = fread(buf, 1, tam + 1, f);
+    fclose(f);
+    return n;
+}
+
+void ss_entrelazar(Ss *g, const u8 *ac02, const u8 *ac03, const u8 *ab04, const u8 *ab05)
+{
+    for (size_t i = 0; i < TAM_PAR; i++) {
+        g->rom[2 * i]     = ac02[i];
+        g->rom[2 * i + 1] = ac03[i];
+    }
+    for (size_t i = 0; i < TAM_ALTO; i++) {
+        g->rom[BASE_ALTO + 2 * i]     = ab04[i];
+        g->rom[BASE_ALTO + 2 * i + 1] = ab05[i];
+    }
+}
+
+static int fallar(char *err, size_t errn, const char *fmt, const char *nombre, unsigned long a, unsigned long b)
+{
+    snprintf(err, errn, fmt, nombre, a, b);
+    return 1;
+}
+
+int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn)
+{
+    u8 *buf[ARCHIVOS] = { NULL, NULL, NULL, NULL };
+    int malo = 0;
+
+    for (int i = 0; i < ARCHIVOS && !malo; i++) {
+        buf[i] = malloc(programa[i].tam);
+        if (!buf[i]) { snprintf(err, errn, "sin memoria"); malo = 1; break; }
+
+        char ruta[1024];
+        snprintf(ruta, sizeof ruta, "%s/%s", carpeta, programa[i].nombre);
+        size_t n = leer(ruta, buf[i], programa[i].tam);
+        if (n == (size_t)-1) {
+            snprintf(err, errn, "no se pudo abrir %s", ruta);
+            malo = 1;
+        } else if (n != programa[i].tam) {
+            snprintf(err, errn, "%s: tamaño %lu, se esperaba %lu",
+                     programa[i].nombre, (unsigned long)n, (unsigned long)programa[i].tam);
+            malo = 1;
+        } else {
+            uint32_t crc = ss_crc32(buf[i], programa[i].tam);
+            char hex[41];
+            sha1_hex(buf[i], programa[i].tam, hex);
+            if (crc != programa[i].crc) {
+                fallar(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx", programa[i].nombre,
+                       (unsigned long)crc, (unsigned long)programa[i].crc);
+                malo = 1;
+            } else if (strcmp(hex, programa[i].sha1) != 0) {
+                snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s", programa[i].nombre, hex, programa[i].sha1);
+                malo = 1;
+            }
+        }
+    }
+
+    if (!malo) ss_entrelazar(g, buf[AC02], buf[AC03], buf[AB04], buf[AB05]);
+    for (int i = 0; i < ARCHIVOS; i++) free(buf[i]);
+    return malo;
+}
