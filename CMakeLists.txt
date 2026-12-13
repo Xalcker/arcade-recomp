@@ -22,6 +22,10 @@ endif()
 # ---------------------------------------------------------------- recompilador
 add_executable(simpsons-recomp tools/recomp/recomp.cpp tools/recomp/zrecomp.cpp src/cpu/konami_isa.c src/machine/romsets.c)
 target_include_directories(simpsons-recomp PRIVATE src/cpu src/machine)
+if(MINGW)
+    # LLVM-MinGW enlaza libc++.dll y libunwind.dll por defecto; con -static el generador corre sin el PATH de LLVM.
+    target_link_options(simpsons-recomp PRIVATE -static)
+endif()
 
 # ---------------------------------------------------------------- versiones del juego
 # La lista (ids, archivos y CRC) sale de src/machine/romsets.def, la misma que usa el programa.
@@ -191,14 +195,14 @@ set(_gen_outputs ${GEN_SOURCES})
 list(REMOVE_ITEM _gen_outputs "${GEN_DIR}/kgen_sets.c") # lo escribe CMake, no el recompilador
 add_custom_command(
     OUTPUT ${_gen_outputs}
-    COMMAND simpsons-recomp --rom-dir "${SIMPSONS_ROM_DIR}" --out "${GEN_DIR}" ${RECOMP_SETS_ARGS}
+    COMMAND $<TARGET_FILE:simpsons-recomp> --rom-dir "${SIMPSONS_ROM_DIR}" --out "${GEN_DIR}" ${RECOMP_SETS_ARGS}
     DEPENDS simpsons-recomp ${ROM_DEPS} ${COV_DEPS}
     COMMENT "Recompilando ${_nsets} versión(es) del juego a C"
     VERBATIM)
 
 add_custom_command(
     OUTPUT "${GEN_DIR}/konami_interp.c"
-    COMMAND simpsons-recomp --gen-interp "${GEN_DIR}/konami_interp.c"
+    COMMAND $<TARGET_FILE:simpsons-recomp> --gen-interp "${GEN_DIR}/konami_interp.c"
     DEPENDS simpsons-recomp
     COMMENT "Generando el intérprete de referencia"
     VERBATIM)
@@ -250,6 +254,10 @@ if(WIN32 AND SIMPSONS_BUILD_GUI)
         src/app/main.c src/app/menu.c src/app/config.c src/app/soundtest.c src/app/launcher_win32.c
         src/platform/platform_win32.c src/app/simpsons.rc src/app/simpsons.manifest)
     target_link_libraries(simpsons PRIVATE simpsons_core user32 gdi32 winmm comdlg32 comctl32 shell32 ole32)
+    if(MINGW)
+        # platform_win32.c define wWinMain (Unicode); MinGW necesita -municode para enlazar ese punto de entrada.
+        target_link_options(simpsons PRIVATE -municode)
+    endif()
     target_compile_definitions(simpsons PRIVATE
         SIMPSONS_DEFAULT_ROM_DIR="${SIMPSONS_ROM_DIR}"
         SIMPSONS_DEFAULT_COV="${SIMPSONS_COVERAGE}")

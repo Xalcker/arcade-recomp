@@ -38,6 +38,27 @@ Opciones de CMake:
 | `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` | Cobertura del set principal; la de cada clon es `coverage/<set>_cov.txt`, en la misma carpeta. |
 | `SIMPSONS_SETS` | `auto` | Versiones que se recompilan: `auto` (todas las que tengan sus ROMs completas en `SIMPSONS_ROM_DIR`) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
 
+### Sin Visual Studio (LLVM-MinGW)
+
+Con LLVM-MinGW no hace falta Visual Studio ni el SDK de Windows: clang, lld y las bibliotecas de mingw-w64
+vienen en un solo zip. Descárgalo con `winget download --id MartinStorsjo.LLVM-MinGW.UCRT --exact` o desde su página de
+releases, extráelo y compila con el toolchain del repo (CMake y Ninja también hacen falta):
+
+```powershell
+$env:LLVM_MINGW = "C:\ruta\llvm-mingw-20261202-ucrt-x86_64"
+```
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+```
+
+```powershell
+cmake --build build
+```
+
+Los ejecutables resultantes solo importan DLL del sistema y las API de UCRT de Windows 10 y 11. El
+generador `simpsons-recomp` se enlaza de forma estática para que no necesite las DLL de LLVM.
+
 ## Versiones del juego
 
 El programa trae recompiladas varias versiones de MAME y, al arrancar, el launcher lista solo las que
