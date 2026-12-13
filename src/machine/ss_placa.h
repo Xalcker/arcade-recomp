@@ -11,4 +11,8 @@
  * habilitó la IRQ del K052109, sube la línea de nivel 4. Si pasan 3 s sin tocar el watchdog, reinicia. */
 void ss_cuadro(Ss *g);
 
+/* Lo que pasa tras cada instrucción del 68000 (sonido, vblank, watchdog): 1 si acabó el cuadro. Lo llaman el
+ * intérprete y el código recompilado (ss_recomp.h), en el mismo orden. */
+int ss_despues(Ss *g);
+
 #endif

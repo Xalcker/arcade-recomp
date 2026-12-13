@@ -61,6 +61,25 @@ de créditos del juego corre. Ver la imagen de esa pantalla es de F4. Lo que que
 (3) el Z80 recibe NMI del K053260 solo cuando el programa del juego la reconoce (2 veces en 3000 cuadros). Lo modelo como
 MAME, pero no lo he verificado contra hardware.
 
+**Estado de F3 (criterio cumplido en las pruebas medidas; el watchdog y la RAM quedan sin probar).** `tools/ssrecomp` es un
+port de `genrecomp`: descubre el código desde los vectores, las trazas, las tablas de saltos, las anclas de estados y los
+punteros sueltos, y parte las funciones en bloques de hasta 400 instrucciones. Lo específico de la placa: sin bancos, la
+ROM entera en lineal y el mapa de memoria de SS. Genera 199 funciones en 32 archivos `code_NN.c` durante el build (en
+`build/ssrecomp/gen`, no versionado). El runtime (`src/machine/ss_recomp.h/.c`) usa el contrato de GENRecomp; si el
+watchdog reinicia el 68000, `AFTER` sale del código generado. `ss_despues` lo llaman el intérprete y el código generado,
+en el mismo orden. `M68K_INL` puede venir definido: el código generado lo define sin `always_inline`, porque con esa
+opción clang se queda sin memoria en las funciones de 400 instrucciones.
+
+Medido con `ssrun`: (a) una traza del intérprete con la semilla 1 (1800 cuadros, 6935 instrucciones de la ROM) no añade
+entradas nuevas al descubrimiento; (b) con la semilla 2 (otra entrada, 1800 cuadros, 42,5 millones de instrucciones) el
+código generado ejecuta el 100 % de las instrucciones y el intérprete 0: criterio de F3 OK; (c) intérprete y código
+generado coinciden cuadro a cuadro durante 1800 cuadros (registros, RAM, paleta, sprites, chips y ciclos); (d) `ctest`
+pasa 5 de 5, incluida `recomp_diff` (300 cuadros). `sscheck` sigue dando el criterio de F2 OK con el intérprete.
+Lo que no está probado: (1) el watchdog nunca se disparó en las corridas, así que el reinicio por `reinicio_wd` no tiene
+prueba; (2) el código que el juego copia a la RAM no se analiza (`ram_lookup` devuelve 0); no apareció en las corridas;
+(3) en la ruta nativa la métrica no reparte los ciclos por categoría (sale «100 % otros»); (4) no he verificado que la
+entrada de prueba llegue a la partida, solo que recorre el código; (5) el Z80 sigue en el intérprete: F3 mide solo el 68000.
+
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
 ## Riesgos

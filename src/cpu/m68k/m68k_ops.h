@@ -21,11 +21,18 @@
 #include "m68k.h"
 #include M68K_HOST_HEADER
 
+/* M68K_INL puede venir ya definido: el código generado por ssrecomp lo define sin always_inline, porque con
+ * ~400 instrucciones por función el always_inline hace que clang se quede sin memoria. */
+#ifndef M68K_INL
 #if defined(__GNUC__) || defined(__clang__)
 #define M68K_INL static inline __attribute__((always_inline))
 #define M68K_NORET __attribute__((noreturn))
 #else
 #define M68K_INL static inline
+#define M68K_NORET
+#endif
+#endif
+#ifndef M68K_NORET
 #define M68K_NORET
 #endif
 

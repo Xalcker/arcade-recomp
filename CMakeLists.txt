@@ -13,6 +13,7 @@ endif()
 # E/S, EEPROM, protección, sonido y control de cuadros
 add_library(ss_core STATIC
   src/cpu/m68k/m68k.c
+  src/cpu/m68k/m68k_dis.c
   src/cpu/z80/z80.c
   src/machine/eeprom_er5911.c
   src/machine/ss_bus.c
@@ -57,3 +58,54 @@ add_test(NAME load COMMAND test_load)
 add_test(NAME eeprom COMMAND test_eeprom)
 add_test(NAME io COMMAND test_io)
 add_test(NAME sonido COMMAND test_sonido)
+
+# Código recompilado (F3): ssrecomp genera el C de Sunset Riders desde tu set, en el build. No se versiona: sale en
+# build/ssrecomp/gen. Si el set no está, no se construyen ssrun ni la prueba recomp_diff.
+set(SS_ROMS "${CMAKE_SOURCE_DIR}/ssriders" CACHE PATH "Carpeta del set ssriders para generar el código recompilado")
+set(SS_TRAZAS_DIR "${CMAKE_BINARY_DIR}/ssrecomp/trazas" CACHE PATH "Trazas (*.trace) que ssrecomp suma al descubrimiento")
+
+if(IS_DIRECTORY "${SS_ROMS}")
+  set(SSREC_DIR "${CMAKE_BINARY_DIR}/ssrecomp/gen")
+  # Mismo número que NCODE_FILES en tools/ssrecomp/ssrecomp.c
+  set(SSREC_CODE_NN 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31)
+  set(SSREC_OUT "${SSREC_DIR}/ss_gen.h" "${SSREC_DIR}/dispatch.c")
+  set(SSREC_SRC "${SSREC_DIR}/dispatch.c")
+  foreach(nn ${SSREC_CODE_NN})
+    list(APPEND SSREC_OUT "${SSREC_DIR}/code_${nn}.c")
+    list(APPEND SSREC_SRC "${SSREC_DIR}/code_${nn}.c")
+  endforeach()
+
+  add_executable(ssrecomp tools/ssrecomp/ssrecomp.c)
+  target_link_libraries(ssrecomp PRIVATE ss_core)
+
+  file(GLOB SSREC_TRAZAS "${SS_TRAZAS_DIR}/*.trace")
+  set(SSREC_TRAZAS_ARGS)
+  foreach(t ${SSREC_TRAZAS})
+    list(APPEND SSREC_TRAZAS_ARGS --trace "${t}")
+  endforeach()
+
+  add_custom_command(
+    OUTPUT ${SSREC_OUT}
+    COMMAND ssrecomp "${SS_ROMS}" -o "${SSREC_DIR}" ${SSREC_TRAZAS_ARGS}
+    DEPENDS ssrecomp ${SSREC_TRAZAS}
+    COMMENT "ssrecomp: generando el código de Sunset Riders desde ${SS_ROMS}"
+    VERBATIM)
+
+  # El despachador y el código generado, más lo que llaman (src/machine/ss_recomp.c)
+  add_library(ss_recomp_rt STATIC src/machine/ss_recomp.c ${SSREC_SRC})
+  target_include_directories(ss_recomp_rt PUBLIC "${SSREC_DIR}")
+  target_link_libraries(ss_recomp_rt PUBLIC ss_core)
+  # El código generado: optimizado aunque el build sea Debug (son miles de funciones); los avisos de etiquetas y
+  # funciones sin usar son esperables aquí (cada función tiene todas sus instrucciones, aunque no se alcancen)
+  set_source_files_properties(${SSREC_SRC} PROPERTIES COMPILE_OPTIONS
+    "-O1;-Wno-unused-label;-Wno-unused-function;-Wno-unused-variable;-Wno-unused-parameter")
+
+  # Corre el juego con el intérprete o con el código generado (métrica y criterio de F3)
+  add_executable(ssrun tools/ssrun/ssrun.c)
+  target_link_libraries(ssrun PRIVATE ss_recomp_rt)
+
+  # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
+  add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --diff --frames 300)
+else()
+  message(STATUS "Sin set ssriders en ${SS_ROMS}: no se genera el código recompilado (ssrun y recomp_diff no se construyen)")
+endif()

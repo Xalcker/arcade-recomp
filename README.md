@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F2 en curso.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube), sin reinicios. Falta ver la imagen (F4) y el sonido (F5). No hay recompilador. Detalles en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: F3 (recompilación) con criterio cumplido en las pruebas medidas.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Falta ver la imagen (F4) y el sonido (F5). Detalles en [docs/PLAN.md](docs/PLAN.md).
 
 ## Lo que no incluye
 
@@ -20,6 +20,13 @@ Para comprobar tu set (CRC-32 y SHA-1 de los cuatro archivos del programa), y co
 
 ```powershell
 .\build\sscheck.exe "C:\ruta\a\tu\set\ssriders" 600
+```
+
+El código del 68000 se genera en el build desde la carpeta `ssriders/` del repo (o la que pongas en `SS_ROMS`). Para correr el juego con el código generado y ver cuántas instrucciones quedan en el intérprete:
+
+```powershell
+.\build\ssrun.exe "C:\ruta\a\tu\set\ssriders" --recomp --frames 1800
+.\build\ssrun.exe "C:\ruta\a\tu\set\ssriders" --diff --frames 300
 ```
 
 Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de GENRecomp (`make testroms`); cómo se usan está al inicio de `tests/cpu/m68ktest.c`.

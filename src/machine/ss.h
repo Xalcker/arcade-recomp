@@ -91,6 +91,7 @@ typedef struct Ss {
     /* Tiempo y cuadros */
     u64  cuadro_ini;            /* ciclo en que empezó el cuadro actual */
     u64  wd_ultimo;            /* ciclo del último toque al watchdog */
+    u8   reinicio_wd;          /* 1 si el último ss_despues reinició el 68000 (lo lee el código recompilado) */
     int  vblank_hecho;          /* 1 si ya se emitió la IRQ de este cuadro */
     u32  cuadros;
 

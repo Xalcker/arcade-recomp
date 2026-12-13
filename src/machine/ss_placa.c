@@ -32,8 +32,10 @@ static void vblank_inicio(Ss *g)
     }
 }
 
-/* Se llama después de cada instrucción: decide el vblank y el watchdog, y cuándo acaba el cuadro */
-static int despues(Ss *g)
+/* Se llama después de cada instrucción: decide el vblank y el watchdog, y cuándo acaba el cuadro.
+ * Si el watchdog reinicia el 68000, deja reinicio_wd = 1 (el código recompilado tiene que saltar al
+ * PC del reinicio en vez de seguir con el suyo). */
+int ss_despues(Ss *g)
 {
     u64 t = g->cyc - g->cuadro_ini;
     ss_sonido_al_dia(g);         /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
@@ -44,6 +46,7 @@ static int despues(Ss *g)
     }
     if (g->cyc - g->wd_ultimo >= SS_CICLOS_WATCHDOG) {
         g->est_wd_reset++;
+        g->reinicio_wd = 1;
         ss_reset(g);                 /* MAME: schedule_soft_reset(); aquí, el reinicio del 68000 */
     }
     return t >= SS_CICLOS_CUADRO;
@@ -53,6 +56,6 @@ void ss_cuadro(Ss *g)
 {
     g->cuadro_ini = g->cyc;
     g->vblank_hecho = 0;
-    m68k_run(g, despues);
+    m68k_run(g, ss_despues);
     g->cuadros++;
 }
