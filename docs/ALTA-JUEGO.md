@@ -41,7 +41,7 @@ fuente única: el descriptor de la fase 4 del plan saldrá de aquí.
 | Almacenamiento | EEPROM o NVRAM (tamaño, imagen de fábrica), interruptores DIP si hay |
 | Entradas | Jugadores, monedas, servicio, y qué entrada de prueba usa el oráculo |
 | Cuadro del oráculo | Qué IRQ es el cuadro y dónde se toma la muestra (ver `ORACULO.md`) |
-| Regiones del oráculo | RAM de trabajo, RAM sin la cima de la pila, RAM del Z80, y las de vídeo que apliquen |
+| Regiones del oráculo | RAM de trabajo, RAM sin la cima de la pila (un tramo por lado si la pila queda en medio), RAM del Z80, y las de vídeo que apliquen |
 | Procedencia | Para cada núcleo o chip: de dónde sale, licencia, versión fijada |
 
 **Qué sale solo y qué va a mano.** De MAME salen el `id`, los sets con sus ROMs (CRC-32 y SHA-1), los modelos y relojes de
@@ -112,6 +112,12 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 - **Una región sin la cima de la pila.** La IRQ entra en puntos distintos del bucle principal y la pila difiere aunque el
   juego esté igual; sin esa región, el hash de toda la RAM falla en cada cuadro (Simpsons: 0 de 3000 cuadros iguales con la
   RAM completa, 98,7 % sin la cima de la pila).
+  Si la pila queda en medio de la RAM, se declara un tramo por cada lado, ambos con nombre terminado en `_sin_pila`, y la
+  zona de las pilas queda fuera. Sunset tiene dos pilas de `0x200` bytes (la de usuario termina en `0x104C00` y la de
+  supervisor en `0x104E00`), así que usa `ram_baja_sin_pila` (`0x104000`–`0x1049FF`) y `ram_alta_sin_pila`
+  (`0x104E00`–`0x107FFF`): con la RAM completa solo coincidían 31 de 1500 cuadros, y la alta coincide en los 1500. Las pilas
+  se ubican volcando la RAM en cada IRQ en MAME y en el recompilador y viendo qué bytes salen del patrón de relleno y
+  cuáles difieren; el rango de cada pila se anota en la ficha, en «Regiones del oráculo».
 - **Mismos nombres de opciones** en el programa de línea de comandos: `--dump-frames ARCHIVO`, `--dump-samples N`,
   `--set ID`, `--frames N`, `--wav ARCHIVO`, `--nvram ARCHIVO`, y `--mode interp|recomp|validate`. (Sunset usa hoy
   `--recomp` y `--diff`; se alinea en la fase 4.)
