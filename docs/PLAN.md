@@ -92,9 +92,16 @@ La placa toma dos fotos del estado, como MAME: el scroll al empezar el cuadro y 
 START», la selección de personaje (Steve), el cartel de Simon Greedwell y el comienzo del nivel 1. La imagen del
 intérprete y la del código recompilado coinciden byte a byte. `ctest` pasa 7 de 7, con `video` (búfer de sprites y
 registros del K053244, sin ROMs) y `video_roms` (CRC de la imagen del cuadro 750).
-Lo que no está: (1) no tengo una referencia de MAME, así que «sin diferencias visibles» no está comprobado, solo que
-las pantallas se reconocen; (2) los factores de sombra (0,6) y resaltado (1,5) los puse de memoria, sin confirmarlos en
-el código de MAME, y el modo resaltado de los sprites con sombra no lo he visto en pantalla; (3) el scroll por filas y
+Comparación con MAME 0.289 (mismo set, verificado con `-verifyroms`; scripts en `tools/mame/`): con la misma entrada, los
+cuadros 249, 499, 749 y 999 (arranque, pantalla de Konami, selección de personaje, cartel) son idénticos píxel a píxel.
+Del 1249 al 2999 (nivel 1) solo difieren entre 9 y 53 píxeles de 64512 (0,01 a 0,08 %), siempre en el personaje: una
+fila de la zona de superposición entre dos de sus tres sprites (1C8 y 1D8) y un par de píxeles sueltos. La RAM de
+sprites coincide byte a byte con la de MAME en el cuadro 1499, y la RAM principal en todo salvo 69 bytes de contadores
+y de la pila (el punto exacto de la IRQ); la paleta difiere en 1 byte de 4096. No he encontrado la causa de esas
+filas (no es el orden de dibujo ni la prioridad asignada por la protección, que son iguales que en MAME).
+Lo que no está: (1) el atenuado/sombras y el resto de pantallas del juego no se han comparado con MAME; (2) los factores
+de sombra (0,6) y resaltado (1,5) los puse de memoria, sin confirmarlos en el código de MAME, y el modo resaltado de los
+sprites con sombra no lo he visto en pantalla; (3) el scroll por filas y
 columnas a la vez y la imagen volteada no se dibujan (`ss_video_dibujar` los cuenta; no aparecieron); (4) el
 RMRD (leer la ROM de tiles desde la RAM del K052109) no está.
 Hallazgo: la escena del nivel 1 se quedaba fija y sin jugadores porque la simulación de la protección ignoraba las

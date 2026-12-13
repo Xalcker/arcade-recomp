@@ -31,6 +31,17 @@ El código del 68000 se genera en el build desde la carpeta `ssriders/` del repo
 
 Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de GENRecomp (`make testroms`); cómo se usan está al inicio de `tests/cpu/m68ktest.c`.
 
+## Comparar con MAME
+
+`tools/mame/` tiene lo necesario para comparar el dibujo con el MAME oficial (probado con 0.289), usando tu mismo set. `captura.lua` reproduce la entrada de prueba de `ssrun` y guarda una captura cada 250 cuadros; `comparar.py` las compara píxel a píxel con las de `ssrun --png` (necesita Pillow, por ejemplo con `uv run --with pillow python`); `volcado.lua` vuelca la RAM, la de sprites y la paleta en un cuadro para compararlas con las del emulador.
+
+```powershell
+cd carpeta\de\mame
+.\mame.exe ssriders -rompath "C:\ruta\al\repo" -autoboot_script ..\captura.lua -snapshot_directory ..\snap -window -nothrottle -sound none -skip_gameinfo -seconds_to_run 100
+.\build\ssrun.exe "C:\ruta\a\tu\set\ssriders" --frames 3000 --png build\png --cada 250
+uv run --with pillow python tools\mame\comparar.py ..\mame-ref\snap\ssriders build\png build\cmp
+```
+
 ## Plan
 
 El plan por fases, con los criterios de terminado, está en [docs/PLAN.md](docs/PLAN.md).
