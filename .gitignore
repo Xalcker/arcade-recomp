@@ -1,0 +1,39 @@
+# Archivos de los juegos: nunca se versionan
+/roms/
+*.zip
+*.7z
+*.nv
+*.wav
+
+# Arte (sprites, fondos, capturas y reemplazos): nunca se versionan
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+
+# Código generado a partir de los juegos
+generated/
+
+# Builds, caché y herramientas descargadas
+/build*/
+/.cache/
+/toolchain/
+*.exe
+*.obj
+*.o
+*.pdb
+
+# MAME es dependencia de desarrollo y vive fuera del repo
+/mame/
+/mame-ref/
+
+# Configuración local: usuario, editor, asistente y sistema operativo
+/.claude/settings.local.json
+/.vs/
+/.vscode/
+/.idea/
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
