@@ -244,6 +244,53 @@ hexadecimales, durante N cuadros:
 build/simpsons-cli.exe --sound-scan 00 EF 900
 ```
 
+### Comparar con MAME
+
+`--dump-frames` del recompilador y `tools/mame_frames.lua` (MAME 0.289, set `simpsons`) escriben el mismo
+formato, una línea por evento:
+
+- `H cuadro ram zram`: hash FNV-1a de 32 bits de la RAM de trabajo (`0x4000`–`0x5FFF`) y de la RAM del Z80
+  (`0xF000`–`0xF7FF`), al entrar en la IRQ.
+- `W cuadro dir valor`: escritura de la CPU principal en `0x1FC6` o `0x1FC7` (comandos del K053260).
+- `I cuadro`: lectura de `0x1FC4`, que pide la IRQ al Z80.
+
+El «cuadro» no es un cuadro de vídeo: cuenta las entradas a la IRQ de la CPU principal. El volcado del
+recompilador se corta al llegar a `--dump-samples` entradas.
+
+Genera el del recompilador desde la raíz del repo:
+
+```powershell
+build\simpsons-cli.exe --rom-dir simpsons --dump-frames build\recomp_frames.txt --dump-samples 3600 --frames 100000
+```
+
+Para MAME necesitas MAME 0.289 y el set `simpsons` en la carpeta `simpsons\`. Antes, crea las carpetas de
+configuración (fuera del código fuente):
+
+```powershell
+New-Item -ItemType Directory -Force build\mame\cfg, build\mame\nvram | Out-Null
+```
+
+Luego ejecuta MAME desde la raíz del repo, sustituyendo la ruta de `mame.exe`:
+
+```powershell
+$env:SIMPSONS_DUMP = "build\mame_frames.txt"; $env:SIMPSONS_FRAMES = "3600"; & "C:\ruta\a\mame0289\mame.exe" simpsons -rompath "$PWD" -video none -sound none -nothrottle -str 120 -keyboardprovider none -mouseprovider none -joystickprovider none -lightgunprovider none -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script tools\mame_frames.lua
+```
+
+Compara los dos archivos:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\comparar_cuadros.ps1 build\mame_frames.txt build\recomp_frames.txt
+```
+
+Los dos volcados son deterministas (dos corridas dan el mismo archivo), pero **todavía no coinciden**. En
+3600 entradas, las líneas `W` e `I` difieren en 3 de 135 y ningún hash de RAM es igual. Lo que falta:
+
+- [La RAM no coincide con MAME desde el primer cuadro](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)
+- [El recompilador entra en la primera IRQ antes que MAME](https://github.com/Xalcker/simpsons-arcade-recomp/issues/2)
+- [Interp y recomp terminan con huellas de estado distintas](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3)
+- [Verificar que MAME y el recompilador arrancan con el mismo estado](https://github.com/Xalcker/simpsons-arcade-recomp/issues/4)
+- [Ampliar el volcado por cuadro para localizar divergencias](https://github.com/Xalcker/simpsons-arcade-recomp/issues/5)
+
 ### Pantalla ancha 16:9
 
 La casilla «Pantalla ancha 16:9» del launcher (`wide=1` en `simpsons.ini`) muestra 48
