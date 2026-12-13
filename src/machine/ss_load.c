@@ -107,3 +107,66 @@ int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn)
     for (int i = 0; i < ARCHIVOS; i++) free(buf[i]);
     return malo;
 }
+
+int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn)
+{
+    static const Archivo zprog = { "064e01.2f", 0x10000u, 0x44b9bc52u, "4654d6e14c6956c40a19cb41155accb63f0da338" };
+    u8 *buf = malloc(zprog.tam);
+    if (!buf) { snprintf(err, errn, "sin memoria"); return 1; }
+
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/%s", carpeta, zprog.nombre);
+    int malo = 0;
+    size_t n = leer(ruta, buf, zprog.tam);
+    if (n == (size_t)-1) {
+        snprintf(err, errn, "no se pudo abrir %s", ruta);
+        malo = 1;
+    } else if (n != zprog.tam) {
+        snprintf(err, errn, "%s: tamaño %lu, se esperaba %lu",
+                 zprog.nombre, (unsigned long)n, (unsigned long)zprog.tam);
+        malo = 1;
+    } else {
+        uint32_t crc = ss_crc32(buf, zprog.tam);
+        char hex[41];
+        sha1_hex(buf, zprog.tam, hex);
+        if (crc != zprog.crc) {
+            fallar(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx", zprog.nombre,
+                   (unsigned long)crc, (unsigned long)zprog.crc);
+            malo = 1;
+        } else if (strcmp(hex, zprog.sha1) != 0) {
+            snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s", zprog.nombre, hex, zprog.sha1);
+            malo = 1;
+        }
+    }
+
+    if (!malo) memcpy(g->zrom, buf, zprog.tam);
+    free(buf);
+    return malo;
+}
+
+/* Dónde está en la ROM del 68000 lo que necesita la imagen de fábrica (direcciones del bus, verificadas
+ * con el juego): la tabla de valores por defecto y la firma que el juego compara en 0x78-0x7D. */
+#define EEPROM_TABLA 0x019A52u
+#define EEPROM_FIRMA 0x001DC6u
+
+int ss_eeprom_de_fabrica(const Ss *g, u8 out[128])
+{
+    static const u8 firma[6] = { 0x90, 0x64, 0x45, 0x41, 0x43, 0x00 };   /* «dEAC» con el cero final */
+    if (memcmp(&g->rom[EEPROM_FIRMA], firma, sizeof firma) != 0) return 1;
+
+    memcpy(out, &g->rom[EEPROM_TABLA], 0x76);
+    out[0x76] = 0;
+    out[0x77] = 0xFF;                    /* el juego no lo comprueba al arrancar */
+    memcpy(&out[0x78], firma, sizeof firma);
+
+    /* El juego pide que la suma de los 128 bytes sea igual a la palabra BE de 0x7E-0x7F. Con h = suma / 255
+     * y l = 0 se cumple si la suma de 0x00-0x7D es múltiplo de 255 (255h + h = 256h). El ajuste va en 0x76. */
+    unsigned suma = 0;
+    for (unsigned i = 0; i < 0x7Eu; i++) suma += out[i];
+    unsigned c = (255u - suma % 255u) % 255u;
+    out[0x76] = (u8)c;
+    suma += c;
+    out[0x7E] = (u8)(suma / 255u);
+    out[0x7F] = 0;
+    return 0;
+}

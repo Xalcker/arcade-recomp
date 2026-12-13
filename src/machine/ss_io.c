@@ -6,11 +6,12 @@
  * escribe el byte bajo. Los puertos de entrada son activos bajos: 1 = sin pulsar.
  *
  * Sin lógica en F2 (memoria que se guarda y se lee): paleta, sprites, registros de sprites, prioridad,
- * chip de tiles. El sonido (0x5C0600) cuenta accesos y no hace nada hasta F5.
+ * chip de tiles. El sonido (0x5C0600 y el kludge 0x5C0604) va a ss_sonido.c.
  */
 #include "ss.h"
 #include "ss_io.h"
 #include "ss_prot.h"
+#include "ss_sonido.h"
 
 #define K52109_BASE 0x600000u
 #define IRQ_BIT     0x04u       /* bit 2 de 0x1D00: IRQ de vblank habilitada (y reconocida al bajar) */
@@ -163,7 +164,7 @@ void ss_io_wr(Ss *g, u32 a, u16 dato, u16 lanes)
         if (lanes & SS_LANE_IMPAR) g->k53260[((a - 0x5C0600u) >> 1) & 1] = (u8)dato;
         return;
     }
-    if (a == 0x5C0604u) { g->est_sonido++; return; }   /* el «kludge» que avisa al Z80 (F5) */
+    if (a == 0x5C0604u) { g->est_sonido++; ss_sonido_kludge(g); return; }   /* el «kludge» que pide la IRQ del Z80 */
     if (a >= 0x5C0700u && a < 0x5C0720u) {
         if (lanes & SS_LANE_IMPAR) g->k53251[(a - 0x5C0700u) >> 1] = (u8)dato;
         return;

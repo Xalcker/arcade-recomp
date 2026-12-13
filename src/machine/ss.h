@@ -2,7 +2,8 @@
  * Sunset Riders: estado de la placa que ve el 68000. El núcleo (src/cpu/m68k) lo toma por
  * M68K_HOST_HEADER (m68k_host.h). Mapa según MAME (ssriders_main_map, src/mame/konami/tmnt2.cpp).
  * En F2: ROM, RAM, entradas, monedas, EEPROM, watchdog, IRQ de nivel 4 y la protección 0x1C0800.
- * La paleta, los sprites y el chip de tiles son memoria sin lógica hasta F4; el sonido llega en F5.
+ * El sonido (F2, adelantado): el Z80 con sus latches, su NMI y su IRQ (ss_sonido.c); las voces y el
+ * YM2151 llegan en F5. La paleta, los sprites y el chip de tiles son memoria sin lógica hasta F4.
  */
 #ifndef SS_H
 #define SS_H
@@ -13,6 +14,7 @@
 #include "m68k.h"
 #include "metrica.h"
 #include "eeprom_er5911.h"
+#include "z80.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -52,16 +54,32 @@ typedef struct Ss {
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 
-    /* Memoria de dispositivos que aún no tienen lógica (F4 y F5): lo que escribe el juego, tal cual */
+    /* Memoria de dispositivos que aún no tienen lógica (F4): lo que escribe el juego, tal cual */
     u8   pal[0x1000];           /* paleta 0x140000-0x140FFF */
     u8   spr[0x4000];           /* RAM de sprites 0x180000-0x183FFF */
     u8   k52109[0x4000];        /* chip de tiles 0x600000-0x603FFF: byte par en [0..0x1FFF], byte impar en [0x2000..] */
     u8   k53244[0x20];          /* registros de sprites 0x5A0000 */
     u8   k53251[0x20];          /* prioridad 0x5C0700 (solo bytes impares) */
-    u8   k53260[4];             /* sonido 0x5C0600 (solo bytes impares; F5) */
+    u8   k53260[4];             /* K053260 0x5C0600: latches y estado (solo bytes impares); lado del Z80 en ss_sonido.c */
     u8   ram1c[0x80];           /* 0x1C0500-0x1C057F */
     u8   reg_1c0200;            /* último valor escrito en 0x1C0200 (dimmer y banco de sprites: F4) */
     u8   reg_1c0300;            /* último valor escrito en 0x1C0300 (monedas, RMRD, dimmer: F4) */
+
+    /* Sonido (ss_sonido.c): el Z80 a 8 MHz (1 T = 2 ciclos del 68000) con su memoria de MAME */
+    Z80  z80;                   /* registros del Z80 (núcleo común de retrorecomp) */
+    u8   zrom[0x10000];         /* 064e01.2f: se leen 0x0000-0xEFFF */
+    u8   zram[0x800];           /* RAM del Z80: 0xF000-0xF7FF */
+    u8   ym_dir;                /* YM2151: registro elegido (escritura en 0xF800) */
+    u8   ym_reg[0x100];         /* YM2151: registros escritos (los de los timers tienen efecto; el resto, F5) */
+    u8   ym_estado;             /* YM2151: flags de los timers A (bit 0) y B (bit 1); los lee el Z80 en 0xF801 */
+    u64  ym_a_proximo;          /* ciclo del 68000 del siguiente desbordamiento del timer A (~0: parado) */
+    u64  ym_b_proximo;          /* igual para el timer B */
+    u64  zreloj;                /* tiempo del Z80 en ciclos del 68000 */
+    u8   nmi_linea;             /* línea NMI vista desde el K053260: 1 hasta que el Z80 escriba 0xFC00 */
+    u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
+    u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
+    u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
+    u8   k_reg[0x40];           /* registros del K053260 que escribe el Z80 (voces: sin efecto hasta F5) */
 
     /* E/S */
     Er5911 eeprom;              /* EEPROM ER5911 de 8 bits: 0x1C0102 (lectura) y 0x1C0200 (escritura) */
@@ -87,7 +105,15 @@ typedef struct Ss {
     u32  est_prot_desconocida;  /* lecturas de 0x1C0800 con un comando que la simulación no conoce */
     u32  prot_pc, prot_cmd;     /* PC y comando de la última lectura desconocida */
     u32  est_prot_prio;         /* escrituras a 0x1C0802 (prioridad de sprites: se aplica en F4) */
-    u32  est_sonido;            /* accesos a 0x5C0600-0x5C0605 (sin sonido hasta F5) */
+    u32  est_sonido;            /* accesos del 68000 a 0x5C0600-0x5C0605 (latches y kludge) */
+    u32  est_z80_nmi;           /* NMI pendientes creados por el K053260 (aceptados por el Z80) */
+    u32  est_z80_irq;           /* escrituras del 68000 al kludge 0x5C0604 (piden la IRQ del Z80) */
+    u32  est_z80_irq_acep;      /* IRQ del Z80 aceptadas */
+    u32  est_z80_latch;         /* lecturas del Z80 de los latches del 68000 (0xFA00-0xFA01) */
+    u32  est_z80_estado;        /* escrituras del Z80 al estado para el 68000 (0xFA02-0xFA03) */
+    u32  est_z80_ym;            /* accesos al YM2151 (0xF800-0xF801) */
+    u32  est_z80_sin_dispositivo; /* accesos del Z80 a direcciones o puertos sin dispositivo */
+    u16  z80_ult_sin_dispositivo; /* última de esas direcciones */
     u32  est_sin_logica;        /* accesos a E/S mapeada sin lógica (se leen 0xFFFF) */
 } Ss;
 

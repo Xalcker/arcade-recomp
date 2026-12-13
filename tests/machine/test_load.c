@@ -3,6 +3,7 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "ss.h"
 #include "ss_load.h"
@@ -52,6 +53,23 @@ int main(void)
     CHECK(g->unmapped == antes + 1);
     CHECK(m68k_peek16(g, 0x200000) == 0xFFFF);
     CHECK(g->unmapped == antes + 1);   /* peek no cuenta */
+
+    /* Imagen de fábrica de la EEPROM: tabla de 0x019A52, firma de 0x001DC6 y checksum que pide el juego.
+     * Datos sintéticos en la ROM (no son los del juego): la regla es la que se comprueba. */
+    for (unsigned i = 0; i < 0x76; i++) g->rom[0x019A52 + i] = (u8)(i * 3 + 1);
+    static const u8 firma[6] = { 0x90, 0x64, 0x45, 0x41, 0x43, 0x00 };
+    memcpy(&g->rom[0x001DC6], firma, sizeof firma);
+    u8 img[128];
+    CHECK(ss_eeprom_de_fabrica(g, img) == 0);
+    CHECK(memcmp(img, &g->rom[0x019A52], 0x76) == 0);
+    CHECK(memcmp(&img[0x78], firma, sizeof firma) == 0);
+    unsigned total = 0;
+    for (unsigned i = 0; i < 0x80; i++) total += img[i];
+    CHECK(total == (unsigned)(img[0x7E] << 8 | img[0x7F]));   /* suma de los 128 bytes = checksum BE */
+    CHECK(img[0x7F] == 0);
+    /* Sin la firma de la ROM no se inventa la imagen (otra revisión del programa) */
+    g->rom[0x001DC6] = 0;
+    CHECK(ss_eeprom_de_fabrica(g, img) == 1);
 
     free(ac02); free(ac03); free(ab04); free(ab05); free(g);
     if (fallos) { fprintf(stderr, "%d fallos\n", fallos); return 1; }

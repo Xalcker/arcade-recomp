@@ -41,8 +41,19 @@ int main(int argc, char **argv)
         return 1;
     }
     puts("programa: 4 archivos con CRC-32 y SHA-1 de MAME: OK");
+    if (ss_cargar_sonido(&placa, argv[1], err, sizeof err) != 0) {
+        fprintf(stderr, "FALLA: %s\n", err);
+        return 1;
+    }
+    puts("sonido: 064e01.2f con CRC-32 y SHA-1 de MAME: OK");
 
-    ss_encender(&placa, NULL);   /* EEPROM borrada: el juego la inicializa como en una placa nueva */
+    u8 eeprom[128];              /* la imagen de fábrica sale de tu ROM (ss_load.c): sin ella, el juego no arranca */
+    if (ss_eeprom_de_fabrica(&placa, eeprom) != 0) {
+        fprintf(stderr, "FALLA: la ROM no tiene la imagen de fábrica de la EEPROM esperada (otra revisión)\n");
+        return 1;
+    }
+    puts("EEPROM: imagen de fábrica calculada desde la ROM");
+    ss_encender(&placa, eeprom);
     printf("encendido: SSP=%08lX PC=%08lX\n", (unsigned long)placa.cpu.a[7], (unsigned long)placa.cpu.pc);
     if (placa.cpu.pc >= SS_ROM_SIZE) {
         fprintf(stderr, "FALLA: el PC inicial cae fuera de la ROM\n");
@@ -65,7 +76,13 @@ int main(int argc, char **argv)
     if (placa.est_prot_desconocida)
         printf(" (última: PC=%08lX comando=%04lX)", (unsigned long)placa.prot_pc, (unsigned long)placa.prot_cmd);
     printf("\nprioridad de sprites (0x1C0802, F4): %lu escrituras\n", (unsigned long)placa.est_prot_prio);
-    printf("sonido (0x5C0600-0x5C0605, F5): %lu accesos\n", (unsigned long)placa.est_sonido);
+    printf("sonido del 68000 (0x5C0600-0x5C0605): %lu accesos; IRQ del Z80 pedidas %lu, aceptadas %lu\n",
+           (unsigned long)placa.est_sonido, (unsigned long)placa.est_z80_irq, (unsigned long)placa.est_z80_irq_acep);
+    printf("Z80: PC=%04X, %llu T; NMI pendientes %lu; latch leída %lu veces, estado escrito %lu veces; "
+           "YM2151 %lu accesos; sin dispositivo %lu (última %04X)\n",
+           (unsigned)placa.z80.pc, (unsigned long long)(placa.zreloj / 2), (unsigned long)placa.est_z80_nmi,
+           (unsigned long)placa.est_z80_latch, (unsigned long)placa.est_z80_estado, (unsigned long)placa.est_z80_ym,
+           (unsigned long)placa.est_z80_sin_dispositivo, (unsigned)placa.z80_ult_sin_dispositivo);
     printf("E/S sin lógica (F4/F5): %lu accesos; sin dispositivo: %u (última en %06lX)\n",
            (unsigned long)placa.est_sin_logica, placa.unmapped, (unsigned long)placa.ult_sin_dispositivo);
     printf("EEPROM: READ %lu, WRITE %lu, EWEN %lu, EWDS %lu, ERAL %lu, no válidos %lu, direcciones >127 %lu\n",

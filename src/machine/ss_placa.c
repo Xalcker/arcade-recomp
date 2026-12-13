@@ -4,15 +4,12 @@
  */
 #include "ss.h"
 #include "ss_placa.h"
+#include "ss_sonido.h"
 
 void ss_encender(Ss *g, const u8 *eeprom)
 {
     er5911_init(&g->eeprom, eeprom);
-    /* PROVISIONAL (F2): el estado del sonido que escribe el Z80 (bit 7 = listo). El juego espera ese bit
-     * al arrancar (bucle en 0x194C-0x1952: move.b $5C0601,d0 / bpl). Con 0 el juego se queda en ese bucle.
-     * Se sustituye por el Z80 real en F5: el arranque necesita ese handshake antes de habilitar la IRQ. */
-    for (int i = 0; i < 4; i++) g->k53260[i] = 0;
-    g->k53260[2] = 0x80;
+    ss_sonido_encender(g);
     ss_reset(g);
 }
 
@@ -23,6 +20,7 @@ void ss_reset(Ss *g)
     g->cpu.ipl = 0;
     g->wd_ultimo = g->cyc;
     m68k_reset(g);
+    ss_sonido_reiniciar(g);      /* MAME: el reinicio de la placa también reinicia el Z80 */
 }
 
 /* La IRQ de vblank: solo si el juego tiene habilitado el bit 2 de 0x1D00 */
@@ -38,6 +36,7 @@ static void vblank_inicio(Ss *g)
 static int despues(Ss *g)
 {
     u64 t = g->cyc - g->cuadro_ini;
+    ss_sonido_al_dia(g);         /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
 
     if (!g->vblank_hecho && t >= SS_CICLOS_VBLANK) {
         g->vblank_hecho = 1;

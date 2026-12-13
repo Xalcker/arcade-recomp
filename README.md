@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F2 en curso.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4 y la simulación de la protección, con pruebas. Todavía no arranca el juego: se queda esperando la respuesta del sonido (su Z80 llega en F5). No hay recompilador ni vídeo. Detalles en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: F2 en curso.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca y corre en el intérprete, sin reinicios. Faltan la pantalla de créditos (necesita vídeo, F4) y el sonido en sí (F5). No hay recompilador. Detalles en [docs/PLAN.md](docs/PLAN.md).
 
 ## Lo que no incluye
 

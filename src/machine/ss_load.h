@@ -22,4 +22,13 @@ void ss_entrelazar(Ss *g, const u8 *ac02, const u8 *ac03, const u8 *ab04, const 
  * los entrelaza en g->rom. Devuelve 0 si todo coincide; si no, 1 y un mensaje en err. */
 int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn);
 
+/* Carga el programa del Z80 (064e01.2f, 64 KB; MAME: ROM_LOAD en audiocpu) desde la misma carpeta,
+ * comprueba CRC-32 y SHA-1 de MAME y lo deja en g->zrom. Misma convención de retorno. */
+int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn);
+
+/* Imagen de fábrica de la EEPROM (128 bytes), calculada desde la ROM ya cargada: la tabla de valores por
+ * defecto que lleva el programa, la firma que el juego comprueba y el checksum. Devuelve 0 si la ROM tiene
+ * la firma esperada; si no, 1 (otra revisión del programa: no se inventa la imagen). */
+int ss_eeprom_de_fabrica(const Ss *g, u8 out[128]);
+
 #endif
