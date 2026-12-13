@@ -2,11 +2,23 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F3 (recompilación) cumplida, F4 (vídeo) idéntico a MAME en las capturas comparadas y F5 (sonido) generado y comparado con MAME por nivel y espectro.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Hay 13 sets (F6): `ssrun <carpeta> --set ssridersuda --juego3 --jugadores 4`. Hay sonido (F5): `ssrun --wav` guarda el audio de la partida de prueba. Detalles en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: F3 (recompilación) cumplida, F4 (vídeo) idéntico a MAME en las capturas comparadas y F5 (sonido) generado y comparado con MAME por nivel y espectro.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Se juega en Windows con `ssplay` (F7). Hay 13 sets (F6): `ssrun <carpeta> --set ssridersuda --juego3 --jugadores 4`. Hay sonido (F5): `ssrun --wav` guarda el audio de la partida de prueba. Detalles en [docs/PLAN.md](docs/PLAN.md).
 
 ## Lo que no incluye
 
 Este repo no trae ROMs, código generado a partir del juego ni arte del juego. Para compilarlo necesitas tus propias ROMs (set `ssriders` de MAME o un clon compatible).
+
+## Cómo poner las ROMs
+
+Necesitas los archivos de MAME 0.289 del set `ssriders` (o de cualquiera de sus 12 hermanos). Pon los archivos comunes (`064e01.2f`, `064e06.1d`, `064e07.3l`, `064e09.7l`, `064e11.12k`, `064e12.16k`, `064eab04.10e`, `064eab05.10g`, `064eac02.8e`, `064eac03.8g` y `ssriders_eac.nv`) en la carpeta `ssriders/` de este repo (o la que indiques con `-DSS_ROMS=`), y los de cada otro set en `ssriders/<set>/`, tal como los trae MAME (por ejemplo `ssriders/ssridersuda/064uda02.8e`). `ssriderseaa` lleva también su `064eaa01.2f`. Se comprueban el tamaño, el CRC-32 y el SHA-1 de MAME de cada archivo y se rechaza el que no coincida. Las carpetas de ROMs y los archivos de datos están en `.gitignore`.
+
+## Jugar (Windows)
+
+```powershell
+.\build\ssplay.exe .\ssriders --set ssridersuda
+```
+
+Abre una ventana (`--escala N` la agranda), con audio y teclado. Para el set `ssriders` corre el código recompilado; los demás sets (y `--interprete`) usan el intérprete. Teclas: jugador 1 flechas, Z X C y 1 (inicio); jugador 2 I J K L, N M «,» y 2; jugador 3 teclado numérico (8 4 5 6, 0, «.», «+» y «*»); monedas 5 6 7 8; F5 guarda el estado, F7 lo carga, F3 reinicia la placa, P pausa, M silencia, Esc sale. La EEPROM (récords y opciones) y los estados guardados van a `ssplay_datos\<set>.nv` y `<set>.sav`; el estado solo sirve con la misma versión del programa y el mismo set.
 
 ## Compilar y probar
 

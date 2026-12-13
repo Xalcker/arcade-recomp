@@ -34,3 +34,7 @@
 ._*
 Thumbs.db
 desktop.ini
+
+# Datos de ssplay: EEPROM y estados guardados
+/ssplay_datos/
+*.sav

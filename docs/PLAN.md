@@ -164,6 +164,18 @@ Sin hacer: el código recompilado solo existe para `ssriders` (los demás sets c
 final de nivel, el jefe ni las continuaciones; los récords en la EEPROM no se guardan en disco (F7); no probé 3 y 4 jugadores
 más allá de ver que arrancan.
 
+**Estado de F7 (hecho lo que se pudo medir aquí; falta verlo en CI de GitHub y jugarlo a mano).** `ss_estado.c` guarda y carga el
+estado completo de la placa (sin ROMs ni punteros, comprimido por tandas de ceros, con el CRC-32 del programa para rechazar
+estados de otro set y el tamaño de `Ss` para los de otra versión); `test_estado` (y `estado_roms`) comprueba que cargar un estado y
+seguir 300 cuadros da exactamente lo mismo que seguir sin cargar (RAM, registros, ciclos, EEPROM, chips y audio), y que se
+rechazan los de otro set, los truncados y los dañados. `tools/ssplay` es el launcher de Windows (GDI, waveOut y teclado, sin más
+dependencias): audio a 48 kHz remuestreado del de la placa, que marca el ritmo; EEPROM y estados en `ssplay_datos`; jugadores 1 a 3
+con teclado. Lo arranqué 12 s con `ssriders` y mostró la introducción del juego en la ventana, con el código recompilado; no
+verifiqué el audio por el altavoz ni las teclas a mano. `.github/workflows/ci.yml` compila con clang y Ninja en Linux y Windows y
+corre las pruebas que no necesitan ROMs (8 de 8 en un build local sin ROMs, solo en Windows); el CI de GitHub no se ha ejecutado.
+Sin hacer: jugador 4 y mandos, pantalla completa, controles remapeables, guardar varios estados, estados entre versiones, ventana
+sin consola, y la comprobación de los CRC de las ROMs de gráficos en `ssplay` más allá de los que ya hace `ss_video_cargar`.
+
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
 ## Riesgos

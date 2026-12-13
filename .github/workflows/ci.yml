@@ -1,0 +1,26 @@
+# Pruebas sin ROMs: el repo no trae el juego, así que CI compila el núcleo y corre las pruebas que no lo necesitan
+# (las que usan tus ROMs, *_roms y recomp_diff, solo existen en un build con la carpeta ssriders/).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar (clang con Ninja)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ninja-build clang; fi
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+      - name: Compilar
+        run: cmake --build build
+      - name: Pruebas
+        run: ctest --test-dir build --output-on-failure
