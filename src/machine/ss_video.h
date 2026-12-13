@@ -37,4 +37,12 @@ void ss_video_vblank(Ss *g);
  * volteada), si no es NULL. */
 int ss_video_dibujar(const SsVideo *v, u8 *rgb, unsigned *no_implementado);
 
+/* Estadística de la última imagen dibujada: píxeles en sombra, píxeles en resalte y píxeles con atenuado */
+void ss_video_estadistica(const SsVideo *v, unsigned *sombra, unsigned *resalte, unsigned *atenuado);
+
+/* Solo para pruebas: al fotografiar el vblank, sustituye el valor de la atenuación (0x1C0300 bits 4-6), el de
+ * 0x1C0200 bits 3-4, el registro 5 del K053251 y, si sombra != 0, pone el bit de sombra (0x80 de la palabra 6)
+ * en todos los sprites. Sirve para comparar con MAME escenas que el juego no produce en la partida de prueba. */
+void ss_video_forzar(SsVideo *v, int activo, int dim_v, int dim_c, int enable, int sombra);
+
 #endif

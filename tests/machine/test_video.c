@@ -119,14 +119,40 @@ static void con_roms(const char *carpeta)
     /* Con la partida en marcha (Start en el cuadro 800) tiene que salir el jugador en el nivel 1: antes de aplicar
      * las prioridades de sprites de la protección el 68000 se quedaba esperando y la escena no cambiaba */
     static u8 rgb2[SS_ANCHO * SS_ALTO * 3];
-    for (long k = 750; k < 1750; k++) {
+    /* Escenas de atenuado y sombra: el juego no las produce en esta partida, así que se fuerzan los registros al
+     * fotografiar el vblank (ss_video_forzar) en cuatro cuadros. Las combinaciones son las 36 de `ssrun --variantes` y
+     * tools/mame/variantes.lua; los CRC son los de las capturas de MAME 0.289 con esos mismos registros forzados. */
+    static const struct { long cuadro; int dv, dc, en, sombra; uint32_t crc; const char *que; } var[4] = {
+        { 1549, 3, 0x00, 0x2E, 0, 0x017ce23c, "atenuado (factor 11/8, capas y sprites)" },
+        { 1689, 0, 0x00, 0x3E, 1, 0x2ebae834, "resaltado de sprites (1/0,6)" },
+        { 1809, 0, 0x10, 0x3E, 1, 0x0043548c, "sombra de sprites (0,6)" },
+        { 1849, 7, 0x10, 0x2E, 1, 0xb6c20d09, "atenuado y sombra a la vez" },
+    };
+    for (long k = 750; k < 1850; k++) {
         entrada(&g, k);
+        int forzar = -1;
+        for (int j = 0; j < 4; j++) if (var[j].cuadro == k) forzar = j;
+        if (forzar >= 0) ss_video_forzar(v, 1, var[forzar].dv, var[forzar].dc, var[forzar].en, var[forzar].sombra);
         ss_cuadro(&g);
+        if (forzar >= 0) {
+            unsigned sombra, resalte, atenuado;
+            CHECK(ss_video_dibujar(v, rgb2, &nimp) == 1);
+            ss_video_estadistica(v, &sombra, &resalte, &atenuado);
+            uint32_t c = ss_crc32(rgb2, sizeof rgb2);
+            printf("%s (cuadro %ld): CRC-32 %08lx, sombra %u, resalte %u, atenuado %u\n", var[forzar].que, k + 1, (unsigned long)c,
+                   sombra, resalte, atenuado);
+            CHECK(c == var[forzar].crc);
+            ss_video_forzar(v, 0, 0, 0, 0, 0);
+        }
+        if (k == 1749) {
+            /* Con la partida en marcha (Start en el cuadro 800) tiene que salir el jugador en el nivel 1: antes de aplicar
+             * las prioridades de sprites de la protección el 68000 se quedaba esperando y la escena no cambiaba */
+            CHECK(ss_video_dibujar(v, rgb2, &nimp) == 1);
+            uint32_t crc2 = ss_crc32(rgb2, sizeof rgb2);
+            printf("imagen del cuadro 1750: CRC-32 %08lx\n", (unsigned long)crc2);
+            if (CRC2_ESPERADO) CHECK(crc2 == CRC2_ESPERADO);
+        }
     }
-    CHECK(ss_video_dibujar(v, rgb2, &nimp) == 1);
-    uint32_t crc2 = ss_crc32(rgb2, sizeof rgb2);
-    printf("imagen del cuadro 1750: CRC-32 %08lx\n", (unsigned long)crc2);
-    if (CRC2_ESPERADO) CHECK(crc2 == CRC2_ESPERADO);
     ss_video_libre(v);
 }
 

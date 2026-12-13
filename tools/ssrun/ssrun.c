@@ -29,6 +29,8 @@ static long forzar_wd = -1;          /* cuadro en que caduca el watchdog (prueba
 static unsigned cred_max, cred_min = 255;
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
+static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
+static int variantes;                /* --variantes: del cuadro 1500, 36 combinaciones de atenuado y sombra de 10 cuadros cada una */
 static unsigned no_impl;             /* usos de funciones de vídeo sin dibujar */
 
 static void vigilar(Ss *g, long k)
@@ -115,11 +117,33 @@ static void foto(Ss *g, long k)
     char ruta[1024];
     snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", png_dir, k + 1);
     if (escribir_png(ruta, rgb, SS_ANCHO, SS_ALTO)) fprintf(stderr, "no se pudo escribir %s\n", ruta);
+    unsigned sombra, resalte, atenuado;
+    ss_video_estadistica(vid, &sombra, &resalte, &atenuado);
+    printf("cuadro %ld: píxeles en sombra %u, en resalte %u, con atenuado %u\n", k + 1, sombra, resalte, atenuado);
+}
+
+/* Combinaciones forzadas (--variantes); la misma tabla está en tools/mame/variantes.lua */
+static void forzar_variante(Ss *g, long cuadro)
+{
+    if (!variantes || !g->video) return;
+    long i = (cuadro - 1500) / 10;
+    if (cuadro < 1500 || i >= 36) { ss_video_forzar(g->video, 0, 0, 0, 0, 0); return; }
+    static const int en[3] = { 0x3E, 0x2E, 0x3D }, dv[3] = { 0, 3, 7 }, dc[2] = { 0x00, 0x10 };
+    ss_video_forzar(g->video, 1, dv[(i / 3) % 3], dc[(i / 9) % 2], en[i % 3], (int)((i / 18) % 2));
 }
 
 static void entrada(Ss *g, long cuadro, unsigned seed)
 {
+    forzar_variante(g, cuadro);
     ss_pulsar_monedas(g, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
+    if (modo_juego && cuadro >= 810) {
+        /* Misma regla en tools/mame/captura.lua (MAME_JUEGO=1): derecha fija, disparo 3 de cada 6, salto 5 de cada 50 y, cada
+         * 400 cuadros, arriba y abajo 20 cuadros */
+        int arriba = (cuadro / 100) % 4 == 1 && cuadro % 100 < 20, abajo = (cuadro / 100) % 4 == 3 && cuadro % 100 < 20;
+        ss_pulsar(g, 0, 0x3F, 0);
+        ss_pulsar(g, 0, (u8)(0x02 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0) | (arriba ? 0x04 : 0) | (abajo ? 0x08 : 0)), 1);
+        return;
+    }
     u8 mascara = (u8)(1u << (((cuadro / 40) * 7u + seed) % 8u));
     /* Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida (medido en startprobe: RAM 0x104044 de 1 a 0) */
     if (cuadro >= 800 && cuadro < 810) mascara = 0x10;
@@ -174,6 +198,8 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--diff")) { diff = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--frames")) { frames = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--forzar-wd")) { forzar_wd = strtol(argv[++i], NULL, 10); continue; }
+        if (!strcmp(a, "--juego")) { modo_juego = 1; continue; }
+        if (!strcmp(a, "--variantes")) { variantes = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--png")) { png_dir = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--cada")) { png_cada = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--seed")) { seed = (unsigned)strtoul(argv[++i], NULL, 10); continue; }

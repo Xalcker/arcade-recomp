@@ -104,11 +104,19 @@ contadores y pila (el punto exacto de la IRQ); la paleta difiere en 1 byte de 40
 `tools/mame/volcado_cuadros.lua` vuelca por cuadro las sumas de la RAM principal, de sprites, de la paleta y del Z80
 (y los binarios si se pide) y registra las escrituras al sonido (68000 al latch del K053260, Z80 al YM2151 y al K053260)
 con su cuadro; con `-wavwrite` de MAME da el audio de referencia para F5.
-Lo que no está: (1) el atenuado/sombras y el resto de pantallas del juego no se han comparado con MAME; (2) los factores
-de sombra (0,6) y resaltado (1,5) los puse de memoria, sin confirmarlos en el código de MAME, y el modo resaltado de los
-sprites con sombra no lo he visto en pantalla; (3) el scroll por filas y
-columnas a la vez y la imagen volteada no se dibujan (`ss_video_dibujar` los cuenta; no aparecieron); (4) el
-RMRD (leer la ROM de tiles desde la RAM del K052109) no está.
+Sombras y atenuado (comparados con MAME 0.289): en 20000 cuadros de partida (nivel 1, `ssrun --juego`) el juego no
+produjo ningún píxel en sombra, en resalte ni con atenuado (`ss_video_estadistica`), así que se compararon forzando los
+registros: `ssrun --variantes` y `tools/mame/variantes.lua` aplican 36 combinaciones (registro 5 del K053251, bits de
+atenuación de 0x1C0300 y 0x1C0200, bit de sombra en todos los sprites) y las 36 imágenes son idénticas píxel a píxel.
+Eso corrigió tres cosas: el factor de resaltado es 1/0,6 (no 1,5; sale de `dipalette.h`), el color final se trunca en
+vez de redondear (aritmética en float como `palette.cpp`); además el juego no reescribe 0x1C0200 cada cuadro (lo deja con
+dim_c = 0x10), así que el script de MAME tiene que escribirlo para forzar ese bit.
+`video_roms` fija los CRC de cuatro de esas escenas (atenuado, resaltado, sombra y atenuado con sombra). Sigue sin
+compararse: las pantallas del juego que usan atenuado de verdad (fundidos de otras fases) y la prioridad exacta de
+sombra frente a capas (solo se probaron 21 a 43 píxeles de sombra por escena).
+Lo que no está: (1) las fases posteriores al comienzo del nivel 1 y sus pantallas no se han comparado con MAME; (2) el
+scroll por filas y columnas a la vez y la imagen volteada no se dibujan (`ss_video_dibujar` los cuenta; no aparecieron);
+(3) el RMRD (leer la ROM de tiles desde la RAM del K052109) no está.
 Hallazgo: la escena del nivel 1 se quedaba fija y sin jugadores porque la simulación de la protección ignoraba las
 escrituras en 0x1C0802. En MAME esa escritura reparte las prioridades de hardware de los sprites (byte bajo de la
 palabra 0 de cada sprite, según la prioridad lógica del byte alto de la palabra 3), y el dibujo descarta los sprites

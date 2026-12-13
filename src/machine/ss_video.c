@@ -44,6 +44,8 @@ struct SsVideo {
     u8  p51[0x20];              /* K053251 */
     u8  c200, c300;             /* 0x1C0200 y 0x1C0300 (dimmer) */
     int valido;
+    int f_activo, f_dim_v, f_dim_c, f_enable, f_sombra;   /* ss_video_forzar (solo pruebas) */
+    unsigned est_sombra, est_resalte, est_atenuado;   /* de la última imagen: píxeles en sombra, en resalte y con atenuado (para medir cobertura) */
     u16 pen[TOTAL_ANCHO * TOTAL_ALTO];
     u8  pri[TOTAL_ANCHO * TOTAL_ALTO];
 };
@@ -163,6 +165,13 @@ void ss_video_vblank(Ss *g)
     memcpy(v->p51, g->k53251, sizeof v->p51);
     v->c200 = g->reg_1c0200;
     v->c300 = g->reg_1c0300;
+    if (v->f_activo) {
+        v->c300 = (u8)((v->c300 & ~0x70) | (v->f_dim_v << 4));
+        v->c200 = (u8)((v->c200 & ~0x18) | v->f_dim_c);
+        v->p51[5] = (u8)v->f_enable;
+        if (v->f_sombra)
+            for (int o = 0; o < 0x400; o += 8) v->buf[o + 6] |= 0x0080;
+    }
     v->valido = 1;
 }
 
@@ -372,7 +381,7 @@ static void dibujar_sprites(SsVideo *v, int base_color, const int layerpri[3], u
 
 /* ---------- mezcla y salida ---------- */
 
-static u8 limitar(double x) { return x < 0 ? 0 : x > 255 ? 255 : (u8)(x + 0.5); }
+static u8 limitar(float x) { int i = (int)x; return i < 0 ? 0 : i > 255 ? 255 : (u8)i; }   /* truncar, como rgb_t::clamp(int) de MAME */
 
 int ss_video_dibujar(const SsVideo *cv, u8 *rgb, unsigned *nimp)
 {
@@ -412,9 +421,15 @@ int ss_video_dibujar(const SsVideo *cv, u8 *rgb, unsigned *nimp)
         }
     }
     int factor = dim_v | ((~dim_c & 0x10) >> 1);
-    double brt = 1.0 - (1.0 - 0.6) * factor / 8.0;          /* PALETTE_DEFAULT_SHADOW_FACTOR (0,6) */
-    double dim[8];
-    for (int i = 0; i < 8; i++) dim[i] = ((dimpal >> i) & 1) ? brt : 1.0;
+    /* Misma aritmética que MAME (dipalette.h, palette.cpp, tmnt2.cpp), para que los colores salgan idénticos:
+     * PALETTE_DEFAULT_SHADOW_FACTOR es un float (0,6f) y el de resaltado 1,0f / 0,6f; el brillo del atenuado se calcula
+     * en double con ese 0,6f y pasa a float; el color final es clamp(int(float(color) * grupo * entrada)), o sea que
+     * trunca en vez de redondear. */
+    const float f_sombra = 0.6f, f_resalte = 1.0f / 0.6f;
+    const float brt = (float)(1.0 - (1.0 - (double)f_sombra) * factor / 8);
+    float dim[8];
+    v->est_sombra = v->est_resalte = v->est_atenuado = 0;
+    for (int i = 0; i < 8; i++) dim[i] = ((dimpal >> i) & 1) ? brt : 1.0f;
 
     for (int y = 0; y < SS_ALTO; y++)
         for (int x = 0; x < SS_ANCHO; x++) {
@@ -422,13 +437,31 @@ int ss_video_dibujar(const SsVideo *cv, u8 *rgb, unsigned *nimp)
             int pen = px & PEN_MASK;
             unsigned w = (unsigned)((v->pal[2 * pen] << 8) | v->pal[2 * pen + 1]);
             int r5 = w & 31, g5 = (w >> 5) & 31, b5 = (w >> 10) & 31;
-            double k = dim[(pen >> 8) & 7];
-            if (px & SOMBRA) k *= 0.6;
-            if (px & RESALTE) k *= 1.5;                       /* PALETTE_DEFAULT_HIGHLIGHT_FACTOR (1,5) */
+            float grupo = 1.0f;
+            if (px & SOMBRA) { grupo = f_sombra; v->est_sombra++; }
+            if (px & RESALTE) { grupo = f_resalte; v->est_resalte++; }
+            if (dim[(pen >> 8) & 7] != 1.0f) v->est_atenuado++;
+            float contraste = grupo * dim[(pen >> 8) & 7] * 1.0f;
             u8 *o = rgb + ((size_t)y * SS_ANCHO + (size_t)x) * 3;
-            o[0] = limitar(((r5 << 3) | (r5 >> 2)) * k);
-            o[1] = limitar(((g5 << 3) | (g5 >> 2)) * k);
-            o[2] = limitar(((b5 << 3) | (b5 >> 2)) * k);
+            o[0] = limitar((float)((r5 << 3) | (r5 >> 2)) * contraste);
+            o[1] = limitar((float)((g5 << 3) | (g5 >> 2)) * contraste);
+            o[2] = limitar((float)((b5 << 3) | (b5 >> 2)) * contraste);
         }
     return 1;
+}
+
+void ss_video_estadistica(const SsVideo *v, unsigned *sombra, unsigned *resalte, unsigned *atenuado)
+{
+    *sombra = v->est_sombra;
+    *resalte = v->est_resalte;
+    *atenuado = v->est_atenuado;
+}
+
+void ss_video_forzar(SsVideo *v, int activo, int dim_v, int dim_c, int enable, int sombra)
+{
+    v->f_activo = activo;
+    v->f_dim_v = dim_v & 7;
+    v->f_dim_c = dim_c & 0x18;
+    v->f_enable = enable & 0x3F;
+    v->f_sombra = sombra;
 }
