@@ -1,7 +1,8 @@
 /*
  * Sunset Riders: estado de la placa que ve el 68000. El núcleo (src/cpu/m68k) lo toma por
  * M68K_HOST_HEADER (m68k_host.h). Mapa según MAME (ssriders_main_map, src/mame/konami/tmnt2.cpp).
- * En F1 solo está la ROM y la RAM principal; E/S, protección y vídeo llegan en F2 y F4.
+ * En F2: ROM, RAM, entradas, monedas, EEPROM, watchdog, IRQ de nivel 4 y la protección 0x1C0800.
+ * La paleta, los sprites y el chip de tiles son memoria sin lógica hasta F4; el sonido llega en F5.
  */
 #ifndef SS_H
 #define SS_H
@@ -11,6 +12,7 @@
 
 #include "m68k.h"
 #include "metrica.h"
+#include "eeprom_er5911.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -32,6 +34,13 @@ enum {
 #define SS_RAM_BASE 0x104000u
 #define SS_RAM_SIZE 0x4000u
 
+/* Tiempo del arcade (MAME: 68000 a 16 MHz; pantalla de 384 x 264 píxeles a 6 MHz, vblank desde la línea 240) */
+#define SS_CICLOS_LINEA   1024u                              /* 384 píxeles a 6 MHz = 64 µs = 1024 ciclos */
+#define SS_LINEAS         264u
+#define SS_CICLOS_CUADRO  (SS_LINEAS * SS_CICLOS_LINEA)      /* 270336 ciclos por cuadro (~59,19 Hz) */
+#define SS_CICLOS_VBLANK  (240u * SS_CICLOS_LINEA)           /* IRQ 4 del K052109 al empezar el vblank */
+#define SS_CICLOS_WATCHDOG 48000000u                         /* 3 s sin tocar el watchdog: reinicio (valor por defecto de MAME) */
+
 typedef struct Ss {
     M68k cpu;                   /* registros del 68000 */
     u64  cyc;                   /* ciclos del 68000 desde el reset */
@@ -40,13 +49,56 @@ typedef struct Ss {
     u32 *trace;                 /* NULL, o por palabra de ROM: 0 = no ejecutada; si no, $80000000 | dirección */
     u8   rom[SS_ROM_SIZE];      /* programa, en el orden del bus (big-endian) */
     u8   ram[SS_RAM_SIZE];      /* RAM principal */
-    u32  unmapped;              /* accesos a direcciones sin dispositivo (en F1 se cuentan, no se atienden) */
+    u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
+    u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
+
+    /* Memoria de dispositivos que aún no tienen lógica (F4 y F5): lo que escribe el juego, tal cual */
+    u8   pal[0x1000];           /* paleta 0x140000-0x140FFF */
+    u8   spr[0x4000];           /* RAM de sprites 0x180000-0x183FFF */
+    u8   k52109[0x4000];        /* chip de tiles 0x600000-0x603FFF: byte par en [0..0x1FFF], byte impar en [0x2000..] */
+    u8   k53244[0x20];          /* registros de sprites 0x5A0000 */
+    u8   k53251[0x20];          /* prioridad 0x5C0700 (solo bytes impares) */
+    u8   k53260[4];             /* sonido 0x5C0600 (solo bytes impares; F5) */
+    u8   ram1c[0x80];           /* 0x1C0500-0x1C057F */
+    u8   reg_1c0200;            /* último valor escrito en 0x1C0200 (dimmer y banco de sprites: F4) */
+    u8   reg_1c0300;            /* último valor escrito en 0x1C0300 (monedas, RMRD, dimmer: F4) */
+
+    /* E/S */
+    Er5911 eeprom;              /* EEPROM ER5911 de 8 bits: 0x1C0102 (lectura) y 0x1C0200 (escritura) */
+    u8   irq_k52109;            /* registro 0x1D00 del K052109: bit 2 = IRQ de vblank */
+    u8   pulsado[4];            /* P1-P4: bits como el puerto; 1 = pulsado */
+    u8   monedas;               /* COINS: bit 0 moneda 1, bit 1 moneda 2, bit 4 servicio 1, bit 5 servicio 2 */
+    u8   servicio;              /* bit 7 del puerto de la EEPROM (servicio, sin rebote) */
+
+    /* Tiempo y cuadros */
+    u64  cuadro_ini;            /* ciclo en que empezó el cuadro actual */
+    u64  wd_ultimo;            /* ciclo del último toque al watchdog */
+    int  vblank_hecho;          /* 1 si ya se emitió la IRQ de este cuadro */
+    u32  cuadros;
+
+    /* Estadística (sscheck y las pruebas) */
+    u32  est_irq;               /* IRQ 4 emitidas (vblank con IRQ habilitada) */
+    u32  est_irq_ack;           /* veces que el juego baja el bit 2 de 0x1D00 */
+    u32  est_irq_reg_w;         /* escrituras al registro 0x1D00 del K052109 */
+    u32  irq_reg_pc, irq_reg_val; /* PC y valor de la última escritura a 0x1D00 */
+    u32  est_wd_toques;         /* toques al watchdog (escrituras y lecturas de 0x1C0400) */
+    u32  est_wd_reset;          /* reinicios por watchdog */
+    u32  est_prot_lecturas;     /* lecturas de 0x1C0800 (todas) */
+    u32  est_prot_desconocida;  /* lecturas de 0x1C0800 con un comando que la simulación no conoce */
+    u32  prot_pc, prot_cmd;     /* PC y comando de la última lectura desconocida */
+    u32  est_prot_prio;         /* escrituras a 0x1C0802 (prioridad de sprites: se aplica en F4) */
+    u32  est_sonido;            /* accesos a 0x5C0600-0x5C0605 (sin sonido hasta F5) */
+    u32  est_sin_logica;        /* accesos a E/S mapeada sin lógica (se leen 0xFFFF) */
 } Ss;
 
-/* Las esperas no cambian nada en F1: el bus ya cuenta sus 4 ciclos por acceso */
+/* Las esperas no cambian nada: el bus ya cuenta sus 4 ciclos por acceso */
 static inline void m68k_idle(Ss *g, uint32_t n) { g->cyc += n; }
 
-/* Reset de la placa: el núcleo lee SSP y PC de los vectores 0 y 1 por el bus */
+/* Encendido: carga la EEPROM (eeprom: 128 bytes, o NULL para una borrada) y hace el reset */
+void ss_encender(Ss *g, const u8 *eeprom);
+
+/* Reset de la placa: reinicia el 68000 (SSP y PC de los vectores 0 y 1), la EEPROM en espera, el
+ * watchdog y la IRQ. No borra la RAM ni los datos de la EEPROM, como un reinicio real. */
 void ss_reset(Ss *g);
 
 #endif

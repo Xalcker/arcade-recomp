@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F1.** Hay núcleo del 68000 (copiado de retrorecomp), bus de la placa, carga de la ROM y pruebas. Todavía no hay recompilador ni vídeo ni sonido.
+> **Estado: F2 en curso.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4 y la simulación de la protección, con pruebas. Todavía no arranca el juego: se queda esperando la respuesta del sonido (su Z80 llega en F5). No hay recompilador ni vídeo. Detalles en [docs/PLAN.md](docs/PLAN.md).
 
 ## Lo que no incluye
 
@@ -16,10 +16,10 @@ cmake --build build
 ctest --test-dir build
 ```
 
-Para comprobar tu set (CRC-32 y SHA-1 de los cuatro archivos del programa, carga y reset):
+Para comprobar tu set (CRC-32 y SHA-1 de los cuatro archivos del programa), y correr cuadros del arcade con su IRQ y su watchdog (600 cuadros por defecto, unos 10 s de juego):
 
 ```powershell
-.\build\sscheck.exe "C:\ruta\a\tu\set\ssriders"
+.\build\sscheck.exe "C:\ruta\a\tu\set\ssriders" 600
 ```
 
 Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de GENRecomp (`make testroms`); cómo se usan está al inicio de `tests/cpu/m68ktest.c`.

@@ -47,6 +47,14 @@ Aprobado el 2026-12-12. Los datos de hardware salen del código de MAME (`src/ma
 
 Orden: F0 → F1 → F2 → F3 → F4 y F5 (independientes entre sí) → F6 → F7.
 
+**Estado de F2 (en curso, criterio no cumplido).** Hecho y probado con pruebas unitarias (`ctest`): E/S y entradas,
+EEPROM ER5911 con el protocolo de MAME, watchdog de 3 s, IRQ de nivel 4 del K052109 y la simulación de 0x1C0800.
+Lo que falta: el juego no llega a habilitar su IRQ. Se queda antes, en dos bucles de espera a la respuesta del sonido
+(0x194C-0x1952 y 0x1A36-0x1A4E de la ROM). Esa respuesta la da el Z80, que es F5. Por eso F5 **no** es independiente
+de F2 para el arranque: hay que cerrar el handshake del sonido antes de medir el criterio. El criterio de créditos
+además necesita vídeo (F4). Hasta entonces, 0x1C0800 no se lee con datos reales (`sscheck` cuenta 0 lecturas).
+La imagen de fábrica de la EEPROM tampoco se ha verificado: el juego todavía no escribe en ella.
+
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
 ## Riesgos

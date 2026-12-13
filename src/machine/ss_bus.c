@@ -1,13 +1,14 @@
 /*
  * Bus del 68000 de Sunset Riders. Lo llama el núcleo (src/cpu/m68k); cada acceso cuesta 4 ciclos.
- * En F1: ROM (solo lectura), RAM principal y todo lo demás contado como no mapeado (se lee 0xFF/0xFFFF
- * y se escribe nada). La E/S, la protección 0x1C0800 y el vídeo se agregan en F2 y F4.
+ * La ROM (solo lectura) y la RAM principal se leen y escriben directo. Todo lo demás pasa a la E/S
+ * (ss_io.c). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF y se cuenta en `unmapped`.
  */
 #include "ss.h"
+#include "ss_io.h"
 
 static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
 
-/* Dónde cae una dirección: un byte de ROM o de RAM, o NULL si no hay dispositivo */
+/* Dónde cae una dirección de ROM o RAM, o NULL si es E/S o no hay dispositivo */
 static u8 *celda(Ss *g, uint32_t a)
 {
     a &= 0xFFFFFFu;
@@ -28,46 +29,55 @@ uint8_t m68k_rd8(Ss *g, uint32_t a)
 {
     g->cyc += 4;
     u8 *p = celda(g, a);
-    if (!p) { g->unmapped++; return 0xFF; }
-    return *p;
+    if (p) return *p;
+    a &= 0xFFFFFFu;
+    if (!ss_io_mapeada(a)) { g->unmapped++; g->ult_sin_dispositivo = a; return 0xFF; }
+    u16 w = ss_io_rd(g, a & ~1u, (a & 1u) ? SS_LANE_IMPAR : SS_LANE_PAR);
+    return (a & 1u) ? (u8)w : (u8)(w >> 8);
 }
 
 uint16_t m68k_rd16(Ss *g, uint32_t a)
 {
     g->cyc += 4;
     u8 *p = celda(g, a);
-    if (!p) { g->unmapped++; return 0xFFFF; }
-    return be16(p);
+    if (p) return be16(p);
+    a &= 0xFFFFFFu;
+    if (!ss_io_mapeada(a)) { g->unmapped++; g->ult_sin_dispositivo = a; return 0xFFFF; }
+    return ss_io_rd(g, a, SS_LANE_PALABRA);
 }
 
 void m68k_wr8(Ss *g, uint32_t a, uint8_t v)
 {
     g->cyc += 4;
-    if ((a & 0xFFFFFFu) < SS_ROM_SIZE) return;     /* la ROM no se escribe */
+    a &= 0xFFFFFFu;
+    if (a < SS_ROM_SIZE) return;                  /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (!p) { g->unmapped++; return; }
-    *p = v;
+    if (p) { *p = v; return; }
+    if (!ss_io_mapeada(a)) { g->unmapped++; g->ult_sin_dispositivo = a; return; }
+    if (a & 1u) ss_io_wr(g, a & ~1u, v, SS_LANE_IMPAR);
+    else        ss_io_wr(g, a, (u16)((u16)v << 8), SS_LANE_PAR);
 }
 
 void m68k_wr16(Ss *g, uint32_t a, uint16_t v)
 {
     g->cyc += 4;
-    if ((a & 0xFFFFFFu) < SS_ROM_SIZE) return;     /* la ROM no se escribe */
+    a &= 0xFFFFFFu;
+    if (a < SS_ROM_SIZE) return;                  /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (!p) { g->unmapped++; return; }
-    p[0] = (u8)(v >> 8);
-    p[1] = (u8)v;
+    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; return; }
+    if (!ss_io_mapeada(a)) { g->unmapped++; g->ult_sin_dispositivo = a; return; }
+    ss_io_wr(g, a, v, SS_LANE_PALABRA);
 }
 
-/* Sin ciclos ni cuenta: lo usa el núcleo al salir del código generado */
+/* Sin ciclos ni cuenta: lo usa el núcleo al salir del código generado. Sin E/S: no tiene efectos */
 uint16_t m68k_peek16(Ss *g, uint32_t a)
 {
     u8 *p = celda(g, a);
     return p ? be16(p) : 0xFFFF;
 }
 
-/* Sin periféricos en F1: nada que reiniciar ni que reconocer */
+/* Instrucción RESET: en el arcade no hay un periférico que deba reiniciarse aquí (como en MAME) */
 void m68k_reset_line(Ss *g) { (void)g; }
-void m68k_int_ack(Ss *g, int level) { (void)g; (void)level; }
 
-void ss_reset(Ss *g) { m68k_reset(g); }
+/* La IRQ de nivel 4 sigue activa hasta que el juego baja el bit 2 de 0x1D00 (ss_io.c), como el chip */
+void m68k_int_ack(Ss *g, int level) { (void)g; (void)level; }
