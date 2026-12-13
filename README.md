@@ -33,11 +33,11 @@ Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de G
 
 ## Comparar con MAME
 
-`tools/mame/` tiene lo necesario para comparar el dibujo con el MAME oficial (probado con 0.289), usando tu mismo set. `captura.lua` reproduce la entrada de prueba de `ssrun` y guarda una captura cada 250 cuadros; `comparar.py` las compara píxel a píxel con las de `ssrun --png` (necesita Pillow, por ejemplo con `uv run --with pillow python`); `volcado.lua` vuelca la RAM, la de sprites y la paleta en un cuadro para compararlas con las del emulador.
+`tools/mame/` tiene lo necesario para comparar el dibujo con el MAME oficial (probado con 0.289), usando tu mismo set. `captura.lua` reproduce la entrada de prueba de `ssrun` y guarda una captura cada 250 cuadros; `comparar.py` las compara píxel a píxel con las de `ssrun --png` (necesita Pillow, por ejemplo con `uv run --with pillow python`); `volcado.lua` vuelca la RAM, la de sprites y la paleta en un cuadro para compararlas con las del emulador. `volcado_cuadros.lua` lo hace en cada cuadro (sumas de control y, si se pide, los binarios) y además registra con su cuadro las escrituras al sonido (del 68000 al latch del K053260 y del Z80 al YM2151 y al K053260); con la opción de MAME `-wavwrite` se graba el audio. Sus variables de entorno están descritas al inicio del script.
 
 ```powershell
 cd carpeta\de\mame
-.\mame.exe ssriders -rompath "C:\ruta\al\repo" -autoboot_script ..\captura.lua -snapshot_directory ..\snap -window -nothrottle -sound none -skip_gameinfo -seconds_to_run 100
+.\mame.exe ssriders -rompath "C:\ruta\al\repo" -autoboot_script C:\ruta\al\repo\tools\mame\captura.lua -snapshot_directory ..\snap -window -nothrottle -sound none -skip_gameinfo -seconds_to_run 100
 .\build\ssrun.exe "C:\ruta\a\tu\set\ssriders" --frames 3000 --png build\png --cada 250
 uv run --with pillow python tools\mame\comparar.py ..\mame-ref\snap\ssriders build\png build\cmp
 ```

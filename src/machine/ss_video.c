@@ -275,7 +275,11 @@ static void dibujar_sprites(SsVideo *v, int base_color, const int layerpri[3], u
     if ((flipx_pant || flipy_pant) && nimp) (*nimp)++;
     int modo_resalte = !((v->c200 >> 4) & 1);                       /* BIT(~dim_c, 4): 1 = resaltado, 0 = sombra */
 
-    for (int pc = 127; pc >= 0; pc--) {
+    /* Orden de dibujo: de la prioridad de hardware más baja a la más alta, así que gana la más alta. Con las
+     * prioridades que reparte la protección (ss_prot_wr) es lo que da la imagen idéntica a la de MAME 0.289 en el
+     * nivel 1; el bucle de k053244_k053245.cpp que descargué recorre al revés (127 a 0) y no he averiguado por qué
+     * la imagen de MAME no sale así. */
+    for (int pc = 0; pc < 128; pc++) {
         int o = lista[pc];
         if (o < 0) continue;
         int code = v->buf[o + 1];

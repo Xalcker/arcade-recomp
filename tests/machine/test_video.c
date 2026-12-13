@@ -20,9 +20,9 @@ static int fallos = 0;
         if (!(c)) { fprintf(stderr, "FALLA %s:%d: %s\n", __FILE__, __LINE__, #c); fallos++; } \
     } while (0)
 
-#define CRC_ESPERADO 0x2e748761u   /* medido con 750 cuadros; si cambia el dibujo a propósito, se vuelve a fijar */
+#define CRC_ESPERADO 0x2e748761u   /* cuadro 750; igual que la captura de MAME 0.289; si cambia el dibujo a propósito, se vuelve a fijar */
 
-#define CRC2_ESPERADO 0xae42cad8u  /* cuadro 1750: Steve en el nivel 1; se fija con la primera corrida */
+#define CRC2_ESPERADO 0x95502f7au  /* cuadro 1750: Steve en el nivel 1; igual que la captura de MAME 0.289 (CRC-32 de los píxeles RGB) */
 
 static Ss g;    /* static: el Ss es grande */
 
@@ -70,10 +70,14 @@ static void sin_roms(void)
     CHECK(g.spr[128 * 9 + 1] == 1);
 }
 
-/* La entrada de prueba de ssrun: una moneda en los cuadros 100 y 600 */
+/* La entrada de prueba de ssrun y de tools/mame/captura.lua: monedas en los cuadros 100 y 600, Start en el 800 y
+ * un botón o dirección del jugador 1 (cambia cada 40 cuadros) pulsado 8 de cada 40 */
 static void entrada(Ss *s, long cuadro)
 {
     ss_pulsar_monedas(s, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
+    u8 m = (u8)(1u << (((cuadro / 40) * 7u + 1u) % 8u));
+    if (cuadro >= 800 && cuadro < 810) m = 0x10;
+    ss_pulsar(s, 0, m, cuadro % 40 < 8 || (cuadro >= 800 && cuadro < 810));
 }
 
 static void con_roms(const char *carpeta)
@@ -117,7 +121,6 @@ static void con_roms(const char *carpeta)
     static u8 rgb2[SS_ANCHO * SS_ALTO * 3];
     for (long k = 750; k < 1750; k++) {
         entrada(&g, k);
-        if (k >= 800 && k < 810) ss_pulsar(&g, 0, 0x10, 1); else ss_pulsar(&g, 0, 0, 0);
         ss_cuadro(&g);
     }
     CHECK(ss_video_dibujar(v, rgb2, &nimp) == 1);
