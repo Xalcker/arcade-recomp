@@ -213,7 +213,8 @@ def comprobar_ficha(texto, id_carpeta, cerrada, estricto, inf):
         elif not any(r[0].endswith("_sin_pila") for r in regiones) and not any(
             l.startswith("Sin pila:") for l in cuerpo.splitlines()
         ):
-            inf.error("ficha.md: falta una región `*_sin_pila` o una línea «Sin pila: no aplica porque …»")
+            inf.error("ficha.md: falta una región `*_sin_pila` (un tramo por cada lado si la pila queda en medio de la RAM) "
+                      "o una línea «Sin pila: no aplica porque …»")
     return campos, sets, regiones
 
 
