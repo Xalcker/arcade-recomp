@@ -12,8 +12,12 @@
 #include <stdlib.h>
 
 #include "ss.h"
+#include "ss_io.h"
 #include "ss_load.h"
 #include "ss_placa.h"
+
+/* Contador de créditos del juego: lo sube cada moneda (medido en F2; ver docs/PLAN.md) */
+#define SS_CREDITOS_RAM 0x104044u
 
 static Ss placa;    /* 768 KB de ROM y otros tantos de memoria de dispositivos: static para no llenar la pila */
 
@@ -92,9 +96,21 @@ int main(int argc, char **argv)
            (unsigned long)placa.eeprom.n_dir_fuera);
     imprime_eeprom(&placa);
 
-    /* Criterio de F2 (docs/PLAN.md): sin lecturas desconocidas de 0x1C0800 y sin reinicios del watchdog.
-     * La pantalla de créditos no se puede medir aquí: se verá con el vídeo en F4. */
-    int ok = placa.est_prot_desconocida == 0 && placa.est_wd_reset == 0 && placa.est_irq > 0;
-    printf("criterio de F2 (sin protección desconocida, sin reinicios, con IRQ): %s\n", ok ? "OK" : "PENDIENTE");
+    /* Criterio de F2 (docs/PLAN.md): sin lecturas desconocidas de 0x1C0800, sin reinicios del watchdog, y la
+     * lógica de créditos del juego corre: el contador de créditos (RAM 0x104044) sube con una moneda. Eso prueba
+     * la lógica, no la imagen de la pantalla: la pantalla se mira con el vídeo en F4. */
+    int ok_bus = placa.est_prot_desconocida == 0 && placa.est_wd_reset == 0 && placa.est_irq > 0;
+    u8 creditos_antes = placa.ram[SS_CREDITOS_RAM - SS_RAM_BASE];
+    ss_pulsar_monedas(&placa, 0x01, 1);
+    for (int k = 0; k < 3; k++) ss_cuadro(&placa);
+    ss_pulsar_monedas(&placa, 0x01, 0);
+    for (int k = 0; k < 120; k++) ss_cuadro(&placa);
+    u8 creditos_despues = placa.ram[SS_CREDITOS_RAM - SS_RAM_BASE];
+    int ok_creditos = creditos_despues == (u8)(creditos_antes + 1);
+    printf("créditos: contador en 0x%06lX %u -> %u tras una moneda: %s\n", (unsigned long)SS_CREDITOS_RAM,
+           creditos_antes, creditos_despues, ok_creditos ? "sube" : "no sube");
+    int ok = ok_bus && ok_creditos;
+    printf("criterio de F2 (sin protección desconocida, sin reinicios, con IRQ, con créditos): %s\n",
+           ok ? "OK" : "PENDIENTE");
     return 0;
 }

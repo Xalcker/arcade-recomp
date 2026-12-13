@@ -47,7 +47,7 @@ Aprobado el 2026-12-12. Los datos de hardware salen del código de MAME (`src/ma
 
 Orden: F0 → F1 → F2 → F3 → F4 y F5 (independientes entre sí) → F6 → F7.
 
-**Estado de F2 (en curso, criterio casi cumplido).** Hecho y probado con pruebas unitarias (`ctest`): E/S y entradas,
+**Estado de F2 (cerrado; la imagen de créditos se ve en F4).** Hecho y probado con pruebas unitarias (`ctest`): E/S y entradas,
 EEPROM ER5911 con el protocolo de MAME, watchdog de 3 s, IRQ de nivel 4 del K052109, simulación de 0x1C0800, y el Z80
 de sonido: núcleo copiado de `retrorecomp/shared/`, ROM 064e01.2f verificada, latch del 68000, NMI del K053260 y los
 temporizadores A y B del YM2151 para su bucle de espera. También la imagen de fábrica de la EEPROM, calculada desde la
@@ -55,7 +55,8 @@ ROM del juego (sin archivo `.nv`).
 Medido con `sscheck` (3000 cuadros, unos 50 s de juego): el juego habilita su IRQ (2741 del vblank, todas reconocidas),
 0 reinicios del watchdog, 52 lecturas de 0x1C0800 sin ninguna desconocida, y el Z80 atiende las 29 IRQ de sonido que
 pide el 68000. Con la imagen de fábrica, la corrida de 600 cuadros coincide con la que daba el archivo `.nv` de MAME.
-Lo que falta: (1) la pantalla de créditos, que necesita vídeo (F4): el criterio completo no se cierra sin F4;
+Criterio medido en RAM: una moneda sube el contador de créditos de 0x104044 de 0 a 1 (`sscheck`), así que la lógica
+de créditos del juego corre. Ver la imagen de esa pantalla es de F4. Lo que queda fuera de F2:
 (2) el sonido no suena todavía: el YM2151 solo tiene temporizadores, sin voces, y el K053260 no tiene sus muestras (F5);
 (3) el Z80 recibe NMI del K053260 solo cuando el programa del juego la reconoce (2 veces en 3000 cuadros). Lo modelo como
 MAME, pero no lo he verificado contra hardware.
