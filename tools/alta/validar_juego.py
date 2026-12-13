@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Comprueba que la carpeta de un juego cumple docs/ALTA-JUEGO.md.
+
+    python tools/alta/validar_juego.py juegos/<id> [--roms CARPETA] [--permitir-faltantes]
+                                       [--mame RUTA | --xml ARCHIVO] [--volcado ARCHIVO ...] [--estricto]
+
+Siempre comprueba: que existan ficha.md y ESTADO.md; que la ficha tenga todos los campos y que lo que ya debe estar
+completo según las compuertas cerradas no tenga POR COMPLETAR; que los sets lleven CRC-32 y SHA-1 bien formados; que
+ESTADO.md tenga las ocho compuertas, con evidencia, fecha y PR en las cerradas y con el orden de dependencias; que no haya
+ROMs, código generado ni arte en la carpeta; y que los archivos tengan los finales de línea del repo.
+Opcional: --roms (CRC y SHA-1 de las ROMs en disco), --mame o --xml (la ficha coincide con MAME) y --volcado (un
+volcado del oráculo coincide con la ficha).
+Códigos de salida: 0 sin errores (puede haber avisos), 1 con errores, 2 uso incorrecto.
+Solo biblioteca estándar; Python 3.8 o posterior.
+"""
+import argparse
+import datetime
+import hashlib
+import os
+import sys
+import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comun  # noqa: E402
+from comun import CERRADOS, ESTADOS, GATES, PENDIENTE, PREVIAS, ErrorHerramienta  # noqa: E402
+
+EXTENSIONES_PROHIBIDAS = {".zip", ".7z", ".nv", ".wav", ".png", ".jpg", ".jpeg", ".gif", ".bmp"}
+CARPETAS_PROHIBIDAS = {"roms", "generated"}
+CARPETAS_IGNORADAS = {".git", "build", "__pycache__"}
+EXTENSIONES_CRLF = {".bat", ".cmd", ".ps1"}
+MAX_LISTADO = 10
+
+
+class Informe:
+    def __init__(self):
+        self.errores = []
+        self.avisos = []
+        self.oks = []
+
+    def error(self, texto):
+        self.errores.append(texto)
+
+    def aviso(self, texto):
+        self.avisos.append(texto)
+
+    def ok(self, texto):
+        self.oks.append(texto)
+
+    def imprimir(self, salida=None):
+        salida = salida or sys.stdout
+        for t in self.oks:
+            print("OK: %s" % t, file=salida)
+        for t in self.avisos:
+            print("AVISO: %s" % t, file=salida)
+        for t in self.errores:
+            print("ERROR: %s" % t, file=salida)
+        print("%d errores, %d avisos" % (len(self.errores), len(self.avisos)), file=salida)
+
+
+def _leer(ruta):
+    with open(ruta, "rb") as f:
+        datos = f.read()
+    return datos.decode("utf-8", errors="replace")
+
+
+def _listado(items):
+    cola = "" if len(items) <= MAX_LISTADO else " … (%d más)" % (len(items) - MAX_LISTADO)
+    return "; ".join(items[:MAX_LISTADO]) + cola
+
+
+# -- ESTADO.md ------------------------------------------------------------------------------------------------------
+def comprobar_estado(texto, inf, hoy):
+    """Revisa ESTADO.md. Devuelve el índice de la compuerta cerrada más alta (-1 si ninguna)."""
+    errores_antes = len(inf.errores)
+    filas, errores = comun.parsear_estado(texto)
+    for e in errores:
+        inf.error(e)
+    nombres = [f["compuerta"] for f in filas]
+    if nombres != list(GATES):
+        faltan = [g for g in GATES if g not in nombres]
+        sobran = [n for n in nombres if n not in GATES]
+        inf.error(
+            "ESTADO.md debe tener las compuertas %s, una vez cada una y en ese orden%s%s"
+            % (", ".join(g.split()[0] for g in GATES),
+               "; faltan: %s" % ", ".join(faltan) if faltan else "",
+               "; sobran o repetidas: %s" % ", ".join(sobran) if sobran else "")
+        )
+        if faltan or sobran or len(nombres) != len(GATES):
+            return -1
+    estado = {}
+    for i, f in enumerate(filas):
+        g = f["compuerta"]
+        if f["estado"] not in ESTADOS:
+            inf.error("%s: estado «%s» no válido (usa: %s)" % (g, f["estado"], ", ".join(ESTADOS)))
+            continue
+        estado[i] = f["estado"]
+        if f["estado"] in CERRADOS:
+            if not f["evidencia"]:
+                inf.error("%s está %s y no trae evidencia (comando y resultado)" % (g, f["estado"]))
+            try:
+                fecha = datetime.date.fromisoformat(f["fecha"])
+                if fecha > hoy:
+                    inf.error("%s: la fecha %s es futura" % (g, f["fecha"]))
+            except ValueError:
+                inf.error("%s está %s y su fecha «%s» no es AAAA-MM-DD" % (g, f["estado"], f["fecha"]))
+            if not f["pr"]:
+                inf.error("%s está %s y no indica PR (usa `-` si de verdad no hubo)" % (g, f["estado"]))
+            elif f["pr"] == "-":
+                inf.aviso("%s se cerró sin PR" % g)
+            if f["estado"] == "acotada" and not f["pendiente"]:
+                inf.error("%s está acotada y no explica qué difiere y por qué" % g)
+    for i, st in estado.items():
+        if st in CERRADOS:
+            for p in PREVIAS[i]:
+                if estado.get(p) not in CERRADOS:
+                    inf.error("%s está %s pero %s no está cerrada" % (GATES[i], st, GATES[p]))
+        elif st == "en curso":
+            for p in PREVIAS[i]:
+                if estado.get(p) not in CERRADOS:
+                    inf.aviso("%s está en curso pero %s no está cerrada" % (GATES[i], GATES[p]))
+    cerradas = [i for i, st in estado.items() if st in CERRADOS]
+    if len(inf.errores) == errores_antes:
+        inf.ok("ESTADO.md: 8 compuertas, %d cerradas" % len(cerradas))
+    return max(cerradas) if cerradas else -1
+
+
+# -- ficha ----------------------------------------------------------------------------------------------------------
+def comprobar_ficha(texto, id_carpeta, cerrada, estricto, inf):
+    """Revisa ficha.md. Devuelve (campos, sets, regiones) o None si no se pudo leer."""
+    titulo, campos, sets, errores = comun.parsear_ficha(texto)
+    for e in errores:
+        inf.error("ficha.md: %s" % e)
+    if titulo != "Ficha: %s" % id_carpeta:
+        inf.error("ficha.md: el título es «%s» y debería ser «Ficha: %s» (el nombre de la carpeta)" % (titulo, id_carpeta))
+    faltan = [c for c, _ in comun.CAMPOS if c not in campos]
+    if faltan:
+        inf.error("ficha.md: faltan los campos %s" % ", ".join("«%s»" % c for c in faltan))
+    sobran = [c for c in campos if c not in dict(comun.CAMPOS)]
+    if sobran:
+        inf.aviso("ficha.md: campos que el flujo no conoce: %s" % ", ".join("«%s»" % c for c in sobran))
+    if faltan:
+        return None
+
+    id_ficha = campos["id"].strip()
+    if not comun.RE_ID.match(id_ficha):
+        inf.error("ficha.md: «id» debe ser minúsculas, cifras y _ (es «%s»)" % id_ficha)
+    elif id_ficha != id_carpeta:
+        inf.error("ficha.md: «id» es «%s» y la carpeta se llama «%s»" % (id_ficha, id_carpeta))
+
+    # sets
+    padres = [n for n, (p, _) in sets.items() if p is None]
+    if len(padres) != 1:
+        inf.error("ficha.md: debe haber exactamente un set padre y hay %d" % len(padres))
+    else:
+        if padres[0] != id_carpeta:
+            inf.error("ficha.md: el set padre es «%s» y el id es «%s»" % (padres[0], id_carpeta))
+        for n, (p, _) in sets.items():
+            if p is not None and p != padres[0]:
+                inf.error("ficha.md: %s dice ser clon de %s y el padre es %s" % (n, p, padres[0]))
+    malos = []
+    for n, (_, roms) in sets.items():
+        if not roms:
+            inf.error("ficha.md: el set %s no lista ninguna ROM" % n)
+        vistos = set()
+        for r in roms:
+            if r.nombre in vistos:
+                malos.append("%s/%s repetida" % (n, r.nombre))
+            vistos.add(r.nombre)
+            sin_dump = r.estado == "nodump"
+            if r.tam <= 0:
+                malos.append("%s/%s: tamaño %d" % (n, r.nombre, r.tam))
+            if not sin_dump and not comun.RE_CRC.match(r.crc):
+                malos.append("%s/%s: CRC-32 «%s» mal formado" % (n, r.nombre, r.crc))
+            if not sin_dump and not comun.RE_SHA1.match(r.sha1):
+                malos.append("%s/%s: SHA-1 «%s» mal formado" % (n, r.nombre, r.sha1))
+    if malos:
+        inf.error("ficha.md: ROMs con datos incorrectos: %s" % _listado(malos))
+    elif sets:
+        inf.ok("ficha.md: %d sets, %d ROMs con CRC-32 y SHA-1 bien formados" % (len(sets), sum(len(r) for _, r in sets.values())))
+
+    # lo pendiente
+    pendientes = [c for c, _ in comun.CAMPOS if PENDIENTE in campos.get(c, "")]
+    vencidos = [c for c, due in comun.CAMPOS if c in pendientes and (estricto or due <= cerrada)]
+    for c in vencidos:
+        due = dict(comun.CAMPOS)[c]
+        if due <= cerrada:
+            motivo = "la compuerta %s ya está cerrada" % GATES[due].split()[0]
+        else:
+            motivo = "modo estricto"
+        inf.error("ficha.md: «%s» todavía tiene %s (%s)" % (c, PENDIENTE, motivo))
+    futuros = [c for c in pendientes if c not in vencidos]
+    if futuros:
+        inf.aviso("ficha.md: pendiente de completar: %s" % ", ".join(futuros))
+    if not pendientes:
+        inf.ok("ficha.md: sin campos pendientes")
+
+    # procedencia: filas con las cuatro celdas
+    filas = [l for l in campos["Procedencia"].splitlines() if l.startswith("|")]
+    datos = [l for l in filas[2:] if l.strip()]
+    if len(datos) < 1:
+        inf.error("ficha.md: «Procedencia» no tiene ninguna fila de componentes")
+    for l in datos:
+        celdas = [c.strip() for c in l.strip().strip("|").split("|")]
+        if len(celdas) != 4 or not all(celdas):
+            inf.error("ficha.md: fila de «Procedencia» incompleta: %s" % l.strip())
+
+    # regiones del oráculo
+    cuerpo = campos["Regiones del oráculo"]
+    regiones = comun.regiones_de_ficha(cuerpo)
+    if PENDIENTE not in cuerpo:
+        if not regiones:
+            inf.error("ficha.md: «Regiones del oráculo» no tiene ninguna región (`- nombre fuente dirección tamaño`)")
+        elif not any(r[0].endswith("_sin_pila") for r in regiones) and not any(
+            l.startswith("Sin pila:") for l in cuerpo.splitlines()
+        ):
+            inf.error("ficha.md: falta una región `*_sin_pila` o una línea «Sin pila: no aplica porque …»")
+    return campos, sets, regiones
+
+
+# -- archivos de la carpeta -----------------------------------------------------------------------------------------
+def comprobar_archivos(carpeta, nombres_rom, inf):
+    prohibidos = []
+    lf_mal = []
+    crlf_mal = []
+    revisados = 0
+    for raiz, dirs, archivos in os.walk(carpeta):
+        dirs[:] = [d for d in dirs if d not in CARPETAS_IGNORADAS]
+        for d in dirs:
+            if d.lower() in CARPETAS_PROHIBIDAS:
+                prohibidos.append(os.path.join(raiz, d) + os.sep)
+        for a in archivos:
+            ruta = os.path.join(raiz, a)
+            ext = os.path.splitext(a)[1].lower()
+            if ext in EXTENSIONES_PROHIBIDAS or a in nombres_rom:
+                prohibidos.append(ruta)
+                continue
+            try:
+                with open(ruta, "rb") as f:
+                    datos = f.read(8 * 1024 * 1024)
+            except OSError:
+                continue
+            if b"\0" in datos:
+                continue
+            revisados += 1
+            if ext in EXTENSIONES_CRLF:
+                if b"\n" in datos.replace(b"\r\n", b""):
+                    crlf_mal.append(ruta)
+            elif b"\r" in datos:
+                lf_mal.append(ruta)
+    if prohibidos:
+        inf.error("hay archivos de juego, código generado o arte en la carpeta (no se versionan): %s" % _listado(prohibidos))
+    if lf_mal:
+        inf.error("finales de línea CRLF donde deben ser LF: %s" % _listado(lf_mal))
+    if crlf_mal:
+        inf.error("finales de línea LF donde .bat, .cmd y .ps1 deben ser CRLF: %s" % _listado(crlf_mal))
+    if not (prohibidos or lf_mal or crlf_mal):
+        inf.ok("carpeta: sin archivos prohibidos y con los finales de línea correctos (%d archivos de texto)" % revisados)
+
+
+# -- ROMs en disco ----------------------------------------------------------------------------------------------------
+def comprobar_roms(carpeta_roms, sets, permitir_faltantes, inf):
+    if not os.path.isdir(carpeta_roms):
+        inf.error("--roms: no existe la carpeta %s" % carpeta_roms)
+        return
+    padre = next((n for n, (p, _) in sets.items() if p is None), None)
+    comprobadas = 0
+    faltan = []
+    distintas = []
+    for nombre_set, (_, roms) in sets.items():
+        for r in roms:
+            if r.estado == "nodump":
+                continue
+            datos = None
+            for candidato in [r.nombre] + ([r.merge] if r.merge else []):
+                ruta = comun.buscar_rom(carpeta_roms, nombre_set, padre, candidato)
+                if ruta:
+                    with open(ruta, "rb") as f:
+                        datos = f.read()
+                    break
+                datos = comun.leer_rom_zip(carpeta_roms, nombre_set, padre, candidato)
+                if datos is not None:
+                    break
+            if datos is None:
+                faltan.append("%s/%s" % (nombre_set, r.nombre))
+                continue
+            comprobadas += 1
+            crc = "%08x" % (zlib.crc32(datos) & 0xFFFFFFFF)
+            sha1 = hashlib.sha1(datos).hexdigest()
+            if len(datos) != r.tam or crc != r.crc or sha1 != r.sha1:
+                distintas.append("%s/%s (tiene %d bytes, crc %s)" % (nombre_set, r.nombre, len(datos), crc))
+    if distintas:
+        inf.error("ROMs que no coinciden con la ficha: %s" % _listado(distintas))
+    if faltan:
+        texto = "ROMs que no están en %s: %s" % (carpeta_roms, _listado(faltan))
+        (inf.aviso if permitir_faltantes else inf.error)(texto)
+    if not distintas and not faltan:
+        inf.ok("ROMs: %d archivos coinciden en tamaño, CRC-32 y SHA-1" % comprobadas)
+
+
+# -- contra MAME ---------------------------------------------------------------------------------------------------------
+def comprobar_contra_mame(sets, args, inf):
+    if args.xml:
+        with open(args.xml, encoding="utf-8", errors="replace") as f:
+            _, maquinas = comun.leer_xml(f.read())
+    else:
+        mame = comun.encontrar_mame(args.mame)
+        _, maquinas = comun.leer_xml(comun.mame_listxml(mame, list(sets)))
+    por_nombre = {m.nombre: m for m in maquinas}
+    diferencias = []
+    for nombre, (_, roms) in sets.items():
+        m = por_nombre.get(nombre)
+        if m is None:
+            diferencias.append("%s: MAME no lo conoce" % nombre)
+            continue
+        ficha = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in roms]
+        mame_ = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in m.roms]
+        if ficha != mame_:
+            sobran = [x[0] for x in ficha if x not in mame_]
+            faltan = [x[0] for x in mame_ if x not in ficha]
+            diferencias.append("%s: difiere en %s" % (nombre, ", ".join(sorted(set(sobran + faltan))) or "el orden"))
+    if diferencias:
+        inf.error("la ficha no coincide con MAME: %s" % _listado(diferencias))
+    else:
+        inf.ok("la ficha coincide con MAME en los %d sets" % len(sets))
+
+
+# -- volcados del oráculo ---------------------------------------------------------------------------------------------
+def comprobar_volcado(ruta, id_carpeta, sets, regiones, inf):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "oraculo"))
+    try:
+        import oraculo
+    except ImportError:
+        inf.error("no encuentro tools/oraculo/oraculo.py para leer %s" % ruta)
+        return
+    try:
+        v = oraculo.Volcado.leer(ruta)
+    except (oraculo.ErrorFormato, OSError) as e:
+        inf.error("volcado no válido: %s" % e)
+        return
+    if v.juego != id_carpeta:
+        inf.error("%s: el volcado es del juego «%s» y la ficha es de «%s»" % (ruta, v.juego, id_carpeta))
+    if v.set not in sets:
+        inf.error("%s: el set «%s» del volcado no está en la ficha" % (ruta, v.set))
+    del_volcado = {(r.nombre, r.fuente, r.dir, r.tam) for r in v.regiones}
+    de_ficha = set(regiones)
+    if not de_ficha:
+        inf.aviso("%s: la ficha todavía no declara regiones; no se pueden comparar" % ruta)
+    elif del_volcado != de_ficha:
+        faltan = sorted(r[0] for r in de_ficha - del_volcado)
+        sobran = sorted(r[0] for r in del_volcado - de_ficha)
+        inf.error("%s: las regiones del volcado no son las de la ficha (faltan en el volcado: %s; sobran: %s)"
+                  % (ruta, ", ".join(faltan) or "-", ", ".join(sobran) or "-"))
+    elif v.juego == id_carpeta and v.set in sets:
+        inf.ok("%s: volcado válido y con las regiones de la ficha" % os.path.basename(ruta))
+    if v.fin is None:
+        inf.error("%s: el volcado no tiene pie «# fin»" % ruta)
+
+
+def main(argv=None):
+    comun.configurar_salida()
+    ap = argparse.ArgumentParser(description="Comprueba que la carpeta de un juego cumple docs/ALTA-JUEGO.md.")
+    ap.add_argument("carpeta", help="la carpeta del juego, por ejemplo juegos/ssriders")
+    ap.add_argument("--roms", help="carpeta con las ROMs (cada set en su subcarpeta, plana o en .zip)")
+    ap.add_argument("--permitir-faltantes", action="store_true", help="con --roms, las ROMs que faltan son aviso y no error")
+    ap.add_argument("--mame", help="ruta de MAME para comprobar la ficha contra `mame -listxml`")
+    ap.add_argument("--xml", help="archivo guardado de `mame -listxml` para comprobar la ficha")
+    ap.add_argument("--volcado", action="append", default=[], help="volcado del oráculo a comparar con la ficha (repetible)")
+    ap.add_argument("--estricto", action="store_true", help="cualquier POR COMPLETAR es un error, sin importar las compuertas")
+    args = ap.parse_args(argv)
+
+    carpeta = os.path.abspath(args.carpeta)
+    id_carpeta = os.path.basename(carpeta.rstrip("/\\"))
+    inf = Informe()
+    if not os.path.isdir(carpeta):
+        print("error: no existe la carpeta %s" % args.carpeta, file=sys.stderr)
+        return 2
+    ruta_ficha, ruta_estado = os.path.join(carpeta, "ficha.md"), os.path.join(carpeta, "ESTADO.md")
+    for r in (ruta_ficha, ruta_estado):
+        if not os.path.isfile(r):
+            inf.error("falta %s" % os.path.relpath(r, carpeta))
+    cerrada = -1
+    if os.path.isfile(ruta_estado):
+        cerrada = comprobar_estado(_leer(ruta_estado), inf, datetime.date.today())
+    resultado = None
+    if os.path.isfile(ruta_ficha):
+        resultado = comprobar_ficha(_leer(ruta_ficha), id_carpeta, cerrada, args.estricto, inf)
+    nombres_rom = set()
+    if resultado:
+        _, sets, regiones = resultado
+        nombres_rom = {r.nombre for _, roms in sets.values() for r in roms}
+    comprobar_archivos(carpeta, nombres_rom, inf)
+    try:
+        if resultado:
+            if args.roms:
+                comprobar_roms(args.roms, resultado[1], args.permitir_faltantes, inf)
+            if args.mame or args.xml:
+                comprobar_contra_mame(resultado[1], args, inf)
+            for v in args.volcado:
+                comprobar_volcado(v, id_carpeta, resultado[1], resultado[2], inf)
+        elif args.roms or args.mame or args.xml or args.volcado:
+            inf.aviso("no se hicieron las comprobaciones opcionales porque la ficha no se pudo leer")
+    except ErrorHerramienta as e:
+        inf.error(str(e))
+    if cerrada >= 2 and not args.volcado:
+        inf.aviso("G2 está cerrada y no se comprobó ningún volcado (usa --volcado ARCHIVO)")
+    inf.imprimir()
+    return 1 if inf.errores else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -14,6 +14,9 @@ Responde en español neutro de México, con tuteo.
    primera compuerta que no esté «hecha» o «acotada». No repitas las que ya están cerradas.
 2. Pide al usuario solo lo que el flujo no puede averiguar: el set padre de MAME, los clones que quiere y dónde están las
    ROMs. Todo lo demás sale de `mame -listxml` y del código de los juegos que ya existen.
+   Si el juego es nuevo, la ficha y `ESTADO.md` se crean con
+   `python tools/alta/ficha_desde_mame.py SET --clones todos --carpeta juegos` (con `--mame RUTA` si MAME no está en el
+   PATH). No rellenes a mano lo que la herramienta ya sabe y no pises una ficha existente.
 3. Comprueba el sistema (Windows o macOS) y qué Python hay instalado antes de ejecutar nada. No descargues intérpretes,
    herramientas ni pruebas: pide permiso con nombre, origen y tamaño.
 
@@ -24,6 +27,9 @@ Responde en español neutro de México, con tuteo.
 - **Cada compuerta, una rama y un PR pequeño.** Nunca en `main`. No hagas commit ni push sin que el usuario lo pida.
 - **Evidencia, no opinión:** guarda el comando exacto y su resultado. Un volcado se valida con `oraculo.py validar` y se
   compara con `oraculo.py comparar`.
+- **Antes de cerrar una compuerta** corre `python tools/alta/validar_juego.py juegos/<id>` (con `--roms`, `--mame` y
+  `--volcado` cuando apliquen). Si da errores, la compuerta no se marca `hecha` ni `acotada`. Los `POR COMPLETAR` de la
+  ficha se rellenan con datos medidos, nunca inventados.
 - **Si algo no se cumple,** no lo ocultes ni lo maquilles: describe qué difiere, desde qué cuadro y la causa que mediste, y
   pregunta al usuario si lo da por «acotado». No sigas con una divergencia sin explicar.
 - **Congruencia con los demás juegos:** antes de inventar una opción, un nombre o una región, mira cómo lo hacen

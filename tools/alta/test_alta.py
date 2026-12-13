@@ -1,0 +1,442 @@
+"""Pruebas de ficha_desde_mame.py y validar_juego.py con un juego inventado (sin datos de ningún juego real).
+
+    python -m unittest discover -s tools/alta -p "test_*.py"
+"""
+import contextlib
+import datetime
+import hashlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "oraculo"))
+import comun  # noqa: E402
+import ficha_desde_mame  # noqa: E402
+import validar_juego  # noqa: E402
+
+# Contenido inventado de las "ROMs" del juego de prueba
+ROMS = {
+    "demo": {"demo1.bin": b"A" * 64, "demo2.bin": b"B" * 32},
+    "demoa": {"demoa1.bin": b"C" * 64},
+}
+
+
+def _rom_xml(nombre, datos, region, offset, merge=None):
+    crc = "%08x" % (zlib.crc32(datos) & 0xFFFFFFFF)
+    sha1 = hashlib.sha1(datos).hexdigest()
+    m = ' merge="%s"' % merge if merge else ""
+    return '\t\t<rom name="%s"%s size="%d" crc="%s" sha1="%s" region="%s" offset="%s"/>\n' % (
+        nombre, m, len(datos), crc, sha1, region, offset)
+
+
+def _maquina(nombre, roms_xml, cloneof=None, chips=None, driver="demo/demo.cpp"):
+    chips = chips or [("cpu", "maincpu", "Motorola MC68000", "8000000"), ("cpu", "audiocpu", "Zilog Z80", "4000000"),
+                      ("audio", "ymsnd", "YM2151 OPM", "3579545")]
+    c = "".join('\t\t<chip type="%s" tag="%s" name="%s" clock="%s"/>\n' % x for x in chips)
+    clon = ' cloneof="%s" romof="%s"' % (cloneof, cloneof) if cloneof else ""
+    return (
+        '\t<machine name="%s" sourcefile="%s"%s>\n\t\t<description>Demo %s</description>\n\t\t<year>1990</year>\n'
+        '\t\t<manufacturer>Prueba</manufacturer>\n%s'
+        '\t\t<device_ref tag=":maincpu" name="m68000"/>\n\t\t<device_ref tag=":eeprom" name="er5911_8"/>\n%s'
+        '\t\t<display tag="screen" type="raster" rotate="0" width="288" height="224" refresh="59.18" pixclock="6000000" '
+        'htotal="384" hbend="16" hbstart="304" vtotal="264" vbend="16" vbstart="240" />\n'
+        '\t\t<input players="2" coins="2" service="yes">\n\t\t\t<control type="joy" player="1" buttons="2" ways="8"/>\n'
+        '\t\t\t<control type="joy" player="2" buttons="2" ways="8"/>\n\t\t</input>\n'
+        '\t\t<driver status="good" emulation="good" savestate="supported"/>\n\t</machine>\n'
+        % (nombre, driver, clon, nombre, roms_xml, c)
+    )
+
+
+def xml_demo(con_bootleg=False):
+    r_padre = _rom_xml("demo1.bin", ROMS["demo"]["demo1.bin"], "maincpu", "0") + \
+        _rom_xml("demo2.bin", ROMS["demo"]["demo2.bin"], "audiocpu", "0")
+    r_clon = _rom_xml("demoa1.bin", ROMS["demoa"]["demoa1.bin"], "maincpu", "0") + \
+        _rom_xml("demo2.bin", ROMS["demo"]["demo2.bin"], "audiocpu", "0", merge="demo2.bin")
+    cuerpo = _maquina("demo", r_padre) + _maquina("demoa", r_clon, cloneof="demo")
+    if con_bootleg:
+        cuerpo += _maquina("demob", _rom_xml("b.bin", b"Z" * 16, "maincpu", "0"), cloneof="demo",
+                           chips=[("cpu", "maincpu", "Motorola MC68000", "8000000"), ("audio", "oki", "OKI6295", "1000000")])
+    # un dispositivo, que debe omitirse
+    cuerpo += '\t<machine name="m68000" isdevice="yes" runnable="no"><description>CPU</description></machine>\n'
+    return '<?xml version="1.0"?>\n<mame build="0.289 (mame0289)">\n%s</mame>\n' % cuerpo
+
+
+def ejecutar(modulo, args):
+    """(código de salida, texto de stdout, texto de stderr)"""
+    salida, error = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(error):
+        rc = modulo.main(args)
+    return rc, salida.getvalue(), error.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="alta_test_")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.xml = os.path.join(self.tmp, "demo.xml")
+        with open(self.xml, "w", encoding="utf-8", newline="\n") as f:
+            f.write(xml_demo(con_bootleg=True))
+        self.juegos = os.path.join(self.tmp, "juegos")
+        self.carpeta = os.path.join(self.juegos, "demo")
+
+    def generar(self, *extra):
+        return ejecutar(ficha_desde_mame, ["demo", "--xml", self.xml, "--carpeta", self.juegos] + list(extra))
+
+    def validar(self, *extra):
+        return ejecutar(validar_juego, [self.carpeta] + list(extra))
+
+    def leer(self, nombre):
+        with open(os.path.join(self.carpeta, nombre), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def escribir(self, nombre, texto, binario=False):
+        ruta = os.path.join(self.carpeta, nombre)
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "wb") as f:
+            f.write(texto if binario else texto.encode("utf-8"))
+
+    def cerrar_gate(self, gate, estado="hecha", evidencia="comando y resultado", fecha=None, pr="#1", pendiente=""):
+        """Reescribe la fila de una compuerta en ESTADO.md."""
+        fecha = fecha if fecha is not None else datetime.date.today().isoformat()
+        lineas = self.leer("ESTADO.md").split("\n")
+        for i, l in enumerate(lineas):
+            if l.startswith("| %s " % comun.GATES[gate]):
+                lineas[i] = "| %s | %s | %s | %s | %s | %s |" % (comun.GATES[gate], estado, evidencia, fecha, pr, pendiente)
+        self.escribir("ESTADO.md", "\n".join(lineas))
+
+
+class PruebasFicha(Base):
+    def test_leer_xml_omite_dispositivos(self):
+        version, maquinas = comun.leer_xml(xml_demo())
+        self.assertIn("0.289", version)
+        self.assertEqual([m.nombre for m in maquinas], ["demo", "demoa"])
+        self.assertEqual(maquinas[1].cloneof, "demo")
+        self.assertEqual(maquinas[0].displays[0].tipo, "raster")
+        self.assertEqual(maquinas[0].chips[0].reloj, "8000000")
+        self.assertEqual(maquinas[0].roms[0].crc, "%08x" % (zlib.crc32(b"A" * 64) & 0xFFFFFFFF))
+
+    def test_xml_invalido(self):
+        with self.assertRaises(comun.ErrorHerramienta):
+            comun.leer_xml("esto no es xml")
+
+    def test_genera_ficha_completa_y_estado(self):
+        rc, salida, error = self.generar("--clones", "todos")
+        self.assertEqual(rc, 0, error)
+        titulo, campos, sets, errores = comun.parsear_ficha(self.leer("ficha.md"))
+        self.assertEqual(titulo, "Ficha: demo")
+        self.assertEqual(errores, [])
+        self.assertEqual([c for c, _ in comun.CAMPOS], list(campos))
+        # el bootleg con otros chips no entra con `todos`
+        self.assertEqual(sorted(sets), ["demo", "demoa"])
+        self.assertIsNone(sets["demo"][0])
+        self.assertEqual(sets["demoa"][0], "demo")
+        self.assertEqual([r.nombre for r in sets["demoa"][1]], ["demoa1.bin", "demo2.bin"])
+        self.assertEqual(sets["demoa"][1][1].merge, "demo2.bin")
+        self.assertIn("er5911_8", campos["Almacenamiento"])
+        self.assertIn(comun.PENDIENTE, campos["CPU principal"])
+        self.assertIn("Motorola MC68000", campos["CPU principal"])
+        self.assertIn("Zilog Z80", campos["CPU de sonido y chips"])
+        self.assertIn("288x224", campos["Vídeo"])
+        self.assertIn("raster", campos["Vídeo"])
+        estado, errores = comun.parsear_estado(self.leer("ESTADO.md"))
+        self.assertEqual(errores, [])
+        self.assertEqual([f["compuerta"] for f in estado], list(comun.GATES))
+        self.assertEqual(estado[0]["estado"], "en curso")
+
+    def test_sin_clones_por_omision_y_lista_en_stderr(self):
+        rc, _, error = self.generar()
+        self.assertEqual(rc, 0)
+        _, _, sets, _ = comun.parsear_ficha(self.leer("ficha.md"))
+        self.assertEqual(list(sets), ["demo"])
+        self.assertIn("demoa", error)
+        self.assertIn("otro hardware", error)
+
+    def test_clon_explicito_de_otro_hardware_y_desconocido(self):
+        rc, _, _ = self.generar("--clones", "demob")
+        self.assertEqual(rc, 0)
+        _, _, sets, _ = comun.parsear_ficha(self.leer("ficha.md"))
+        self.assertEqual(sorted(sets), ["demo", "demob"])
+        shutil.rmtree(self.carpeta)
+        rc, _, error = self.generar("--clones", "inventado")
+        self.assertEqual(rc, 2)
+        self.assertIn("inventado", error)
+
+    def test_no_pisa_archivos(self):
+        self.assertEqual(self.generar()[0], 0)
+        self.escribir("ficha.md", "editada a mano\n")
+        rc, _, error = self.generar()
+        self.assertEqual(rc, 2)
+        self.assertIn("--forzar", error)
+        self.assertEqual(self.leer("ficha.md"), "editada a mano\n")
+        self.assertEqual(self.generar("--forzar")[0], 0)
+        self.assertNotEqual(self.leer("ficha.md"), "editada a mano\n")
+
+    def test_salida_estandar_y_archivo(self):
+        rc, salida, _ = ejecutar(ficha_desde_mame, ["demo", "--xml", self.xml])
+        self.assertEqual(rc, 0)
+        self.assertTrue(salida.startswith("# Ficha: demo"))
+        destino = os.path.join(self.tmp, "ficha_suelta.md")
+        self.assertEqual(ejecutar(ficha_desde_mame, ["demo", "--xml", self.xml, "-o", destino])[0], 0)
+        self.assertEqual(ejecutar(ficha_desde_mame, ["demo", "--xml", self.xml, "-o", destino])[0], 2)
+
+    def test_set_que_no_esta_en_el_xml(self):
+        rc, _, error = ejecutar(ficha_desde_mame, ["otro", "--xml", self.xml])
+        self.assertEqual(rc, 2)
+        self.assertIn("otro", error)
+
+    def test_mame_inexistente(self):
+        anterior = os.environ.get("MAME_EXE")
+        os.environ["MAME_EXE"] = os.path.join(self.tmp, "no_existe.exe")
+        self.addCleanup(lambda: os.environ.__setitem__("MAME_EXE", anterior) if anterior else os.environ.pop("MAME_EXE", None))
+        rc, _, error = ejecutar(ficha_desde_mame, ["demo"])
+        self.assertEqual(rc, 2)
+        self.assertIn("MAME", error)
+
+
+class PruebasValidar(Base):
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.generar("--clones", "todos")[0], 0)
+
+    def test_carpeta_recien_generada_pasa_con_avisos(self):
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("AVISO: ficha.md: pendiente de completar", salida)
+        self.assertIn("OK: ficha.md: 2 sets, 4 ROMs", salida)
+
+    def test_estricto_convierte_lo_pendiente_en_error(self):
+        rc, salida, _ = self.validar("--estricto")
+        self.assertEqual(rc, 1)
+        self.assertIn("modo estricto", salida)
+
+    def test_g0_sin_evidencia_es_error_y_con_evidencia_pasa(self):
+        self.cerrar_gate(0, evidencia="")
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("G0 Ficha está hecha y no trae evidencia", salida)
+        self.cerrar_gate(0)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0, salida)
+
+    def test_fecha_mal_o_futura_y_pr_vacio(self):
+        self.cerrar_gate(0, fecha="ayer")
+        self.assertIn("no es AAAA-MM-DD", self.validar()[1])
+        futuro = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        self.cerrar_gate(0, fecha=futuro)
+        self.assertIn("es futura", self.validar()[1])
+        self.cerrar_gate(0, pr="")
+        self.assertIn("no indica PR", self.validar()[1])
+        self.cerrar_gate(0, pr="-")
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0)
+        self.assertIn("se cerró sin PR", salida)
+
+    def test_acotada_exige_explicacion(self):
+        self.cerrar_gate(0, estado="acotada", pendiente="")
+        self.assertIn("no explica qué difiere", self.validar()[1])
+        self.cerrar_gate(0, estado="acotada", pendiente="difiere el cuadro 6 por la pila")
+        self.assertEqual(self.validar()[0], 0)
+
+    def test_estado_no_valido(self):
+        self.cerrar_gate(0, estado="terminada")
+        self.assertIn("no válido", self.validar()[1])
+
+    def test_dependencias_entre_compuertas(self):
+        self.cerrar_gate(0)
+        self.cerrar_gate(3)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("G3 Recompilación está hecha pero G2 Arranque no está cerrada", salida)
+
+    def test_g6_necesita_g4_y_g5(self):
+        for g in (0, 1, 2, 3, 4, 6):
+            self.cerrar_gate(g)
+        salida = self.validar()[1]
+        self.assertIn("G6 Partida está hecha pero G5 Sonido no está cerrada", salida)
+        self.assertNotIn("G6 Partida está hecha pero G4", salida)
+
+    def test_compuertas_incompletas_en_estado(self):
+        lineas = [l for l in self.leer("ESTADO.md").split("\n") if not l.startswith("| G7")]
+        self.escribir("ESTADO.md", "\n".join(lineas))
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("faltan: G7 Cierre", salida)
+
+    def test_g1_cerrada_con_cpu_pendiente_es_error(self):
+        self.cerrar_gate(0)
+        self.cerrar_gate(1)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("«CPU principal» todavía tiene POR COMPLETAR (la compuerta G1 ya está cerrada)", salida)
+        self.assertIn("«Procedencia»", salida)
+        self.assertNotIn("«Vídeo» todavía", salida)
+
+    def test_ficha_completa_pasa_g2(self):
+        texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")
+        texto = texto.replace("- dato\n", "- ram main 0 100\n- ram_sin_pila main 0 80\n")
+        self.escribir("ficha.md", texto)
+        for g in (0, 1, 2):
+            self.cerrar_gate(g)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("sin campos pendientes", salida)
+        self.assertIn("G2 está cerrada y no se comprobó ningún volcado", salida)
+
+    def test_regiones_sin_region_sin_pila(self):
+        texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")
+        texto = texto.replace("- dato\n", "- ram main 0 100\n")
+        self.escribir("ficha.md", texto)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("falta una región `*_sin_pila`", salida)
+        self.escribir("ficha.md", texto.replace("- ram main 0 100\n", "- ram main 0 100\n\nSin pila: no aplica porque no usa IRQ.\n"))
+        self.assertEqual(self.validar()[0], 0)
+
+    def test_titulo_id_y_carpeta_deben_coincidir(self):
+        self.escribir("ficha.md", self.leer("ficha.md").replace("# Ficha: demo", "# Ficha: otro"))
+        self.assertIn("el título es «Ficha: otro»", self.validar()[1])
+
+    def test_ficha_con_rom_mal_formada(self):
+        texto = self.leer("ficha.md").replace("| demo1.bin | 64 | ", "| demo1.bin | 64 | zzzz", 1)
+        self.escribir("ficha.md", texto)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("CRC-32", salida)
+
+    def test_faltan_archivos(self):
+        os.remove(os.path.join(self.carpeta, "ESTADO.md"))
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("falta ESTADO.md", salida)
+
+    def test_carpeta_inexistente_es_uso_incorrecto(self):
+        rc, _, _ = ejecutar(validar_juego, [os.path.join(self.tmp, "nada")])
+        self.assertEqual(rc, 2)
+
+    def test_archivos_prohibidos(self):
+        self.escribir("captura.png", b"x", binario=True)
+        self.escribir("demo1.bin", b"A" * 64, binario=True)
+        os.makedirs(os.path.join(self.carpeta, "generated"))
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("captura.png", salida)
+        self.assertIn("demo1.bin", salida)
+        self.assertIn("generated", salida)
+
+    def test_finales_de_linea(self):
+        self.escribir("notas.md", b"uno\r\ndos\r\n", binario=True)
+        self.escribir("hacer.bat", b"echo hola\r\n", binario=True)
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("notas.md", salida)
+        self.assertNotIn("hacer.bat", salida)
+        os.remove(os.path.join(self.carpeta, "notas.md"))
+        self.escribir("hacer.bat", b"echo hola\n", binario=True)
+        salida = self.validar()[1]
+        self.assertIn("hacer.bat", salida)
+
+    def test_roms_en_disco(self):
+        roms = os.path.join(self.tmp, "roms_demo")
+        for nombre, archivos in ROMS.items():
+            for a, datos in archivos.items():
+                ruta = os.path.join(roms, nombre, a) if nombre == "demoa" else os.path.join(roms, a)
+                os.makedirs(os.path.dirname(ruta), exist_ok=True)
+                with open(ruta, "wb") as f:
+                    f.write(datos)
+        rc, salida, _ = self.validar("--roms", roms)
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("OK: ROMs: 4 archivos coinciden", salida)
+
+    def test_rom_alterada_o_ausente(self):
+        roms = os.path.join(self.tmp, "roms_demo")
+        os.makedirs(roms)
+        with open(os.path.join(roms, "demo1.bin"), "wb") as f:
+            f.write(b"A" * 63 + b"X")
+        with open(os.path.join(roms, "demo2.bin"), "wb") as f:
+            f.write(ROMS["demo"]["demo2.bin"])
+        rc, salida, _ = self.validar("--roms", roms)
+        self.assertEqual(rc, 1)
+        self.assertIn("ROMs que no coinciden con la ficha: demo/demo1.bin", salida)
+        self.assertIn("demoa/demoa1.bin", salida)
+        # los faltantes pueden pasar a aviso, los alterados siguen siendo error
+        rc, salida, _ = self.validar("--roms", roms, "--permitir-faltantes")
+        self.assertEqual(rc, 1)
+        os.remove(os.path.join(roms, "demo1.bin"))
+        with open(os.path.join(roms, "demo1.bin"), "wb") as f:
+            f.write(ROMS["demo"]["demo1.bin"])
+        rc, salida, _ = self.validar("--roms", roms, "--permitir-faltantes")
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("AVISO: ROMs que no están", salida)
+
+    def test_roms_dentro_de_un_zip(self):
+        import zipfile
+
+        roms = os.path.join(self.tmp, "roms_zip")
+        os.makedirs(roms)
+        with zipfile.ZipFile(os.path.join(roms, "demo.zip"), "w") as z:
+            for a, datos in ROMS["demo"].items():
+                z.writestr(a, datos)
+        with zipfile.ZipFile(os.path.join(roms, "demoa.zip"), "w") as z:
+            z.writestr("demoa1.bin", ROMS["demoa"]["demoa1.bin"])
+        rc, salida, _ = self.validar("--roms", roms)
+        self.assertEqual(rc, 0, salida)
+
+    def test_contra_mame(self):
+        rc, salida, _ = self.validar("--xml", self.xml)
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("la ficha coincide con MAME en los 2 sets", salida)
+        otro = self.leer("ficha.md").replace(
+            "%08x" % (zlib.crc32(b"A" * 64) & 0xFFFFFFFF), "00000000", 1)
+        self.escribir("ficha.md", otro)
+        rc, salida, _ = self.validar("--xml", self.xml)
+        self.assertEqual(rc, 1)
+        self.assertIn("la ficha no coincide con MAME: demo: difiere en demo1.bin", salida)
+
+    def _completar_regiones(self):
+        texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")
+        texto = texto.replace("- dato\n", "- ram main 0 100\n- ram_sin_pila main 0 80\n")
+        self.escribir("ficha.md", texto)
+
+    def _volcado(self, regiones, juego="demo", set_="demo"):
+        ruta = os.path.join(self.tmp, "volcado.txt")
+        cabecera = ["# oraculo 1", "# juego %s" % juego, "# set %s" % set_, "# emisor recomp prueba", "# hash fnv1a32"]
+        cabecera += ["# region %s" % r for r in regiones]
+        cuerpo = ["H 1 " + " ".join(["0000000a"] * len(regiones)), "# fin cuadros 1 fotogramas 1"]
+        with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(cabecera + cuerpo) + "\n")
+        return ruta
+
+    def test_volcado_con_las_regiones_de_la_ficha(self):
+        self._completar_regiones()
+        ruta = self._volcado(["ram main 0 100", "ram_sin_pila main 0 80"])
+        rc, salida, _ = self.validar("--volcado", ruta)
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("volcado válido y con las regiones de la ficha", salida)
+
+    def test_volcado_con_otras_regiones_o_de_otro_juego(self):
+        self._completar_regiones()
+        ruta = self._volcado(["ram main 0 100", "otra main 0 80"])
+        rc, salida, _ = self.validar("--volcado", ruta)
+        self.assertEqual(rc, 1)
+        self.assertIn("faltan en el volcado: ram_sin_pila; sobran: otra", salida)
+        ruta = self._volcado(["ram main 0 100", "ram_sin_pila main 0 80"], juego="otro", set_="xx")
+        salida = self.validar("--volcado", ruta)[1]
+        self.assertIn("el volcado es del juego «otro»", salida)
+        self.assertIn("el set «xx» del volcado no está en la ficha", salida)
+
+    def test_volcado_roto(self):
+        ruta = os.path.join(self.tmp, "malo.txt")
+        with open(ruta, "w") as f:
+            f.write("esto no es un volcado\n")
+        rc, salida, _ = self.validar("--volcado", ruta)
+        self.assertEqual(rc, 1)
+        self.assertIn("volcado no válido", salida)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,8 +27,9 @@ Todo lo demás lo hace el flujo y lo deja escrito.
 
 ## La ficha
 
-Un archivo por juego, `juegos/<id>/ficha.md`, con estos campos. Se rellena con `mame -listxml <set>` y se verifica en G0.
-Es la fuente única: el descriptor de la fase 4 del plan saldrá de aquí.
+Un archivo por juego, `juegos/<id>/ficha.md`, con estos campos. La genera
+[`tools/alta/ficha_desde_mame.py`](../tools/alta/ficha_desde_mame.py) desde `mame -listxml` y se verifica en G0. Es la
+fuente única: el descriptor de la fase 4 del plan saldrá de aquí.
 
 | Campo | Contenido |
 |---|---|
@@ -43,13 +44,46 @@ Es la fuente única: el descriptor de la fase 4 del plan saldrá de aquí.
 | Regiones del oráculo | RAM de trabajo, RAM sin la cima de la pila, RAM del Z80, y las de vídeo que apliquen |
 | Procedencia | Para cada núcleo o chip: de dónde sale, licencia, versión fijada |
 
+**Qué sale solo y qué va a mano.** De MAME salen el `id`, los sets con sus ROMs (CRC-32 y SHA-1), los modelos y relojes de
+los chips, la pantalla, las entradas, los DIP y la EEPROM. Lo que MAME no sabe queda como `POR COMPLETAR`: el reloj
+efectivo, el mapa de memoria, la IRQ de vídeo, la entrada de prueba, el cuadro y las regiones del oráculo, y la procedencia.
+
+**Cuándo debe estar completo cada campo:** `id` y Sets en G0; CPU principal, CPU de sonido y chips y Procedencia en G1;
+Vídeo, Almacenamiento, Entradas, Cuadro del oráculo y Regiones del oráculo en G2. El validador lo exige según las
+compuertas que ya estén cerradas en `ESTADO.md`.
+
+## Herramientas
+
+Dos programas de `tools/alta/`, solo con la biblioteca estándar de Python 3.8 o posterior (Windows y macOS):
+
+```powershell
+# G0: genera juegos/<id>/ficha.md y juegos/<id>/ESTADO.md (no pisa nada que ya exista)
+python tools/alta/ficha_desde_mame.py ssriders --clones todos --carpeta juegos --mame C:\ruta\a\mame.exe
+
+# en cada compuerta: comprueba que la carpeta cumple este documento
+python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mame C:\ruta\a\mame.exe --volcado build\volcado.txt
+```
+
+- `ficha_desde_mame.py` elige los clones con `--clones todos` (los del mismo hardware que el padre; los bootlegs con otros
+  chips no entran) o con una lista (`--clones a,b`). Sin `--clones` solo lista los disponibles. Con `--xml ARCHIVO` usa un
+  `mame -listxml` guardado. MAME se busca en `--mame`, en la variable `MAME_EXE` o en el PATH.
+- `validar_juego.py` siempre revisa: que existan `ficha.md` y `ESTADO.md`; que la ficha tenga todos los campos y que lo
+  que ya debe estar completo no tenga `POR COMPLETAR`; que cada ROM lleve CRC-32 y SHA-1 bien formados; que `ESTADO.md` tenga
+  las ocho compuertas, con evidencia, fecha y PR en las cerradas, y con el orden de dependencias; que no haya ROMs, código
+  generado ni arte en la carpeta; y los finales de línea. Con `--roms` compara el CRC-32 y el SHA-1 de las ROMs en disco
+  (carpeta plana, por set o en `.zip`); con `--mame` o `--xml`, la ficha contra MAME; con `--volcado`, que un volcado del
+  oráculo tenga el juego, el set y las regiones de la ficha. `--estricto` convierte cualquier `POR COMPLETAR` en error.
+- Código de salida: 0 sin errores (puede haber avisos), 1 con errores, 2 uso incorrecto.
+
+**Regla:** una compuerta no se marca `hecha` o `acotada` si `validar_juego.py` da errores.
+
 ## Compuertas
 
 El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia.
 
 | | Qué se hace | Evidencia | Se acepta cuando |
 |---|---|---|---|
-| **G0 Ficha** | Ficha, carpeta `juegos/<id>/`, `.gitignore` al día | `git status` limpio; `ficha.md` completa | Los CRC de las ROMs coinciden con MAME y no hay archivos del juego en el repo |
+| **G0 Ficha** | Ficha, carpeta `juegos/<id>/`, `.gitignore` al día | `validar_juego.py juegos/<id> --roms … --mame …` sin errores | Los CRC de las ROMs coinciden con MAME y no hay archivos del juego en el repo |
 | **G1 CPU y ROM** | Cargador de sets; CPU de `nucleos/` con el bus del juego | Prueba de carga de cada set; pruebas de conformidad de la CPU | CRC y SHA-1 de todos los archivos; la CPU pasa su conformidad con este bus |
 | **G2 Arranque** | Intérprete que arranca: E/S, monedas, EEPROM, watchdog, IRQ. **Emisor v1 y script de MAME** | `oraculo.py validar` en los dos volcados; `oraculo.py comparar` | Mismo estado inicial (G2.1) y ciclos medidos contra MAME (G2.2); lo que difiere está explicado |
 | **G3 Recompilación** | Generador de código; mismo contrato de IRQ que el intérprete | Corrida de prueba con otra semilla: 0 instrucciones interpretadas. Intérprete y recompilado: volcados iguales | Volcados v1 idénticos (o diferencias explicadas) y misma regla para aceptar la IRQ |
@@ -116,6 +150,8 @@ Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está e
 
 - `juegos/` y `nucleos/` son nombres propuestos: todavía no existen como carpetas, y la forma exacta (junto con el
   descriptor) se decide en las fases 3 a 5 del plan.
-- Una herramienta que rellene la ficha desde `mame -listxml` y otra que compruebe que una carpeta de juego cumple este
-  documento. Son las dos piezas que más ayudarían a que el resultado sea siempre congruente.
+- Las herramientas de `tools/alta/` se probaron con un juego inventado y con las fichas reales de Simpsons y Sunset
+  (generadas y comprobadas contra MAME 0.289 y las ROMs locales), pero ninguna ficha real está todavía en `juegos/`.
+- El validador no comprueba la evidencia de cada compuerta (no ejecuta los comandos que se anotan en `ESTADO.md`); solo
+  que esté escrita y que las fechas, el PR y el orden sean coherentes.
 - Una prueba real con un juego de otra familia de hardware.
