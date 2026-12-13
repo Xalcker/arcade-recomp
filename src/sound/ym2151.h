@@ -1,36 +1,16 @@
-/* Yamaha YM2151 (OPM): 8 canales FM de 4 operadores. */
+/* Yamaha YM2151 (OPM) para Simpsons: registros, temporizadores y bit de estado. La síntesis FM está en opm.c. */
 #ifndef YM2151_H
 #define YM2151_H
 
 #include <stdint.h>
 
-typedef struct OpmOp {
-    uint32_t phase;
-    int32_t env;      /* atenuación 0..1023 */
-    int state;        /* 0 ataque, 1 decaimiento, 2 sostenido, 3 liberación */
-    int keyon;
-    int32_t out;
-} OpmOp;
-
-typedef struct OpmCh {
-    OpmOp op[4];      /* orden interno O1..O4 (M1, C1, M2, C2) */
-    int32_t fb[2];
-} OpmCh;
+#include "opm.h"
 
 typedef struct YM2151 {
-    uint8_t regs[256];
-    uint8_t addr;
-    OpmCh ch[8];
-    uint32_t eg_counter;
-    int eg_sub;
-    uint32_t lfo_counter;
-    uint8_t pmd, amd;
-    uint32_t noise_lfsr;
-    uint32_t noise_counter;
-    int noise_out;
-    int timer_a, timer_b;
-    uint8_t status;
-    double rate;      /* muestras por segundo */
+    Opm opm;                /* registros, operadores y canales (opm.c) */
+    uint8_t addr;           /* registro elegido con el puerto par */
+    int timer_a, timer_b;   /* muestras que faltan para cada desbordamiento; 0 = parado */
+    uint8_t status;         /* bit 0: timer A, bit 1: timer B */
 } YM2151;
 
 extern YM2151 g_ym2151;

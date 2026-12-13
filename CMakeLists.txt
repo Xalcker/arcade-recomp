@@ -213,7 +213,7 @@ set(CORE_SOURCES
     src/machine/simpsons.c src/machine/romsets.c src/machine/eeprom.c src/machine/settings.c src/machine/memlog.c
     src/machine/savestate.c src/machine/rewind.c
     src/video/k052109.c src/video/k053247.c src/video/video.c
-    src/sound/k053260.c src/sound/ym2151.c
+    src/sound/k053260.c src/sound/ym2151.c src/sound/opm.c
     src/mods/mods.c
     ${GEN_SOURCES})
 if(SIMPSONS_WITH_INTERP)

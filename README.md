@@ -223,7 +223,7 @@ que quizá no esté recompilado (hace falta el modo Descubrimiento).
    - tilemaps K052109;
    - sprites K053246/K053247 y mezclador K053251;
    - EEPROM ER5911;
-   - YM2151 y K053260.
+   - YM2151 (síntesis en `src/sound/opm.c`, port de ymfm, BSD-3-Clause) y K053260.
 
 ### Completar la cobertura
 
