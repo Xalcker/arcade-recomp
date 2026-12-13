@@ -45,7 +45,11 @@ vienen en un solo zip. Descárgalo con `winget download --id MartinStorsjo.LLVM-
 releases, extráelo y compila con el toolchain del repo (CMake y Ninja también hacen falta):
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw-toolchain.cmake -DLLVM_MINGW=C:\ruta\llvm-mingw-20261202-ucrt-x86_64 -DCMAKE_BUILD_TYPE=Release
+$env:LLVM_MINGW = "C:\ruta\llvm-mingw-20261202-ucrt-x86_64"
+```
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```powershell
