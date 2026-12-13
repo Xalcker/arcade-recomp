@@ -296,7 +296,8 @@ void kcpu_run(KCpu *c, int cycles)
             c->cycles = 0;
             break;
         }
-        k_check_interrupts(c);
+        if (k_check_interrupts(c) == 2)
+            k_irq_taken(); /* punto de muestra del volcado por cuadro (--dump-frames); no hace nada sin él */
 #ifdef SIMPSONS_WITH_INTERP
         if (s_mode == KMODE_INTERP) {
             interp_one(c);

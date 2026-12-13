@@ -39,6 +39,7 @@ uint8_t k_rd(uint16_t addr);
 void k_wr(uint16_t addr, uint8_t v);
 uint8_t k_peek(uint16_t addr);     /* lectura sin efectos secundarios */
 void k_setlines_cb(uint8_t v);     /* instrucción SETLN */
+void k_irq_taken(void);            /* se acaba de atender una IRQ (volcado por cuadro, simpsons.c) */
 
 #define RD8(a) k_rd((uint16_t)(a))
 #define WR8(a, v) k_wr((uint16_t)(a), (uint8_t)(v))
@@ -444,7 +445,8 @@ static inline void k_exgtfr(KCpu *c, uint8_t p)
     }
 }
 
-/* Interrupciones y reset (konami_cpu.c). Devuelven 1 si se tomó una. */
+/* Interrupciones y reset (konami_cpu.c). k_check_interrupts devuelve 0 si no atendió ninguna, 1 si atendió
+ * una NMI o FIRQ y 2 si atendió la IRQ. */
 void k_reset(KCpu *c);
 int k_check_interrupts(KCpu *c);
 

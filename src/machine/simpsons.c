@@ -245,6 +245,81 @@ int machine_save_nvram(Machine *m, const char *path)
 /* Bus de la CPU principal                                              */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Volcado por cuadro (simpsons-cli --dump-frames)                      */
+/* ------------------------------------------------------------------ */
+
+/* Mismo formato que tools/mame_frames.lua. Un cuadro es una entrada a la IRQ de la CPU principal:
+ *   H cuadro ram zram   FNV-1a de 32 bits de la RAM de trabajo y de la RAM del Z80, al entrar en el cuadro
+ *   W cuadro dir valor  escritura en 1FC6 (código) o 1FC7 (parámetro) del K053260
+ *   I cuadro            lectura de 1FC4 (pide la IRQ del Z80)
+ * Las escrituras y lecturas anteriores a la primera IRQ llevan cuadro 0. */
+static FILE *s_dump;
+static uint64_t s_dump_samples; /* entradas a la IRQ contadas */
+static uint64_t s_dump_max;     /* 0 = sin límite */
+static int s_dump_done;         /* ya se alcanzó el límite: no se escribe nada más */
+
+static uint32_t fnv1a32(const uint8_t *b, size_t n)
+{
+    uint32_t h = 0x811C9DC5u;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ b[i]) * 0x01000193u;
+    return h;
+}
+
+int machine_dump_open(const char *path, uint64_t max_samples)
+{
+    s_dump = fopen(path, "w");
+    if (!s_dump)
+        return -1;
+    s_dump_samples = 0;
+    s_dump_max = max_samples;
+    s_dump_done = 0;
+    fprintf(s_dump, "# simpsons (recompilador): hash FNV-1a de 32 bits\n");
+    return 0;
+}
+
+int machine_dump_done(void)
+{
+    return s_dump_done;
+}
+
+void machine_dump_close(void)
+{
+    if (!s_dump)
+        return;
+    fprintf(s_dump, "# cuadros %llu, fotogramas %llu\n", (unsigned long long)s_dump_samples,
+            (unsigned long long)(g_m ? g_m->frame_no : 0));
+    fclose(s_dump);
+    s_dump = NULL;
+}
+
+/* Lo llama kcpu_run al atender la IRQ, antes de ejecutar el manejador (el mismo punto que la muestra de MAME). */
+void k_irq_taken(void)
+{
+    if (!s_dump || s_dump_done)
+        return;
+    if (s_dump_max && s_dump_samples >= s_dump_max) {
+        s_dump_done = 1;
+        return;
+    }
+    s_dump_samples++;
+    fprintf(s_dump, "H %llu %08x %08x\n", (unsigned long long)s_dump_samples,
+            (unsigned)fnv1a32(g_m->ram, sizeof g_m->ram), (unsigned)fnv1a32(g_m->zram, sizeof g_m->zram));
+}
+
+static void dump_cmd_w(uint16_t a, uint8_t v)
+{
+    if (s_dump && !s_dump_done)
+        fprintf(s_dump, "W %llu %04X %02X\n", (unsigned long long)s_dump_samples, (unsigned)a, (unsigned)v);
+}
+
+static void dump_irq_r(void)
+{
+    if (s_dump && !s_dump_done)
+        fprintf(s_dump, "I %llu\n", (unsigned long long)s_dump_samples);
+}
+
 static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
 {
     switch (a) {
@@ -263,6 +338,7 @@ static uint8_t io_read(Machine *m, uint16_t a, int side_effects)
         return (uint8_t)~m->in.player[a - 0x1F90];
     case 0x1FC4:
         if (side_effects) {
+            dump_irq_r();
             m->z80.irq_line = 1;
             m->z80.irq_hold = 1;
         }
@@ -353,6 +429,7 @@ static void bus_write(uint16_t a, uint8_t v)
         return;
     case 0x1FC6: case 0x1FC7:
         g_dbg_snd[2]++;
+        dump_cmd_w(a, v);
         k053260_main_write(a - 0x1FC6, v);
         return;
     case 0x1FC4: case 0x1FC8: case 0x1FC9: case 0x1FCA:

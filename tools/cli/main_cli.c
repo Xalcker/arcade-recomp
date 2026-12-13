@@ -4,6 +4,8 @@
  *   simpsons-cli [--rom-dir dir] [--frames N] [--mode recomp|discover|interp|validate]
  *                [--shot archivo.png] [--shot-every N] [--cov archivo] [--coin-at N] [--wav archivo]
  *                [--start-at N] [--autoplay] [--players N]
+ *                [--dump-frames archivo [--dump-samples N]]  volcado por cuadro (formato de tools/mame_frames.lua);
+ *                                    --dump-samples corta tras N entradas a la IRQ (cuadros), como MAME
  *                [--state archivo --save-at N --load-at N]
  *                [--menu-shot a.png [--menu-sel N] [--menu-slot N] [--menu-vol N] [--menu-msg texto]]
  *                                    dibuja el menú del juego sobre el cuadro final (más a.png a 3x: a_x3.png)
@@ -464,6 +466,8 @@ int main(int argc, char **argv)
     const char *hash_log = NULL;
     const char *game_set = "simpsons";
     int list_sets = 0;
+    const char *dump_path = NULL;
+    int dump_samples = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--rom-dir") && i + 1 < argc) romdir = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
@@ -544,6 +548,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--state") && i + 1 < argc) state_path = argv[++i];
         else if (!strcmp(argv[i], "--save-at") && i + 1 < argc) save_at = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--load-at") && i + 1 < argc) load_at = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--dump-frames") && i + 1 < argc) dump_path = argv[++i];
+        else if (!strcmp(argv[i], "--dump-samples") && i + 1 < argc) dump_samples = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--rewind-test") && i + 1 < argc) rewind_test = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--sound-scan") && i + 3 < argc) {
             sound_scan = 1;
@@ -686,6 +692,10 @@ int main(int argc, char **argv)
     }
     if (mod_stats)
         ms_init(&ms, stats_every);
+    if (dump_path && machine_dump_open(dump_path, (uint64_t)(dump_samples > 0 ? dump_samples : 0))) {
+        fprintf(stderr, "no se pudo abrir %s\n", dump_path);
+        return 1;
+    }
     unsigned rng = 12345;
     for (int f = 0; f < frames; f++) {
         gen_inputs(&m.in, f, &rng, autoplay, players, coin_at, start_at);
@@ -710,6 +720,8 @@ int main(int argc, char **argv)
             printf("estado cargado en el cuadro %d\n", f);
         }
         machine_run_frame(&m);
+        if (machine_dump_done())
+            break; /* ya están los cuadros pedidos con --dump-samples */
         if (fh.enabled)
             fh_frame(&fh, &m, f);
         if (ms.enabled)
@@ -733,6 +745,7 @@ int main(int argc, char **argv)
             break;
         }
     }
+    machine_dump_close();
     if (fh.enabled)
         fh_finish(&fh);
     if (ms.enabled)

@@ -53,7 +53,7 @@ int k_check_interrupts(KCpu *c)
         c->cc |= CC_I;
         c->pc = vec(0xFFF8);
         c->cycles -= 19;
-        return 1;
+        return 2;
     }
     return 0;
 }

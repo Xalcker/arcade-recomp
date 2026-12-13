@@ -96,4 +96,10 @@ void machine_run_sound_frame(Machine *m);
 int machine_load_nvram(Machine *m, const char *path);
 int machine_save_nvram(Machine *m, const char *path);
 
+/* Volcado por cuadro (simpsons-cli --dump-frames): mismo formato que tools/mame_frames.lua.
+ * machine_dump_open: 0 si se abre el archivo; max_samples = 0 significa sin límite de cuadros. */
+int machine_dump_open(const char *path, uint64_t max_samples);
+int machine_dump_done(void);
+void machine_dump_close(void);
+
 #endif
