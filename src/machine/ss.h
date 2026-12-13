@@ -3,18 +3,21 @@
  * M68K_HOST_HEADER (m68k_host.h). Mapa según MAME (ssriders_main_map, src/mame/konami/tmnt2.cpp).
  * En F2: ROM, RAM, entradas, monedas, EEPROM, watchdog, IRQ de nivel 4 y la protección 0x1C0800.
  * El sonido (F2, adelantado): el Z80 con sus latches, su NMI y su IRQ (ss_sonido.c); las voces y el
- * YM2151 llegan en F5. La paleta, los sprites y el chip de tiles son memoria sin lógica hasta F4.
+ * YM2151 y el audio (F5). La paleta, los sprites y el chip de tiles son memoria sin lógica hasta F4.
  */
 #ifndef SS_H
 #define SS_H
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdint.h>
 
 #include "m68k.h"
 #include "metrica.h"
 #include "eeprom_er5911.h"
 #include "z80.h"
+#include "ss_opm.h"
+#include "ss_k053260.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -41,6 +44,7 @@ enum {
 #define SS_LINEAS         264u
 #define SS_CICLOS_CUADRO  (SS_LINEAS * SS_CICLOS_LINEA)      /* 270336 ciclos por cuadro (~59,19 Hz) */
 #define SS_CICLOS_VBLANK  (240u * SS_CICLOS_LINEA)           /* IRQ 4 del K052109 al empezar el vblank */
+#define SS_AUD_ANILLO 8192u                                  /* muestras estéreo que guarda el anillo de audio (~0,15 s) */
 #define SS_CICLOS_WATCHDOG 48000000u                         /* 3 s sin tocar el watchdog: reinicio (valor por defecto de MAME) */
 
 typedef struct Ss {
@@ -72,16 +76,24 @@ typedef struct Ss {
     u8   zrom[0x10000];         /* 064e01.2f: se leen 0x0000-0xEFFF */
     u8   zram[0x800];           /* RAM del Z80: 0xF000-0xF7FF */
     u8   ym_dir;                /* YM2151: registro elegido (escritura en 0xF800) */
-    u8   ym_reg[0x100];         /* YM2151: registros escritos (los de los timers tienen efecto; el resto, F5) */
+    Opm  opm;                   /* YM2151: registros y voces (ss_opm.c) */
     u8   ym_estado;             /* YM2151: flags de los timers A (bit 0) y B (bit 1); los lee el Z80 en 0xF801 */
     u64  ym_a_proximo;          /* ciclo del 68000 del siguiente desbordamiento del timer A (~0: parado) */
     u64  ym_b_proximo;          /* igual para el timer B */
+    u64  ym_ocupado_fin;        /* ciclo del 68000 hasta el que el YM2151 está ocupado tras una escritura (bit 7 del estado) */
     u64  zreloj;                /* tiempo del Z80 en ciclos del 68000 */
     u8   nmi_linea;             /* línea NMI vista desde el K053260: 1 hasta que el Z80 escriba 0xFC00 */
     u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
     u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
     u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
-    u8   k_reg[0x40];           /* registros del K053260 que escribe el Z80 (voces: sin efecto hasta F5) */
+    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (ss_k053260.c) */
+    u8   kmuestras[K260_ROM_TAM];   /* 064e06.1d: muestras del K053260 */
+
+    /* Audio: una muestra cada 64 ciclos del reloj de los chips (55930 Hz, estéreo), generada al ritmo del Z80 */
+    u64  aud_n;                 /* muestras generadas desde el encendido */
+    int16_t aud_anillo[2 * SS_AUD_ANILLO];   /* últimas muestras (izquierda, derecha) para quien las lea */
+    FILE *z80_log;              /* NULL, o archivo donde anotar las escrituras del Z80 a los chips de sonido (ssrun --log-sonido) */
+    u64  aud_leidas;            /* muestras que ya entregó ss_audio_leer */
 
     /* E/S */
     Er5911 eeprom;              /* EEPROM ER5911 de 8 bits: 0x1C0102 (lectura) y 0x1C0200 (escritura) */

@@ -18,7 +18,9 @@ add_library(ss_core STATIC
   src/machine/eeprom_er5911.c
   src/machine/ss_bus.c
   src/machine/ss_io.c
+  src/machine/ss_k053260.c
   src/machine/ss_load.c
+  src/machine/ss_opm.c
   src/machine/ss_placa.c
   src/machine/ss_prot.c
   src/machine/ss_sonido.c
@@ -50,6 +52,8 @@ add_executable(test_video tests/machine/test_video.c)
 target_link_libraries(test_video PRIVATE ss_core)
 add_executable(test_sonido tests/machine/test_sonido.c)
 target_link_libraries(test_sonido PRIVATE ss_core)
+add_executable(test_opm tests/machine/test_opm.c)
+target_link_libraries(test_opm PRIVATE ss_core)
 
 # SingleStepTests del 68000 (los archivos de prueba no se versionan; ver docs/PLAN.md, F1)
 add_executable(m68ktest tests/cpu/m68ktest.c)
@@ -61,6 +65,7 @@ add_test(NAME load COMMAND test_load)
 add_test(NAME eeprom COMMAND test_eeprom)
 add_test(NAME io COMMAND test_io)
 add_test(NAME sonido COMMAND test_sonido)
+add_test(NAME opm COMMAND test_opm)
 add_test(NAME video COMMAND test_video)
 
 # Código recompilado (F3): ssrecomp genera el C de Sunset Riders desde tu set, en el build. No se versiona: sale en

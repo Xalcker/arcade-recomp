@@ -65,5 +65,6 @@ void ss_cuadro(Ss *g)
 {
     ss_cuadro_inicio(g);
     m68k_run(g, ss_despues);
+    ss_audio_hasta(g, g->cyc);                 /* el audio llega hasta el final del cuadro aunque el Z80 no escriba */
     g->cuadros++;
 }

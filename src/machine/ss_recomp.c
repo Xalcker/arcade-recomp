@@ -3,6 +3,7 @@
  * ssrecomp: el intérprete del núcleo (src/cpu/m68k) no lo necesita.
  */
 #include "ss_recomp.h"
+#include "ss_sonido.h"
 
 /* El código que el juego copia a la RAM no está en el análisis todavía: cuenta como «RAM» en la métrica */
 RecompFn ram_lookup(Ss *g, u32 pc)
@@ -29,5 +30,6 @@ void ss_cuadro_nativo(Ss *g)
 {
     ss_cuadro_inicio(g);
     m68k_run_hybrid(g, ss_despues, ss_nativo);
+    ss_audio_hasta(g, g->cyc);
     g->cuadros++;
 }

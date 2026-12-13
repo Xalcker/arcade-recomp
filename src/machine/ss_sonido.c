@@ -11,9 +11,12 @@
  * Z80). El K053260 pide NMI desde su pin SH1, que sube cada 4 disparos de 16 ticks de su reloj; en ssriders
  * solo la subida llega al Z80 (sh1_cb = z80_nmi_w).
  *
- * YM2151: aquí se modelan sus temporizadores A y B y los flags de estado, que el programa del Z80 espera
- * en un bucle. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x 1024.
- * No hay sonido ni ocupado (bit 7) hasta F5, y el IRQ del YM no está conectado en ssriders.
+ * YM2151: sus temporizadores A y B y los flags de estado, que el programa del Z80 espera en un bucle, están aquí; la
+ * síntesis es ss_opm.c. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x
+ * 1024 menos (muestras & 15) x 64 en la carga. Tras cada escritura el chip queda ocupado 64 ciclos del YM (bit 7 del
+ * estado). El IRQ del YM no está conectado en ssriders.
+ * K053260: las voces están en ss_k053260.c. Los dos chips generan una muestra cada 64 ciclos de su reloj
+ * (3,579545 MHz): el audio se genera de forma perezosa, hasta el instante de cada escritura del Z80 y al final del cuadro.
  *
  * Tiempo: todo se mide en ciclos del 68000 (16 MHz). El Z80 va a 8 MHz, así que una T son 2 ciclos.
  */
@@ -40,14 +43,48 @@ static u64 ym_en_cyc(u64 ciclos_ym)
 /* Periodo del timer A: NA = registros 0x10 (8 bits altos) y 0x11 (2 bits bajos) */
 static u64 periodo_a(const Ss *g)
 {
-    unsigned na = (unsigned)g->ym_reg[0x10] << 2 | (g->ym_reg[0x11] & 3u);
+    unsigned na = (unsigned)g->opm.reg[0x10] << 2 | (g->opm.reg[0x11] & 3u);
     return ym_en_cyc((u64)(1024u - na) * 64u);
 }
 
 /* Periodo del timer B: NB = registro 0x12 */
 static u64 periodo_b(const Ss *g)
 {
-    return ym_en_cyc((u64)(256u - g->ym_reg[0x12]) * 1024u);
+    return ym_en_cyc((u64)(256u - g->opm.reg[0x12]) * 1024u);
+}
+
+/* --- Audio: una muestra cada 64 ciclos del reloj de los chips --- */
+
+/* Genera las muestras que corresponden hasta el ciclo del 68000 dado */
+void ss_audio_hasta(Ss *g, u64 ciclo)
+{
+    u64 n = ciclo * SS_CLK_YM / (64u * 16000000u);
+    while (g->aud_n < n) {
+        int32_t ym[2], k[2];
+        opm_muestra(&g->opm, ym);
+        k260_muestra(&g->k260, g->kmuestras, k);
+        for (int c = 0; c < 2; c++) {
+            /* mezcla de MAME: YM2151 con ganancia 1,0 y K053260 con 0,70 */
+            double v = (double)ym[c] + 0.70 * (double)k[c];
+            long r = v < 0 ? (long)(v - 0.5) : (long)(v + 0.5);
+            g->aud_anillo[2u * (u32)(g->aud_n % SS_AUD_ANILLO) + (u32)c] = (int16_t)(r < -32768 ? -32768 : r > 32767 ? 32767 : r);
+        }
+        g->aud_n++;
+    }
+}
+
+size_t ss_audio_leer(Ss *g, int16_t *dst, size_t max)
+{
+    if (g->aud_n - g->aud_leidas > SS_AUD_ANILLO) g->aud_leidas = g->aud_n - SS_AUD_ANILLO;   /* nadie leía: se pierde lo más viejo */
+    size_t n = 0;
+    while (n < max && g->aud_leidas < g->aud_n) {
+        u32 i = (u32)(g->aud_leidas % SS_AUD_ANILLO);
+        dst[2 * n] = g->aud_anillo[2 * i];
+        dst[2 * n + 1] = g->aud_anillo[2 * i + 1];
+        n++;
+        g->aud_leidas++;
+    }
+    return n;
 }
 
 static void sin_dispositivo(Ss *g, u16 a)
@@ -64,7 +101,15 @@ static u8 k_z80_rd(Ss *g, u16 off)
         g->est_z80_latch++;
         return g->k53260[off];
     }
-    return 0;                               /* estado de voces (0x29) y ROM de muestras (0x2E): sin voces hasta F5 */
+    if (off == 0x29u) {                     /* estado de las voces */
+        ss_audio_hasta(g, g->zreloj);
+        return k260_estado(&g->k260);
+    }
+    if (off == 0x2Eu) {                     /* ROM de muestras, solo con el bit 0 del modo */
+        if (g->k260.modo & 1u) return k260_leer_rom(&g->k260, g->kmuestras);
+        return 0;
+    }
+    return 0;
 }
 
 static void k_z80_wr(Ss *g, u16 off, u8 v)
@@ -76,10 +121,11 @@ static void k_z80_wr(Ss *g, u16 off, u8 v)
         g->k53260[off] = v;
         return;
     }
-    g->k_reg[off] = v;                      /* voces, claves y modo: sin efecto hasta F5 */
+    ss_audio_hasta(g, g->zreloj);           /* la escritura cambia las voces: antes, las muestras con el estado anterior */
+    k260_escribir(&g->k260, (u8)off, v);
 }
 
-/* --- YM2151 (temporizadores y flags; sin sonido hasta F5) --- */
+/* --- YM2151 (temporizadores, flags y ocupado; la síntesis es ss_opm.c) --- */
 
 /* Escritura del registro 0x14: flags de reset (bits 4 y 5), carga de los timers (bits 0 y 1). Cargar un
  * timer que ya corre no lo reinicia. Cuando el bit de carga se baja, el timer se para. */
@@ -90,7 +136,13 @@ static void ym_control(Ss *g, u8 v)
     if (v & 0x20u) g->ym_estado &= (u8)~0x02u;
     if (v & 0x01u) { if (g->ym_a_proximo == SS_NUNCA) g->ym_a_proximo = ahora + periodo_a(g); }
     else g->ym_a_proximo = SS_NUNCA;
-    if (v & 0x02u) { if (g->ym_b_proximo == SS_NUNCA) g->ym_b_proximo = ahora + periodo_b(g); }
+    if (v & 0x02u) {
+        if (g->ym_b_proximo == SS_NUNCA) {
+            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras */
+            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - (g->opm.relojes & 15u)) * 64u;
+            g->ym_b_proximo = ahora + ym_en_cyc(ciclos);
+        }
+    }
     else g->ym_b_proximo = SS_NUNCA;
 }
 
@@ -99,10 +151,14 @@ static void ym_control(Ss *g, u8 v)
 static void ym_desborde(Ss *g, int b, u64 t)
 {
     if (!b) {
-        if (g->ym_reg[0x14] & 0x04u) g->ym_estado |= 0x01u;
+        if (g->opm.reg[0x14] & 0x04u) g->ym_estado |= 0x01u;
+        if (g->opm.reg[0x14] & 0x80u) {     /* modo CSM: el desbordamiento del timer A toca todos los canales */
+            ss_audio_hasta(g, t);
+            opm_csm(&g->opm);
+        }
         g->ym_a_proximo = t + periodo_a(g);
     } else {
-        if (g->ym_reg[0x14] & 0x08u) g->ym_estado |= 0x02u;
+        if (g->opm.reg[0x14] & 0x08u) g->ym_estado |= 0x02u;
         g->ym_b_proximo = t + periodo_b(g);
     }
 }
@@ -110,8 +166,14 @@ static void ym_desborde(Ss *g, int b, u64 t)
 static void ym_escribir_dato(Ss *g, u8 v)
 {
     g->est_z80_ym++;
-    g->ym_reg[g->ym_dir] = v;
-    if (g->ym_dir == 0x14) ym_control(g, v);
+    ss_audio_hasta(g, g->zreloj);
+    if (g->ym_dir == 0x14) {
+        opm_modo(&g->opm, v);
+        ym_control(g, v);
+    } else {
+        opm_escribir(&g->opm, g->ym_dir, v);
+    }
+    g->ym_ocupado_fin = g->zreloj + ym_en_cyc(64u);      /* ymfm_set_busy_end(32 * prescaler 2) */
 }
 
 /* --- Bus del Z80 (núcleo común: z80.h) --- */
@@ -122,7 +184,8 @@ uint8_t z80_read(Ss *g, uint16_t a)
     if (a < 0xF800u) return g->zram[a - 0xF000u];
     if (a == 0xF800u || a == 0xF801u) {
         g->est_z80_ym++;
-        return a == 0xF801u ? g->ym_estado : 0xFF;   /* ocupado (bit 7) = 0 hasta F5 */
+        if (a == 0xF800u) return 0xFF;
+        return (u8)(g->ym_estado | (g->zreloj < g->ym_ocupado_fin ? 0x80u : 0u));
     }
     if (a >= 0xFA00u && a <= 0xFA2Fu) return k_z80_rd(g, (u16)(a - 0xFA00u));
     sin_dispositivo(g, a);
@@ -132,6 +195,8 @@ uint8_t z80_read(Ss *g, uint16_t a)
 void z80_write(Ss *g, uint16_t a, uint8_t v)
 {
     if (a < 0xF000u) return;                /* ROM */
+    if (g->z80_log && (a == 0xF800u || a == 0xF801u || (a >= 0xFA00u && a <= 0xFA2Fu)))
+        fprintf(g->z80_log, "%u Z %06X %04X pc=%04X\n", (unsigned)g->cuadros, (unsigned)a, (unsigned)v, (unsigned)g->z80.pc);
     if (a < 0xF800u) { g->zram[a - 0xF000u] = v; return; }
     if (a == 0xF800u) { g->est_z80_ym++; g->ym_dir = v; return; }
     if (a == 0xF801u) { ym_escribir_dato(g, v); return; }
@@ -199,10 +264,17 @@ static int z80_un_paso(Ss *g)
 void ss_sonido_reiniciar(Ss *g)
 {
     z80_reset(&g->z80);
-    /* como en MAME, el reinicio de la placa también reinicia el YM2151: registros y timers */
-    memset(g->ym_reg, 0, sizeof g->ym_reg);
+    /* MAME (tmnt2_base_state::machine_reset): «Z80 _NMI goes low at same time as reset». La línea queda alta desde el
+     * reinicio, así que el K053260 no puede dar flanco hasta que el Z80 escriba 0xFC00 */
+    g->nmi_linea = 1;
+    g->nmi_fin = 0;
+    /* como en MAME, el reinicio de la placa también reinicia el YM2151 (registros, operadores y timers) y las voces del K053260 */
+    ss_audio_hasta(g, g->cyc);
+    opm_reiniciar(&g->opm);
+    k260_reiniciar(&g->k260);
     g->ym_dir = 0;
     g->ym_estado = 0;
+    g->ym_ocupado_fin = 0;
     g->ym_a_proximo = SS_NUNCA;
     g->ym_b_proximo = SS_NUNCA;
 }
@@ -211,12 +283,13 @@ void ss_sonido_encender(Ss *g)
 {
     memset(g->zram, 0, sizeof g->zram);
     memset(g->k53260, 0, sizeof g->k53260);
-    memset(g->k_reg, 0, sizeof g->k_reg);
+    memset(&g->k260, 0, sizeof g->k260);
+    memset(g->aud_anillo, 0, sizeof g->aud_anillo);
+    g->aud_n = g->aud_leidas = 0;
+    opm_iniciar(&g->opm);
     g->zreloj = 0;
     g->k_disparo = 0;
     g->k_proximo = disparo_en(0);
-    g->nmi_linea = 0;
-    g->nmi_fin = 0;
     ss_sonido_reiniciar(g);
 }
 

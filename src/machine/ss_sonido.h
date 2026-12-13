@@ -1,7 +1,8 @@
 /*
  * Sonido de Sunset Riders: el Z80 a 8 MHz con el mapa de MAME (ssriders_audio_map), el K053260 visto
  * desde los dos lados (latches y estado), el kludge del 68000 que pide la IRQ del Z80 y el NMI que el
- * K053260 pide al Z80. El YM2151 y las voces del K053260 llegan en F5: aquí no suena nada todavía.
+ * K053260 pide al Z80. Además genera el audio: el YM2151 (ss_opm.c) y las voces del K053260 (ss_k053260.c), mezclados como
+ * en MAME (YM2151 a 1,0 y K053260 a 0,70) en estéreo a 55930 Hz; se leen con ss_audio_leer.
  */
 #ifndef SS_SONIDO_H
 #define SS_SONIDO_H
@@ -21,6 +22,16 @@ void ss_sonido_reiniciar(Ss *g);
 
 /* Lleva el Z80 y el K053260 hasta el ciclo actual del 68000 (g->cyc). Se llama tras cada instrucción */
 void ss_sonido_al_dia(Ss *g);
+
+/* Genera el audio (YM2151 y K053260, una muestra cada 64 ciclos de 3,579545 MHz = 55930 Hz) hasta el ciclo del 68000 dado */
+void ss_audio_hasta(Ss *g, u64 ciclo);
+
+/* Entrega hasta `max` muestras estéreo intercaladas (izquierda, derecha) que no se habían leído; devuelve cuántas.
+ * El anillo guarda las últimas SS_AUD_ANILLO: quien no lea cada pocos cuadros pierde las más viejas. */
+size_t ss_audio_leer(Ss *g, int16_t *dst, size_t max);
+
+/* Frecuencia de las muestras de ss_audio_leer */
+#define SS_AUD_FRECUENCIA 55930u
 
 /* Escritura del 68000 al kludge 0x5C0604: pide la IRQ del Z80 (MAME: HOLD_LINE de IM1) */
 void ss_sonido_kludge(Ss *g);

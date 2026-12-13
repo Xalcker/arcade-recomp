@@ -108,40 +108,49 @@ int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn)
     return malo;
 }
 
-int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn)
+/* Lee un archivo de la carpeta y comprueba su tamaño, CRC-32 y SHA-1; si todo coincide lo copia en `destino` */
+static int cargar_verificado(const char *carpeta, const Archivo *a, u8 *destino, char *err, size_t errn)
 {
-    static const Archivo zprog = { "064e01.2f", 0x10000u, 0x44b9bc52u, "4654d6e14c6956c40a19cb41155accb63f0da338" };
-    u8 *buf = malloc(zprog.tam);
+    u8 *buf = malloc(a->tam);
     if (!buf) { snprintf(err, errn, "sin memoria"); return 1; }
 
     char ruta[1024];
-    snprintf(ruta, sizeof ruta, "%s/%s", carpeta, zprog.nombre);
+    snprintf(ruta, sizeof ruta, "%s/%s", carpeta, a->nombre);
     int malo = 0;
-    size_t n = leer(ruta, buf, zprog.tam);
+    size_t n = leer(ruta, buf, a->tam);
     if (n == (size_t)-1) {
         snprintf(err, errn, "no se pudo abrir %s", ruta);
         malo = 1;
-    } else if (n != zprog.tam) {
+    } else if (n != a->tam) {
         snprintf(err, errn, "%s: tamaño %lu, se esperaba %lu",
-                 zprog.nombre, (unsigned long)n, (unsigned long)zprog.tam);
+                 a->nombre, (unsigned long)n, (unsigned long)a->tam);
         malo = 1;
     } else {
-        uint32_t crc = ss_crc32(buf, zprog.tam);
+        uint32_t crc = ss_crc32(buf, a->tam);
         char hex[41];
-        sha1_hex(buf, zprog.tam, hex);
-        if (crc != zprog.crc) {
-            fallar(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx", zprog.nombre,
-                   (unsigned long)crc, (unsigned long)zprog.crc);
+        sha1_hex(buf, a->tam, hex);
+        if (crc != a->crc) {
+            fallar(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx", a->nombre,
+                   (unsigned long)crc, (unsigned long)a->crc);
             malo = 1;
-        } else if (strcmp(hex, zprog.sha1) != 0) {
-            snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s", zprog.nombre, hex, zprog.sha1);
+        } else if (strcmp(hex, a->sha1) != 0) {
+            snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s", a->nombre, hex, a->sha1);
             malo = 1;
         }
     }
 
-    if (!malo) memcpy(g->zrom, buf, zprog.tam);
+    if (!malo) memcpy(destino, buf, a->tam);
     free(buf);
     return malo;
+}
+
+/* El programa del Z80 (064e01.2f) y las muestras del K053260 (064e06.1d) */
+int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn)
+{
+    static const Archivo zprog = { "064e01.2f", 0x10000u, 0x44b9bc52u, "4654d6e14c6956c40a19cb41155accb63f0da338" };
+    static const Archivo muestras = { "064e06.1d", 0x100000u, 0x59810df9u, "a0affc6330bdbfab1447dc0cf13c20ff708c2c71" };
+    if (cargar_verificado(carpeta, &zprog, g->zrom, err, errn)) return 1;
+    return cargar_verificado(carpeta, &muestras, g->kmuestras, err, errn);
 }
 
 /* Dónde está en la ROM del 68000 lo que necesita la imagen de fábrica (direcciones del bus, verificadas

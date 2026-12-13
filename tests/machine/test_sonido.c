@@ -36,11 +36,11 @@ static void programa_irq(void)
     z_poner(0x0066, nmi, sizeof nmi);
 }
 
-/* Programa 2: NMI con acuse. Arranque: SP, HL = F000 y un bucle. NMI en 0x66: acusa (FC00), cuenta en
- * (HL) y vuelve con RETN. */
+/* Programa 2: NMI con acuse. Arranque: SP, HL = F000, acusa el NMI de reinicio (FC00) y un bucle. NMI en 0x66: acusa
+ * (FC00), cuenta en (HL) y vuelve con RETN. */
 static void programa_nmi(void)
 {
-    static const u8 arranque[] = { 0x31, 0x00, 0xF8,  0x21, 0x00, 0xF0,  0x18, 0xFE };
+    static const u8 arranque[] = { 0x31, 0x00, 0xF8,  0x21, 0x00, 0xF0,  0x3E, 0x00,  0x32, 0x00, 0xFC,  0x18, 0xFE };
     static const u8 nmi[]      = { 0x3E, 0x00,  0x32, 0x00, 0xFC,  0x34,  0xED, 0x45 };
     z_poner(0x0000, arranque, sizeof arranque);
     z_poner(0x0066, nmi, sizeof nmi);
@@ -103,7 +103,8 @@ static void prueba_irq(void)
     CHECK(g.est_z80_irq_acep == 1);          /* la IRQ se aceptó una vez y la línea bajó */
     CHECK(g.z80.irq == 0);
     CHECK(g.k53260[2] == 0x5A);              /* la ISR copió la latch al estado */
-    CHECK(g.est_z80_nmi == 1);               /* el primer disparo del K053260 pidió NMI; RETN lo cerró */
+    /* MAME deja la línea NMI alta desde el reinicio: sin acuse en 0xFC00 el K053260 no vuelve a dar flanco */
+    CHECK(g.est_z80_nmi == 0);
 }
 
 static void prueba_nmi_con_acuse(void)
@@ -115,8 +116,8 @@ static void prueba_nmi_con_acuse(void)
     g.cyc = SS_CICLOS_CUADRO;                /* un cuadro entero */
     ss_sonido_al_dia(&g);
 
-    /* 56 kHz de SH1 (64 ticks de 3,579545 MHz): unos 945 NMI por cuadro */
-    CHECK(g.est_z80_nmi >= 900 && g.est_z80_nmi <= 950);
+    /* 56 kHz de SH1 (64 ticks de 3,579545 MHz): unos 945 NMI por cuadro, desde el primer acuse del programa */
+    CHECK(g.est_z80_nmi >= 880 && g.est_z80_nmi <= 950);
     /* cada NMI se atiende una vez: el contador del Z80 va como mucho una detrás (la que está en curso) */
     CHECK((u8)(g.est_z80_nmi - g.zram[0]) <= 1);
 }
@@ -157,6 +158,87 @@ static void prueba_ym_timer_b(void)
     CHECK((z80_read(&g, 0xF801) & 0x02) == 0);
 }
 
+/* El YM2151 queda ocupado 64 ciclos de su reloj (unos 286 ciclos del 68000) tras cada escritura: bit 7 del estado */
+static void prueba_ym_ocupado(void)
+{
+    memset(&g, 0, sizeof g);
+    encender();
+
+    z80_write(&g, 0xF800, 0x20);
+    CHECK((z80_read(&g, 0xF801) & 0x80) == 0);   /* escribir la dirección no ocupa el chip */
+    z80_write(&g, 0xF801, 0xC7);
+    CHECK((z80_read(&g, 0xF801) & 0x80) != 0);
+    g.zreloj += 200;
+    CHECK((z80_read(&g, 0xF801) & 0x80) != 0);
+    g.zreloj += 100;
+    CHECK((z80_read(&g, 0xF801) & 0x80) == 0);
+}
+
+/* Audio: una muestra cada 64 ciclos del reloj de 3,579545 MHz, o sea unas 945 por cuadro */
+static void prueba_audio_cuadro(void)
+{
+    memset(&g, 0, sizeof g);
+    encender();
+
+    g.cyc = SS_CICLOS_CUADRO;
+    ss_audio_hasta(&g, g.cyc);
+    CHECK(g.aud_n >= 944 && g.aud_n <= 946);
+    static int16_t buf[2 * 2048];
+    size_t n = ss_audio_leer(&g, buf, 2048);
+    CHECK(n == g.aud_n);
+    CHECK(ss_audio_leer(&g, buf, 2048) == 0);        /* ya se entregó todo */
+    for (size_t i = 0; i < 2 * n; i++) CHECK(buf[i] == 0);   /* sin voces, silencio */
+}
+
+/* Una nota del YM2151 (canal 0, algoritmo 7, un operador audible) y una voz PCM del K053260 salen en el audio */
+static void prueba_voces(void)
+{
+    memset(&g, 0, sizeof g);
+    encender();
+
+    static const u8 ym[][2] = {
+        { 0x20, 0xC7 },      /* canal 0: izquierda y derecha, algoritmo 7 */
+        { 0x28, 0x4A },      /* nota */
+        { 0x30, 0x00 },
+        { 0x40, 0x01 },      /* múltiplo 1 */
+        { 0x60, 0x00 },      /* nivel total máximo */
+        { 0x80, 0x1F },      /* ataque instantáneo */
+        { 0xE0, 0x0F },      /* relajación rápida */
+        { 0x08, 0x08 },      /* tecla del primer operador */
+    };
+    for (size_t i = 0; i < sizeof ym / sizeof ym[0]; i++) {
+        z80_write(&g, 0xF800, ym[i][0]);
+        z80_write(&g, 0xF801, ym[i][1]);
+        g.zreloj += 400;
+    }
+    g.cyc = 100000;
+    ss_audio_hasta(&g, g.cyc);
+    static int16_t buf[2 * 4096];
+    size_t n = ss_audio_leer(&g, buf, 4096);
+    int ym_suena = 0;
+    for (size_t i = 0; i < 2 * n; i++) if (buf[i] != 0) ym_suena = 1;
+    CHECK(ym_suena);
+
+    /* K053260: voz 0 con una muestra PCM de 0x40 en la ROM, volumen máximo y pan central; modo con salida (bit 1) */
+    memset(g.kmuestras, 0x40, 256);
+    z80_write(&g, 0xFA2F, 0x02);
+    z80_write(&g, 0xFA08, 0x00);             /* tono 0x0F00: un byte cada 4 muestras */
+    z80_write(&g, 0xFA09, 0x0F);
+    z80_write(&g, 0xFA0A, 0x80);             /* largo 0x0080 */
+    z80_write(&g, 0xFA0B, 0x00);
+    z80_write(&g, 0xFA0C, 0x00);             /* inicio 0 */
+    z80_write(&g, 0xFA0D, 0x00);
+    z80_write(&g, 0xFA0E, 0x00);
+    z80_write(&g, 0xFA0F, 0x7F);             /* volumen */
+    z80_write(&g, 0xFA2C, 0x04);             /* pan 4 (45 grados) en la voz 0 */
+    z80_write(&g, 0xFA28, 0x01);             /* tecla de la voz 0 */
+    CHECK((z80_read(&g, 0xFA29) & 1) == 1);
+    g.cyc = 400000;
+    g.zreloj = 0;
+    ss_audio_hasta(&g, g.cyc);
+    CHECK((z80_read(&g, 0xFA29) & 1) == 0);  /* la voz acabó sola (sin bucle) */
+}
+
 int main(void)
 {
     prueba_latches();
@@ -165,6 +247,9 @@ int main(void)
     prueba_nmi_con_acuse();
     prueba_reinicio();
     prueba_ym_timer_b();
+    prueba_ym_ocupado();
+    prueba_audio_cuadro();
+    prueba_voces();
 
     if (fallos) {
         printf("test_sonido: %d fallos\n", fallos);

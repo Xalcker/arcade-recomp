@@ -20,6 +20,7 @@
 #include "ss_io.h"
 #include "ss_load.h"
 #include "ss_placa.h"
+#include "ss_sonido.h"
 #include "ss_recomp.h"
 #include "metrica.h"
 #include "ss_video.h"
@@ -30,6 +31,10 @@ static unsigned cred_max, cred_min = 255;
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
 static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
+static const char *log_ruta;         /* --log-sonido: escrituras del Z80 a los chips, con el formato de volcado_cuadros.lua */
+static const char *wav_ruta;         /* --wav: archivo donde guardar el audio (estéreo de 16 bits a 55930 Hz) */
+static FILE *wav_f;
+static u32 wav_muestras;
 static int variantes;                /* --variantes: del cuadro 1500, 36 combinaciones de atenuado y sombra de 10 cuadros cada una */
 static unsigned no_impl;             /* usos de funciones de vídeo sin dibujar */
 
@@ -107,6 +112,56 @@ static int activar_video(Ss *g, const char *carpeta)
     return 0;
 }
 
+static void wav_u32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+/* Cabecera WAV de 44 bytes para `muestras` muestras estéreo de 16 bits a SS_AUD_FRECUENCIA Hz */
+static void wav_cabecera(u8 h[44], u32 muestras)
+{
+    memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
+    wav_u32(h + 4, 36u + muestras * 4u);
+    wav_u32(h + 24, SS_AUD_FRECUENCIA);
+    wav_u32(h + 28, SS_AUD_FRECUENCIA * 4u);
+    h[32] = 4; h[33] = 0; h[34] = 16; h[35] = 0;
+    memcpy(h + 36, "data", 4);
+    wav_u32(h + 40, muestras * 4u);
+}
+
+static int wav_abrir(void)
+{
+    if (!wav_ruta) return 0;
+    wav_f = fopen(wav_ruta, "wb");
+    if (!wav_f) { fprintf(stderr, "no se pudo crear %s\n", wav_ruta); return 1; }
+    u8 h[44];
+    wav_cabecera(h, 0);
+    fwrite(h, 1, sizeof h, wav_f);
+    return 0;
+}
+
+/* Pasa al archivo el audio que generó el último cuadro */
+static void wav_cuadro(Ss *g)
+{
+    if (!wav_f) return;
+    int16_t buf[2 * 1024];
+    size_t n;
+    while ((n = ss_audio_leer(g, buf, 1024)) > 0) {
+        u8 b[4 * 1024];
+        for (size_t i = 0; i < 2 * n; i++) { b[2 * i] = (u8)(buf[i] & 0xff); b[2 * i + 1] = (u8)((buf[i] >> 8) & 0xff); }
+        fwrite(b, 4, n, wav_f);
+        wav_muestras += (u32)n;
+    }
+}
+
+static void wav_cerrar(void)
+{
+    if (!wav_f) return;
+    u8 h[44];
+    wav_cabecera(h, wav_muestras);
+    fseek(wav_f, 0, SEEK_SET);
+    fwrite(h, 1, sizeof h, wav_f);
+    fclose(wav_f);
+    printf("audio: %u muestras (%.2f s) en %s\n", wav_muestras, (double)wav_muestras / SS_AUD_FRECUENCIA, wav_ruta);
+}
+
 /* Guarda un PNG cada png_cada cuadros (el cuadro k ya corrió) */
 static void foto(Ss *g, long k)
 {
@@ -178,12 +233,15 @@ static const char *comparar(const Ss *a, const Ss *b)
     if (memcmp(a->k52109, b->k52109, sizeof a->k52109)) return "K052109";
     if (memcmp(a->ram1c, b->ram1c, sizeof a->ram1c)) return "E/S 0x1C0500";
     if (a->est_irq != b->est_irq || a->est_wd_reset != b->est_wd_reset) return "IRQ o watchdog";
+    if (memcmp(a->zram, b->zram, sizeof a->zram) || a->z80.pc != b->z80.pc) return "RAM o PC del Z80";
+    if (memcmp(&a->opm, &b->opm, sizeof a->opm) || memcmp(&a->k260, &b->k260, sizeof a->k260)) return "YM2151 o K053260";
+    if (a->aud_n != b->aud_n || memcmp(a->aud_anillo, b->aud_anillo, sizeof a->aud_anillo)) return "audio";
     return NULL;
 }
 
 static void uso(FILE *f)
 {
-    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff]\n", f);
+    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff] [--png carpeta] [--wav archivo]\n", f);
 }
 
 int main(int argc, char **argv)
@@ -201,6 +259,8 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--juego")) { modo_juego = 1; continue; }
         if (!strcmp(a, "--variantes")) { variantes = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--png")) { png_dir = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--wav")) { wav_ruta = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--log-sonido")) { log_ruta = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--cada")) { png_cada = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--seed")) { seed = (unsigned)strtoul(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) { traza = argv[++i]; continue; }
@@ -233,7 +293,8 @@ int main(int argc, char **argv)
 
     if (!diff && !recomp) {
         /* Intérprete: con traza si se pidió */
-        if (cargar(&interprete, carpeta) || activar_video(&interprete, carpeta)) return 1;
+        if (cargar(&interprete, carpeta) || activar_video(&interprete, carpeta) || wav_abrir()) return 1;
+        if (log_ruta && !(interprete.z80_log = fopen(log_ruta, "w"))) { fprintf(stderr, "no se pudo crear %s\n", log_ruta); return 1; }
         u32 *t = NULL;
         if (traza) {
             t = calloc(SS_ROM_SIZE / 2, sizeof *t);
@@ -245,7 +306,10 @@ int main(int argc, char **argv)
             vigilar(&interprete, k);
             ss_cuadro(&interprete);
             foto(&interprete, k);
+            wav_cuadro(&interprete);
         }
+        wav_cerrar();
+        if (interprete.z80_log) fclose(interprete.z80_log);
         printf("%ld cuadros con el intérprete, %llu ciclos del 68000\n", frames, (unsigned long long)interprete.cyc);
         if (traza) {
             FILE *f = fopen(traza, "w");
@@ -265,14 +329,16 @@ int main(int argc, char **argv)
     }
 
     if (recomp) {
-        if (cargar(&recompilado, carpeta) || activar_video(&recompilado, carpeta)) return 1;
+        if (cargar(&recompilado, carpeta) || activar_video(&recompilado, carpeta) || wav_abrir()) return 1;
         metrica_reiniciar(&recompilado);
         for (long k = 0; k < frames; k++) {
             entrada(&recompilado, k, seed);
             vigilar(&recompilado, k);
             ss_cuadro_nativo(&recompilado);
             foto(&recompilado, k);
+            wav_cuadro(&recompilado);
         }
+        wav_cerrar();
         printf("%ld cuadros con el código recompilado, %llu ciclos del 68000\n", frames,
                (unsigned long long)recompilado.cyc);
         printf("créditos: máximo %u, mínimo tras el cuadro 600 %u; reinicios del watchdog: %u\n", cred_max, cred_min, (unsigned)recompilado.est_wd_reset);

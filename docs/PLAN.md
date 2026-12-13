@@ -57,9 +57,9 @@ Medido con `sscheck` (3000 cuadros, unos 50 s de juego): el juego habilita su IR
 pide el 68000. Con la imagen de fábrica, la corrida de 600 cuadros coincide con la que daba el archivo `.nv` de MAME.
 Criterio medido en RAM: una moneda sube el contador de créditos de 0x104044 de 0 a 1 (`sscheck`), así que la lógica
 de créditos del juego corre. Ver la imagen de esa pantalla es de F4. Lo que queda fuera de F2:
-(2) el sonido no suena todavía: el YM2151 solo tiene temporizadores, sin voces, y el K053260 no tiene sus muestras (F5);
-(3) el Z80 recibe NMI del K053260 solo cuando el programa del juego la reconoce (2 veces en 3000 cuadros). Lo modelo como
-MAME, pero no lo he verificado contra hardware.
+(2) el sonido no sonaba todavía (se hizo en F5, más abajo);
+(3) el Z80 recibe NMI del K053260 solo cuando el programa del juego la reconoce. En F5 se corrigió el estado inicial: MAME
+(`machine_reset`) deja la línea NMI alta al reiniciar, así que no hay NMI hasta que el Z80 escribe 0xFC00.
 
 **Estado de F3 (criterio cumplido en las pruebas medidas; el watchdog y la RAM quedan sin probar).** `tools/ssrecomp` es un
 port de `genrecomp`: descubre el código desde los vectores, las trazas, las tablas de saltos, las anclas de estados y los
@@ -103,7 +103,8 @@ contadores y pila (el punto exacto de la IRQ); la paleta difiere en 1 byte de 40
 `video_roms` fijan los CRC de los cuadros 750 y 1750, que son los mismos que los de las capturas de MAME.
 `tools/mame/volcado_cuadros.lua` vuelca por cuadro las sumas de la RAM principal, de sprites, de la paleta y del Z80
 (y los binarios si se pide) y registra las escrituras al sonido (68000 al latch del K053260, Z80 al YM2151 y al K053260)
-con su cuadro; con `-wavwrite` de MAME da el audio de referencia para F5.
+con su cuadro; con `-wavwrite` de MAME da el audio de referencia para F5 (hay que dejar el sonido de MAME activo: con
+`-sound none` el WAV sale en silencio).
 Sombras y atenuado (comparados con MAME 0.289): en 20000 cuadros de partida (nivel 1, `ssrun --juego`) el juego no
 produjo ningún píxel en sombra, en resalte ni con atenuado (`ss_video_estadistica`), así que se compararon forzando los
 registros: `ssrun --variantes` y `tools/mame/variantes.lua` aplican 36 combinaciones (registro 5 del K053251, bits de
@@ -124,6 +125,29 @@ con prioridad 0: solo quedaban los del HUD. Con `ss_prot_wr` aplicándolo sale S
 (cartel «HURRY UP» en el cuadro 3000). El bucle de espera en 0x1578 era la cola de tareas vacía, no un fallo del
 sonido. El cuadro 1750 con la entrada de prueba queda fijado por CRC en `video_roms`. Todavía no he mirado más
 allá del comienzo del nivel 1, con la entrada aleatoria de `ssrun`.
+
+**Estado de F5 (sonido generado; comparado con MAME por nivel y espectro, no muestra a muestra).** `ss_opm.c` es un port
+a C del núcleo ymfm del YM2151 (el que usa MAME 0.289; BSD-3, con aviso en `ss_opm_tablas.h`) y `ss_k053260.c` lo es de
+`k053260.cpp`: cuatro voces PCM/ADPCM con pan y bucle, lectura de ROM por 0x2E y su estado en 0x29. `ss_sonido.c` genera una
+muestra cada 64 ciclos del reloj de 3,579545 MHz (55930 Hz) de forma perezosa, hasta el instante de cada escritura del Z80 y
+al acabar el cuadro, y mezcla como MAME (YM2151 a 1,0, K053260 a 0,70). Se lee con `ss_audio_leer`; `ssrun --wav` guarda
+un WAV estéreo de 16 bits a 55930 Hz y `--log-sonido` anota las escrituras del Z80 con el formato de `volcado_cuadros.lua`.
+Se cargan las muestras `064e06.1d` (1 MB, CRC y SHA-1 de MAME) junto con el programa del Z80.
+Lo que se verificó: (1) el generador del YM2151 da exactamente las mismas muestras que ymfm: `tools/ymfm_cmp/cmp_opm.cpp`
+(necesita las fuentes de ymfm, que no están en el repo) lo comparó sobre 6 semillas de 1,5 millones de muestras con
+escrituras aleatorias en todos los registros, sin ninguna diferencia, y `tests/machine/test_opm.c` fija el hash de ymfm;
+(2) las 22013 primeras escrituras del Z80 a los chips en la partida de prueba (3000 cuadros) coinciden con las de MAME
+en orden, valor y cuadro, y luego el Z80 se desvía unos pocos eventos (126121 escrituras en total contra 126110) porque
+los comandos del 68000 llegan con unos ciclos de diferencia, no por un fallo medido; (3) el audio de 50,7 s coincide con la
+grabación de MAME en nivel (relación 1,01) y en el espectro hasta 3 kHz (1,00), y la correlación por tramos de 0,1 s tras
+remuestrear a 48 kHz tiene mediana 0,96 (401 de 443 tramos por encima de 0,9). Arriba de 8 kHz el mío tiene el doble de
+energía: lo atribuyo al remuestreo propio de MAME, que no he medido por separado.
+Correcciones que salieron de comparar con MAME: la línea NMI del Z80 empieza alta (ver F2) y el YM2151 queda ocupado 64
+ciclos de su reloj tras cada escritura (bit 7 del estado; lo lee el Z80). El timer B descuenta (muestras & 15) × 64 relojes
+en la carga, como ymfm, y el modo CSM toca los ocho canales al desbordar el timer A.
+Sin verificar: el K053260 (voces, ADPCM, bucles, pan) solo se comparó de forma indirecta por el audio global, no contra un
+volcado propio; el Z80 sigue en el intérprete; no hay salida a un dispositivo de audio (solo WAV); la sincronía exacta con
+el cuadro de vídeo y las cuentas del YM2164/otros sets no se probaron.
 
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
