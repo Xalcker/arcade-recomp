@@ -17,8 +17,10 @@
 --   MAME_BINARIOS 1 = escribir también cuadro_NNNNN.bin con las memorias completas (0)
 --
 -- Salida (formato v1; regiones y observaciones en la cabecera del archivo):
---   H cuadro ram spr pal zram    Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF, la
---                                paleta 0x140000-0x140FFF y la RAM del Z80 0xF000-0xF7FF
+--   H cuadro ram spr pal zram baja alta
+--                                Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF, la
+--                                paleta 0x140000-0x140FFF, la RAM del Z80 0xF000-0xF7FF y la RAM principal sin las pilas:
+--                                ram_baja_sin_pila 0x104000-0x1049FF y ram_alta_sin_pila 0x104E00-0x107FFF
 --   W cuadro main dir valor      el 68000 escribe en 0x5C0600-0x5C0605 (latch del K053260 y disparo de la IRQ del Z80);
 --                                valor de 2 dígitos si es un byte (dir es la del byte), de 4 si es una palabra
 --   W cuadro audio dir valor     el Z80 escribe en el YM2151 (0xF800-0xF801), en el K053260 (0xFA00-0xFA2F) o en 0xFC00
@@ -64,6 +66,11 @@ f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "ssride
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x70) << 16) | cpu:read_u16(0x72)))
 f:write("# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n")
 f:write("# region zram audio f000 800\n")
+-- Las dos pilas del 68000 (USP en 0x104C00 y SSP en 0x104E00, 0x200 bytes cada una) dependen del punto exacto donde llega
+-- la IRQ: se dejan fuera de estas dos regiones, que son el resto de la RAM principal.
+f:write("# region ram_baja_sin_pila main 104000 a00\n# region ram_alta_sin_pila main 104e00 3200\n")
+f:write("# nota las pilas (USP 104c00 y SSP 104e00, 200 bytes cada una) quedan fuera de las dos regiones *_sin_pila: "
+  .. "dependen del punto exacto donde llega la IRQ\n")
 f:write("# observa W main 5c0600 5c0605\n# observa W audio f800 f801\n# observa W audio fa00 fa2f\n")
 f:write("# observa W audio fc00 fc00\n")
 
@@ -155,7 +162,8 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
     local spr = leer(cpu, 0x180000, 0x4000)
     local pal = leer(cpu, 0x140000, 0x1000)
     local zr = leer(z80, 0xF000, 0x800)
-    f:write(string.format("H %d %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(spr), adler32(pal), adler32(zr)))
+    f:write(string.format("H %d %08x %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(spr), adler32(pal), adler32(zr),
+      adler32(ram:sub(1, 0xA00)), adler32(ram:sub(0xE00 + 1))))
     if binarios then
       local b = io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb")
       b:write(ram, spr, pal, zr)
