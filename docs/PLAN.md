@@ -149,6 +149,21 @@ Sin verificar: el K053260 (voces, ADPCM, bucles, pan) solo se comparó de forma 
 volcado propio; el Z80 sigue en el intérprete; no hay salida a un dispositivo de audio (solo WAV); la sincronía exacta con
 el cuadro de vídeo y las cuentas del YM2164/otros sets no se probaron.
 
+**Estado de F6 (cumplido en lo medido: los 13 sets arrancan con su EEPROM y el nivel 1 es jugable; sin comparar el final de ningún nivel).** `ss_cargar_set` carga cualquiera de los 13 sets con la tabla de MAME
+(CRC-32 y SHA-1 de cada archivo, el programa del Z80 propio de `ssriderseaa` y la EEPROM de fábrica `.nv` del set); los
+archivos propios de cada set se buscan en `ssriders/<set>/` y los comunes en `ssriders/`. `ssrun --set <nombre>` elige el
+set. La prueba `sets_roms` carga los 13, corre 700 cuadros con una moneda y exige que no haya reinicios del watchdog.
+Medido: los 13 llegan al nivel 1 (los de 4 jugadores muestran «INSERT COIN» de 3UP y 4UP, los de 2 muestran «PRESS START»).
+`--jugadores N` mete N monedas y arranca N jugadores (en `ssridersuda` se vieron arrancar al menos dos más; el cuarto no lo
+confirmé). Con el bot al azar `--juego3 --seed 5` el jugador 1 recorre el nivel 1 entero y pasa a la zona siguiente
+(marcador de $5970 al cuadro 33000, 36000 cuadros sin reinicios del watchdog); el bot `--juego2` se queda atascado en la
+caja del comienzo, igual que en MAME, y con él las capturas de MAME y las mías son idénticas en 6 de 7 cuadros (1000 a
+7000); en el cuadro 5000 un pájaro rojo difiere en 277 píxeles (un píxel de posición; no lo investigué, creo que es la
+fase del búfer de sprites). Nota: MAME 0.289 se cuelga aquí si se pasa `-seconds_to_run` mayor de 120.
+Sin hacer: el código recompilado solo existe para `ssriders` (los demás sets corren en el intérprete); no comparé con MAME el
+final de nivel, el jefe ni las continuaciones; los récords en la EEPROM no se guardan en disco (F7); no probé 3 y 4 jugadores
+más allá de ver que arrancan.
+
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 
 ## Riesgos

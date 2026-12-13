@@ -52,6 +52,8 @@ add_executable(test_video tests/machine/test_video.c)
 target_link_libraries(test_video PRIVATE ss_core)
 add_executable(test_sonido tests/machine/test_sonido.c)
 target_link_libraries(test_sonido PRIVATE ss_core)
+add_executable(test_sets tests/machine/test_sets.c)
+target_link_libraries(test_sets PRIVATE ss_core)
 add_executable(test_opm tests/machine/test_opm.c)
 target_link_libraries(test_opm PRIVATE ss_core)
 
@@ -66,6 +68,7 @@ add_test(NAME eeprom COMMAND test_eeprom)
 add_test(NAME io COMMAND test_io)
 add_test(NAME sonido COMMAND test_sonido)
 add_test(NAME opm COMMAND test_opm)
+add_test(NAME sets COMMAND test_sets)
 add_test(NAME video COMMAND test_video)
 
 # Código recompilado (F3): ssrecomp genera el C de Sunset Riders desde tu set, en el build. No se versiona: sale en
@@ -117,6 +120,8 @@ if(IS_DIRECTORY "${SS_ROMS}")
   add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --diff --frames 300)
   # El dibujo con tus gráficos: la pantalla de Konami con PRESS START tiene que dar siempre la misma imagen
   add_test(NAME video_roms COMMAND test_video "${SS_ROMS}")
+  # Los 13 sets de MAME, cada uno con su EEPROM; los que no estén en la carpeta hacen fallar la prueba
+  add_test(NAME sets_roms COMMAND test_sets "${SS_ROMS}")
 else()
   message(STATUS "Sin set ssriders en ${SS_ROMS}: no se genera el código recompilado (ssrun y recomp_diff no se construyen)")
 endif()

@@ -28,6 +28,8 @@
 static Ss interprete, recompilado;   /* ~1 MB cada uno: static para no llenar la pila */
 static long forzar_wd = -1;          /* cuadro en que caduca el watchdog (prueba del reinicio) */
 static unsigned cred_max, cred_min = 255;
+static int n_jug = 1;               /* --jugadores N (1-4): N monedas y N jugadores que arrancan y juegan con --juego */
+static const char *set_nombre = "ssriders"; /* --set: uno de los 13 sets de MAME */
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
 static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
@@ -190,12 +192,41 @@ static void forzar_variante(Ss *g, long cuadro)
 static void entrada(Ss *g, long cuadro, unsigned seed)
 {
     forzar_variante(g, cuadro);
-    ss_pulsar_monedas(g, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
+    /* Una moneda por jugador (monedas 1-4: bits 0-3); en un set de 2 jugadores las monedas 3 y 4 no hacen nada */
+    ss_pulsar_monedas(g, (u8)((1u << n_jug) - 1u), cuadro % 500 >= 100 && cuadro % 500 < 103);
     if (modo_juego && cuadro >= 810) {
+        for (int j = 1; j < n_jug; j++) {
+            ss_pulsar(g, j, 0x3F, 0);
+            ss_pulsar(g, j, (u8)(0x01 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0)), 1);
+        }
         /* Misma regla en tools/mame/captura.lua (MAME_JUEGO=1): derecha fija, disparo 3 de cada 6, salto 5 de cada 50 y, cada
          * 400 cuadros, arriba y abajo 20 cuadros */
         int arriba = (cuadro / 100) % 4 == 1 && cuadro % 100 < 20, abajo = (cuadro / 100) % 4 == 3 && cuadro % 100 < 20;
         ss_pulsar(g, 0, 0x3F, 0);
+        if (modo_juego == 3) {
+            /* Al azar (LCG fijo): cada 12 cuadros cambia la dirección; dispara mucho y salta a ratos */
+            u32 r = (u32)(cuadro / 12) * 2654435761u + seed;
+            r ^= r >> 15; r *= 2246822519u; r ^= r >> 13;
+            u8 m = (u8)(1u << (r & 3));            /* 0 arriba... las cuatro direcciones, sin más lógica */
+            if (r & 0x100) m |= (u8)(1u << ((r >> 4) & 3));
+            if (cuadro % 6 < 3) m |= 0x10;
+            if ((r >> 9) & 1 && cuadro % 24 < 10) m |= 0x20;
+            ss_pulsar(g, 0, 0x3F, 0);
+            ss_pulsar(g, 0, m, 1);
+            return;
+        }
+        if (modo_juego == 2) {
+            /* Más hábil: avanza, dispara y salta con el salto sostenido; arriba y abajo en tandas más largas para rodear obstáculos */
+            int fase = (int)(cuadro / 60) % 8;
+            u8 m = 0x02;
+            if (cuadro % 6 < 3) m |= 0x10;
+            if (cuadro % 60 < 25) m |= 0x20;
+            if (fase == 2 || fase == 3) m |= 0x04;
+            if (fase == 6) m |= 0x08;
+            ss_pulsar(g, 0, 0x3F, 0);
+            ss_pulsar(g, 0, m, 1);
+            return;
+        }
         ss_pulsar(g, 0, (u8)(0x02 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0) | (arriba ? 0x04 : 0) | (abajo ? 0x08 : 0)), 1);
         return;
     }
@@ -203,18 +234,16 @@ static void entrada(Ss *g, long cuadro, unsigned seed)
     /* Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida (medido en startprobe: RAM 0x104044 de 1 a 0) */
     if (cuadro >= 800 && cuadro < 810) mascara = 0x10;
     ss_pulsar(g, 0, mascara, cuadro % 40 < 8 || (cuadro >= 800 && cuadro < 810));
+    for (int j = 1; j < n_jug; j++) ss_pulsar(g, j, 0x80, cuadro >= 800 && cuadro < 810);
 }
 
 static int cargar(Ss *g, const char *carpeta)
 {
     char err[256];
     u8 eeprom[128];
-    if (ss_cargar_programa(g, carpeta, err, sizeof err) != 0 || ss_cargar_sonido(g, carpeta, err, sizeof err) != 0) {
+    /* El set elegido con --set; la EEPROM es la de fábrica de MAME para ese set (el .nv) */
+    if (ss_cargar_set(g, carpeta, set_nombre, eeprom, err, sizeof err) != 0) {
         fprintf(stderr, "FALLA: %s\n", err);
-        return 1;
-    }
-    if (ss_eeprom_de_fabrica(g, eeprom) != 0) {
-        fprintf(stderr, "FALLA: la ROM no tiene la imagen de fábrica de la EEPROM\n");
         return 1;
     }
     ss_encender(g, eeprom);
@@ -241,7 +270,7 @@ static const char *comparar(const Ss *a, const Ss *b)
 
 static void uso(FILE *f)
 {
-    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff] [--png carpeta] [--wav archivo]\n", f);
+    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff] [--png carpeta] [--wav archivo] [--set nombre] [--jugadores N]\n", f);
 }
 
 int main(int argc, char **argv)
@@ -257,8 +286,12 @@ int main(int argc, char **argv)
         if (i + 1 < argc && !strcmp(a, "--frames")) { frames = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--forzar-wd")) { forzar_wd = strtol(argv[++i], NULL, 10); continue; }
         if (!strcmp(a, "--juego")) { modo_juego = 1; continue; }
+        if (!strcmp(a, "--juego2")) { modo_juego = 2; continue; }
+        if (!strcmp(a, "--juego3")) { modo_juego = 3; continue; }
         if (!strcmp(a, "--variantes")) { variantes = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--png")) { png_dir = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--jugadores")) { n_jug = atoi(argv[++i]); if (n_jug < 1 || n_jug > 4) n_jug = 1; continue; }
+        if (i + 1 < argc && !strcmp(a, "--set")) { set_nombre = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--wav")) { wav_ruta = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--log-sonido")) { log_ruta = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--cada")) { png_cada = strtol(argv[++i], NULL, 10); continue; }
@@ -311,6 +344,8 @@ int main(int argc, char **argv)
         wav_cerrar();
         if (interprete.z80_log) fclose(interprete.z80_log);
         printf("%ld cuadros con el intérprete, %llu ciclos del 68000\n", frames, (unsigned long long)interprete.cyc);
+        printf("créditos: máximo %u, mínimo tras el cuadro 600 %u; reinicios del watchdog: %u; PC final %06lX\n", cred_max, cred_min,
+               (unsigned)interprete.est_wd_reset, (unsigned long)interprete.cpu.pc);
         if (traza) {
             FILE *f = fopen(traza, "w");
             if (!f) { fprintf(stderr, "no se pudo crear %s\n", traza); return 1; }

@@ -26,6 +26,14 @@ int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn);
  * comprueba CRC-32 y SHA-1 de MAME y lo deja en g->zrom. Misma convención de retorno. */
 int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn);
 
+/* Los 13 sets de MAME (ssriders, ssriderseaa, ssridersebd, ...): nombre del i-ésimo, o NULL pasado el último */
+const char *ss_nombre_de_set(int i);
+
+/* Carga un set completo: el programa del 68000, el del Z80, las muestras y, si eeprom no es NULL, la EEPROM de
+ * fábrica de MAME (el .nv del set). `carpeta` es la de ssriders; los archivos propios del set se buscan en
+ * carpeta/<set>/ y, si no están, en carpeta/. Todo se comprueba con CRC-32 y SHA-1 de MAME. 0 si va bien. */
+int ss_cargar_set(Ss *g, const char *carpeta, const char *set, u8 eeprom[128], char *err, size_t errn);
+
 /* Imagen de fábrica de la EEPROM (128 bytes), calculada desde la ROM ya cargada: la tabla de valores por
  * defecto que lleva el programa, la firma que el juego comprueba y el checksum. Devuelve 0 si la ROM tiene
  * la firma esperada; si no, 1 (otra revisión del programa: no se inventa la imagen). */
