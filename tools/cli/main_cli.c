@@ -768,8 +768,14 @@ int main(int argc, char **argv)
     printf("Z80: %d instrucciones recompiladas, %llu bloques validados, %llu instrucciones\n", zruntime_blocks(),
            (unsigned long long)zruntime_validated(), (unsigned long long)m.z80.insns);
     if (getenv("DBG_SND")) {
-        for (int r = 0; r < 256; r++) printf("%02X%s", g_ym2151.regs[r], (r & 31) == 31 ? "\n" : " ");
-        for (int c = 0; c < 8; c++) printf("ch%d env %d/%d %d/%d %d/%d %d/%d\n", c, g_ym2151.ch[c].op[0].env, g_ym2151.ch[c].op[0].state, g_ym2151.ch[c].op[1].env, g_ym2151.ch[c].op[1].state, g_ym2151.ch[c].op[2].env, g_ym2151.ch[c].op[2].state, g_ym2151.ch[c].op[3].env, g_ym2151.ch[c].op[3].state);
+        for (int r = 0; r < 256; r++) printf("%02X%s", g_ym2151.opm.reg[r], (r & 31) == 31 ? "\n" : " ");
+        static const int mapa_op[4] = { 0, 16, 8, 24 };   /* operadores de cada canal en opm.c: M1, M2, C1, C2 */
+        for (int c = 0; c < 8; c++) {
+            printf("ch%d", c);
+            for (int k = 0; k < 4; k++)
+                printf(" op%d att %u estado %u", k, g_ym2151.opm.op[c + mapa_op[k]].att, g_ym2151.opm.op[c + mapa_op[k]].estado);
+            printf("\n");
+        }
         printf("k053260 keyon=%02X mode=%02X\n", g_k053260.keyon, g_k053260.mode);
     }
     { extern unsigned g_dbg_snd[4]; printf("Z80 PC=%04X IFF1=%d IM=%d halted=%d | escrituras YM=%u K053260=%u latch(main)=%u\n", m.z80.pc, m.z80.iff1, m.z80.im, m.z80.halted, g_dbg_snd[0], g_dbg_snd[1], g_dbg_snd[2]); }
