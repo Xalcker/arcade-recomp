@@ -3,7 +3,11 @@
  * tools/mame/volcado_cuadros.lua. Un cuadro es una entrada del 68000 a la IRQ de nivel 4 (la del K052109): la muestra se
  * toma con el contexto ya apilado y antes de la primera instrucción del manejador, que es justo lo que ve ss_despues
  * tras la interrupción. Eventos observados (los mismos que declara la cabecera):
- *   H cuadro ram spr pal zram        Adler-32 de la RAM principal, la de sprites, la paleta y la RAM del Z80
+ *   H cuadro ram spr pal zram baja alta
+ *                                    Adler-32 de la RAM principal, la de sprites, la paleta, la RAM del Z80 y la RAM principal
+ *                                    sin las pilas: ram_baja_sin_pila (0x104000-0x1049FF) y ram_alta_sin_pila (0x104E00-0x107FFF).
+ *                                    Las dos pilas (USP en 0x104C00 y SSP en 0x104E00, con 0x200 bytes cada una) dependen del
+ *                                    punto exacto donde llega la IRQ, así que `ram` difiere en casi todos los cuadros.
  *   W cuadro main 5c0600-5c0605 v    escrituras del 68000 al K053260 y al disparo de la IRQ del Z80 (byte o palabra)
  *   W cuadro audio f800-f801 v       escrituras del Z80 al YM2151
  *   W cuadro audio fa00-fa2f v       ... al K053260

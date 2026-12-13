@@ -9,6 +9,11 @@
 
 int ss_oraculo_activo;
 
+/* Las dos pilas del 68000 están en medio de la RAM (0x104000): la de usuario acaba en 0x104C00 y la de supervisor en
+ * 0x104E00 (vector 0), con 0x200 bytes cada una. La RAM sin pilas son dos tramos, por debajo y por encima. */
+#define RAM_BAJA_TAM   0xA00u   /* 0x104000-0x1049FF */
+#define RAM_ALTA_DESDE 0xE00u   /* 0x104E00-0x107FFF */
+
 static FILE *f;
 static Ss *placa;            /* la única placa que escribe en el volcado */
 static uint64_t cuadros;     /* entradas a la IRQ ya tomadas */
@@ -40,6 +45,9 @@ int ss_oraculo_abrir(Ss *g, const char *ruta, const char *set, uint64_t max_cuad
             "# oraculo 1\n# juego ssriders\n# set %s\n# emisor recomp ssrun\n# hash adler32\n"
             "# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n"
             "# region zram audio f000 800\n"
+            "# region ram_baja_sin_pila main 104000 a00\n# region ram_alta_sin_pila main 104e00 3200\n"
+            "# nota las pilas (USP 104c00 y SSP 104e00, 200 bytes cada una) quedan fuera de las dos regiones *_sin_pila: "
+            "dependen del punto exacto donde llega la IRQ\n"
             "# observa W main 5c0600 5c0605\n# observa W audio f800 f801\n# observa W audio fa00 fa2f\n"
             "# observa W audio fc00 fc00\n",
             set);
@@ -71,9 +79,10 @@ void ss_oraculo_despues(Ss *g)
     if (hecho) return;
     if (maximo && cuadros >= maximo) { hecho = 1; return; }
     cuadros++;
-    fprintf(f, "H %llu %08x %08x %08x %08x\n", (unsigned long long)cuadros,
+    fprintf(f, "H %llu %08x %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros,
             (unsigned)adler32(g->ram, sizeof g->ram), (unsigned)adler32(g->spr, sizeof g->spr),
-            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->zram, sizeof g->zram));
+            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->zram, sizeof g->zram),
+            (unsigned)adler32(g->ram, RAM_BAJA_TAM), (unsigned)adler32(g->ram + RAM_ALTA_DESDE, sizeof g->ram - RAM_ALTA_DESDE));
 }
 
 void ss_oraculo_w68k(Ss *g, u32 a, u16 dato, u16 lanes)
