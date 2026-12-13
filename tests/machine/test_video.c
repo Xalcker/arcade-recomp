@@ -22,6 +22,8 @@ static int fallos = 0;
 
 #define CRC_ESPERADO 0x2e748761u   /* medido con 750 cuadros; si cambia el dibujo a propósito, se vuelve a fijar */
 
+#define CRC2_ESPERADO 0xae42cad8u  /* cuadro 1750: Steve en el nivel 1; se fija con la primera corrida */
+
 static Ss g;    /* static: el Ss es grande */
 
 static void sin_roms(void)
@@ -49,6 +51,23 @@ static void sin_roms(void)
     ss_io_wr(&g, 0x5A0002u, 0xCD00, SS_LANE_PAR);                 /* mismo registro 0 */
     CHECK(g.k53244[0] == 0xCD);
     CHECK((ss_io_rd(&g, 0x5A0002u, SS_LANE_PALABRA) >> 8) == 0xCD);
+
+    /* Escribir en 0x1C0802 reparte prioridades de hardware (1, 2, 3...) según la prioridad lógica, que es el
+     * byte alto de la palabra 3 de cada sprite: primero las de 1, luego las de 2, y así hasta 0x80 */
+    memset(g.spr, 0, sizeof g.spr);
+    g.spr[128 * 5 + 6] = 0x02;
+    g.spr[128 * 9 + 6] = 0x01;
+    g.spr[128 * 3 + 6] = 0x02;
+    g.spr[128 * 7 + 6] = 0x80;
+    g.spr[128 * 4 + 6] = 0x03;                                    /* no es potencia de 2: no recibe prioridad */
+    ss_io_wr(&g, 0x1C0802u, 0, SS_LANE_PALABRA);
+    CHECK(g.spr[128 * 9 + 1] == 1);
+    CHECK(g.spr[128 * 3 + 1] == 2);
+    CHECK(g.spr[128 * 5 + 1] == 3);
+    CHECK(g.spr[128 * 7 + 1] == 4);
+    CHECK(g.spr[128 * 4 + 1] == 0);
+    ss_io_wr(&g, 0x1C0800u, 0, SS_LANE_PALABRA);                  /* el otro registro no reparte nada */
+    CHECK(g.spr[128 * 9 + 1] == 1);
 }
 
 /* La entrada de prueba de ssrun: una moneda en los cuadros 100 y 600 */
@@ -93,6 +112,18 @@ static void con_roms(const char *carpeta)
     uint32_t crc = ss_crc32(rgb, sizeof rgb);
     printf("imagen del cuadro 750: %u colores, CRC-32 %08lx\n", colores, (unsigned long)crc);
     if (CRC_ESPERADO) CHECK(crc == CRC_ESPERADO);
+    /* Con la partida en marcha (Start en el cuadro 800) tiene que salir el jugador en el nivel 1: antes de aplicar
+     * las prioridades de sprites de la protección el 68000 se quedaba esperando y la escena no cambiaba */
+    static u8 rgb2[SS_ANCHO * SS_ALTO * 3];
+    for (long k = 750; k < 1750; k++) {
+        entrada(&g, k);
+        if (k >= 800 && k < 810) ss_pulsar(&g, 0, 0x10, 1); else ss_pulsar(&g, 0, 0, 0);
+        ss_cuadro(&g);
+    }
+    CHECK(ss_video_dibujar(v, rgb2, &nimp) == 1);
+    uint32_t crc2 = ss_crc32(rgb2, sizeof rgb2);
+    printf("imagen del cuadro 1750: CRC-32 %08lx\n", (unsigned long)crc2);
+    if (CRC2_ESPERADO) CHECK(crc2 == CRC2_ESPERADO);
     ss_video_libre(v);
 }
 

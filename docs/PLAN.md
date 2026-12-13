@@ -96,9 +96,14 @@ Lo que no está: (1) no tengo una referencia de MAME, así que «sin diferencias
 las pantallas se reconocen; (2) los factores de sombra (0,6) y resaltado (1,5) los puse de memoria, sin confirmarlos en
 el código de MAME, y el modo resaltado de los sprites con sombra no lo he visto en pantalla; (3) el scroll por filas y
 columnas a la vez y la imagen volteada no se dibujan (`ss_video_dibujar` los cuenta; no aparecieron); (4) el
-RMRD (leer la ROM de tiles desde la RAM del K052109) no está; (5) la escena del nivel 1 queda fija: el 68000 se queda
-casi todo el tiempo en un bucle de espera en 0x1578 (la cola de tareas de 0x104540 vacía) y no salen los jugadores. Ya
-ocurría antes de F4 y no sé su causa (¿el sonido, que aún no responde?); se investiga en F5 y F6.
+RMRD (leer la ROM de tiles desde la RAM del K052109) no está.
+Hallazgo: la escena del nivel 1 se quedaba fija y sin jugadores porque la simulación de la protección ignoraba las
+escrituras en 0x1C0802. En MAME esa escritura reparte las prioridades de hardware de los sprites (byte bajo de la
+palabra 0 de cada sprite, según la prioridad lógica del byte alto de la palabra 3), y el dibujo descarta los sprites
+con prioridad 0: solo quedaban los del HUD. Con `ss_prot_wr` aplicándolo sale Steve en el nivel 1 y el juego avanza
+(cartel «HURRY UP» en el cuadro 3000). El bucle de espera en 0x1578 era la cola de tareas vacía, no un fallo del
+sonido. El cuadro 1750 con la entrada de prueba queda fijado por CRC en `video_roms`. Todavía no he mirado más
+allá del comienzo del nivel 1, con la entrada aleatoria de `ssrun`.
 
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 

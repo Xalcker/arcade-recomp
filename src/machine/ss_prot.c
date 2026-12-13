@@ -52,9 +52,19 @@ u16 ss_prot_rd(Ss *g)
     }
 }
 
-/* MAME escribe aquí la prioridad de los sprites en el chip K053245 (ssriders_protection_w). Eso se
- * aplica en F4, con el dibujo de sprites: aquí solo se cuenta. */
+/* Escribir en 0x1C0802 crea los atributos de prioridad de los sprites (ssriders_protection_w de MAME):
+ * recorre las prioridades lógicas 1, 2, 4... 0x80 (la del byte alto de la palabra 3 de cada sprite) y, en
+ * ese orden, reparte prioridades de hardware 1, 2, 3... en el byte bajo de la palabra 0. Sin esto el
+ * dibujo descarta todos los sprites con prioridad 0 y no salen los jugadores ni los enemigos.
+ * Un sprite i ocupa 128 bytes de la RAM de la CPU (0x180000 + 128 * i). */
 void ss_prot_wr(Ss *g, u32 indice)
 {
-    if (indice == 1) g->est_prot_prio++;
+    if (indice != 1) return;
+    g->est_prot_prio++;
+    int hardware = 1;
+    for (int logica = 1; logica < 0x100; logica <<= 1) {
+        for (int i = 0; i < 128; i++) {
+            if (g->spr[128 * i + 6] == logica) g->spr[128 * i + 1] = (u8)hardware++;
+        }
+    }
 }
