@@ -16,6 +16,8 @@
 generated/
 
 # Builds, caché y herramientas descargadas
+__pycache__/
+*.pyc
 /build*/
 /.cache/
 /toolchain/

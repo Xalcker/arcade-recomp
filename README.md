@@ -2,7 +2,19 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado:** fase 0 hecha (13 de diciembre de 2026). Todavía no hay código; el plan y sus fases están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado:** fases 0 y 1 hechas (13 de diciembre de 2026). El plan y sus fases están en [`docs/PLAN.md`](docs/PLAN.md).
+
+## Oráculo (fase 1)
+
+Todo recompilador se compara con MAME cuadro a cuadro con el mismo formato de volcado y el mismo comparador:
+
+- [`docs/ORACULO.md`](docs/ORACULO.md): formato v1 (qué es un cuadro, qué se anota y cómo se compara).
+- [`tools/oraculo/oraculo.py`](tools/oraculo/oraculo.py): `comparar`, `validar`, `huella`, `importar`, `legado` y `audio`. Solo biblioteca estándar (el audio pide numpy). Pruebas: `python -m unittest discover -s tools/oraculo -p "test_*.py"`.
+- [`docs/SIMPSONS-DIVERGENCIA.md`](docs/SIMPSONS-DIVERGENCIA.md): por qué Simpsons no coincide con MAME y qué tan lejos queda.
+
+```powershell
+python tools/oraculo/oraculo.py comparar mame.txt recomp.txt
+```
 
 ## Decisiones
 

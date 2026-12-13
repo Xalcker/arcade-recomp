@@ -15,11 +15,11 @@ Simpsons ya usa el YM2151 de ymfm en el [PR #8](https://github.com/Xalcker/simps
 
 ## Referencias actuales de Simpsons
 
-- **Volcado por cuadro** (3600 entradas): SHA-256 `6b70328e…`, igual a la referencia de MAME. No cambió con el PR #8.
+- **Volcado por cuadro** (3600 entradas): SHA-256 `6b70328e…`. Es el del volcado del **recompilador**, no el de MAME (el de MAME, `6d736d97…`, es distinto), y se calculó con fines de línea CRLF (ver [`ORACULO.md`](ORACULO.md)). No cambió con el PR #8.
 - **Huellas de estado final**: cambian con el PR #8 porque el estado guardado creció de 320 244 a 323 080 bytes.
   - Antes: interp `a5c6f1ca032ae81e`, recomp `17bc313210f66ab3` (600 cuadros); validate `d27a1db9ee609802` (3000 cuadros).
   - Ahora: interp `c48fc5773a70d876`, recomp `6c24ea35587e7b5f` (600 cuadros); validate `7d17257f09b33ad4` (3000 cuadros).
-- Interp y recomp siguen dando huellas distintas: [issue #3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3).
+- Interp y recomp siguen dando huellas distintas: [issue #3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3). Explicado en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md): la IRQ se acepta por instrucción en el intérprete y por bloque en el recompilado.
 
 ## Decisiones (fase 0)
 
@@ -50,7 +50,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 | Fase | Qué hace | Terminado cuando |
 |---|---|---|
 | 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por ti |
-| 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada |
+| 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Pendiente de fusionar: las ramas `oraculo-v1` de Simpsons y Sunset |
 | 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias |
 | 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas |
 | 4. Descriptor | Pasar el mapa de memoria de C a descriptor | Los mismos hashes antes y después del cambio |
@@ -90,6 +90,8 @@ Por eso pasaron a monorepo. Tu riesgo de «versiones fijadas» es real. La decis
 
 ### 3. Los oráculos de la fase 1 son incompatibles
 
+*Resuelto en la fase 1: ambos juegos emiten el formato v1 de [`ORACULO.md`](ORACULO.md) y los compara `tools/oraculo/oraculo.py`. La tabla describe el estado anterior.*
+
 | | Simpsons | Sunset |
 |---|---|---|
 | Script de MAME | `tools/mame_frames.lua` | `tools/mame/volcado_cuadros.lua` |
@@ -99,7 +101,7 @@ Por eso pasaron a monorepo. Tu riesgo de «versiones fijadas» es real. La decis
 | Comparador | `tools/comparar_cuadros.ps1` | `comparar.py` y `comparar_audio.py` |
 
 - Solo Sunset compara audio: `comparar_audio.py` remuestrea a 48 kHz y compara nivel, correlación y espectro. Serviría para cerrar el hueco de audio del PR #8.
-- En `Documents\mame-ref` hay un `ref3000.wav` (48 kHz estéreo, unos 50 s, del 12 de diciembre). No está comprobado de qué juego es.
+- En `Documents\mame-ref` hay un `ref3000.wav` (48 kHz estéreo, unos 50 s, del 12 de diciembre). Es de **Sunset Riders**: contra la grabación actual del recompilador, `oraculo.py audio` da correlación mediana 0,963 y relación de niveles 1,013, las cifras del plan de Sunset.
 
 ### 4. El inventario de la fase 2 está incompleto
 
