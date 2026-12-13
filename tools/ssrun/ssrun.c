@@ -7,6 +7,9 @@
  *   --recomp         corre con el código generado y da la métrica y el criterio de F3.
  *   --diff           corre el intérprete y el código generado lado a lado y compara cada cuadro: registros, RAM,
  *                    paleta, sprites y chips. Para en la primera diferencia.
+ *   --dump-frames archivo [--dump-samples N]   (con el intérprete o con --recomp) volcado por cuadro en el formato v1 del
+ *                    oráculo (arcade-recomp, docs/ORACULO.md), el mismo que escribe tools/mame/volcado_cuadros.lua;
+ *                    --dump-samples corta tras N entradas del 68000 a la IRQ.
  *
  * La entrada de prueba depende solo del cuadro y de la semilla (no del azar de la corrida): una moneda de P1 cada
  * 500 cuadros y un botón de P1 cada 40, que cambia con la semilla. Así, una traza y una corrida de prueba con otra
@@ -19,6 +22,7 @@
 #include "ss.h"
 #include "ss_io.h"
 #include "ss_load.h"
+#include "ss_oraculo.h"
 #include "ss_placa.h"
 #include "ss_sonido.h"
 #include "ss_recomp.h"
@@ -33,7 +37,8 @@ static const char *set_nombre = "ssriders"; /* --set: uno de los 13 sets de MAME
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
 static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
-static const char *log_ruta;         /* --log-sonido: escrituras del Z80 a los chips, con el formato de volcado_cuadros.lua */
+static const char *dump_ruta;        /* --dump-frames: volcado por cuadro del oráculo (formato v1, como tools/mame/volcado_cuadros.lua) */
+static long dump_cuadros;            /* --dump-samples: se corta tras N entradas a la IRQ (0 = sin límite) */
 static const char *wav_ruta;         /* --wav: archivo donde guardar el audio (estéreo de 16 bits a 55930 Hz) */
 static FILE *wav_f;
 static u32 wav_muestras;
@@ -270,7 +275,7 @@ static const char *comparar(const Ss *a, const Ss *b)
 
 static void uso(FILE *f)
 {
-    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff] [--png carpeta] [--wav archivo] [--set nombre] [--jugadores N]\n", f);
+    fputs("uso: ssrun <carpeta del set ssriders> [--frames N] [--seed S] [--trace archivo] [--recomp] [--diff] [--png carpeta] [--wav archivo] [--set nombre] [--jugadores N] [--dump-frames archivo [--dump-samples N]]\n", f);
 }
 
 int main(int argc, char **argv)
@@ -293,7 +298,8 @@ int main(int argc, char **argv)
         if (i + 1 < argc && !strcmp(a, "--jugadores")) { n_jug = atoi(argv[++i]); if (n_jug < 1 || n_jug > 4) n_jug = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--set")) { set_nombre = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--wav")) { wav_ruta = argv[++i]; continue; }
-        if (i + 1 < argc && !strcmp(a, "--log-sonido")) { log_ruta = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--dump-frames")) { dump_ruta = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--dump-samples")) { dump_cuadros = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--cada")) { png_cada = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--seed")) { seed = (unsigned)strtoul(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) { traza = argv[++i]; continue; }
@@ -327,7 +333,7 @@ int main(int argc, char **argv)
     if (!diff && !recomp) {
         /* Intérprete: con traza si se pidió */
         if (cargar(&interprete, carpeta) || activar_video(&interprete, carpeta) || wav_abrir()) return 1;
-        if (log_ruta && !(interprete.z80_log = fopen(log_ruta, "w"))) { fprintf(stderr, "no se pudo crear %s\n", log_ruta); return 1; }
+        if (dump_ruta && ss_oraculo_abrir(&interprete, dump_ruta, set_nombre, (uint64_t)dump_cuadros)) { fprintf(stderr, "no se pudo crear %s\n", dump_ruta); return 1; }
         u32 *t = NULL;
         if (traza) {
             t = calloc(SS_ROM_SIZE / 2, sizeof *t);
@@ -340,9 +346,10 @@ int main(int argc, char **argv)
             ss_cuadro(&interprete);
             foto(&interprete, k);
             wav_cuadro(&interprete);
+            if (ss_oraculo_hecho()) break;      /* ya están los cuadros pedidos con --dump-samples */
         }
         wav_cerrar();
-        if (interprete.z80_log) fclose(interprete.z80_log);
+        ss_oraculo_cerrar();
         printf("%ld cuadros con el intérprete, %llu ciclos del 68000\n", frames, (unsigned long long)interprete.cyc);
         printf("créditos: máximo %u, mínimo tras el cuadro 600 %u; reinicios del watchdog: %u; PC final %06lX\n", cred_max, cred_min,
                (unsigned)interprete.est_wd_reset, (unsigned long)interprete.cpu.pc);
@@ -365,6 +372,7 @@ int main(int argc, char **argv)
 
     if (recomp) {
         if (cargar(&recompilado, carpeta) || activar_video(&recompilado, carpeta) || wav_abrir()) return 1;
+        if (dump_ruta && ss_oraculo_abrir(&recompilado, dump_ruta, set_nombre, (uint64_t)dump_cuadros)) { fprintf(stderr, "no se pudo crear %s\n", dump_ruta); return 1; }
         metrica_reiniciar(&recompilado);
         for (long k = 0; k < frames; k++) {
             entrada(&recompilado, k, seed);
@@ -372,8 +380,10 @@ int main(int argc, char **argv)
             ss_cuadro_nativo(&recompilado);
             foto(&recompilado, k);
             wav_cuadro(&recompilado);
+            if (ss_oraculo_hecho()) break;      /* ya están los cuadros pedidos con --dump-samples */
         }
         wav_cerrar();
+        ss_oraculo_cerrar();
         printf("%ld cuadros con el código recompilado, %llu ciclos del 68000\n", frames,
                (unsigned long long)recompilado.cyc);
         printf("créditos: máximo %u, mínimo tras el cuadro 600 %u; reinicios del watchdog: %u\n", cred_max, cred_min, (unsigned)recompilado.est_wd_reset);

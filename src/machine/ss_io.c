@@ -10,6 +10,7 @@
  */
 #include "ss.h"
 #include "ss_io.h"
+#include "ss_oraculo.h"
 #include "ss_prot.h"
 #include "ss_sonido.h"
 
@@ -185,6 +186,7 @@ u16 ss_io_rd(Ss *g, u32 a, u16 lanes)
 void ss_io_wr(Ss *g, u32 a, u16 dato, u16 lanes)
 {
     a &= 0xFFFFFEu;
+    if (ss_oraculo_activo) ss_oraculo_w68k(g, a, dato, lanes);   /* solo anota 0x5C0600-0x5C0605 */
     if (a >= 0x140000u && a < 0x141000u) { mem_wr(g->pal, a - 0x140000u, dato, lanes); return; }
     if (a >= 0x180000u && a < 0x184000u) { mem_wr(g->spr, a - 0x180000u, dato, lanes); return; }
     if (a == 0x1C0200u) { eeprom_ctrl(g, dato, lanes); return; }

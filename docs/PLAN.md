@@ -131,7 +131,7 @@ a C del núcleo ymfm del YM2151 (el que usa MAME 0.289; BSD-3, con aviso en `ss_
 `k053260.cpp`: cuatro voces PCM/ADPCM con pan y bucle, lectura de ROM por 0x2E y su estado en 0x29. `ss_sonido.c` genera una
 muestra cada 64 ciclos del reloj de 3,579545 MHz (55930 Hz) de forma perezosa, hasta el instante de cada escritura del Z80 y
 al acabar el cuadro, y mezcla como MAME (YM2151 a 1,0, K053260 a 0,70). Se lee con `ss_audio_leer`; `ssrun --wav` guarda
-un WAV estéreo de 16 bits a 55930 Hz y `--log-sonido` anota las escrituras del Z80 con el formato de `volcado_cuadros.lua`.
+un WAV estéreo de 16 bits a 55930 Hz y `--dump-frames` anota las escrituras del Z80 con el formato v1 del oráculo (el de `volcado_cuadros.lua`).
 Se cargan las muestras `064e06.1d` (1 MB, CRC y SHA-1 de MAME) junto con el programa del Z80.
 Lo que se verificó: (1) el generador del YM2151 da exactamente las mismas muestras que ymfm: `tools/ymfm_cmp/cmp_opm.cpp`
 (necesita las fuentes de ymfm, que no están en el repo) lo comparó sobre 6 semillas de 1,5 millones de muestras con

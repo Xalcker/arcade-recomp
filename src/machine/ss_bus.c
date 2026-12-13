@@ -5,6 +5,7 @@
  */
 #include "ss.h"
 #include "ss_io.h"
+#include "ss_oraculo.h"
 
 static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
 
@@ -80,4 +81,8 @@ uint16_t m68k_peek16(Ss *g, uint32_t a)
 void m68k_reset_line(Ss *g) { (void)g; }
 
 /* La IRQ de nivel 4 sigue activa hasta que el juego baja el bit 2 de 0x1D00 (ss_io.c), como el chip */
-void m68k_int_ack(Ss *g, int level) { (void)g; (void)level; }
+/* y es el aviso del volcado del oráculo: la muestra del cuadro se toma en ss_despues, que corre justo después */
+void m68k_int_ack(Ss *g, int level)
+{
+    if (ss_oraculo_activo) ss_oraculo_irq(g, level);
+}

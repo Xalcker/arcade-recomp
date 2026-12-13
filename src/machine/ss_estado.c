@@ -25,7 +25,6 @@ static void sin_roms_ni_punteros(Ss *copia)
     copia->jb = NULL;
     copia->trace = NULL;
     copia->video = NULL;
-    copia->z80_log = NULL;
 }
 
 int ss_estado_guardar(const Ss *g, const char *ruta, char *err, size_t errn)
@@ -112,7 +111,6 @@ int ss_estado_cargar(Ss *g, const char *ruta, char *err, size_t errn)
     nuevo->jb = g->jb;
     nuevo->trace = g->trace;
     nuevo->video = g->video;
-    nuevo->z80_log = g->z80_log;
     memcpy(g, nuevo, sizeof *g);
     free(buf); free(nuevo);
     return 0;

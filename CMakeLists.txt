@@ -23,6 +23,7 @@ add_library(ss_core STATIC
   src/machine/ss_io.c
   src/machine/ss_k053260.c
   src/machine/ss_load.c
+  src/machine/ss_oraculo.c
   src/machine/ss_opm.c
   src/machine/ss_placa.c
   src/machine/ss_prot.c

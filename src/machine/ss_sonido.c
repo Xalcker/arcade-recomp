@@ -25,6 +25,7 @@
 #include "z80.h"
 #include "ss.h"
 #include "ss_sonido.h"
+#include "ss_oraculo.h"
 
 #define SS_NUNCA (~(u64)0)       /* temporizador parado */
 
@@ -195,8 +196,7 @@ uint8_t z80_read(Ss *g, uint16_t a)
 void z80_write(Ss *g, uint16_t a, uint8_t v)
 {
     if (a < 0xF000u) return;                /* ROM */
-    if (g->z80_log && (a == 0xF800u || a == 0xF801u || (a >= 0xFA00u && a <= 0xFA2Fu)))
-        fprintf(g->z80_log, "%u Z %06X %04X pc=%04X\n", (unsigned)g->cuadros, (unsigned)a, (unsigned)v, (unsigned)g->z80.pc);
+    if (ss_oraculo_activo) ss_oraculo_wz80(g, a, v);     /* volcado del oráculo: YM2151, K053260 y rearme del NMI */
     if (a < 0xF800u) { g->zram[a - 0xF000u] = v; return; }
     if (a == 0xF800u) { g->est_z80_ym++; g->ym_dir = v; return; }
     if (a == 0xF801u) { ym_escribir_dato(g, v); return; }
