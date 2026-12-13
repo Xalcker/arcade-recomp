@@ -75,10 +75,11 @@ entradas nuevas al descubrimiento; (b) con la semilla 2 (otra entrada, 1800 cuad
 código generado ejecuta el 100 % de las instrucciones y el intérprete 0: criterio de F3 OK; (c) intérprete y código
 generado coinciden cuadro a cuadro durante 1800 cuadros (registros, RAM, paleta, sprites, chips y ciclos); (d) `ctest`
 pasa 5 de 5, incluida `recomp_diff` (300 cuadros). `sscheck` sigue dando el criterio de F2 OK con el intérprete.
-Lo que no está probado: (1) el watchdog nunca se disparó en las corridas, así que el reinicio por `reinicio_wd` no tiene
-prueba; (2) el código que el juego copia a la RAM no se analiza (`ram_lookup` devuelve 0); no apareció en las corridas;
-(3) en la ruta nativa la métrica no reparte los ciclos por categoría (sale «100 % otros»); (4) no he verificado que la
-entrada de prueba llegue a la partida, solo que recorre el código; (5) el Z80 sigue en el intérprete: F3 mide solo el 68000.
+Con `--forzar-wd 400` el watchdog caduca en ese cuadro y el reinicio coincide en ambos caminos durante 900 cuadros;
+la métrica ya reparte los ciclos de la ruta nativa. Lo que no está probado: (1) el reinicio por watchdog solo se probó forzado,
+no se vio en una corrida normal; (2) el código que el juego copia a la RAM no se analiza (`ram_lookup` devuelve 0); no apareció en las corridas;
+(3) no he verificado que la entrada de prueba llegue a la partida, solo que recorre el código (el byte de 0x104044
+llega a 170 en la corrida, así que no es solo un contador de créditos); (4) el Z80 sigue en el intérprete: F3 mide solo el 68000.
 
 Estimación (mía, no medida): de 7 a 13 semanas de trabajo.
 

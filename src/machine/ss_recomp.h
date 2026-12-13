@@ -32,6 +32,8 @@ static inline void m68k_leave(Ss *g, u32 pc)
  * que volver al despachador? */
 #define AFTER(npc_) do {                                                              \
         METRICA(g, ins_nat, 1);                                                       \
+        METRICA(g, nat, g->cyc - g->met_c0);                                          \
+        g->met_c0 = g->cyc;                                                           \
         g->reinicio_wd = 0;                                                           \
         int fin_ = ss_despues(g);                                                     \
         int wd_ = g->reinicio_wd;                                                     \

@@ -24,6 +24,16 @@
 #include "metrica.h"
 
 static Ss interprete, recompilado;   /* ~1 MB cada uno: static para no llenar la pila */
+static long forzar_wd = -1;          /* cuadro en que caduca el watchdog (prueba del reinicio) */
+static unsigned cred_max, cred_min = 255;
+
+static void vigilar(Ss *g, long k)
+{
+    if (k == forzar_wd) g->wd_ultimo = g->cyc - SS_CICLOS_WATCHDOG;
+    u8 c = g->ram[0x104044u - SS_RAM_BASE];
+    if (c > cred_max) cred_max = c;
+    if (k > 600 && c < cred_min) cred_min = c;
+}
 
 static void entrada(Ss *g, long cuadro, unsigned seed)
 {
@@ -79,6 +89,7 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--recomp")) { recomp = 1; continue; }
         if (!strcmp(a, "--diff")) { diff = 1; continue; }
         if (i + 1 < argc && !strcmp(a, "--frames")) { frames = strtol(argv[++i], NULL, 10); continue; }
+        if (i + 1 < argc && !strcmp(a, "--forzar-wd")) { forzar_wd = strtol(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--seed")) { seed = (unsigned)strtoul(argv[++i], NULL, 10); continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) { traza = argv[++i]; continue; }
         if (a[0] == '-') { fprintf(stderr, "opción desconocida: %s\n", a); uso(stderr); return 2; }
@@ -92,7 +103,9 @@ int main(int argc, char **argv)
         metrica_reiniciar(&recompilado);
         for (long k = 0; k < frames; k++) {
             entrada(&interprete, k, seed);
+            vigilar(&interprete, k);
             entrada(&recompilado, k, seed);
+            vigilar(&recompilado, k);
             ss_cuadro(&interprete);
             ss_cuadro_nativo(&recompilado);
             const char *d = comparar(&interprete, &recompilado);
@@ -102,6 +115,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
+        printf("reinicios del watchdog: %u; ", (unsigned)recompilado.est_wd_reset);
         printf("sin diferencias en %ld cuadros: registros, RAM, paleta, sprites, chips y ciclos iguales\n", frames);
     }
 
@@ -116,6 +130,7 @@ int main(int argc, char **argv)
         }
         for (long k = 0; k < frames; k++) {
             entrada(&interprete, k, seed);
+            vigilar(&interprete, k);
             ss_cuadro(&interprete);
         }
         printf("%ld cuadros con el intérprete, %llu ciclos del 68000\n", frames, (unsigned long long)interprete.cyc);
@@ -141,10 +156,12 @@ int main(int argc, char **argv)
         metrica_reiniciar(&recompilado);
         for (long k = 0; k < frames; k++) {
             entrada(&recompilado, k, seed);
+            vigilar(&recompilado, k);
             ss_cuadro_nativo(&recompilado);
         }
         printf("%ld cuadros con el código recompilado, %llu ciclos del 68000\n", frames,
                (unsigned long long)recompilado.cyc);
+        printf("créditos: máximo %u, mínimo tras el cuadro 600 %u; reinicios del watchdog: %u\n", cred_max, cred_min, (unsigned)recompilado.est_wd_reset);
         metrica_imprimir(&metrica, recompilado.cyc);
         metrica_imprimir_motivos(&metrica);
         /* Criterio de F3 (docs/PLAN.md): ninguna instrucción del 68000 fuera del código generado */

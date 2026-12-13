@@ -18,6 +18,7 @@ int ss_nativo(Ss *g)
 {
     u32 pc = g->cpu.pc;
     RecompFn f = recomp_lookup(g, pc);
+    g->met_c0 = g->cyc;
     int r = f ? f(g) : 0;
     if (!r) metrica_motivo(g, pc < SS_ROM_SIZE ? MOTIVO_FALTA : MOTIVO_RAM, pc);
     return r;
