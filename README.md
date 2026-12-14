@@ -61,3 +61,5 @@ El plan por fases, con los criterios de terminado, está en [docs/PLAN.md](docs/
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE). La licencia cubre el código de este repo, no el juego.
+
+Dos archivos son ports de código de MAME 0.289 con licencia BSD-3-Clause y llevan su aviso completo: el YM2151 (`src/machine/ss_opm.c` y `ss_opm_tablas.h`, de ymfm, Aaron Giles) y el K053260 (`src/machine/ss_k053260.c` y `.h`, de `k053260.cpp`, Ernesto Corvi y Alex W. Jackson). MAME en conjunto es GPL-2.0 y cada archivo indica su licencia en su encabezado. Para el resto del código, la regla del proyecto es usar MAME solo como referencia de datos y comportamiento.
