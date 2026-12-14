@@ -2,16 +2,20 @@
 
 Cierre de la fase 1 para los [issues 1 a 4](https://github.com/Xalcker/simpsons-arcade-recomp/issues) de
 `simpsons-arcade-recomp`. Mediciones del 13 de diciembre de 2026, con MAME 0.289 y los emisores v1 de
-[`ORACULO.md`](ORACULO.md) (3600 cuadros, mismo recorrido sin entradas).
+[`ORACULO.md`](ORACULO.md) (3600 cuadros, mismo recorrido sin entradas). El issue 2 se corrigió y se midió de nuevo el
+14 de diciembre de 2026 (ver su sección): el desfase tenía dos causas, no una.
 
 ## Resumen
 
-La divergencia **no viene de un error de lógica del juego**. Viene de dos cosas medibles:
+La divergencia **no viene de un error de lógica del juego**. Viene de tres cosas medibles:
 
 1. **Un ciclo de diferencia en `TST` con direccionamiento extendido** (issue 2). MAME lo cuenta con un ciclo más que el
    modelo de ciclos del recompilador. Las rutinas de arranque leen el perro guardián (`TST $1FCA`) 306 711 veces antes
-   de la primera IRQ, y 306 711 ciclos son 6,05 fotogramas: justo lo que tarda de más MAME en llegar a la primera IRQ.
-2. **La IRQ cae en otro punto del bucle principal** (issues 1 y 3). Con el reloj desfasado y con una granularidad
+   de la primera IRQ, y 306 711 ciclos son 6,05 fotogramas: casi lo que tarda de más MAME en llegar a la primera IRQ.
+2. **La fase del vblank** (issue 2). En MAME el vblank cae en múltiplos exactos del periodo de cuadro desde el arranque;
+   en el recompilador caía en la línea 240 de cada cuadro con el primer cuadro empezando en el reset, es decir, 24 líneas
+   (4608 ciclos) antes. Quedaba oculta por el contador de fotogramas, que se cuenta distinto en cada lado.
+3. **La IRQ cae en otro punto del bucle principal** (issues 1 y 3). Con el reloj desfasado y con una granularidad
    distinta para aceptar interrupciones (por instrucción en MAME y en el intérprete, por bloque en el código
    recompilado), el marco de pila de la IRQ y las subrutinas interrumpidas son otros. Eso mueve unos 4 a 40 bytes de la
    cima de la pila (`0x5DB0–0x5DFF`) y deja distinto el hash de toda la RAM en **cada** cuadro.
@@ -63,10 +67,21 @@ Cuenta: 306 711 lecturas × 1 ciclo = 306 711 ciclos; un fotograma son 264 líne
 fotogramas, y el retraso observado es 6. (Se midieron los ciclos de las primeras 40 000 lecturas, que salen de cinco
 `TST`; se da por hecho que las 306 711 son del mismo tipo, y el resultado de la copia de comprobación lo respalda.)
 
-Comprobación (en una copia fuera del repo): sumar un ciclo al opcode `0x92` en `k_cycles` y regenerar el código lleva
-el total del recompilador de 4203 a 4209 fotogramas (MAME: 4208). Queda un fotograma de más porque el cambio se aplicó a
-todos los modos de `TST`, y solo se midió el extendido. **No se aplicó en el repo**: cambia las huellas de referencia y no
-era requisito.
+Primera comprobación (13 de diciembre, en una copia fuera del repo): sumar un ciclo al opcode `0x92` en `k_cycles` y
+regenerar el código llevó el total del recompilador de 4203 a 4209 fotogramas (MAME: 4208), y se atribuyó el fotograma de
+más a que el cambio tocaba todos los modos de `TST`. **Esa explicación era errónea**: con el ciclo solo en el modo
+extendido sobra el mismo fotograma.
+
+Corrección (14 de diciembre de 2026, [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11), fusionado).
+Medidos en ciclos de 3 MHz desde el arranque, no en fotogramas: con el ciclo extra del `TST` extendido, la primera IRQ del
+recompilador cae en `30 864 404` y la de MAME en `30 869 012`, 4608 ciclos (24 líneas exactas) más tarde. Ese resto no es
+de `TST`: es la fase del vblank (MAME: `30 869 012` mod 50 688 = 20, línea 0; recompilador: línea 240). El arreglo hace
+que el primer cuadro empiece 24 líneas antes de su línea 0, solo con CPU y sonido. Con los dos cambios, en 3600 IRQ medidas
+cada 100 la diferencia de instante con MAME es de 57 ciclos como máximo y no hay deriva (IRQ 1: 1 ciclo; IRQ 3600: 5).
+
+Los pies de los volcados (`# fin cuadros N fotogramas M`) no sirven para comparar los relojes: MAME cuenta
+`frame_done` (al empezar el vblank) y el recompilador `frame_no` (al acabar el cuadro), así que difieren en 1 aun con las
+IRQ alineadas al ciclo. Las cifras de «608 contra 602» de arriba son de esos contadores.
 
 El desfase no es constante (+1, +5, +7, +6 fotogramas en distintos puntos del arranque) porque las lecturas de `1FCA`
 se concentran en esos bucles; fuera de ellos el reloj de los dos lados va igual.
@@ -114,8 +129,9 @@ contra 38 del recompilador).
 ## Qué cierra y qué queda
 
 - **Issue 4:** cerrado. Estado inicial idéntico.
-- **Issue 2:** explicado (un ciclo por `TST` extendido). Arreglo de una línea en `k_cycles`, pendiente de decidir porque
-  cambia las huellas de referencia.
+- **Issue 2:** explicado y corregido en [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11)
+  (fusionado; el issue está cerrado): un ciclo más para `TST` extendido en `k_cycles` y la fase del vblank. Cambia las huellas de referencia
+  (ver `PLAN.md`).
 - **Issue 1:** acotado a la pila (98,7 % de los cuadros con la RAM de trabajo igual fuera de ella) y a un contador y una
   dirección de retorno del Z80. Cerrarlo del todo exige igualar el punto de entrada de la IRQ, que depende del issue 3.
 - **Issue 3:** explicado y acotado (granularidad de la aceptación de IRQ). Una opción es que el intérprete solo acepte
