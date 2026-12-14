@@ -41,17 +41,27 @@ static u64 ym_en_cyc(u64 ciclos_ym)
     return ciclos_ym * 16000000u / SS_CLK_YM;
 }
 
-/* Periodo del timer A: NA = registros 0x10 (8 bits altos) y 0x11 (2 bits bajos) */
-static u64 periodo_a(const Ss *g)
+/* Periodo del timer A en ciclos del YM: NA = registros 0x10 (8 bits altos) y 0x11 (2 bits bajos) */
+static u64 ciclos_a(const Ss *g)
 {
     unsigned na = (unsigned)g->opm.reg[0x10] << 2 | (g->opm.reg[0x11] & 3u);
-    return ym_en_cyc((u64)(1024u - na) * 64u);
+    return (u64)(1024u - na) * 64u;
 }
 
-/* Periodo del timer B: NB = registro 0x12 */
-static u64 periodo_b(const Ss *g)
+/* Periodo del timer B en ciclos del YM: NB = registro 0x12 */
+static u64 ciclos_b(const Ss *g)
 {
-    return ym_en_cyc((u64)(256u - g->opm.reg[0x12]) * 1024u);
+    return (u64)(256u - g->opm.reg[0x12]) * 1024u;
+}
+
+/* Ciclos del 68000 que dura un periodo de `ciclos_ym` ciclos del YM, sin perder la parte fraccionaria: el resto (en
+ * 1/SS_CLK_YM de ciclo) se arrastra al periodo siguiente. Con ym_en_cyc cada desbordamiento perdía hasta un ciclo, y como
+ * el programa del Z80 sigue estos timers la deriva llegaba a ~10 ppm (0,28 ms tras 29 s respecto a MAME). */
+static u64 periodo_ym(u64 *resto, u64 ciclos_ym)
+{
+    u64 num = *resto + ciclos_ym * 16000000u;
+    *resto = num % SS_CLK_YM;
+    return num / SS_CLK_YM;
 }
 
 /* --- Audio: una muestra cada 64 ciclos del reloj de los chips --- */
@@ -135,13 +145,19 @@ static void ym_control(Ss *g, u8 v)
     u64 ahora = g->zreloj;
     if (v & 0x10u) g->ym_estado &= (u8)~0x01u;
     if (v & 0x20u) g->ym_estado &= (u8)~0x02u;
-    if (v & 0x01u) { if (g->ym_a_proximo == SS_NUNCA) g->ym_a_proximo = ahora + periodo_a(g); }
+    if (v & 0x01u) {
+        if (g->ym_a_proximo == SS_NUNCA) {
+            g->ym_a_resto = 0;
+            g->ym_a_proximo = ahora + periodo_ym(&g->ym_a_resto, ciclos_a(g));
+        }
+    }
     else g->ym_a_proximo = SS_NUNCA;
     if (v & 0x02u) {
         if (g->ym_b_proximo == SS_NUNCA) {
             /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras */
             u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - (g->opm.relojes & 15u)) * 64u;
-            g->ym_b_proximo = ahora + ym_en_cyc(ciclos);
+            g->ym_b_resto = 0;
+            g->ym_b_proximo = ahora + periodo_ym(&g->ym_b_resto, ciclos);
         }
     }
     else g->ym_b_proximo = SS_NUNCA;
@@ -157,10 +173,10 @@ static void ym_desborde(Ss *g, int b, u64 t)
             ss_audio_hasta(g, t);
             opm_csm(&g->opm);
         }
-        g->ym_a_proximo = t + periodo_a(g);
+        g->ym_a_proximo = t + periodo_ym(&g->ym_a_resto, ciclos_a(g));
     } else {
         if (g->opm.reg[0x14] & 0x08u) g->ym_estado |= 0x02u;
-        g->ym_b_proximo = t + periodo_b(g);
+        g->ym_b_proximo = t + periodo_ym(&g->ym_b_resto, ciclos_b(g));
     }
 }
 
@@ -277,6 +293,8 @@ void ss_sonido_reiniciar(Ss *g)
     g->ym_ocupado_fin = 0;
     g->ym_a_proximo = SS_NUNCA;
     g->ym_b_proximo = SS_NUNCA;
+    g->ym_a_resto = 0;
+    g->ym_b_resto = 0;
 }
 
 void ss_sonido_encender(Ss *g)
