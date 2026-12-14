@@ -739,10 +739,11 @@ void machine_run_frame(Machine *m)
     if (g_mods) /* parches de RAM de los mods; con g_mods == 0 no se toca nada */
         mods_frame(m);
 #endif
-    for (int line = 0; line < LINES_PER_FRAME; line++) {
+    /* Las líneas negativas del primer cuadro (ver FRAME_PHASE_LINES) solo corren la CPU y el sonido. */
+    for (int line = (m->frame_no == 0 ? -FRAME_PHASE_LINES : 0); line < LINES_PER_FRAME; line++) {
         if (line == 16)
             k052109_latch_scroll();
-        if (line == 240) {
+        if (line == VBLANK_LINE) {
             /* inicio del vblank */
             if (g_k052109.irq_enable)
                 m->cpu.irq_line = 1;
