@@ -235,9 +235,15 @@ static void entrada(Ss *g, long cuadro, unsigned seed)
         ss_pulsar(g, 0, (u8)(0x02 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0) | (arriba ? 0x04 : 0) | (abajo ? 0x08 : 0)), 1);
         return;
     }
-    u8 mascara = (u8)(1u << (((cuadro / 40) * 7u + seed) % 8u));
+    /* Misma regla que los scripts de tools/mame (captura, volcado, volcado_cuadros y variantes): solo los seis bits que
+     * tiene el puerto P1 de MAME (cuatro direcciones y dos botones; sin los bits 6 y 7) y todo suelto al empezar cada
+     * cuadro. Si no, la RAM de entradas del juego se separa de la de MAME: el bit 6 u 7 llena un historial que MAME nunca
+     * ve, y un botón que cambia de máscara (el Start del cuadro 800) se queda pulsado hasta que la máscara vuelve a ser la
+     * suya. */
+    u8 mascara = (u8)((1u << (((cuadro / 40) * 7u + seed) % 8u)) & 0x3Fu);
     /* Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida (medido en startprobe: RAM 0x104044 de 1 a 0) */
     if (cuadro >= 800 && cuadro < 810) mascara = 0x10;
+    ss_pulsar(g, 0, 0xFF, 0);
     ss_pulsar(g, 0, mascara, cuadro % 40 < 8 || (cuadro >= 800 && cuadro < 810));
     for (int j = 1; j < n_jug; j++) ss_pulsar(g, j, 0x80, cuadro >= 800 && cuadro < 810);
 }
