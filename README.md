@@ -456,8 +456,15 @@ Todo es C99 portable salvo dos archivos:
 
 La interfaz que hay que implementar está en `src/platform/platform.h`.
 
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE). La licencia cubre el código de este repo, no el juego.
+
+El YM2151 (`src/sound/opm.c` y `opm_tablas.h`) es un port de ymfm (Aaron Giles, BSD-3-Clause) y conserva su aviso
+en esos archivos.
+
 ## Créditos
 
-El comportamiento del hardware se tomó como referencia del código de MAME (licencia
-BSD-3-Clause) y de su documentación. *The Simpsons* es © Konami y © 20th Century
-Studios; este proyecto no incluye ROMs.
+El comportamiento del hardware se tomó como referencia del código de MAME y de su documentación. MAME en conjunto
+se distribuye con GPL-2.0 y cada archivo fuente indica su propia licencia en su encabezado (ymfm es BSD-3-Clause).
+*The Simpsons* es © Konami y © 20th Century Studios; este proyecto no incluye ROMs.
