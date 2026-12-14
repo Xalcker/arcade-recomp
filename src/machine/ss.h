@@ -44,6 +44,11 @@ enum {
 #define SS_LINEAS         264u
 #define SS_CICLOS_CUADRO  (SS_LINEAS * SS_CICLOS_LINEA)      /* 270336 ciclos por cuadro (~59,19 Hz) */
 #define SS_CICLOS_VBLANK  (240u * SS_CICLOS_LINEA)           /* IRQ 4 del K052109 al empezar el vblank */
+/* Fase del vblank: en MAME el primer vblank cae a un periodo del reset (SS_CICLOS_CUADRO ciclos) y los siguientes cada
+ * periodo, sin deriva. Por eso el primer cuadro de la placa empieza, en tiempo nominal, SS_CICLOS_FASE ciclos después del
+ * reset (su línea 240 es el ciclo SS_CICLOS_CUADRO) y los demás cada SS_CICLOS_CUADRO desde ahí, sin sumar lo que se pasa
+ * la última instrucción de cada cuadro. */
+#define SS_CICLOS_FASE    (SS_CICLOS_CUADRO - SS_CICLOS_VBLANK)                /* 24 líneas */
 #define SS_AUD_ANILLO 8192u                                  /* muestras estéreo que guarda el anillo de audio (~0,15 s) */
 #define SS_CICLOS_WATCHDOG 48000000u                         /* 3 s sin tocar el watchdog: reinicio (valor por defecto de MAME) */
 
@@ -80,6 +85,8 @@ typedef struct Ss {
     u8   ym_estado;             /* YM2151: flags de los timers A (bit 0) y B (bit 1); los lee el Z80 en 0xF801 */
     u64  ym_a_proximo;          /* ciclo del 68000 del siguiente desbordamiento del timer A (~0: parado) */
     u64  ym_b_proximo;          /* igual para el timer B */
+    u64  ym_a_resto;            /* parte fraccionaria (en 1/SS_CLK_YM de ciclo del 68000) que arrastra el timer A de un periodo al siguiente */
+    u64  ym_b_resto;            /* igual para el timer B */
     u64  ym_ocupado_fin;        /* ciclo del 68000 hasta el que el YM2151 está ocupado tras una escritura (bit 7 del estado) */
     u64  zreloj;                /* tiempo del Z80 en ciclos del 68000 */
     u8   nmi_linea;             /* línea NMI vista desde el K053260: 1 hasta que el Z80 escriba 0xFC00 */

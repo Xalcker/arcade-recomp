@@ -40,11 +40,11 @@ static void vblank_inicio(Ss *g)
  * PC del reinicio en vez de seguir con el suyo). */
 int ss_despues(Ss *g)
 {
-    u64 t = g->cyc - g->cuadro_ini;
+    int64_t t = (int64_t)(g->cyc - g->cuadro_ini);    /* con signo: el primer cuadro empieza (nominal) después del reset */
     ss_sonido_al_dia(g);         /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
     if (ss_oraculo_activo) ss_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
 
-    if (!g->vblank_hecho && t >= SS_CICLOS_VBLANK) {
+    if (!g->vblank_hecho && t >= (int64_t)SS_CICLOS_VBLANK) {
         g->vblank_hecho = 1;
         vblank_inicio(g);
     }
@@ -53,12 +53,14 @@ int ss_despues(Ss *g)
         g->reinicio_wd = 1;
         ss_reset(g);                 /* MAME: schedule_soft_reset(); aquí, el reinicio del 68000 */
     }
-    return t >= SS_CICLOS_CUADRO;
+    return t >= (int64_t)SS_CICLOS_CUADRO;
 }
 
 void ss_cuadro_inicio(Ss *g)
 {
-    g->cuadro_ini = g->cyc;
+    /* Inicio nominal del cuadro (ver SS_CICLOS_FASE): no g->cyc, que acumularía en cada cuadro lo que se pasa la última
+     * instrucción (~0,45 µs por cuadro: tras 1500 cuadros, 0,68 ms de deriva respecto a MAME) */
+    g->cuadro_ini = g->cuadros == 0 ? SS_CICLOS_FASE : g->cuadro_ini + SS_CICLOS_CUADRO;
     g->vblank_hecho = 0;
     if (g->video) ss_video_inicio_cuadro(g);   /* el scroll se toma al terminar el vblank anterior */
 }

@@ -66,7 +66,7 @@ static u16 k53244_rd(Ss *g, u32 off)
 
 static int vblank(const Ss *g)
 {
-    return (g->cyc - g->cuadro_ini) >= SS_CICLOS_VBLANK;
+    return (int64_t)(g->cyc - g->cuadro_ini) >= (int64_t)SS_CICLOS_VBLANK;
 }
 
 /* Un toque al watchdog: lo reinicia (MAME: reset16_w; leer también lo toca) */
