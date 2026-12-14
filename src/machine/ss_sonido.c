@@ -154,8 +154,11 @@ static void ym_control(Ss *g, u8 v)
     else g->ym_a_proximo = SS_NUNCA;
     if (v & 0x02u) {
         if (g->ym_b_proximo == SS_NUNCA) {
-            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras */
-            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - (g->opm.relojes & 15u)) * 64u;
+            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras. En MAME ese
+             * contador (m_total_clocks) cuenta también la muestra del instante 0, así que al escribir en el instante t vale
+             * floor(t * fm) + 1 y no floor(t * fm), que es lo que lleva ss_audio_hasta. Medido contra MAME: sin el +1 el
+             * primer periodo salía una muestra (17,9 µs) más largo y el Z80 iba 18 µs por detrás del de MAME para siempre. */
+            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - ((g->opm.relojes + 1u) & 15u)) * 64u;
             g->ym_b_resto = 0;
             g->ym_b_proximo = ahora + periodo_ym(&g->ym_b_resto, ciclos);
         }
