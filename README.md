@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (14 de diciembre de 2026):** fases 0 y 1 hechas, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene solo documentos y herramientas: el código de Simpsons y de Sunset Riders sigue en sus repos hasta la fase 3 (núcleos). El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (14 de diciembre de 2026):** fases 0, 1 y 2 hechas, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene solo documentos y herramientas: el código de Simpsons y de Sunset Riders sigue en sus repos hasta la fase 3 (núcleos). El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -14,6 +14,16 @@ Todo recompilador se compara con MAME cuadro a cuadro con el mismo formato de vo
 
 ```powershell
 python tools/oraculo/oraculo.py comparar mame.txt recomp.txt
+```
+
+## Inventario de núcleos (fase 2)
+
+[`docs/INVENTARIO.md`](docs/INVENTARIO.md) compara, pieza por pieza, las copias de Simpsons y Sunset Riders (Z80, YM2151, K053260, EEPROM, cargador, vídeo, estado guardado) y su licencia. Los arneses
+de [`tools/inventario/`](tools/inventario/) sacan las cifras de los dos repos sin modificarlos (hace falta `clang`):
+
+```powershell
+python tools/inventario/z80_diff.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/k053260_variantes.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 ```
 
 ## Alta de un juego nuevo
