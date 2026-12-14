@@ -387,6 +387,10 @@ int k_cycles(const KInsn *in)
         if ((op >= 0xA3 && op <= 0xA7) || op == 0xC5 || op == 0xC7 || op == 0xC9) acc = 5;
         if (op == 0xB9 || op == 0xBB || op == 0xBD || op == 0xBF || op == 0xC1) acc = 6;
         if (op == 0xC3) acc = 2;
+        /* TST con dirección extendida (0x92): 7 ciclos en MAME y 6 en este modelo. Medido en las 40 000 primeras
+         * lecturas de TST $1FCA del arranque (ver docs/SIMPSONS-DIVERGENCIA.md en arcade-recomp): sin este ciclo el
+         * recompilador entraba a la primera IRQ unos 6 fotogramas antes que MAME. Los demás modos de TST no se midieron. */
+        if (op == 0x92 && in->ikind == KI_EXT) acc += 1;
         return 1 + ix + acc;
     }
     default: return 1;

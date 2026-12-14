@@ -11,6 +11,11 @@
 #define Z80_CLOCK 3579545.0
 #define LINES_PER_FRAME 264
 #define MAIN_CYCLES_PER_LINE 192
+#define VBLANK_LINE 240 /* línea en que empieza el vblank (IRQ del K052109) */
+/* En MAME el vblank cae en múltiplos exactos del periodo de cuadro contados desde el arranque: el primero, a LINES_PER_FRAME
+ * líneas del reset. Para que el de aquí (línea VBLANK_LINE de cada cuadro) caiga igual, el primer cuadro empieza
+ * FRAME_PHASE_LINES líneas antes de su línea 0, solo con CPU y sonido, sin eventos de vídeo. */
+#define FRAME_PHASE_LINES (LINES_PER_FRAME - VBLANK_LINE)
 #define FRAME_RATE (6000000.0 / (384.0 * 264.0))
 #define SOUND_RATE (Z80_CLOCK / 64.0)
 
