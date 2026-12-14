@@ -71,12 +71,14 @@ static void sin_roms(void)
 }
 
 /* La entrada de prueba de ssrun y de tools/mame/captura.lua: monedas en los cuadros 100 y 600, Start en el 800 y
- * un botón o dirección del jugador 1 (cambia cada 40 cuadros) pulsado 8 de cada 40 */
+ * un botón o dirección del jugador 1 (cambia cada 40 cuadros) pulsado 8 de cada 40. Solo los seis bits que tiene el puerto
+ * P1 de MAME y todo suelto al empezar cada cuadro, igual que ssrun y los scripts de tools/mame */
 static void entrada(Ss *s, long cuadro)
 {
     ss_pulsar_monedas(s, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
-    u8 m = (u8)(1u << (((cuadro / 40) * 7u + 1u) % 8u));
+    u8 m = (u8)((1u << (((cuadro / 40) * 7u + 1u) % 8u)) & 0x3Fu);
     if (cuadro >= 800 && cuadro < 810) m = 0x10;
+    ss_pulsar(s, 0, 0xFF, 0);
     ss_pulsar(s, 0, m, cuadro % 40 < 8 || (cuadro >= 800 && cuadro < 810));
 }
 
