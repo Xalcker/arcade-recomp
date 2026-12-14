@@ -22,6 +22,8 @@ void ss_sonido_reiniciar(Ss *g);
 
 /* Lleva el Z80 y el K053260 hasta el ciclo actual del 68000 (g->cyc). Se llama tras cada instrucción */
 void ss_sonido_al_dia(Ss *g);
+/* Igual, hasta un ciclo dado del 68000 (el Z80 acaba la instrucción que cruza ese ciclo, como en MAME) */
+void ss_sonido_hasta(Ss *g, u64 limite);
 
 /* Genera el audio (YM2151 y K053260, una muestra cada 64 ciclos de 3,579545 MHz = 55930 Hz) hasta el ciclo del 68000 dado */
 void ss_audio_hasta(Ss *g, u64 ciclo);

@@ -154,8 +154,11 @@ static void ym_control(Ss *g, u8 v)
     else g->ym_a_proximo = SS_NUNCA;
     if (v & 0x02u) {
         if (g->ym_b_proximo == SS_NUNCA) {
-            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras */
-            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - (g->opm.relojes & 15u)) * 64u;
+            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras. En MAME ese
+             * contador (m_total_clocks) cuenta también la muestra del instante 0, así que al escribir en el instante t vale
+             * floor(t * fm) + 1 y no floor(t * fm), que es lo que lleva ss_audio_hasta. Medido contra MAME: sin el +1 el
+             * primer periodo salía una muestra (17,9 µs) más largo y el Z80 iba 18 µs por detrás del de MAME para siempre. */
+            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - ((g->opm.relojes + 1u) & 15u)) * 64u;
             g->ym_b_resto = 0;
             g->ym_b_proximo = ahora + periodo_ym(&g->ym_b_resto, ciclos);
         }
@@ -311,7 +314,7 @@ void ss_sonido_encender(Ss *g)
     ss_sonido_reiniciar(g);
 }
 
-void ss_sonido_al_dia(Ss *g)
+void ss_sonido_hasta(Ss *g, u64 limite)
 {
     for (;;) {
         /* el próximo suceso: disparo del K053260 (0) o desbordamiento del timer A (1) o del B (2) */
@@ -324,9 +327,14 @@ void ss_sonido_al_dia(Ss *g)
             else ym_desborde(g, quien == 2, t);
             continue;
         }
-        if (g->zreloj >= g->cyc) break;
+        if (g->zreloj >= limite) break;
         g->zreloj += 2u * (u64)z80_un_paso(g);
     }
+}
+
+void ss_sonido_al_dia(Ss *g)
+{
+    ss_sonido_hasta(g, g->cyc);
 }
 
 void ss_sonido_kludge(Ss *g)

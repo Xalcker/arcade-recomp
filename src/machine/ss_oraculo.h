@@ -8,6 +8,10 @@
  *                                    sin las pilas: ram_baja_sin_pila (0x104000-0x1049FF) y ram_alta_sin_pila (0x104E00-0x107FFF).
  *                                    Las dos pilas (USP en 0x104C00 y SSP en 0x104E00, con 0x200 bytes cada una) dependen del
  *                                    punto exacto donde llega la IRQ, así que `ram` difiere en casi todos los cuadros.
+ *                                    La RAM del Z80 (zram) es la de la hora del vblank, no la de la entrada a la IRQ: MAME avanza
+ *                                    el Z80 solo hasta el límite de cada franja de tiempo, y el vblank (el temporizador que
+ *                                    levanta la IRQ) es uno de esos límites; cuando el 68000 lee el vector, unos 2 a 5 µs después,
+ *                                    el Z80 sigue donde estaba al empezar el vblank.
  *   W cuadro main 5c0600-5c0605 v    escrituras del 68000 al K053260 y al disparo de la IRQ del Z80 (byte o palabra)
  *   W cuadro audio f800-f801 v       escrituras del Z80 al YM2151
  *   W cuadro audio fa00-fa2f v       ... al K053260
@@ -29,6 +33,8 @@ void ss_oraculo_cerrar(void);
 /* 1 cuando ya se tomaron los cuadros pedidos: no se anota nada más */
 int  ss_oraculo_hecho(void);
 
+/* Empieza el vblank, con el Z80 ya llevado hasta ese ciclo: guarda su RAM para el cuadro que toma la IRQ */
+void ss_oraculo_vblank(Ss *g);
 /* El 68000 atiende una interrupción (lo llama m68k_int_ack) */
 void ss_oraculo_irq(Ss *g, int nivel);
 /* Tras cada instrucción (lo llama ss_despues): si se atendió la IRQ, toma la muestra */

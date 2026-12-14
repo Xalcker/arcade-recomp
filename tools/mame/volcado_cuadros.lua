@@ -21,7 +21,10 @@
 --                                Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF, la
 --                                paleta 0x140000-0x140FFF, la RAM del Z80 0xF000-0xF7FF y la RAM principal sin las pilas:
 --                                ram_baja_sin_pila 0x104000-0x1049FF y ram_alta_sin_pila 0x104E00-0x107FFF
---   W cuadro main dir valor      el 68000 escribe en 0x5C0600-0x5C0605 (latch del K053260 y disparo de la IRQ del Z80);
+--                                La RAM del Z80 es la de la hora del vblank, no la de esta lectura: MAME solo avanza el Z80
+--                                hasta el límite de cada franja de tiempo, y el vblank (que levanta la IRQ) es uno de esos
+--                                límites; `ssrun --dump-frames` toma la suya en ese mismo instante.
+--   W cuadro main dir valor     el 68000 escribe en 0x5C0600-0x5C0605 (latch del K053260 y disparo de la IRQ del Z80);
 --                                valor de 2 dígitos si es un byte (dir es la del byte), de 4 si es una palabra
 --   W cuadro audio dir valor     el Z80 escribe en el YM2151 (0xF800-0xF801), en el K053260 (0xFA00-0xFA2F) o en 0xFC00
 --                                (arma el NMI)
