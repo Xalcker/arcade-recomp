@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado:** fases 0 y 1 hechas (13 de diciembre de 2026). El plan y sus fases están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (14 de diciembre de 2026):** fases 0 y 1 hechas, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene solo documentos y herramientas: el código de Simpsons y de Sunset Riders sigue en sus repos hasta la fase 3 (núcleos). El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -15,6 +15,20 @@ Todo recompilador se compara con MAME cuadro a cuadro con el mismo formato de vo
 ```powershell
 python tools/oraculo/oraculo.py comparar mame.txt recomp.txt
 ```
+
+## Alta de un juego nuevo
+
+Un juego entra siempre con el mismo flujo: una ficha por juego, compuertas de G0 a G7 y evidencia contra MAME en cada una.
+
+- [`docs/ALTA-JUEGO.md`](docs/ALTA-JUEGO.md): reglas, ficha, compuertas, qué debe emitir el oráculo y trampas ya conocidas. El skill `alta-juego` (en `.claude/skills/`) lo sigue paso a paso.
+- [`tools/alta/ficha_desde_mame.py`](tools/alta/ficha_desde_mame.py): genera `ficha.md` y `ESTADO.md` desde `mame -listxml`. [`tools/alta/validar_juego.py`](tools/alta/validar_juego.py): comprueba que la carpeta de un juego cumple el documento. Solo biblioteca estándar. Pruebas: `python -m unittest discover -s tools/alta -p "test_*.py"`.
+
+```powershell
+python tools/alta/ficha_desde_mame.py ssriders --clones todos --carpeta juegos --mame C:\ruta\a\mame.exe
+python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mame C:\ruta\a\mame.exe
+```
+
+Todavía no existe la carpeta `juegos/` ni se ha probado el flujo con un juego nuevo.
 
 ## Decisiones
 

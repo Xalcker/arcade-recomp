@@ -1,6 +1,6 @@
 # Plan: núcleos compartidos y multi-launcher de arcades
 
-Fases y riesgos del autor. Las mediciones y referencias son del 13 de diciembre de 2026.
+Fases y riesgos del autor. Las mediciones y referencias son del 13 de diciembre de 2026; el estado de las fases está al 14 de diciembre de 2026 (ver «Estado»).
 
 ## Estado de partida
 
@@ -11,7 +11,7 @@ Fases y riesgos del autor. Las mediciones y referencias son del 13 de diciembre 
 | retrorecomp | público | MIT | Núcleos comunes en `shared/`: 68000 y Z80 |
 | SF2Recomp | público | GPL-2.0 | Runtime propio; Musashi (MIT) y ymfm (BSD-3) solo para validar |
 
-Simpsons ya usa el YM2151 de ymfm en el [PR #8](https://github.com/Xalcker/simpsons-arcade-recomp/pull/8), pendiente de fusionar.
+Simpsons ya usa el YM2151 de ymfm: [PR #8](https://github.com/Xalcker/simpsons-arcade-recomp/pull/8), fusionado el 13 de diciembre de 2026.
 
 ## Referencias actuales de Simpsons
 
@@ -19,13 +19,14 @@ Simpsons ya usa el YM2151 de ymfm en el [PR #8](https://github.com/Xalcker/simps
 - **Huellas de estado final**: cambian con el PR #8 porque el estado guardado creció de 320 244 a 323 080 bytes.
   - Antes: interp `a5c6f1ca032ae81e`, recomp `17bc313210f66ab3` (600 cuadros); validate `d27a1db9ee609802` (3000 cuadros).
   - Ahora: interp `c48fc5773a70d876`, recomp `6c24ea35587e7b5f` (600 cuadros); validate `7d17257f09b33ad4` (3000 cuadros).
+  - Con [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11) (abierto, cambia los ciclos y la fase del vblank): interp `87b9c02dc0240bd4`, recomp `01948bdf60adf469` (600 cuadros); validate `17227404e46cec44` (3000 cuadros). El volcado por cuadro también cambia. Aviso: con `--mode validate --frames 3000` el build de `main` da `c9d7ccc38d92a034`, no el `7d17257f09b33ad4` de arriba; falta averiguar con qué opciones se calculó.
 - Interp y recomp siguen dando huellas distintas: [issue #3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3). Explicado en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md): la IRQ se acepta por instrucción en el intérprete y por bloque en el recompilado.
 
 ## Decisiones (fase 0)
 
 Tomadas el 13 de diciembre de 2026:
 
-1. **Repo:** un monorepo privado (`Xalcker/arcade-recomp`, todavía sin subir a GitHub). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3.
+1. **Repo:** un monorepo privado (`Xalcker/arcade-recomp`, ya en GitHub como repo privado). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3.
 2. **Nombre:** `arcade-recomp`.
 3. **Licencia:** MIT. Nada de lo medido necesita código de SF2Recomp, así que no hace falta GPL. El código de terceros conserva su aviso (ymfm BSD-3-Clause, Musashi MIT).
 4. **MAME:** dependencia de desarrollo, versión 0.289 fija, con los scripts en el repo y MAME fuera del repo. No se copia su código.
@@ -50,13 +51,34 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 | Fase | Qué hace | Terminado cuando |
 |---|---|---|
 | 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por ti |
-| 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Pendiente de fusionar: las ramas `oraculo-v1` de Simpsons y Sunset |
+| 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Fusionada el 13 de diciembre de 2026 en `arcade-recomp`, Simpsons y Sunset. Los issues #1–#3 de Simpsons están explicados, pero siguen abiertos en GitHub |
 | 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias |
 | 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas |
 | 4. Descriptor | Pasar el mapa de memoria de C a descriptor | Los mismos hashes antes y después del cambio |
 | 5. Launcher único | Un solo launcher con registro de paquetes | Simpsons y Sunset se abren desde el mismo launcher |
-| 6. Agentes | Pipeline de alta, probado con TMNT como tercer juego | TMNT llega a «aceptado» sin cambios manuales en el recompilador |
+| 6. Agentes | Pipeline de alta, probado con TMNT como tercer juego | TMNT llega a «aceptado» sin cambios manuales en el recompilador. Borrador hecho (14 de diciembre de 2026): el flujo está en [`ALTA-JUEGO.md`](ALTA-JUEGO.md) y las herramientas en `tools/alta/`; no se ha probado con un juego nuevo |
 | 7. Baja | Quitar un juego sin tocar los núcleos | Quitar un paquete no rompe los demás |
+
+## Estado (14 de diciembre de 2026)
+
+Hoy el monorepo tiene solo documentos y herramientas; ningún código de Simpsons ni de Sunset ha entrado. Es lo previsto: los dos juegos siguen en sus repos hasta la fase 3.
+
+### Hecho
+
+- **Fases 0 y 1.** Formato v1 del oráculo, comparador único (`tools/oraculo/`, 29 pruebas) y explicación de la divergencia de Simpsons. Todo fusionado en los tres repos y sin PR abiertos.
+- **Sunset más cerca de MAME** (PR #1 a #5 de `sunsetriders-arcade-recomp`): dos regiones de RAM sin las pilas, entrada de prueba de `ssrun` con los mismos seis bits de P1 que MAME, vblank en múltiplos del periodo y sin deriva, timers del YM2151 sin truncar y la RAM del Z80 tomada en el instante del vblank (regla en [`ORACULO.md`](ORACULO.md)). En 6000 cuadros contra MAME: `spr`, `pal` y `ram_alta_sin_pila` iguales, `ram_baja_sin_pila` distinta en 2 cuadros, `zram` en 138 (2,3 %), y las escrituras del Z80 al YM2151 y al K053260 coinciden en orden (28 y 21 eventos caen en otro cuadro). Los 12 `ctest` pasan.
+- **Flujo de alta v0** ([`ALTA-JUEGO.md`](ALTA-JUEGO.md), el skill `alta-juego` y `tools/alta/`, 35 pruebas): ficha desde `mame -listxml`, validador de la carpeta de un juego y compuertas G0 a G7. Probado con las fichas reales de Simpsons y Sunset en una carpeta temporal, no con un juego nuevo.
+
+### Falta, en orden
+
+1. **Pendientes que bloqueaban copiar código** (hay PR abiertos, sin fusionar):
+   - Simpsons no tenía `LICENSE`: [Simpsons #10](https://github.com/Xalcker/simpsons-arcade-recomp/pull/10) le da MIT.
+   - Avisos BSD-3-Clause completos en `ss_opm.c`, `ss_k053260.c` y `ss_k053260.h` de Sunset: [Sunset #6](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/6). El K053260 (port de `k053260.cpp` de MAME) se acepta con su aviso en vez de rehacerlo, igual que ymfm; es reversible y es una excepción a «no copiar código de MAME». Los titulares salen del encabezado que ya traía el archivo y no se compararon con las fuentes de MAME (`mame-ref` solo trae binarios): si `k053260.cpp` no fuera BSD-3-Clause, habría que rehacerlo.
+   - Issues de Simpsons: el #2 se cierra con Simpsons #11; el #4 está verificado y el #5 lo cubre el formato v1 (los dos se pueden cerrar); el #1 y el #3 siguen abiertos porque dependen de la decisión del punto 2; el #7 (probar en una máquina limpia) no está hecho.
+2. **Referencias de Simpsons** (ver [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md)): [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11) (abierto) aplica el ciclo extra del `TST` extendido y la fase del vblank; contra MAME, las IRQ caen a 57 ciclos como máximo en 3600 IRQ y las huellas cambian (ver «Referencias actuales de Simpsons»). Queda la decisión del issue #3: si el código recompilado acepta la IRQ por instrucción, como MAME y el intérprete, o por bloque. Hay que fijar de nuevo las huellas antes de la fase 4.
+3. **Fase 2, inventario:** sin empezar. Además de Z80, 68000, YM2151 y K053260, los chips de vídeo, la EEPROM, el cargador de sets y el guardado de estado (ver «Hallazgos», punto 4). El K053260 sigue bloqueado, la validación amplia del 68000 pide descargar las SingleStepTests (necesita tu permiso) y los arneses de medición hay que moverlos del directorio temporal al repo.
+4. **Fase 3, cómo entra cada juego:** las carpetas `nucleos/` y `juegos/` son nombres propuestos y no existen. Falta decidir si los juegos entran con su historial (por ejemplo con `git subtree`) o copiados sin él. El Z80 es el primer núcleo: es el mismo que usa Sunset y retrorecomp dio resultados iguales.
+5. **Fases 4 a 7:** descriptor, launcher único (Windows y macOS), alta probada con un juego de hardware distinto y baja. Sin empezar.
 
 ## Riesgos
 
@@ -139,4 +161,6 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 - Los arneses de medición están en `scratchpad\bench`, que se borra al limpiar la carpeta temporal. Hay que moverlos al repo de núcleos en la fase 2.
 - Simpsons no tiene LICENSE. Hay que darle la misma que al monorepo (MIT) antes de copiar su código.
 - Simpsons no modela el bit de ocupado del YM2151; Sunset sí.
+- Sunset: el residuo de `zram` (138 de 6000 cuadros) tiene una hipótesis sin probar (la hora de cada escritura del Z80 se toma al empezar la instrucción y MAME usa el ciclo exacto del bus), y corregirlo exige tiempos de bus dentro de la instrucción en el núcleo del Z80. El bit de vblank del puerto de la EEPROM dura 24 líneas y en MAME 40. El audio de Sunset no se ha vuelto a comparar con `oraculo.py audio` tras los cambios de tiempo, y no se probaron los 13 sets con `--juego`.
+- Simpsons: no se ha comprobado si la regla de la RAM del Z80 en el vblank (ver `ORACULO.md`) también aplica a su `zram`, que tiene diferencias periódicas sin explicar.
 - El audio de Simpsons con el YM2151 nuevo no está comparado con MAME.
