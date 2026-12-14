@@ -72,7 +72,7 @@ regenerar el código llevó el total del recompilador de 4203 a 4209 fotogramas 
 más a que el cambio tocaba todos los modos de `TST`. **Esa explicación era errónea**: con el ciclo solo en el modo
 extendido sobra el mismo fotograma.
 
-Corrección (14 de diciembre de 2026, [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11), abierto).
+Corrección (14 de diciembre de 2026, [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11), fusionado).
 Medidos en ciclos de 3 MHz desde el arranque, no en fotogramas: con el ciclo extra del `TST` extendido, la primera IRQ del
 recompilador cae en `30 864 404` y la de MAME en `30 869 012`, 4608 ciclos (24 líneas exactas) más tarde. Ese resto no es
 de `TST`: es la fase del vblank (MAME: `30 869 012` mod 50 688 = 20, línea 0; recompilador: línea 240). El arreglo hace
@@ -130,7 +130,7 @@ contra 38 del recompilador).
 
 - **Issue 4:** cerrado. Estado inicial idéntico.
 - **Issue 2:** explicado y corregido en [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11)
-  (abierto): un ciclo más para `TST` extendido en `k_cycles` y la fase del vblank. Cambia las huellas de referencia
+  (fusionado; el issue está cerrado): un ciclo más para `TST` extendido en `k_cycles` y la fase del vblank. Cambia las huellas de referencia
   (ver `PLAN.md`).
 - **Issue 1:** acotado a la pila (98,7 % de los cuadros con la RAM de trabajo igual fuera de ella) y a un contador y una
   dirección de retorno del Z80. Cerrarlo del todo exige igualar el punto de entrada de la IRQ, que depende del issue 3.
