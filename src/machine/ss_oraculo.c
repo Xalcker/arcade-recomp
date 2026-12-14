@@ -2,6 +2,7 @@
  * Volcado por cuadro del oráculo (formato v1). Ver ss_oraculo.h y docs/ORACULO.md de arcade-recomp.
  */
 #include <stdio.h>
+#include <string.h>
 
 #include "ss.h"
 #include "ss_io.h"
@@ -20,6 +21,7 @@ static uint64_t cuadros;     /* entradas a la IRQ ya tomadas */
 static uint64_t maximo;      /* 0 = sin límite */
 static int hecho;
 static int irq_pendiente;
+static u8 zram_vblank[sizeof ((Ss *)0)->zram];   /* RAM del Z80 al empezar el último vblank */
 
 static uint32_t adler32(const u8 *b, size_t n)
 {
@@ -67,6 +69,11 @@ void ss_oraculo_cerrar(void)
 
 int ss_oraculo_hecho(void) { return hecho; }
 
+void ss_oraculo_vblank(Ss *g)
+{
+    if (g == placa) memcpy(zram_vblank, g->zram, sizeof zram_vblank);
+}
+
 void ss_oraculo_irq(Ss *g, int nivel)
 {
     if (g == placa && nivel == 4) irq_pendiente = 1;
@@ -81,7 +88,7 @@ void ss_oraculo_despues(Ss *g)
     cuadros++;
     fprintf(f, "H %llu %08x %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros,
             (unsigned)adler32(g->ram, sizeof g->ram), (unsigned)adler32(g->spr, sizeof g->spr),
-            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->zram, sizeof g->zram),
+            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(zram_vblank, sizeof zram_vblank),
             (unsigned)adler32(g->ram, RAM_BAJA_TAM), (unsigned)adler32(g->ram + RAM_ALTA_DESDE, sizeof g->ram - RAM_ALTA_DESDE));
 }
 

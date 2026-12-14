@@ -41,6 +41,12 @@ static void vblank_inicio(Ss *g)
 int ss_despues(Ss *g)
 {
     int64_t t = (int64_t)(g->cyc - g->cuadro_ini);    /* con signo: el primer cuadro empieza (nominal) después del reset */
+    if (ss_oraculo_activo && !g->vblank_hecho && t >= (int64_t)SS_CICLOS_VBLANK) {
+        /* La RAM del Z80 del volcado es la del instante del vblank (ver ss_oraculo.h): el Z80 llega hasta ahí antes de
+         * seguir con el resto de la instrucción del 68000. No cambia el resultado: es el mismo avance en dos tramos. */
+        ss_sonido_hasta(g, g->cuadro_ini + SS_CICLOS_VBLANK);
+        ss_oraculo_vblank(g);
+    }
     ss_sonido_al_dia(g);         /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
     if (ss_oraculo_activo) ss_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
 

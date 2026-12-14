@@ -314,7 +314,7 @@ void ss_sonido_encender(Ss *g)
     ss_sonido_reiniciar(g);
 }
 
-void ss_sonido_al_dia(Ss *g)
+void ss_sonido_hasta(Ss *g, u64 limite)
 {
     for (;;) {
         /* el próximo suceso: disparo del K053260 (0) o desbordamiento del timer A (1) o del B (2) */
@@ -327,9 +327,14 @@ void ss_sonido_al_dia(Ss *g)
             else ym_desborde(g, quien == 2, t);
             continue;
         }
-        if (g->zreloj >= g->cyc) break;
+        if (g->zreloj >= limite) break;
         g->zreloj += 2u * (u64)z80_un_paso(g);
     }
+}
+
+void ss_sonido_al_dia(Ss *g)
+{
+    ss_sonido_hasta(g, g->cyc);
 }
 
 void ss_sonido_kludge(Ss *g)
