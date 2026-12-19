@@ -39,10 +39,10 @@ Sigue abierta:
 
 | Núcleo | Candidato | Licencia | Resultado | Estado |
 |---|---|---|---|---|
-| Z80 | `retrorecomp/shared` (igual que Sunset) | MIT | 20 semillas × 200 000 instrucciones: iguales, salvo el registro R (+1 en retrorecomp) | Listo |
+| Z80 | `retrorecomp/shared` (igual que Sunset) | MIT | Medición del 13 de diciembre (20 semillas × 200 000 instrucciones): iguales salvo R. Medición del 14 de diciembre, por instrucción y con todas las clases ([`INVENTARIO.md`](INVENTARIO.md)): 1067 de 1786 clases idénticas; el resto difiere en R, orden de escrituras, X/Y, HALT, E/S por bloques y los ciclos de `LD (IX+d),n`. En lo que ejecutan los juegos, solo importan esos ciclos | Listo; queda decidir qué hacer con el Z80 recompilado de Simpsons |
 | 68000 | retrorecomp o Musashi (referencia) | MIT | Bucle y mezcla de registros: mismo estado final. Musashi ≈ 2,7× más rápido en intérprete | Falta validación amplia (SingleStepTests; hace falta permiso para descargarlos) |
 | YM2151 | Port de ymfm (`opm.c`) | BSD-3-Clause | Bit a bit igual a ymfm en 300 000 muestras y 3 semillas | Listo; integrado en Simpsons (PR #8) |
-| K053260 | Por decidir | Por decidir | Simpsons y Sunset divergen con las mismas escrituras; la causa no está identificada | Bloqueado |
+| K053260 | Por decidir | Por decidir | Simpsons y Sunset divergen con las mismas escrituras. **Causa identificada** (14 de diciembre, [`INVENTARIO.md`](INVENTARIO.md)): el pan (tabla de 7 bits contra multiplicadores de 16) y la posición inicial del ADPCM; con esos dos cambios las dos copias son idénticas | Bloqueado: falta saber cuál copia a MAME (Simpsons usa ADPCM y Sunset no) |
 
 El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami 053248.
 
@@ -52,7 +52,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 |---|---|---|
 | 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por ti |
 | 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Fusionada el 13 de diciembre de 2026 en `arcade-recomp`, Simpsons y Sunset. De los issues #1–#3 de Simpsons, el #2 está cerrado (Simpsons #11) y el #1 y el #3 están explicados y siguen abiertos en GitHub |
-| 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias |
+| 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias. **Hecha** (14 de diciembre de 2026): [`INVENTARIO.md`](INVENTARIO.md) y los arneses de `tools/inventario/`. Quedan sin medir el 68000 (SingleStepTests, necesitan tu permiso) y qué copia del K053260 sigue a MAME |
 | 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas |
 | 4. Descriptor | Pasar el mapa de memoria de C a descriptor | Los mismos hashes antes y después del cambio |
 | 5. Launcher único | Un solo launcher con registro de paquetes | Simpsons y Sunset se abren desde el mismo launcher |
@@ -67,6 +67,7 @@ Hoy el monorepo tiene solo documentos y herramientas; ningún código de Simpson
 
 - **Fases 0 y 1.** Formato v1 del oráculo, comparador único (`tools/oraculo/`, 29 pruebas) y explicación de la divergencia de Simpsons. Todo fusionado en los tres repos y sin PR abiertos.
 - **Sunset más cerca de MAME** (PR #1 a #5 de `sunsetriders-arcade-recomp`): dos regiones de RAM sin las pilas, entrada de prueba de `ssrun` con los mismos seis bits de P1 que MAME, vblank en múltiplos del periodo y sin deriva, timers del YM2151 sin truncar y la RAM del Z80 tomada en el instante del vblank (regla en [`ORACULO.md`](ORACULO.md)). En 6000 cuadros contra MAME: `spr`, `pal` y `ram_alta_sin_pila` iguales, `ram_baja_sin_pila` distinta en 2 cuadros, `zram` en 138 (2,3 %), y las escrituras del Z80 al YM2151 y al K053260 coinciden en orden (28 y 21 eventos caen en otro cuadro). Los 12 `ctest` pasan.
+- **Fase 2, inventario** ([`INVENTARIO.md`](INVENTARIO.md), `tools/inventario/`, 13 pruebas): Z80, YM2151, K053260, EEPROM, cargador, vídeo y estado guardado de los dos juegos, con licencias. Hallazgos principales: el Z80 de Simpsons difiere del común sobre todo en detalles que los juegos no ejecutan; la síntesis del YM2151 es idéntica; la causa de que las dos copias del K053260 diverjan es el pan y la posición inicial del ADPCM; y el Z80 de Simpsons no sigue a MAME desde el arranque mientras el de Sunset sí.
 - **Flujo de alta v0** ([`ALTA-JUEGO.md`](ALTA-JUEGO.md), el skill `alta-juego` y `tools/alta/`, 35 pruebas): ficha desde `mame -listxml`, validador de la carpeta de un juego y compuertas G0 a G7. Probado con las fichas reales de Simpsons y Sunset en una carpeta temporal, no con un juego nuevo.
 
 ### Falta, en orden
@@ -76,7 +77,7 @@ Hoy el monorepo tiene solo documentos y herramientas; ningún código de Simpson
    - Avisos BSD-3-Clause completos en `ss_opm.c`, `ss_k053260.c` y `ss_k053260.h` de Sunset: [Sunset #6](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/6). El K053260 (port de `k053260.cpp` de MAME) se acepta con su aviso en vez de rehacerlo, igual que ymfm; es reversible y es una excepción a «no copiar código de MAME». Los titulares salen del encabezado que ya traía el archivo y no se compararon con las fuentes de MAME (`mame-ref` solo trae binarios): si `k053260.cpp` no fuera BSD-3-Clause, habría que rehacerlo.
    - Issues de Simpsons: el #2 (con Simpsons #11), el #4 (estado inicial verificado) y el #5 (lo cubre el formato v1) están cerrados; el #1 y el #3 siguen abiertos porque dependen de la decisión del punto 2; el #7 (probar en una máquina limpia) no está hecho.
 2. **Referencias de Simpsons** (ver [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md)): [Simpsons #11](https://github.com/Xalcker/simpsons-arcade-recomp/pull/11) (fusionado) aplicó el ciclo extra del `TST` extendido y la fase del vblank; contra MAME, las IRQ caen a 57 ciclos como máximo en 3600 IRQ y las huellas cambian (ver «Referencias actuales de Simpsons»). Queda la decisión del issue #3: si el código recompilado acepta la IRQ por instrucción, como MAME y el intérprete, o por bloque. Hay que fijar de nuevo las huellas antes de la fase 4.
-3. **Fase 2, inventario:** sin empezar. Además de Z80, 68000, YM2151 y K053260, los chips de vídeo, la EEPROM, el cargador de sets y el guardado de estado (ver «Hallazgos», punto 4). El K053260 sigue bloqueado, la validación amplia del 68000 pide descargar las SingleStepTests (necesita tu permiso) y los arneses de medición hay que moverlos del directorio temporal al repo.
+3. **Fase 2, inventario:** hecha ([`INVENTARIO.md`](INVENTARIO.md); los arneses ya están en `tools/inventario/`). Lo que deja abierto, y necesita tu permiso para descargar: la validación amplia del 68000 (SingleStepTests); y para decidir qué copia del K053260 sigue a MAME (ADPCM y pan), leer `k053260.cpp` de MAME o instalar numpy y scipy. Tampoco hay un clon de `retrorecomp/shared` con que comparar la copia de Sunset.
 4. **Fase 3, cómo entra cada juego:** las carpetas `nucleos/` y `juegos/` son nombres propuestos y no existen. Falta decidir si los juegos entran con su historial (por ejemplo con `git subtree`) o copiados sin él. El Z80 es el primer núcleo: es el mismo que usa Sunset y retrorecomp dio resultados iguales.
 5. **Fases 4 a 7:** descriptor, launcher único (Windows y macOS), alta probada con un juego de hardware distinto y baja. Sin empezar.
 
@@ -133,7 +134,7 @@ La fase solo nombra Z80, 68000, YM2151 y K053260. Hay que agregar lo que ambos j
 - Sprites: K053246/K053247 en Simpsons, K053244/K053245 en Sunset (en MAME es el mismo dispositivo).
 - EEPROM ER5911 (`eeprom.c` en Simpsons, `eeprom_er5911.c` en Sunset).
 - Cargador y verificador de sets (CRC32 en Simpsons; Sunset trae `sha1.c` en `src/common`).
-- Guardado de estado y rebobinado, que hoy solo existen en Simpsons.
+- Guardado de estado y rebobinado. *Corrección del 14 de diciembre: el guardado también existe en Sunset (`ss_estado.c`); el rebobinado es solo de Simpsons.*
 
 En Simpsons cada chip de vídeo tiene su archivo; en Sunset no hay archivos por chip de vídeo. Tus propios riesgos dicen que el trabajo grande fue vídeo y protecciones, así que esta parte pesa más que las CPU.
 
@@ -158,7 +159,7 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 
 ## Pendientes fuera del plan
 
-- Los arneses de medición están en `scratchpad\bench`, que se borra al limpiar la carpeta temporal. Hay que moverlos al repo de núcleos en la fase 2.
+- Los arneses de medición estaban en `scratchpad\bench`, que se borró. Los del Z80 y del K053260 se rehicieron y están en `tools/inventario/`; los del YM2151 contra ymfm (necesita las fuentes de ymfm) y del 68000 contra Musashi no se han recuperado.
 - Simpsons no tiene LICENSE. Hay que darle la misma que al monorepo (MIT) antes de copiar su código.
 - Simpsons no modela el bit de ocupado del YM2151; Sunset sí.
 - Sunset: el residuo de `zram` (138 de 6000 cuadros) tiene una hipótesis sin probar (la hora de cada escritura del Z80 se toma al empezar la instrucción y MAME usa el ciclo exacto del bus), y corregirlo exige tiempos de bus dentro de la instrucción en el núcleo del Z80. El bit de vblank del puerto de la EEPROM dura 24 líneas y en MAME 40. El audio de Sunset no se ha vuelto a comparar con `oraculo.py audio` tras los cambios de tiempo, y no se probaron los 13 sets con `--juego`.
