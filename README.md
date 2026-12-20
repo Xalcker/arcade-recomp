@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y ese núcleo: el código de Simpsons y de Sunset Riders sigue en sus repos; Sunset ya usa el núcleo común (una copia en su repo, [Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7)) y Simpsons todavía no. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y ese núcleo: el código de Simpsons y de Sunset Riders sigue en sus repos; Sunset ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7)) y Simpsons ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14)) ya usan el núcleo común, cada uno con una copia en su repo. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -40,7 +40,7 @@ Las SingleStepTests las baja `make testroms` de retrorecomp (unos 450 MB); este 
 python -m unittest discover -s nucleos/k053260 -p "test_*.py"
 ```
 
-Con `SUNSET_ROOT` y `SIMPSONS_ROOT` apuntando a los repos de los juegos, esas pruebas comprueban además que el núcleo da lo mismo que la copia de cada uno (`tools/inventario/k260_equivalencia.py`).
+Con `SUNSET_ROOT` y `SIMPSONS_ROOT` apuntando a los repos de los juegos, esas pruebas comprueban además que el núcleo da lo mismo que la copia de cada uno (`tools/inventario/k260_equivalencia.py`), que cada juego lleva una copia idéntica del núcleo y que el adaptador de Simpsons hace lo mismo que su copia propia de antes (`tools/inventario/k053260_adaptador.py`).
 
 ## Alta de un juego nuevo
 

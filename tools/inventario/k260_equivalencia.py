@@ -9,6 +9,8 @@ voces y la lectura de la ROM por 0x2E tienen que ser idénticos (ver el comentar
 también la estructura entera. Hace falta un compilador de C; los repos de los juegos no se modifican.
 La copia de Sunset es `src/machine/ss_k053260.c`; si ya no está en el árbol de trabajo (Sunset adoptó el núcleo común y la quitó),
 se saca del commit de origen del núcleo (ORIGEN_SUNSET) con `git show`, así que la comparación sigue siendo contra el original.
+Con Simpsons pasa lo mismo: su `src/sound/k053260.c` ahora es un adaptador sobre el núcleo, y la copia propia de antes se saca del
+commit ORIGEN_SIMPSONS (el adaptador completo se compara en `k053260_adaptador.py`).
 Código de salida: 0 si todo es igual, 1 si hay diferencias, 2 si falta algo.
 """
 import argparse
@@ -21,6 +23,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 NUCLEO = os.path.join(os.path.dirname(os.path.dirname(AQUI)), "nucleos", "k053260")
 RENOMBRES = ("k260_reiniciar", "k260_escribir", "k260_estado", "k260_leer_rom", "k260_muestra")
 ORIGEN_SUNSET = "72e62165d0d8fee3b0d56729604ce223b6eeac6b"   # commit de Sunset de donde salió el núcleo (ver PROCEDENCIA.md)
+ORIGEN_SIMPSONS = "8403af30df0a4a8c4e038b2180cbbc9dfc83bf19"  # `main` de Simpsons con su copia propia, tras #12 y #13, antes de adoptar el núcleo
 
 
 def carpeta_sunset(trabajo, raiz):
@@ -52,12 +55,33 @@ def compilar_sunset(cc, trabajo, raiz):
     return exe
 
 
-def compilar_simpsons(cc, trabajo, raiz):
-    fuente = os.path.join(raiz, "src", "sound", "k053260.c")
+def carpeta_simpsons(trabajo, raiz):
+    """Carpeta con k053260.c y k053260.h de la copia propia de Simpsons: la del árbol de trabajo o, si ya es el adaptador
+    sobre el núcleo común (incluye k260.h), la del commit ORIGEN_SIMPSONS."""
+    carpeta = os.path.join(raiz, "src", "sound")
+    fuente = os.path.join(carpeta, "k053260.c")
     if not os.path.exists(fuente):
         raise FileNotFoundError(fuente)
+    with open(os.path.join(carpeta, "k053260.h"), encoding="utf-8", errors="replace") as f:
+        es_adaptador = "k260.h" in f.read()
+    if not es_adaptador:
+        return carpeta
+    destino = os.path.join(trabajo, "simpsons_origen")
+    os.makedirs(destino, exist_ok=True)
+    for nombre in ("k053260.c", "k053260.h"):
+        r = subprocess.run(["git", "-C", raiz, "show", "%s:src/sound/%s" % (ORIGEN_SIMPSONS, nombre)], capture_output=True)
+        if r.returncode != 0:
+            raise FileNotFoundError("%s (el árbol de trabajo ya es el adaptador y el commit %s no está en %s)" % (nombre, ORIGEN_SIMPSONS[:8], raiz))
+        with open(os.path.join(destino, nombre), "wb") as f:
+            f.write(r.stdout)
+    return destino
+
+
+def compilar_simpsons(cc, trabajo, raiz):
+    carpeta = carpeta_simpsons(trabajo, raiz)
+    fuente = os.path.join(carpeta, "k053260.c")
     exe = os.path.join(trabajo, "k260_equivalencia_simpsons" + (".exe" if os.name == "nt" else ""))
-    subprocess.run([cc, "-O1", "-w", "-DCONTRA_SIMPSONS", "-I", NUCLEO, "-I", os.path.dirname(fuente), "-o", exe,
+    subprocess.run([cc, "-O1", "-w", "-DCONTRA_SIMPSONS", "-I", NUCLEO, "-I", carpeta, "-o", exe,
                     os.path.join(AQUI, "k260_equivalencia.c"), os.path.join(NUCLEO, "k260.c"), fuente], check=True)
     return exe
 
