@@ -136,7 +136,7 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 4. Scripts de MAME: guarda los taps en una variable global (el recolector de basura los quita); el tap del vector también
    salta con lecturas de datos de la ROM, así que se filtra por máscara y por PC; con `-sound none` el WAV sale en
    silencio; MAME 0.289 se cuelga con `-seconds_to_run` mayor de 120.
-5. Copiar código de MAME «por comodidad». Un port de `k053260.cpp` ya está señalado como pendiente en el plan.
+5. Copiar código de MAME «por comodidad». El port de `k053260.cpp` de Sunset es una excepción aceptada y anotada en el plan (BSD-3-Clause con su aviso), no un precedente.
 6. Cambiar el modelo de ciclos sin volver a fijar las huellas de referencia: se hace en un PR aparte y se anota.
 
 ## ESTADO.md (plantilla)
