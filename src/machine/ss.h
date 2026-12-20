@@ -1,5 +1,5 @@
 /*
- * Sunset Riders: estado de la placa que ve el 68000. El núcleo (src/cpu/m68k) lo toma por
+ * Sunset Riders: estado de la placa que ve el 68000. El núcleo (src/nucleos/m68k) lo toma por
  * M68K_HOST_HEADER (m68k_host.h). Mapa según MAME (ssriders_main_map, src/mame/konami/tmnt2.cpp).
  * En F2: ROM, RAM, entradas, monedas, EEPROM, watchdog, IRQ de nivel 4 y la protección 0x1C0800.
  * El sonido (F2, adelantado): el Z80 con sus latches, su NMI y su IRQ (ss_sonido.c); las voces y el
