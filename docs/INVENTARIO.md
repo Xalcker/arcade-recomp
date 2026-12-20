@@ -251,7 +251,7 @@ y de ese archivo solo se leyeron las rutas de mezcla de las máquinas que ahí s
 | Máquina de `tmnt2.cpp` | YM2151 | K053260 |
 |---|---|---|
 | `ssriders` (**Sunset Riders**) | salida 0 a 1,0 a la izquierda y salida 1 a 1,0 a la derecha | 0,70 por lado |
-| `tmnt2` | 1,0 por lado | 0,75 por lado |
+| `tmnt2` (**TMNT2**: siete sets de Turtles in Time y `qgakumon`) | 1,0 por lado | 0,75 por lado |
 | `lgtnfght` | 1,0 por lado | 0,70 por lado |
 | `punkshot` | mono, todas las salidas a 1,0 | mono, 0,70 |
 | `blswhstl` | 0,70 por lado | 0,50 con los canales invertidos («fixed inverted stereo channels») |
@@ -262,7 +262,10 @@ y de ese archivo solo se leyeron las rutas de mezcla de las máquinas que ahí s
   (cociente mediano 1,010; percentiles 10 y 90: 1,004 y 1,028), la envolvente de 10 ms **0,998** sin desfase, y por bandas de 20 Hz a 8 kHz la diferencia va de 0,0 a +0,7 dB (la mayor, en 8 kHz). Izquierda y derecha son iguales en los dos. Con la mezcla de Simpsons antes de #13 el cociente era 1,7; aquí, 1,016: la mezcla de Sunset está bien.
 - **Lo que no se ejerce en Sunset:** el ADPCM del K053260 (el registro `0x2A` siempre recibe `00`), así que la corrección de Simpsons #12 no se puede comprobar con ese juego.
 - **La mezcla que tenía Simpsons era la de `tmnt2`** (YM2151 a 1,0 con cada salida a su lado y K053260 a 0,75); no se sabe si salió de ahí. Simpsons, en cambio, mezcla el YM2151 en mono (solo su salida izquierda, a los dos lados) a 0,5 y el K053260 a 0,5.
-- **Las rutas son datos de cada juego**, con cuatro formas distintas (mono, estéreo, solo un chip y canales invertidos), así que el descriptor de la fase 4 tiene que llevar ganancia por chip, por salida y por lado. El tercer juego previsto, TMNT, es de la familia de `tmnt2.cpp`, pero su mezcla no se leyó.
+- **Las rutas son datos de cada juego**, con cuatro formas distintas (mono, estéreo, solo un chip y canales invertidos), así que el descriptor de la fase 4 tiene que llevar ganancia por chip, por salida y por lado.
+- **La mezcla de TMNT, el tercer juego previsto, es la de la fila `tmnt2`.** El plan llama TMNT a la familia de `tmnt2_state`, que deriva de `ssriders_state`, y su `tmnt2_state::tmnt2` ya estaba en la tabla (el mismo archivo, sin leer nada más): YM2151 a 1,0 y K053260 a 0,75 por lado. La misma configuración la usan los siete sets de Turtles in Time (`tmnt2`, `tmnt2a`, `tmnt2o`, `tmht22pe`, `tmht24pe`,
+  `tmnt22pu` y `tmnt24pu`) y `qgakumon` (Quiz Gakumon no Susume). Frente a la de Sunset, en la mezcla solo cambia el K053260 (0,75 contra 0,70). Sin analizarlas, en esa configuración se vieron otras diferencias con la de Sunset: el área visible de la pantalla (de `0+8` a `320-8`, contra de `0+16` a `320-16` en Sunset), `VIDEO_ALWAYS_UPDATE` (el comentario dice «ball position») y un comentario del Z80
+  que dice que lleva un ciclo de espera en ROM y RAM que MAME no emula, por lo que la prueba de ROM termina en 02 y no en 00. Sirven de aviso para la fase 6: TMNT es de la misma familia que Sunset, pero no se configura igual. El TMNT original (`tmnt.cpp`) no se leyó, y no se midió audio de TMNT2 (no hay ROM de TMNT2 en el equipo).
 
 ## EEPROM ER5911
 
@@ -366,7 +369,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 - El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
 - El 3 % de nivel que sobra en el audio de Simpsons con la mezcla de MAME (del 2,3 % al 4,1 % según el lado y la mezcla) y 1 dB en 8 kHz; y el cociente por segundo, que sigue entre 0,78 y 1,22 (percentiles 10 y 90), probablemente por la alineación del YM2151 de Simpsons con el de MAME. No se aisló.
 - Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos.
-- La mezcla de TMNT, el tercer juego previsto, no se leyó; y el ADPCM del K053260 no se ejerce en Sunset, así que solo Simpsons lo usa y solo se comprobó por lectura del código de MAME.
+- El audio de TMNT2 (su mezcla se leyó, pero no hay ROM de TMNT2 en el equipo) y el TMNT original de `tmnt.cpp`, que no se leyó; y el ADPCM del K053260 no se ejerce en Sunset, así que solo Simpsons lo usa y solo se comprobó por lectura del código de MAME.
 - El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
 - Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
 - La causa de que el Z80 de Simpsons no siga a MAME desde el arranque.
