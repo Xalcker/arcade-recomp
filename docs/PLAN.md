@@ -127,7 +127,7 @@ sonido. El cuadro 1750 con la entrada de prueba queda fijado por CRC en `video_r
 allá del comienzo del nivel 1, con la entrada aleatoria de `ssrun`.
 
 **Estado de F5 (sonido generado; comparado con MAME por nivel y espectro, no muestra a muestra).** `ss_opm.c` es un port
-a C del núcleo ymfm del YM2151 (el que usa MAME 0.289; BSD-3, con aviso en `ss_opm_tablas.h`) y `ss_k053260.c` lo es de
+a C del núcleo ymfm del YM2151 (el que usa MAME 0.289; BSD-3, con aviso en `ss_opm_tablas.h`) y el K053260 (`src/nucleos/k053260/k260.c`, antes `ss_k053260.c`; ahora es el núcleo común de arcade-recomp) lo es de
 `k053260.cpp`: cuatro voces PCM/ADPCM con pan y bucle, lectura de ROM por 0x2E y su estado en 0x29. `ss_sonido.c` genera una
 muestra cada 64 ciclos del reloj de 3,579545 MHz (55930 Hz) de forma perezosa, hasta el instante de cada escritura del Z80 y
 al acabar el cuadro, y mezcla como MAME (YM2151 a 1,0, K053260 a 0,70). Se lee con `ss_audio_leer`; `ssrun --wav` guarda

@@ -17,7 +17,10 @@
 #include "eeprom_er5911.h"
 #include "z80.h"
 #include "ss_opm.h"
-#include "ss_k053260.h"
+#include "k260.h"
+
+/* Muestras del K053260 (064e06.1d): 1 MB */
+#define SS_KMUESTRAS_TAM 0x100000u
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -93,8 +96,8 @@ typedef struct Ss {
     u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
     u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
     u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
-    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (ss_k053260.c) */
-    u8   kmuestras[K260_ROM_TAM];   /* 064e06.1d: muestras del K053260 */
+    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (núcleo común, src/nucleos/k053260) */
+    u8   kmuestras[SS_KMUESTRAS_TAM];   /* 064e06.1d: muestras del K053260 */
 
     /* Audio: una muestra cada 64 ciclos del reloj de los chips (55930 Hz, estéreo), generada al ritmo del Z80 */
     u64  aud_n;                 /* muestras generadas desde el encendido */

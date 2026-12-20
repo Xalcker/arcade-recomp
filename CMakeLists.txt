@@ -21,7 +21,7 @@ add_library(ss_core STATIC
   src/machine/eeprom_er5911.c
   src/machine/ss_bus.c
   src/machine/ss_io.c
-  src/machine/ss_k053260.c
+  src/nucleos/k053260/k260.c
   src/machine/ss_load.c
   src/machine/ss_oraculo.c
   src/machine/ss_opm.c
@@ -33,6 +33,7 @@ add_library(ss_core STATIC
   src/common/sha1.c)
 target_include_directories(ss_core PUBLIC
   src/machine
+  src/nucleos/k053260
   src/cpu/m68k
   src/cpu/z80
   src/common)
