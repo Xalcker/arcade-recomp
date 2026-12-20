@@ -5,8 +5,10 @@
 K053260 g_k053260;
 
 static const int8_t kadpcm_delta[16] = { 0, 1, 2, 4, 8, 16, 32, 64, -128, -64, -32, -16, -8, -4, -2, -1 };
-static const uint8_t pan_tab[8][2] = {
-    { 0, 0 }, { 127, 0 }, { 116, 52 }, { 104, 73 }, { 90, 90 }, { 73, 104 }, { 52, 116 }, { 0, 127 }
+/* Multiplicadores de pan (izquierda, derecha) en formato 1.16: 65536 vale 1,0. Corresponden a ángulos de 0, 24, 35, 45,
+ * 55, 66 y 90 grados; el pan 0 no suena. Se multiplican por el volumen de 7 bits y el producto se desplaza 15 bits. */
+static const int32_t pan_tab[8][2] = {
+    { 0, 0 }, { 65536, 0 }, { 59870, 26656 }, { 53684, 37950 }, { 46341, 46341 }, { 37950, 53684 }, { 26656, 59870 }, { 0, 65536 }
 };
 
 void k053260_reset(void)
@@ -23,10 +25,19 @@ uint8_t k053260_main_read(int off) { return g_k053260.portdata[2 + (off & 1)]; }
 
 static void key_on(K053260Voice *v)
 {
-    v->position = 0;
+    /* En ADPCM el bit bajo de la posición es el nibble y cada paso empieza incrementando: la voz parte de 1 para que el
+     * primer nibble sea el bajo del primer byte. Con 0 se oye un nibble desplazado y la muestra sale con continua. */
+    v->position = v->kadpcm ? 1 : 0;
     v->counter = 0x1000 - 64;
     v->output = 0;
     v->playing = 1;
+}
+
+static void key_off(K053260Voice *v)
+{
+    v->playing = 0;
+    v->position = 0;
+    v->output = 0;
 }
 
 void k053260_write(int off, uint8_t d)
@@ -59,7 +70,7 @@ void k053260_write(int off, uint8_t d)
             if (rising & (1 << i))
                 key_on(&k->v[i]);
             else if (!(d & (1 << i)))
-                k->v[i].playing = 0;
+                key_off(&k->v[i]);
         }
         k->keyon = d;
         break;
@@ -160,8 +171,8 @@ void k053260_sample(int32_t *l, int32_t *r)
             }
             if (!v->playing)
                 continue;
-            sl += (v->output * v->volume * pan_tab[v->pan][0]) >> 6;
-            sr += (v->output * v->volume * pan_tab[v->pan][1]) >> 6;
+            sl += (v->output * (v->volume * pan_tab[v->pan][0])) >> 15;
+            sr += (v->output * (v->volume * pan_tab[v->pan][1])) >> 15;
         }
     }
     if (sl > 32767) sl = 32767;
