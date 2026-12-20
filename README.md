@@ -89,8 +89,9 @@ contenido, por ejemplo `072-v02.16c` y `072-g02.16c`). También sirven los sets 
 
 **Qué se recompila.** Cada versión tiene su propio código recompilado, porque el programa de la CPU
 cambia entre versiones. Los bloques idénticos byte a byte se comparten, así que el binario crece mucho
-menos que 9 veces, y el Z80 se recompila una sola vez por cada ROM de audio distinta (`072-e03.6g` y
-`072-g03.6g`). CMake decide qué versiones se construyen al configurar:
+menos que 9 veces. El Z80 de sonido no se recompila: corre interpretado con el núcleo común (ver más
+abajo), cada versión con su ROM de audio (`072-e03.6g` o `072-g03.6g`). CMake decide qué versiones se
+construyen al configurar:
 
 ```powershell
 cmake -S . -B build -DSIMPSONS_SETS=simpsons;simpsons2pj
@@ -212,13 +213,13 @@ que quizá no esté recompilado (hace falta el modo Descubrimiento).
    - **Intérprete**: referencia.
    - **Validación**: cada bloque se ejecuta recompilado y luego en el
      intérprete, con los mismos accesos a memoria. Se comparan registros y ciclos.
-4. El Z80 de sonido también se recompila:
-   - `src/cpu/z80_ops.h` tiene la semántica, compartida por el intérprete
-     (`src/cpu/z80.c`) y el generador (`tools/recomp/zrecomp.cpp`);
-   - el generador produce `zgen.c`: una función por tramo de código, con una
-     etiqueta por instrucción, de modo que se puede entrar en cualquier punto;
-   - `src/cpu/zruntime.c` despacha con los mismos cuatro modos. En la cobertura,
-     sus entradas aparecen como `Z:PPPP`.
+4. El Z80 de sonido no se recompila: corre interpretado con el núcleo común de
+   [arcade-recomp](https://github.com/Xalcker/arcade-recomp) (`src/nucleos/z80`, una copia sin cambios del Z80 de
+   retrorecomp, MIT; ver su `PROCEDENCIA.md`). La placa (`src/machine/simpsons.c`) le pone el bus, el reloj, la
+   INT que pide la CPU principal al leer `0x1FC4` y el NMI del K053260. Hasta el 20 de diciembre de 2026 el Z80
+   también se recompilaba (`tools/recomp/zrecomp.cpp`, `src/cpu/zruntime.c`) y llevaba su propio intérprete; el
+   cambio quitó eso, y con él las entradas `Z:PPPP` de los archivos de cobertura. Los cuatro modos de arriba son
+   de la CPU principal.
 5. El resto de la placa está en C:
    - tilemaps K052109;
    - sprites K053246/K053247 y mezclador K053251;

@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 #include "../cpu/konami_cpu.h"
-#include "../cpu/z80.h"
+#include "../nucleos/z80/z80.h"
 #include "eeprom.h"
 
 #define MAIN_CLOCK 3000000.0
@@ -53,8 +53,13 @@ typedef struct Machine {
     uint8_t firq_enable;
     int firq_start, firq_end;  /* ciclos de la línea en que cambia la FIRQ (-1 = no) */
 
-    /* CPU de sonido */
+    /* CPU de sonido: el Z80 es el núcleo común (src/nucleos/z80) y la placa lleva su reloj y sus interrupciones */
     Z80 z80;
+    uint64_t z80_total;        /* ciclos T del Z80 desde el reinicio; se suman al terminar cada instrucción */
+    int32_t z80_cycles;        /* ciclos T que faltan por ejecutar; puede quedar negativo y se arrastra a la línea siguiente */
+    uint64_t z80_nmi_at;       /* ciclo T en que el K053260 dispara su siguiente NMI (0 = ninguno) */
+    uint8_t z80_irq_hold;      /* la INT se baja al aceptarla (HOLD_LINE), como la que pide la lectura de 1FC4 */
+    uint64_t z80_insns;        /* instrucciones ejecutadas (depuración) */
     uint8_t zram[0x800];
     uint8_t zbank;
     double sound_acc;

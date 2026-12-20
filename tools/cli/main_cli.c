@@ -770,8 +770,7 @@ int main(int argc, char **argv)
            (unsigned long long)kruntime_blocks_run(), (unsigned long long)kruntime_interp_insns(),
            (unsigned long long)kruntime_validated());
     printf("PC=%04X banco=%02X\n", m.cpu.pc, m.bank);
-    printf("Z80: %d instrucciones recompiladas, %llu bloques validados, %llu instrucciones\n", zruntime_blocks(),
-           (unsigned long long)zruntime_validated(), (unsigned long long)m.z80.insns);
+    printf("Z80: %llu instrucciones (núcleo común, interpretado)\n", (unsigned long long)m.z80_insns);
     if (getenv("DBG_SND")) {
         for (int r = 0; r < 256; r++) printf("%02X%s", g_ym2151.opm.reg[r], (r & 31) == 31 ? "\n" : " ");
         static const int mapa_op[4] = { 0, 16, 8, 24 };   /* operadores de cada canal en opm.c: M1, M2, C1, C2 */

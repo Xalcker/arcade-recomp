@@ -20,7 +20,7 @@ if(MSVC OR CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 # ---------------------------------------------------------------- recompilador
-add_executable(simpsons-recomp tools/recomp/recomp.cpp tools/recomp/zrecomp.cpp src/cpu/konami_isa.c src/machine/romsets.c)
+add_executable(simpsons-recomp tools/recomp/recomp.cpp src/cpu/konami_isa.c src/machine/romsets.c)
 target_include_directories(simpsons-recomp PRIVATE src/cpu src/machine)
 if(MINGW)
     # LLVM-MinGW enlaza libc++.dll y libunwind.dll por defecto; con -static el generador corre sin el PATH de LLVM.
@@ -114,20 +114,6 @@ if(NOT BUILD_SETS)
 endif()
 message(STATUS "Versiones que se recompilan: ${BUILD_SETS}")
 
-# Misma regla en el Z80: las versiones con el mismo programa de sonido (mismo CRC) comparten código.
-set(Z_LEADERS "")
-foreach(_s IN LISTS BUILD_SETS)
-    set(_lead "")
-    foreach(_t IN LISTS BUILD_SETS)
-        if(_lead STREQUAL "" AND "${SET_${_t}_CRC_4}" STREQUAL "${SET_${_s}_CRC_4}")
-            set(_lead ${_t})
-        endif()
-    endforeach()
-    set(SET_${_s}_ZLEADER ${_lead})
-    list(APPEND Z_LEADERS ${_lead})
-endforeach()
-list(REMOVE_DUPLICATES Z_LEADERS)
-
 set(GEN_DIR "${CMAKE_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${GEN_DIR}")
 get_filename_component(_covdir "${SIMPSONS_COVERAGE}" DIRECTORY)
@@ -151,7 +137,7 @@ foreach(_s IN LISTS BUILD_SETS)
     endif()
     list(APPEND COV_DEPS "${_cov}")
     list(APPEND ROM_DEPS ${SET_${_s}_PATHS})
-    list(APPEND RECOMP_SETS_ARGS --set "${_s}:${SET_${_s}_ZLEADER}" --cov "${_cov}")
+    list(APPEND RECOMP_SETS_ARGS --set "${_s}" --cov "${_cov}")
     # los ganchos de los mods son direcciones del set principal; las demás versiones no los llevan
     if(SIMPSONS_WITH_MODS AND _s STREQUAL "simpsons")
         list(APPEND RECOMP_SETS_ARGS --hooks "${HOOKS_FILE}")
@@ -169,19 +155,14 @@ foreach(_s IN LISTS BUILD_SETS)
     string(APPEND SETS_DECLS
         "extern const KBlockEntry k_block_table_${_s}[];\nextern const int k_block_count_${_s};\n")
 endforeach()
-foreach(_l IN LISTS Z_LEADERS)
-    list(APPEND GEN_SOURCES "${GEN_DIR}/zgen_${_l}.c")
-    string(APPEND SETS_DECLS
-        "extern const ZEntry z_block_table_${_l}[];\nextern const int z_block_count_${_l};\n")
-endforeach()
 foreach(_s IN LISTS BUILD_SETS)
     string(APPEND SETS_ENTRIES
-        "    { \"${_s}\", k_block_table_${_s}, &k_block_count_${_s}, z_block_table_${SET_${_s}_ZLEADER}, &z_block_count_${SET_${_s}_ZLEADER} },\n")
+        "    { \"${_s}\", k_block_table_${_s}, &k_block_count_${_s} },\n")
 endforeach()
 list(LENGTH BUILD_SETS _nsets)
 
 # registro de las versiones recompiladas (solo se reescribe si cambia, para no recompilar de más)
-set(_sets_c "/* Generado por CMake: versiones recompiladas en este binario. NO EDITAR. */\n#include \"kset.h\"\n#include \"zgen.h\"\n\n${SETS_DECLS}\nconst KSetCode k_set_code[] = {\n${SETS_ENTRIES}};\nconst int k_set_code_count = ${_nsets};\n")
+set(_sets_c "/* Generado por CMake: versiones recompiladas en este binario. NO EDITAR. */\n#include \"kset.h\"\n\n${SETS_DECLS}\nconst KSetCode k_set_code[] = {\n${SETS_ENTRIES}};\nconst int k_set_code_count = ${_nsets};\n")
 set(_old "")
 if(EXISTS "${GEN_DIR}/kgen_sets.c")
     file(READ "${GEN_DIR}/kgen_sets.c" _old)
@@ -209,7 +190,7 @@ add_custom_command(
 
 # ---------------------------------------------------------------- núcleo
 set(CORE_SOURCES
-    src/cpu/konami_isa.c src/cpu/konami_cpu.c src/cpu/kruntime.c src/cpu/zruntime.c
+    src/cpu/konami_isa.c src/cpu/konami_cpu.c src/cpu/kruntime.c src/nucleos/z80/z80.c
     src/machine/simpsons.c src/machine/romsets.c src/machine/eeprom.c src/machine/settings.c src/machine/memlog.c
     src/machine/savestate.c src/machine/rewind.c
     src/video/k052109.c src/video/k053247.c src/video/video.c
@@ -217,14 +198,14 @@ set(CORE_SOURCES
     src/mods/mods.c
     ${GEN_SOURCES})
 if(SIMPSONS_WITH_INTERP)
-    list(APPEND CORE_SOURCES "${GEN_DIR}/konami_interp.c" src/cpu/z80.c)
+    list(APPEND CORE_SOURCES "${GEN_DIR}/konami_interp.c")
 endif()
 if(SIMPSONS_WITH_MODS)
     list(APPEND CORE_SOURCES src/mods/hooks.c)
 endif()
 
 add_library(simpsons_core STATIC ${CORE_SOURCES})
-target_include_directories(simpsons_core PUBLIC src src/cpu)
+target_include_directories(simpsons_core PUBLIC src src/cpu src/machine src/nucleos/z80)
 if(NOT SIMPSONS_WITH_MODS)
     target_compile_definitions(simpsons_core PUBLIC SIMPSONS_NO_MODS=1)
 endif()
