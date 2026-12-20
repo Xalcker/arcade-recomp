@@ -166,6 +166,8 @@ SHA-256 de los registros (sin cabecera ni pie), que no depende del texto de la c
 Windows, así que cada `\n` salió como `\r\n`. El mismo contenido con LF da `5a3674dc…`. Los emisores v1 abren siempre en
 binario (LF en cualquier sistema) y por eso `legado` necesita `--crlf` para reproducir el hash antiguo.
 
+**Estos valores son de antes de Simpsons #11;** los actuales (el del recompilador pasó de `6b70328e…` a `db0c5eb8…`, y el de MAME no cambió) están en «Referencias actuales de Simpsons» de `PLAN.md`.
+
 **Corrección a PLAN.md:** el SHA-256 `6b70328e…` es del volcado del **recompilador** (3737 líneas, fotogramas 4203), no
 de MAME. El de MAME (`build/mame_frames.txt`, fotogramas 4208) es `6d736d971f5cb23d9fb19a75e653211c4cd1eaa2fd9397c3a420f90c66c81606`.
 Los dos no coinciden: es la divergencia que explica [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md).
