@@ -29,10 +29,8 @@ Los latches con la CPU principal y el temporizador del NMI (`SH1`, `SH2`, `TIM2`
 
 ## Quién lo usa
 
-**Ninguno todavía.** Sunset usa su `ss_k053260.*` y Simpsons su `k053260.*`. Para adoptarlo:
-
-- **Sunset:** cambiar las llamadas a `k260_muestra` y `k260_leer_rom` (un argumento más, `K260_ROM_TAM`) y quitar `ss_k053260.*`. La estructura `K260` es la misma, así que el estado guardado no cambia.
-- **Simpsons:** sustituir `src/sound/k053260.c` por un adaptador fino sobre este núcleo que conserve los puertos (`portdata`), el modo y el rearme del NMI; su estado guardado (`K053260`, en `savestate.c`) cambia de estructura.
+- **Sunset lo usa desde el 20 de diciembre de 2026** ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7)): copió `k260.c` y `k260.h` sin cambios a `src/nucleos/k053260/` (con su propio `PROCEDENCIA.md`, que anota el commit `c933d404…` y los blobs de aquí), quitó `ss_k053260.*` y pasa `SS_KMUESTRAS_TAM` (1 MB) a `k260_muestra` y `k260_leer_rom`. La estructura `K260` es la misma, así que su estado guardado no cambia. Con sus ROM, el volcado por cuadro de `ssrun` (6000 entradas) y el audio de 105,70 s salen idénticos byte a byte a los de antes, y `ctest` pasa 12 de 12.
+- **Simpsons todavía no:** usa su `k053260.*`. Para adoptarlo hay que sustituir `src/sound/k053260.c` por un adaptador fino sobre este núcleo que conserve los puertos (`portdata`), el modo y el rearme del NMI; su estado guardado (`K053260`, en `savestate.c`) cambia de estructura.
 
 ## Pruebas
 
@@ -41,4 +39,4 @@ python -m unittest discover -s nucleos/k053260 -p "test_*.py"
 ```
 
 - `test_k260.c` (45 comprobaciones, sin ROM de ningún juego): reinicio, posición inicial del ADPCM, apagar la tecla, pan, ADPCM, bucle, inversión, recorte y direcciones de la ROM. Se comprobó que detecta seis cambios deliberados del código.
-- Equivalencia con las copias de los juegos: `python tools/inventario/k260_equivalencia.py --sunset RUTA --simpsons RUTA`. Con 300 escenarios por modo (unos 3,7 millones de muestras por juego, y además el estado de las voces y la lectura de la ROM por `0x2E`), la copia común es idéntica a la de Sunset (incluida la estructura entera) y a la de Simpsons posterior a [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12). Con la de Simpsons anterior a #12 da diferencias, como debe. `test_k260.py` corre esta comparación si defines `SUNSET_ROOT` y `SIMPSONS_ROOT`.
+- Equivalencia con las copias de los juegos: `python tools/inventario/k260_equivalencia.py --sunset RUTA --simpsons RUTA`. Con 300 escenarios por modo (unos 3,7 millones de muestras por juego, y además el estado de las voces y la lectura de la ROM por `0x2E`), la copia común es idéntica a la de Sunset (incluida la estructura entera) y a la de Simpsons posterior a [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12). Con la de Simpsons anterior a #12 da diferencias, como debe. `test_k260.py` corre esta comparación si defines `SUNSET_ROOT` y `SIMPSONS_ROOT`; si Sunset ya quitó su `ss_k053260.c` (porque adoptó el núcleo), el arnés lo saca del commit de origen con `git show`. Con `SUNSET_ROOT` en una rama de Sunset que ya lo use, `test_k260.py` comprueba además que su copia es idéntica byte a byte a la de aquí.

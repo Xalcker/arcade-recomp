@@ -83,6 +83,22 @@ class Licencia(unittest.TestCase):
             self.assertEqual(r.returncode, 0, "el blob %s no está en %s" % (blob, raiz))
 
 
+class Adopcion(unittest.TestCase):
+    """Los juegos que usan el núcleo común llevan una copia sin cambios (con SUNSET_ROOT, la de Sunset)."""
+
+    def test_sunset_tiene_la_copia_exacta(self):
+        raiz = os.environ.get("SUNSET_ROOT")
+        copia = os.path.join(raiz or "", "src", "nucleos", "k053260")
+        if not raiz or not os.path.isfile(os.path.join(copia, "k260.c")):
+            self.skipTest("define SUNSET_ROOT con una rama de Sunset que ya use el núcleo común")
+        for nombre in ("k260.c", "k260.h"):
+            with open(os.path.join(AQUI, nombre), "rb") as f:
+                nuestro = f.read()
+            with open(os.path.join(copia, nombre), "rb") as f:
+                suyo = f.read()
+            self.assertEqual(nuestro, suyo, "%s de Sunset ya no es igual al del núcleo común" % nombre)
+
+
 class Equivalencia(unittest.TestCase):
     def correr(self, opcion, raiz):
         if not compilador():

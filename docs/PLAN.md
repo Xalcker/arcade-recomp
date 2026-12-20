@@ -69,7 +69,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 | 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por ti |
 | 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Fusionada el 13 de diciembre de 2026 en `arcade-recomp`, Simpsons y Sunset. De los issues #1–#3 de Simpsons, el #2 está cerrado (Simpsons #11) y el #1 y el #3 están explicados y siguen abiertos en GitHub |
 | 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias. **Hecha** (14 de diciembre de 2026; SingleStepTests del Z80 y del 68000 y comparación con `retrorecomp/shared` el 19 de diciembre; K053260 decidido el 20 de diciembre): [`INVENTARIO.md`](INVENTARIO.md) y los arneses de `tools/inventario/` |
-| 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas. **Empezada** (20 de diciembre de 2026): el K053260 común ya está en [`nucleos/k053260/`](../nucleos/k053260/PROCEDENCIA.md), idéntico a las copias de los dos juegos en las pruebas de equivalencia; todavía no lo usa ninguno |
+| 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas. **Empezada** (20 de diciembre de 2026): el K053260 común ya está en [`nucleos/k053260/`](../nucleos/k053260/PROCEDENCIA.md), idéntico a las copias de los dos juegos en las pruebas de equivalencia. **Sunset ya lo usa** ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7): copia sin cambios en su repo, con el volcado y el audio idénticos a los de antes); Simpsons todavía no |
 | 4. Descriptor | Pasar el mapa de memoria de C a descriptor | Los mismos hashes antes y después del cambio |
 | 5. Launcher único | Un solo launcher con registro de paquetes | Simpsons y Sunset se abren desde el mismo launcher |
 | 6. Agentes | Pipeline de alta, probado con TMNT como tercer juego | TMNT llega a «aceptado» sin cambios manuales en el recompilador. Borrador hecho (14 de diciembre de 2026): el flujo está en [`ALTA-JUEGO.md`](ALTA-JUEGO.md) y las herramientas en `tools/alta/`; no se ha probado con un juego nuevo |
@@ -77,7 +77,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 
 ## Estado (20 de diciembre de 2026)
 
-Hoy el monorepo tiene documentos, herramientas y un solo núcleo, el K053260 común (`nucleos/k053260/`, copia con procedencia del port de Sunset); ningún otro código de Simpsons ni de Sunset ha entrado. Es lo previsto: los dos juegos siguen en sus repos y ninguno usa todavía ese núcleo.
+Hoy el monorepo tiene documentos, herramientas y un solo núcleo, el K053260 común (`nucleos/k053260/`, copia con procedencia del port de Sunset); ningún otro código de Simpsons ni de Sunset ha entrado. Es lo previsto: los dos juegos siguen en sus repos; Sunset ya usa ese núcleo (una copia en `src/nucleos/k053260/` de su repo) y Simpsons todavía no.
 
 ### Hecho
 
