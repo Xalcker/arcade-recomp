@@ -109,6 +109,29 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **Lo medido en MAME antes de escribir el bus:** qué se lee donde no hay dispositivo (0 en TMNT2; Sunset lee 0xFF), y cuánto
   de la ventana de ROM tiene datos.
 
+### G2 en la práctica (lo que salió con TMNT2)
+
+- **Un volcado de MAME y uno propio por regiones iguales:** `validar_juego.py --volcado` exige que las regiones del volcado sean
+  exactamente las de la ficha (ni más ni menos). Cada compuerta declara solo lo que su intérprete ya tiene: en G2, la RAM
+  principal, la paleta y la RAM sin contexto; la RAM de sprites va con G4 y la del Z80 con G5.
+- **Cómo ubicar lo que depende del punto de la IRQ:** `MAME_BINARIOS=1` en el script de MAME y `--binarios` en el emulador escriben
+  la RAM entera en cada entrada a la IRQ; un script de comparación dice qué bytes difieren y en cuántos cuadros. En TMNT2 fueron
+  cuatro rangos: la pila de supervisor, el fondo de la pila de usuario y los registros que el manejador de la IRQ guarda con su
+  primer `MOVEM.L` (que no son una pila, pero dependen igual de dónde cae la IRQ). Conviene mirar el desensamblado del manejador.
+- **El indicador de vblank de un puerto incluye el final:** el bit NVBLK de TMNT2 vale 0 desde la línea de inicio del vblank
+  (`vbstart`) hasta la línea `vbend` del cuadro siguiente. Con solo la parte de arriba, 9 de las 64 primeras lecturas del arranque
+  salían mal. Lo midió un volcado de las lecturas (`R main … primeras 64`) en el estado inicial.
+- **Lo que se lee donde no hay lectura:** 0 (se midió con `read_u16` en MAME), también en las direcciones que solo tienen escritura.
+- **G2.2 con el watchdog:** `medir_watchdog.lua` y `--medir-watchdog` comparan el ciclo de cada toque. Los intervalos entre toques
+  salen idénticos; el desfase constante (10 ciclos en TMNT2) es que MAME da el tiempo del principio de la instrucción y el
+  emulador el del acceso. La entrada a la IRQ se mide con `medir_irq.lua`, pero MAME da su tiempo con la granularidad del bucle de
+  espera (decenas de ciclos): sirve para la fase del vblank (que el primer vblank caiga a un periodo del reset) y no para el
+  punto exacto, que se ve mejor en el PC que apila.
+- **Pruebas de las pruebas:** se cambia a propósito una línea de la E/S, la placa o el núcleo en una copia y se comprueba que las
+  pruebas fallan. Una prueba que usa la misma constante que el código (el watchdog con `TMNT2_CICLOS_WATCHDOG`) no detecta que
+  la constante esté mal: hay que poner el valor a mano. Y al lanzar una sola prueba con `python -I -m unittest`, el módulo no se
+  encuentra y da error, que parece un fallo detectado: usa `discover -s . -p test_x.py -k nombre`.
+
 ### G2.1: mismo estado inicial (antes de comparar nada)
 
 Es lo primero que se comprueba, como el issue 4 de Simpsons: EEPROM o NVRAM idénticas, interruptores DIP iguales, y las

@@ -202,24 +202,29 @@ Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)
 
 - Pantalla `screen`: raster, 304x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 8 a 312, vertical visible 16 a 240.
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+- Línea en la que se pide la IRQ de vídeo: **la 240** (`vbstart`), al empezar el vblank, solo si el juego tiene puesto el bit 2 del registro 0x1D00 del K052109 (la escritura a 0x603A00; MAME: `irq_handler` → nivel 4); el juego la reconoce bajando ese bit en su manejador. El cuadro dura 270 336 ciclos del 68000 (264 líneas de 1024) y el primer vblank cae a un periodo del reset, no a las 240 líneas: las 24 líneas anteriores al «cuadro 0» son el final del vblank del cuadro anterior. El juego habilita la IRQ en el fotograma 224 (medido en `tmnt2`) y desde entonces hay una por fotograma: los 7 sets dan 600 entradas en 825 fotogramas.
+- Bit NVBLK (bit 3 de 0x1C0102, activo bajo): MAME lo da en 0 durante el vblank, que va **desde la línea 240 hasta la línea 16 del cuadro siguiente** (`vbstart` 240, `vbend` 16), no solo desde la 240. Medido: las primeras lecturas del arranque lo dan en 0 hasta pasar la línea 16 (con el vblank que empezara en la 240, 9 de las 64 primeras lecturas daban otro valor).
+- Con el bucle de espera en que llega la IRQ (tres instrucciones, 0x00146C-0x001474, con un periodo de 10 ciclos), MAME y `tmnt2run` atienden la IRQ en puntos distintos del bucle en la mayoría de los cuadros, ver «Regiones del oráculo».
 
 ## Almacenamiento
 
 - Según MAME: `er5911_8`.
 - Imagen de fábrica que trae el set: `tmnt2_uaa.nv`.
-- Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen).
+- Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen). El servicio es el bit 7 de 0x1C0102 (activo bajo).
+- Cableado de la EEPROM (ER5911 de 8 bits, 128 celdas): DI, CS y CLK en los bits 0, 1 y 2 del byte bajo de 0x1C0200 y DO y RDY en los bits 0 y 1 de 0x1C0102. Empieza bloqueada (sin EWEN no se graba) y se reinicia con la placa.
+- **Estado inicial (G2.1):** la imagen de fábrica de cada set (su `.nv`, cargada y verificada por tamaño, CRC-32 y SHA-1) y la RAM, la paleta y las demás memorias a cero. Medido en MAME 0.289 con una carpeta de trabajo nueva (sin `nvram`): las 64 primeras lecturas de 0x1C0100-0x1C0103 son idénticas en los 7 sets, y el juego manda al puerto de la EEPROM (0x1C0200) el mismo flujo de escrituras en MAME y en `tmnt2run`, bit a bit (unas 11 900 en las primeras 600 entradas a la IRQ, casi todas del arranque).
 
 ## Entradas
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 2 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Puertos (activos bajos, 1 = sin pulsar): P1 a P4 en 0x1C0000, 0x1C0002, 0x1C0004 y 0x1C0006 (el byte bajo; el alto vale 0); monedas y servicios en 0x1C0100 (`COINS`: bits 0-3 monedas 1-4, bits 4-7 servicios 1-4). En el set padre y en los sets de 4 jugadores el mapa de MAME es `ssridr4p`/`ssrid4ps`; los de 2 jugadores, `ssriders` (monedas 3 y 4 y sus servicios no hacen nada).
+- Entrada de prueba del oráculo: la misma en `mame/volcado_cuadros.lua` y en `tmnt2run` (`entrada()`), por **fotograma de vídeo k** (no por entrada a la IRQ). **Moneda 1:** pulsada los fotogramas k con k mod 500 entre 100 y 102. **P1:** los seis bits que tiene su puerto (cuatro direcciones y dos botones), con todo suelto al empezar cada fotograma; se pulsa el bit `((k / 40) * 7 + 1) mod 8` (si es el 6 o el 7, ninguno) los fotogramas con k mod 40 menor que 8; y en los fotogramas 800 a 809, el bit 0x10 fijo. P2 a P4, sin tocar. No se comprobó que esta entrada arranque una partida (G6): los cuadros comparados con MAME (1500 en `tmnt2` y 600 en los demás sets) son los que salen con esas monedas y botones.
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: **la de nivel 4** (la del K052109, autovector 28, vector en 0x70). Un cuadro es una entrada del 68000 a ella; el número cuenta esas entradas desde 1 y los eventos anteriores a la primera llevan cuadro 0 (el primer cuadro llega en el fotograma 224).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura de 16 bits del vector (0x70) con el PC en 0x70 (`install_read_tap` sobre 0x70-0x71, con la máscara 0xFFFF; otras lecturas de 0x70, como las de un bucle de suma de comprobación de la ROM, no cuentan); en `tmnt2run`, justo después del paso del 68000 que atiende la IRQ (el que llama a `m68k_int_ack` y apila SR y PC). La RAM del Z80 (G5) se tomará, como en Sunset, en el instante del vblank y no en el de la lectura del vector.
 
 ## Regiones del oráculo
 
@@ -227,7 +232,19 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- ram main 104000 4000
+- pal main 140000 1000
+- ram_baja_sin_pila main 104000 440
+- ram_media_sin_pila main 10447c 284
+- ram_alta_sin_pila main 104b00 3500
+
+La RAM entera (`ram`) difiere de MAME en la mayoría de los cuadros por una sola razón: el contexto de la CPU interrumpida depende del punto exacto donde llega la IRQ. Se ubicó volcando la RAM completa en cada entrada a la IRQ en MAME y en `tmnt2run` (`MAME_BINARIOS=1` y `--binarios`) y viendo qué bytes difieren, en 1500 cuadros:
+
+- **Pila de supervisor:** SSP en **0x104B00** (vector 0). El marco de la IRQ queda siempre en 0x104AFA-0x104AFF; solo difieren 0x104AFB-0x104AFF (el SR y el PC apilados).
+- **Pila de usuario:** USP en **0x104900** al entrar en la IRQ; solo difieren 0x1048F3-0x1048FF (el fondo, datos de llamadas anteriores).
+- **Registros guardados por el manejador:** su primera instrucción es `MOVEM.L d0-d7/a0-a6,($104440).l`, que guarda en **0x104440-0x10447B** los registros de la CPU interrumpida. Difieren 0x104443 y 0x10447B (el byte bajo de D0 y de A6) en 1 a 4 de cada 600 cuadros, en ±1.
+- Se dejan fuera 0x200 bytes por pila (0x104700-0x104AFF, como en Sunset) y esa área de 0x3C bytes. Lo que queda son tres tramos, por debajo, en medio y por encima, que son **idénticos a MAME en todos los cuadros** (300 en la prueba, 600 en la medida) de los 7 sets, igual que la paleta.
+- **No están en `tmnt2run` todavía:** `spr` (main 180000 4000: la protección 053990 la escribe, G4) y `zram` (audio f000 800: el Z80, G5). El script de MAME sí las declara, y el comparador solo compara las regiones que están en los dos volcados.
 
 ## Procedencia
 

@@ -1,16 +1,20 @@
-"""Pruebas de G1 de TMNT2 (CPU y ROM).
+"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de TMNT2.
 
     python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
 Siempre corren (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan las de C): las comprobaciones en C de
-`test_tmnt2.c` (CRC-32, entrelazado, lista de sets, errores del cargador, bus y 68000 sobre el bus), que la tabla de CRC-32 y
-SHA-1 del cargador es exactamente la de `ficha.md`, y los finales de línea. Con variables de entorno, además:
+`test_tmnt2.c` (CRC-32, entrelazado, lista de sets, errores del cargador, bus, 68000 sobre el bus, E/S, EEPROM, IRQ, watchdog y
+volcado del oráculo), que la tabla de CRC-32 y SHA-1 del cargador es exactamente la de `ficha.md`, y los finales de línea. Con
+variables de entorno, además:
 
   TMNT2_ROMS   carpeta del set padre `tmnt2` (los clones, en subcarpetas con su nombre): comprueba los 7 sets con el cargador
-               (91 archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, y que el 68000 corre
-               200 000 instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción.
-  MAME_EXE     (con TMNT2_ROMS, y con la carpeta llamada `tmnt2`) ejecuta MAME 0.289 con `mame/volcar_programa.lua` y compara,
-               set por set, la ventana de ROM del 68000 (1 MB) y unas lecturas con las de `tmnt2check`.
+               (91 archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, que el 68000 corre
+               200 000 instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción, y que `tmnt2run` arranca
+               cada set (IRQ de nivel 4 en cada cuadro, sin reinicios del watchdog) con un volcado válido y determinista.
+  MAME_EXE     (con TMNT2_ROMS, y con la carpeta llamada `tmnt2`) ejecuta MAME 0.289: con `mame/volcar_programa.lua` compara, set por
+               set, la ventana de ROM del 68000 (1 MB) y unas lecturas con las de `tmnt2check` (G1); con
+               `mame/volcado_cuadros.lua`, 300 entradas a la IRQ de cada set contra el volcado de `tmnt2run` con `oraculo.py`
+               (G2.1); y con `mame/medir_watchdog.lua`, los ciclos entre toques al watchdog (G2.2).
   SST_M68K     carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
                contra el núcleo común con la cabecera de la placa de TMNT2 (`tools/inventario/m68k_sst.py --host`).
 """
@@ -29,9 +33,12 @@ RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
-FUENTES = [os.path.join(JUEGO, "src", "tmnt2_load.c"), os.path.join(JUEGO, "src", "tmnt2_bus.c"),
-           os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1")]
+FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c")] + [
+    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
+    os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c")]
+INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
+           os.path.join(RAIZ, "nucleos", "er5911")]
+ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o")
 # Direcciones sin efectos que se leen en MAME y en tmnt2check (ni E/S ni chips: 0x1C0000-0x1C08FF, 0x5A0000-0x5C07FF, 0x600000-0x603FFF)
 LECTURAS = "080000,0ffffe,100000,103ffe,108000,110000,200000,400000,800000,fffffe"
@@ -69,8 +76,10 @@ class Programas(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         cls.prueba = os.path.join(cls.dir.name, "test_tmnt2" + ext)
         cls.check = os.path.join(cls.dir.name, "tmnt2check" + ext)
+        cls.corre = os.path.join(cls.dir.name, "tmnt2run" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_tmnt2.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "tmnt2check.c"))
+        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "tmnt2run.c"))
 
     @classmethod
     def tearDownClass(cls):
@@ -79,7 +88,7 @@ class Programas(unittest.TestCase):
 
 class SinRom(Programas):
     def test_pruebas_en_c(self):
-        r = ejecutar(self.prueba)
+        r = ejecutar(self.prueba, self.dir.name)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertRegex(r.stdout, r"\d+ comprobaciones, 0 fallos")
 
@@ -87,6 +96,13 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.check).returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--todos", "--set", "tmnt2").returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.corre).returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
+
+    def test_tmnt2run_sin_roms_falla_con_su_mensaje(self):
+        r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FALLA: no se pudo abrir", r.stderr)
 
     def test_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
@@ -265,6 +281,156 @@ class ConMame(Programas):
                 self.assertEqual(lecturas_mame, lecturas_nuestras)
 
 
+def python_oraculo(*args):
+    return subprocess.run([sys.executable, "-I", ORACULO] + [str(a) for a in args], capture_output=True, encoding="utf-8", errors="replace")
+
+
+class ArranqueConRoms(Programas):
+    """G2 sin MAME: cada set arranca, con un volcado válido y determinista."""
+
+    def test_cada_set_arranca_con_un_volcado_valido_y_determinista(self):
+        carpeta = roms()
+        for s in SETS:
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                a, b = os.path.join(tmp, "a.txt"), os.path.join(tmp, "b.txt")
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 400, "--dump-frames", a, "--dump-samples", 100)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                m = re.search(r"IRQ de nivel 4: (\d+) \(reconocidas (\d+)\), toques al watchdog: (\d+), reinicios por watchdog: (\d+)", r.stdout)
+                self.assertIsNotNone(m, r.stdout)
+                self.assertEqual(m.group(1), m.group(2), "cada IRQ pedida se reconoce")
+                self.assertGreaterEqual(int(m.group(1)), 100)
+                self.assertEqual(m.group(4), "0", "el watchdog no reinicia")
+                self.assertIn("detenido=0", r.stdout)
+                self.assertNotIn("excepciones vector", r.stdout.replace("excepciones vector 28", ""), "solo la IRQ de nivel 4 (vector 28)")
+                r2 = ejecutar(self.corre, carpeta, "--set", s, "--frames", 400, "--dump-frames", b, "--dump-samples", 100)
+                self.assertEqual(r2.returncode, 0)
+                with open(a, "rb") as fa, open(b, "rb") as fb:
+                    self.assertEqual(fa.read(), fb.read(), "dos corridas dan el mismo volcado")
+                v = python_oraculo("validar", a)
+                self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+                self.assertIn("100 H", v.stdout)
+
+    def test_nvram_se_lee_y_se_exige_completa(self):
+        carpeta = roms()
+        with tempfile.TemporaryDirectory() as tmp:
+            borrada = os.path.join(tmp, "borrada.nv")
+            with open(borrada, "wb") as f:
+                f.write(b"\xff" * 128)
+            r = ejecutar(self.corre, carpeta, "--frames", 100, "--nvram", borrada)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            corta = os.path.join(tmp, "corta.nv")
+            with open(corta, "wb") as f:
+                f.write(b"\xff" * 10)
+            r = ejecutar(self.corre, carpeta, "--frames", 100, "--nvram", corta)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("FALLA: no se pudieron leer 128 bytes", r.stderr)
+
+
+class ArranqueConMame(Programas):
+    """G2.1 y G2.2: el volcado y los ciclos de tmnt2run contra MAME 0.289."""
+
+    def preparar(self):
+        carpeta = roms()
+        mame = os.environ.get("MAME_EXE")
+        if not mame or not os.path.isfile(mame):
+            self.skipTest("define MAME_EXE con la ruta de mame.exe (0.289)")
+        if os.path.basename(os.path.normpath(carpeta)) != "tmnt2":
+            self.skipTest("la carpeta de ROMs tiene que llamarse tmnt2 (el padre) para que MAME encuentre el padre y los clones")
+        rompath = "%s;%s" % (carpeta, os.path.dirname(os.path.normpath(carpeta)))
+        return carpeta, mame, rompath
+
+    def mame(self, mame, rompath, s, guion, tmp, entorno):
+        env = dict(os.environ, **entorno)
+        m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+                            "-seconds_to_run", "100", "-autoboot_script", os.path.join(JUEGO, "mame", guion)], cwd=tmp, env=env,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+        self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
+
+    def test_el_volcado_de_cada_set_es_el_de_mame(self):
+        carpeta, mame, rompath = self.preparar()
+        for s in SETS:
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                ref = os.path.join(tmp, "mame.txt")
+                self.mame(mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_SALIDA": tmp, "MAME_VOLCADO": ref, "MAME_IRQS": "300"})
+                nuestro = os.path.join(tmp, "nuestro.txt")
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 100000, "--dump-frames", nuestro, "--dump-samples", 300)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                c = python_oraculo("comparar", "--json", ref, nuestro)
+                self.assertIn(c.returncode, (0, 1), c.stdout + c.stderr)      # 1: la RAM entera difiere (las pilas), ver abajo
+                j = json.loads(c.stdout)
+                self.assertEqual(j["errores"], [])
+                regiones = {r["region"]: r["distintos"] for r in j["regiones"]}
+                # Lo que no depende de dónde llega la IRQ es idéntico en los 300 cuadros: la paleta y la RAM sin las pilas ni
+                # los registros que guarda el manejador
+                for nombre in ("pal", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
+                    self.assertEqual(regiones[nombre], 0, "la región %s difiere de MAME" % nombre)
+                self.assertGreater(regiones["ram"], 0, "la RAM entera difiere en las pilas (si deja de hacerlo, hay que revisar las regiones)")
+                # ...y también todo lo que el 68000 escribe en la EEPROM, el control y el sonido, y sus 64 primeras lecturas
+                flujos = {f["flujo"]: f for f in j["flujos"]}
+                self.assertEqual(sorted(flujos), ["R main 1c0100-1c0103", "W main 1c0200-1c0201", "W main 1c0300-1c0301",
+                                                   "W main 5c0600-5c0605"])
+                for nombre, f in flujos.items():
+                    self.assertEqual(f["distintos"], 0, nombre)
+                    self.assertEqual(f["eventos_a"], f["eventos_b"], nombre)
+                self.assertEqual(flujos["R main 1c0100-1c0103"]["eventos_a"], 64)
+                self.assertGreater(flujos["W main 1c0200-1c0201"]["eventos_a"], 10000)
+
+    def test_los_ciclos_entre_toques_al_watchdog_son_los_de_mame(self):
+        carpeta, mame, rompath = self.preparar()
+        for s in SETS:
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                ref = os.path.join(tmp, "mame.txt")
+                self.mame(mame, rompath, s, "medir_watchdog.lua", tmp, {"MAME_MEDIDA": ref, "MAME_TOQUES": "800"})
+                nuestro, volcado = os.path.join(tmp, "nuestro.txt"), os.path.join(tmp, "v.txt")
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 500, "--medir-watchdog", nuestro, "--dump-frames", volcado)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                with open(volcado, encoding="utf-8") as f:
+                    manejador = int(re.search(r"^# irq main ([0-9a-f]+)$", f.read(), re.M).group(1), 16)
+                with open(ref, encoding="utf-8") as f:
+                    mame_l = [l.split() for l in f if l.strip()]
+                with open(nuestro, encoding="utf-8") as f:
+                    nuestro_l = [l.split() for l in f if l.strip()][:len(mame_l)]
+                self.assertEqual(len(mame_l), 800)
+                self.assertEqual(len(nuestro_l), 800)
+                fuera, dentro = set(), []
+                for a, b in zip(mame_l, nuestro_l):
+                    d = int(b[1]) - int(a[1])
+                    pc = int(a[2], 16)
+                    (dentro.append(d) if manejador <= pc < manejador + 0x80 else fuera.add(d))
+                # Fuera de la IRQ, exacto: la misma diferencia de 10 ciclos en todos los toques (MAME da el tiempo del principio
+                # de la instrucción y tmnt2run el del acceso, ya dentro de ella): los intervalos entre toques son idénticos
+                self.assertEqual(fuera, {10}, "los ciclos entre toques fuera de la IRQ no son los de MAME")
+                # Dentro del manejador cambia en qué punto del bucle de espera llega la IRQ (ver ficha.md): medido entre -31 y +13
+                # ciclos de diferencia (con los 10 de arriba) en los 7 sets; se pide que siga dentro de -45 a +15
+                self.assertTrue(dentro)
+                self.assertTrue(all(-45 <= d <= 15 for d in dentro), "la entrada a la IRQ se separa más de lo medido: %s" % sorted(set(dentro)))
+
+
+    def test_la_fase_del_vblank_es_la_de_mame(self):
+        # El primer vblank cae a un periodo (270 336 ciclos) del reset y los siguientes cada periodo, sin deriva: el 68000 lee el
+        # vector de la IRQ unas decenas de ciclos después del vblank, en MAME y en tmnt2run. Con la fase de 24 líneas mal puesta,
+        # la entrada caería a 24 576 ciclos de la de MAME.
+        carpeta, mame, rompath = self.preparar()
+        for s in ("tmnt2", "tmnt2a"):
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                ref = os.path.join(tmp, "mame.txt")
+                self.mame(mame, rompath, s, "medir_irq.lua", tmp, {"MAME_MEDIDA": ref, "MAME_IRQS": "200"})
+                nuestro = os.path.join(tmp, "nuestro.txt")
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 100000, "--dump-frames", os.path.join(tmp, "v.txt"),
+                             "--dump-samples", 200, "--medir-irq", nuestro)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                with open(ref, encoding="utf-8") as f:
+                    mame_l = [int(l.split()[1]) for l in f if l.strip()]
+                with open(nuestro, encoding="utf-8") as f:
+                    nuestro_l = [int(l.split()[1]) for l in f if l.strip()][:len(mame_l)]
+                self.assertEqual(len(mame_l), 200)
+                diferencias = [b - a for a, b in zip(mame_l, nuestro_l)]
+                # Medido en 1000 entradas de tmnt2: entre -61 y -17 (tmnt2run anota el principio de la entrada, 28 ciclos antes de
+                # que se lea el vector, y MAME el tiempo con la granularidad del bucle de espera)
+                self.assertTrue(all(-100 <= d <= 20 for d in diferencias), "la entrada a la IRQ está a %s ciclos de la de MAME" % (
+                    (min(diferencias), max(diferencias)),))
+
+
 class SingleStepTests(unittest.TestCase):
     def correr(self, modo):
         carpeta = os.environ.get("SST_M68K")
@@ -277,7 +443,8 @@ class SingleStepTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             salida = os.path.join(tmp, "cuentas.json")
             r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(RAIZ, "nucleos", "m68k"),
-                                "--host", os.path.join(JUEGO, "src"), "--modo", modo, "--trabajo", tmp, "--json", salida,
+                                "--host", os.path.join(JUEGO, "src"), "--incluir", os.path.join(RAIZ, "nucleos", "er5911"),
+                                "--modo", modo, "--trabajo", tmp, "--json", salida,
                                 "--cc", os.path.basename(cc)], capture_output=True, encoding="utf-8", errors="replace")
             self.assertIn(r.returncode, (0, 1), "%s%s" % (r.stdout, r.stderr))
             with open(salida, encoding="utf-8") as f:
