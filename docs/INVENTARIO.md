@@ -9,7 +9,7 @@ El 19 de diciembre de 2026 se añadieron las SingleStepTests del Z80 y del 68000
 y «68000 y CPU Konami»). Usan las pruebas que ya tenía el clon local de `retrorecomp` (`neo/testroms`, los commits que fija su `shared/testroms.py`) y su `origin/main` (5ba5ae2, 19 de octubre de 2026), sin descargar nada.
 
 El 20 de diciembre de 2026 se resolvió el K053260 leyendo `k053260.cpp` y `k053260.h` de MAME 0.289 (sección «K053260»): la copia de Sunset coincide con MAME en todo lo comprobado y la de Simpsons no. Con las ROM de Simpsons ya en el equipo se corrigió su copia y se midió el audio contra MAME
-(«Audio de Simpsons contra MAME»): la corrección desplaza las voces ADPCM una muestra y no cambia el nivel; el 1,7 de diferencia es otra cosa.
+(«Audio de Simpsons contra MAME»): la corrección desplaza las voces ADPCM una muestra y no cambia el nivel. El 1,7 de diferencia era la mezcla de los dos chips: con las rutas de `simpsons.cpp` de MAME, que se leyó con permiso, pasa a 1,03 («Mezcla de los dos chips de Simpsons»).
 
 ## Resumen
 
@@ -214,13 +214,34 @@ compilaciones son idénticos byte a byte (RAM, RAM del Z80 y las 249 090 escritu
 Qué dice:
 
 - **La corrección no acerca el nivel a MAME y no explica el 1,7.** El RMS sube un 0,4 %. Queda descartada la hipótesis de que el error del ADPCM explicara parte de esa diferencia.
-- **El 1,7 es una ganancia casi uniforme**: de +4,2 a +4,9 dB en todas las bandas, de 20 Hz a 8 kHz, y no un cambio de timbre. Por segundo, el cociente va de 1,28 (percentil 10) a 2,10 (percentil 90), así que los dos chips parecen tener errores de ganancia distintos. La sospecha es la mezcla
-  (`l = ym + 3/4 · k053260` en `sound_line` de `simpsons.c`) contra las rutas del dispositivo en `simpsons.cpp` de MAME; **no se comprobó**, porque solo se leyó `k053260.cpp`. La correlación de la envolvente (0,735) y la mediana de la forma de onda (0,25) son bajas por la
-  diferencia de niveles entre chips y, probablemente, porque el YM2151 de Simpsons y el de MAME no van alineados (los temporizadores de Simpsons cuentan muestras; ver «Sonido»); eso tampoco se aisló.
+- **El 1,7 es una ganancia casi uniforme**: de +4,2 a +4,9 dB en todas las bandas, de 20 Hz a 8 kHz, y no un cambio de timbre. Por segundo, el cociente va de 1,28 (percentil 10) a 2,10 (percentil 90) porque los dos chips tenían errores de ganancia distintos. La causa es la mezcla de los dos chips (sección siguiente).
 - **La corrección desplaza las voces ADPCM una muestra y no cambia su forma de onda.** El desfase mediano de B respecto de A es de −6 muestras a 48 kHz, 0,125 ms, que es lo que se espera de una muestra de ADPCM si la voz suena a unos 8 kHz (no se comprobó el tono de cada voz); con el desfase libre dentro de ±1 ms, A y B se parecen igual a MAME. Lo que
   cambia es la alineación fina, y esta depende de cuándo se enciende la tecla en cada lado: el mejor desfase contra MAME va de −36 a +30 muestras. Por eso **el audio no permite decidir cuál de las dos copias es la de MAME**: esa decisión descansa en el código de MAME (tabla de arriba), y la
   medida solo confirma que la corrección no rompe nada y que su efecto es el que predice el código.
 - **La medida cruda engaña:** restando una señal de otra, la diferencia es el 39 % del RMS de A (840 de 2155). Es el desplazamiento de una muestra de las voces ADPCM, no un cambio de nivel ni de forma.
+
+### Mezcla de los dos chips de Simpsons (20 de diciembre de 2026)
+
+El 1,7 era la mezcla. Se leyó `src/mame/konami/simpsons.cpp` de MAME 0.289 (43 222 bytes, blob `f8ba67b8…`, de `mamedev/mame` en la etiqueta `mame0289`; solo lectura, fuera del repo y sin copiar nada), y su `simpsons_state::simpsons` dice:
+
+| Chip | Rutas en MAME | En el recompilador (`sound_line` de `simpsons.c`) |
+|---|---|---|
+| YM2151 | salida 0 a 0,5 en los dos lados («only left channel is connected»); salida 1 a 0,0 | 1,0, cada salida a su lado |
+| K053260 | salida 0 a 0,5 a la izquierda, salida 1 a 0,5 a la derecha | 0,75 por lado |
+
+Para comprobarlo se compiló una copia de trabajo con tres mezclas elegibles y se grabó el mismo audio de 71,10 s (la variable `MEZCLA` solo existió en esa copia, no está en ningún repo):
+
+| Mezcla | RMS mono (MAME: 1270,1) | Izquierda y derecha contra MAME | Balance izquierda/derecha (MAME: 1,020) | Por segundo: correlación, cociente mediano (percentiles 10 y 90) |
+|---|---|---|---|---|
+| Anterior: `l = ym_i + 3/4 · k_i`, `r = ym_d + 3/4 · k_d` | 2164,5 (1,704 veces) | 1,709 y 1,741 | 1,002 | 0,821; 1,611 (1,289 y 2,107) |
+| Rutas de MAME: `l = (ym_i + k_i) / 2`, `r = (ym_i + k_d) / 2` | 1307,4 (**1,029** veces) | 1,032 y 1,027 | 1,025 | 0,821; 1,020 (0,783 y 1,222) |
+| Solo las ganancias de MAME: `l = (ym_i + k_i) / 2`, `r = (ym_d + k_d) / 2` | 1299,5 (1,023 veces) | 1,032 y 1,041 | 1,012 | 0,819; 1,018 (0,787 y 1,206) |
+
+- **Las rutas de MAME dejan el nivel casi igual al de MAME:** de 1,704 a 1,029 veces el RMS. Por bandas, de +0,1 a +1,0 dB (la mayor, en 8 kHz), contra de +4,2 a +4,9 dB antes. El balance izquierda/derecha también sale como el de MAME, que no es 1: como solo se conecta la salida izquierda del YM2151,
+  la derecha (`yr`) no suena, y en la mezcla anterior sí.
+- **Queda un 3 % de más y, por segundo, un cociente entre 0,78 y 1,22.** Ya no es de ganancia: la correlación por segundo y la de la envolvente (0,727) no mejoran, y lo más probable es que el YM2151 de Simpsons y el de MAME no vayan alineados (los temporizadores de Simpsons cuentan muestras, ver «Sonido»); eso no se aisló.
+- **El volcado de cuadros no cambia con la mezcla** (idéntico byte a byte al de `main`): solo cambian el audio y la huella del estado final, que incluye el audio.
+- **El cambio está en [Simpsons #13](https://github.com/Xalcker/simpsons-arcade-recomp/pull/13)** (una línea en `sound_line`, con la mezcla de la fila «Rutas de MAME»); su audio es byte a byte el de esa fila. El audio del juego queda a la mitad de volumen, que es el de MAME.
 
 ## EEPROM ER5911
 
@@ -313,7 +334,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 
 1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa las 1 604 000 SingleStepTests y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
    núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
-2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME.
+2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME. Las rutas de mezcla (ganancia por chip y por salida, que en MAME son datos de cada juego) pasan al descriptor de la fase 4.
 3. **K053260 común:** la copia de Sunset (ver «K053260»), con el tamaño de la ROM como parámetro. Para Simpsons el audio casi no cambia (el ADPCM se desplaza una muestra y el nivel sube un 0,4 %), y las huellas del estado y del audio (`--hash-frames`) hay que fijarlas de nuevo; los volcados de cuadros del oráculo no cambian.
 4. **EEPROM común.**
 5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` con el Z80, desde `shared/`.
@@ -322,8 +343,9 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 ## Lo que queda sin medir
 
 - El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
-- La causa del 1,7 de diferencia de nivel entre el audio de Simpsons y el de MAME: es una ganancia casi uniforme en todas las bandas, y la sospecha es la mezcla de los dos chips (rutas de `simpsons.cpp` de MAME contra `l = ym + 3/4 · k053260`), sin comprobar. Hace falta leer ese archivo o capturar cada chip por separado.
-- Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos, y la alineación del YM2151 de Simpsons con el de MAME.
+- El 3 % de nivel que sobra en el audio de Simpsons con la mezcla de MAME (del 2,3 % al 4,1 % según el lado y la mezcla) y 1 dB en 8 kHz; y el cociente por segundo, que sigue entre 0,78 y 1,22 (percentiles 10 y 90), probablemente por la alineación del YM2151 de Simpsons con el de MAME. No se aisló.
+- Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos.
+- Si la mezcla de Sunset (YM2151 a 1,0 y K053260 a 0,70, según el comentario de `ss_sonido.c`) coincide con las rutas de `ssriders.cpp` de MAME: ese archivo no se leyó.
 - El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
 - Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
 - La causa de que el Z80 de Simpsons no siga a MAME desde el arranque.
