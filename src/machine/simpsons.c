@@ -683,7 +683,10 @@ static void sound_line(Machine *m)
         m->sound_acc -= 1.0;
         ym2151_sample(&yl, &yr);
         k053260_sample(&kl, &kr);
-        int32_t l = yl + (kl * 3) / 4, r = yr + (kr * 3) / 4;
+        /* Mezcla de la placa según simpsons.cpp de MAME: el YM2151 va a 0,5 y solo está conectada su salida izquierda, que llega a los
+         * dos lados (la derecha no suena); el K053260 va a 0,5 por cada lado. */
+        (void)yr;
+        int32_t l = (yl + kl) / 2, r = (yl + kr) / 2;
         if (l > 32767) l = 32767;
         if (l < -32768) l = -32768;
         if (r > 32767) r = 32767;
