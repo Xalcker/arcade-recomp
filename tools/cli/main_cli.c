@@ -781,7 +781,7 @@ int main(int argc, char **argv)
                 printf(" op%d att %u estado %u", k, g_ym2151.opm.op[c + mapa_op[k]].att, g_ym2151.opm.op[c + mapa_op[k]].estado);
             printf("\n");
         }
-        printf("k053260 keyon=%02X mode=%02X\n", g_k053260.keyon, g_k053260.mode);
+        printf("k053260 keyon=%02X mode=%02X\n", g_k053260.chip.llaves, g_k053260.chip.modo);
     }
     { extern unsigned g_dbg_snd[4]; printf("Z80 PC=%04X IFF1=%d IM=%d halted=%d | escrituras YM=%u K053260=%u latch(main)=%u\n", m.z80.pc, m.z80.iff1, m.z80.im, m.z80.halted, g_dbg_snd[0], g_dbg_snd[1], g_dbg_snd[2]); }
     printf("K052109 1C00=%02X 1C80=%02X 1D00=%02X 1E80=%02X | K053246:", g_k052109.ram[0x1C00],
