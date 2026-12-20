@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de TMNT2.
+"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de TMNT2. Las de G3 (recompilación) están en test_tmnt2_recomp.py.
 
     python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
@@ -80,6 +80,9 @@ class Programas(unittest.TestCase):
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_tmnt2.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "tmnt2check.c"))
         compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        # (G3) el generador usa además el desensamblador del núcleo, que escribe en el código generado
+        cls.recomp = os.path.join(cls.dir.name, "tmnt2recomp" + ext)
+        compilar(cls.cc, cls.recomp, os.path.join(JUEGO, "tools", "tmnt2recomp.c"), [os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")])
 
     @classmethod
     def tearDownClass(cls):
@@ -98,6 +101,26 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.check, ".", "--no-existe").returncode, 2)
         self.assertEqual(ejecutar(self.corre).returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
+
+    def test_tmnt2run_sin_el_codigo_recompilado_lo_dice_antes_de_cargar_nada(self):
+        # (G3) el tmnt2run de aquí no trae el código generado: --mode recomp y validate fallan con su mensaje, sin tocar las ROM
+        for modo in ("recomp", "validate"):
+            r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"), "--mode", modo)
+            self.assertEqual(r.returncode, 1, modo)
+            self.assertIn("no trae el código recompilado", r.stderr)
+        self.assertEqual(ejecutar(self.corre, ".", "--mode", "otro").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--mode", "recomp", "--trace", "t").returncode, 2)
+
+    def test_tmnt2recomp_sin_roms_o_mal_usado_falla_con_su_mensaje(self):
+        self.assertEqual(ejecutar(self.recomp).returncode, 2)
+        self.assertEqual(ejecutar(self.recomp, ".").returncode, 2)                      # falta -o
+        self.assertEqual(ejecutar(self.recomp, ".", "-o", self.dir.name, "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.recomp, "-h").returncode, 0)
+        destino = os.path.join(self.dir.name, "gen-sin-roms")
+        r = ejecutar(self.recomp, os.path.join(self.dir.name, "no_existe"), "-o", destino)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("tmnt2recomp: no se pudo abrir", r.stderr)
+        self.assertFalse(os.path.exists(destino), "sin ROM no escribe nada")
 
     def test_tmnt2run_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))

@@ -7,6 +7,7 @@
  * G2 (arranque): las entradas, las monedas, la EEPROM, el perro guardián, la IRQ de nivel 4 y el control de cuadro. La paleta, los
  * sprites, los registros de sprites, la prioridad y el chip de tiles son memoria que se guarda y se lee, sin lógica (G4); la
  * protección 053990 guarda lo que se le escribe y no dibuja sprites (G4); el sonido (el Z80 y el K053260) es de G5.
+ * G3 (recompilación): met_c0, para la métrica del código recompilado (tmnt2_recomp.h).
  */
 #ifndef TMNT2_H
 #define TMNT2_H
@@ -93,6 +94,7 @@ typedef struct Tmnt2 {
     u8   reinicio_wd;           /* 1 si el último tmnt2_despues reinició el 68000 */
     int  vblank_hecho;          /* 1 si ya se emitió la IRQ de este cuadro */
     u32  cuadros;               /* cuadros de vídeo terminados */
+    u64  met_c0;                /* G3: ciclo en que empezó la instrucción que corre el código recompilado (para la métrica) */
 
     /* Estadística (tmnt2run y las pruebas) */
     u32  est_irq;               /* IRQ 4 emitidas (vblank con IRQ habilitada) */
