@@ -42,6 +42,8 @@ El 20 de diciembre de 2026 se resolvió el K053260 leyendo `k053260.cpp` y `k053
 
 ## Z80
 
+> **Actualización del 20 de diciembre de 2026:** Simpsons ya no tiene Z80 propio ni recompilador de Z80: usa el núcleo común, como Sunset ([«Z80 común en Simpsons»](#z80-común-en-simpsons-20-de-diciembre-de-2026), en «Sonido: el modelo de tiempo»). Lo de abajo describe y mide el Z80 que tenía Simpsons antes, que `z80_diff.py` y `z80_sst.py` siguen sacando de git (commit `d1d271e5…`).
+
 **Núcleos.** Sunset lleva el núcleo común (`retrorecomp/shared`; la cabecera de `z80_host.h` dice que es una copia sin cambios, y la cabecera
 de `z80.c` que se comprueba con las SingleStepTests del Z80): instrucciones y banderas no documentadas (X/Y, MEMPTR, Q, mitades de IX/IY, SLL),
 IM 0/1/2, NMI, y la semántica de cada instrucción en `z80_ops.h` para el intérprete y para código generado. Simpsons lleva uno propio, «documentado
@@ -133,6 +135,25 @@ Aparte de las piezas, **el Z80 de Simpsons no sigue a MAME desde el arranque y e
 No se aisló la causa en Simpsons. Candidatos medidos o leídos: no modela el bit de ocupado del YM2151 (Sunset sí), cuenta los temporizadores en muestras (cada una son 64 ciclos del chip) en vez de
 en ciclos y con el primer periodo del temporizador B sin el ajuste de `total_clocks`, avanza el Z80 por líneas de vídeo, la cuenta de ciclos de `LD (IX+d),n`, y cómo modela el NMI del K053260 (esto último no se comparó). Ninguno se probó por separado.
 El modelo de Sunset (`ss_sonido.c`: el Z80 y los chips al ciclo del 68000, con todo eso) es el candidato a módulo común de sonido.
+
+### Z80 común en Simpsons (20 de diciembre de 2026)
+
+Con el Z80 común en Simpsons ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) se pudo comprobar uno de los candidatos de arriba, el de la cuenta de ciclos y la semántica del propio Z80. Mismas ROM, mismas opciones (`--mode recomp`, 3600 entradas a la IRQ, con `--dump-chips`) y MAME 0.289 con `tools/mame_frames.lua` (`SIMPSONS_CHIPS=1`):
+
+| | Z80 propio (`main` `d1d271e`) | Z80 común |
+|---|---|---|
+| Tiempo de 4208 fotogramas (`--mode recomp`, sin volcado) | 9,8 s | **9,9 s** (23,3 millones de instrucciones del Z80, interpretadas) |
+| Primer evento que difiere de MAME (`oraculo.py comparar`) | YM2151, el 23 321, cuadro 0 | **el mismo** |
+| Primer evento distinto en el K053260 | el 670, cuadro 0 (MAME escribe `0F` donde el recompilador escribe `02`) | **el mismo** |
+| Escrituras al YM2151 (MAME: 248 448) | 238 314, 225 128 en otra posición | 238 324, 225 128 en otra posición |
+| Escrituras al K053260 (MAME: 11 157) | 10 826, 10 191 en otra posición | 10 815, 10 191 en otra posición |
+| `ram_sin_pila` distinta de MAME | 34 de 3600 cuadros, desde el 6 | **los mismos 34**, desde el 6 |
+| Audio de 71,10 s contra MAME (`audio_cmp`) | RMS 1,029 veces; por segundo, correlación 0,821; envolvente 0,727 | RMS 1,029 veces; correlación 0,821; envolvente **0,726** |
+| Cadena de vídeo de `--hash-frames` (3600 cuadros) | `e98ff0e20143cb4a` | **la misma**: las 3600 imágenes son idénticas |
+
+Entre el volcado de antes y el de ahora, las lecturas de `0x1FC4` y las escrituras a `0x1FC6-0x1FC7` de la CPU principal son las mismas en los 3600 cuadros; `ram_sin_pila` difiere en 4 de 3600 cuadros (desde el 586), y las escrituras del Z80 a los chips empiezan a diferir en el cuadro 13 (K053260) y en el 365 (YM2151), con 61 038 de las del YM2151 y 3573 de las del K053260 en otra posición. Es lo esperado de cambiar el tiempo de una instrucción de 4528 cada 5000 cuadros (3 T de `LD (IX+d),n`) y de que la NMI pueda atenderse entre la entrada a una interrupción y la primera instrucción del manejador (antes esa instrucción siempre corría), y no mueve nada de lo que ve la imagen.
+
+**Conclusión:** el Z80 de Simpsons no es la causa de que no siga a MAME desde el arranque. Con la cuenta de ciclos y la semántica del chip (el común pasa el 99,81 % de las SingleStepTests) la distancia es la misma, así que la causa está en el modelo de tiempo de la placa: los candidatos que quedan de arriba son el bit de ocupado del YM2151 que no se modela, los temporizadores contados en muestras y no en ciclos, el avance del Z80 por líneas de vídeo y el modelo del NMI del K053260. Ninguno se probó por separado.
 
 ## YM2151
 
@@ -265,7 +286,7 @@ y de ese archivo solo se leyeron las rutas de mezcla de las máquinas que ahí s
 - **Las rutas son datos de cada juego**, con cuatro formas distintas (mono, estéreo, solo un chip y canales invertidos), así que el descriptor de la fase 4 tiene que llevar ganancia por chip, por salida y por lado.
 - **La mezcla de TMNT, el tercer juego previsto, es la de la fila `tmnt2`.** El plan llama TMNT a la familia de `tmnt2_state`, que deriva de `ssriders_state`, y su `tmnt2_state::tmnt2` ya estaba en la tabla (el mismo archivo, sin leer nada más): YM2151 a 1,0 y K053260 a 0,75 por lado. La misma configuración la usan los siete sets de Turtles in Time (`tmnt2`, `tmnt2a`, `tmnt2o`, `tmht22pe`, `tmht24pe`,
   `tmnt22pu` y `tmnt24pu`) y `qgakumon` (Quiz Gakumon no Susume). Frente a la de Sunset, en la mezcla solo cambia el K053260 (0,75 contra 0,70). Sin analizarlas, en esa configuración se vieron otras diferencias con la de Sunset: el área visible de la pantalla (de `0+8` a `320-8`, contra de `0+16` a `320-16` en Sunset), `VIDEO_ALWAYS_UPDATE` (el comentario dice «ball position») y un comentario del Z80
-  que dice que lleva un ciclo de espera en ROM y RAM que MAME no emula, por lo que la prueba de ROM termina en 02 y no en 00. Sirven de aviso para la fase 6: TMNT es de la misma familia que Sunset, pero no se configura igual. El TMNT original (`tmnt.cpp`) no se leyó, y no se midió audio de TMNT2 (no hay ROM de TMNT2 en el equipo).
+  que dice que lleva un ciclo de espera en ROM y RAM que MAME no emula, por lo que la prueba de ROM termina en 02 y no en 00. Sirven de aviso para la fase 6: TMNT es de la misma familia que Sunset, pero no se configura igual. El TMNT original (`tmnt.cpp`) no se leyó, y no se midió audio de TMNT2 (desde el 20 de diciembre de 2026 las ROM del set `tmnt2` están en el equipo, verificadas, pero todavía no hay un TMNT2 recompilado con el que compararlo).
 
 ## EEPROM ER5911
 
@@ -336,7 +357,7 @@ No hay deriva: los archivos de Sunset coinciden con la versión actual de `share
 - Para que la copia pueda llamarse «sin cambios» hay que llevar el guardia de `M68K_INL` a `shared/` (siete líneas, en un PR de retrorecomp; no se probó allí), o mantenerlo como parche anotado.
 - Conviene un comprobador de procedencia (compara los archivos de `nucleos/` con el commit anotado de retrorecomp). No existe todavía.
 - El orden de las escrituras de `EX (SP),HL` es un defecto menor del núcleo común, aguas arriba (ver «SingleStepTests del Z80»); si se arregla en retrorecomp, llega a todos.
-- Está sin evaluar si `z80_recomp.h` puede sustituir al recompilador de Z80 de Simpsons (`zrecomp.cpp`): ese es el punto abierto de la fase 3 («qué hacer con el Z80 recompilado»).
+- **Resuelto el 20 de diciembre de 2026:** lo que se hace con el recompilador de Z80 de Simpsons (`zrecomp.cpp`), el punto abierto de la fase 3 («qué hacer con el Z80 recompilado»), es quitarlo: los dos juegos corren el Z80 solo interpretado, sin coste medible (ver «Z80 común en Simpsons»). Queda sin evaluar si `z80_recomp.h` de retrorecomp serviría si algún día hiciera falta.
 - Cómo se trae (copia con procedencia, `git subtree` o submódulo) lo decide la fase 3; la experiencia de retrorecomp con los submódulos (ver «Qué es») apunta a no usarlos.
 
 ## Licencias y procedencia
@@ -356,9 +377,8 @@ MAME en conjunto es GPL-2.0 y cada archivo indica su licencia; solo los dos port
 
 Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus pruebas en verde):
 
-1. **Z80 común en Simpsons** (el núcleo ya está en [`nucleos/z80/`](../nucleos/z80/PROCEDENCIA.md); falta que lo adopte Simpsons, y Sunset moverlo de `src/cpu/z80/` a `src/nucleos/z80/`, sin cambiar un byte). El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa 1 601 000 de las 1 604 000 SingleStepTests, y solo falla el orden de las escrituras de `EX (SP),HL`, y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
-   núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
-2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME. Las rutas de mezcla (ganancia por chip, por salida y por lado, que en MAME son datos de cada juego, con casos mono, solo un chip y canales invertidos; ver «Mezcla de Sunset Riders») pasan al descriptor de la fase 4.
+1. **Z80 común:** hecho el 20 de diciembre de 2026 en [`nucleos/z80/`](../nucleos/z80/PROCEDENCIA.md). Sunset movió su copia idéntica de `src/cpu/z80/` a `src/nucleos/z80/` ([Sunset #8](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/8)), sin cambiar un byte, y Simpsons lo adoptó ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) quitando su Z80 propio, su recompilador de Z80 (`zrecomp.cpp`, `zruntime.c`) y la validación bloque a bloque del Z80: el Z80 corre solo interpretado, como en Sunset, sin coste medible. El cambio de comportamiento observable era el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa 1 601 000 de las 1 604 000 SingleStepTests, y solo falla el orden de las escrituras de `EX (SP),HL`, y el de Simpsons, el 69,31 %); lo medido está en «Z80 común en Simpsons».
+2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se esperaba que el Z80 de Simpsons se acercara a MAME, y el Z80 común **no lo hizo** (ver «Z80 común en Simpsons»): la divergencia está en el modelo de tiempo de la placa. Las rutas de mezcla (ganancia por chip, por salida y por lado, que en MAME son datos de cada juego, con casos mono, solo un chip y canales invertidos; ver «Mezcla de Sunset Riders») pasan al descriptor de la fase 4.
 3. **K053260 común:** hecho el 20 de diciembre de 2026 en [`nucleos/k053260/`](../nucleos/k053260/PROCEDENCIA.md): la copia de Sunset (ver «K053260») con el tamaño de la ROM como parámetro y la dirección de 21 bits. Con 300 escenarios por modo da muestras, estado de las voces y lecturas de la ROM idénticos a los de las copias de los dos juegos
    (la de Sunset, incluida la estructura entera, y la de Simpsons posterior a #12), y con la de Simpsons anterior a #12 da diferencias. **Sunset ya lo adoptó** ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7), copia sin cambios en su repo; con sus ROM, el volcado por cuadro y el audio de `ssrun` salen idénticos byte a byte y `ctest` pasa 12 de 12); **Simpsons también** ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14)): un adaptador (`src/sound/k053260.c`) sobre el núcleo que conserva su API, los puertos con la CPU principal y la ROM, comparado con su copia propia de antes con `tools/inventario/k053260_adaptador.py` (idénticos en cada lectura, muestra, puerto, tecla, modo y voz); con sus ROM, el volcado por cuadro, el vídeo y el audio de 71 s salen idénticos byte a byte, y guardar, cargar y rebobinar el estado funcionan. Lo único que cambia es el estado guardado (16 bytes más, firma `SIMPSST2`), así que las huellas de estado se fijaron de nuevo (ver «Referencias actuales de Simpsons» de `PLAN.md`). Los latches y el NMI siguen en cada juego.
 4. **EEPROM común.**
@@ -367,13 +387,12 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 
 ## Lo que queda sin medir
 
-- El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
 - El 3 % de nivel que sobra en el audio de Simpsons con la mezcla de MAME (del 2,3 % al 4,1 % según el lado y la mezcla) y 1 dB en 8 kHz; y el cociente por segundo, que sigue entre 0,78 y 1,22 (percentiles 10 y 90), probablemente por la alineación del YM2151 de Simpsons con el de MAME. No se aisló.
 - Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos.
-- El audio de TMNT2 (su mezcla se leyó, pero no hay ROM de TMNT2 en el equipo) y el TMNT original de `tmnt.cpp`, que no se leyó; y el ADPCM del K053260 no se ejerce en Sunset, así que solo Simpsons lo usa y solo se comprobó por lectura del código de MAME.
+- El audio de TMNT2 (su mezcla se leyó y las ROM ya están en el equipo, pero todavía no hay un TMNT2 recompilado con el que compararlo) y el TMNT original de `tmnt.cpp`, que no se leyó; y el ADPCM del K053260 no se ejerce en Sunset, así que solo Simpsons lo usa y solo se comprobó por lectura del código de MAME.
 - El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
-- Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
-- La causa de que el Z80 de Simpsons no siga a MAME desde el arranque.
+- Un comprobador de procedencia de `nucleos/` contra retrorecomp (hoy cada núcleo comprueba el suyo).
+- La causa de que Simpsons no siga a MAME desde el arranque: el Z80 común no la quita (ver «Z80 común en Simpsons»), así que queda en el modelo de tiempo de la placa (no se probó cada candidato por separado).
 - El comportamiento del vídeo (K052109, K053251, sprites) entre las dos copias, la EEPROM con un arnés y la síntesis del YM2151 contra ymfm.
 - Las copias de los núcleos que llevan `GENRecomp`, `NEORecomp` y los otros recompiladores públicos (en `noche/`), más antiguas que el núcleo común.
 
