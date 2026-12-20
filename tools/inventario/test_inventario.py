@@ -1,11 +1,18 @@
 """Pruebas de las partes de Python de tools/inventario (la clasificación de diferencias del Z80 y los cambios de texto del K053260).
-No compilan nada ni necesitan los repos de los juegos.
+No necesitan los repos de los juegos; solo las pruebas de `AudioCmp` compilan algo (`audio_cmp.c`) y se saltan sin compilador de C.
 
     python -m unittest discover -s tools/inventario -p "test_*.py"
 """
+import math
 import os
+import re
+import shutil
+import struct
+import subprocess
 import sys
+import tempfile
 import unittest
+import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import k053260_variantes as kv  # noqa: E402
@@ -187,6 +194,68 @@ class CambiosDeTexto(unittest.TestCase):
         linea = ("modo 4 (+ADPCM): 200 escenarios; con alguna muestra distinta: 49 (24.5 %); "
                  "muestras distintas: 34885 de 433479 (8.05 %); diferencia máxima: 54790; primera diferencia en la muestra 1667 de media")
         self.assertIsNotNone(kv.PATRON.match(linea))
+
+
+class AudioCmp(unittest.TestCase):
+    """audio_cmp.c con tonos sintéticos: solo corre si hay un compilador de C (clang, gcc o cc en el PATH)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
+        if not cc:
+            raise unittest.SkipTest("sin compilador de C")
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.exe = os.path.join(cls.dir.name, "audio_cmp" + (".exe" if os.name == "nt" else ""))
+        orden = [cc, "-O1", "-w", "-o", cls.exe, os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio_cmp.c")]
+        if os.name != "nt":
+            orden.append("-lm")
+        subprocess.run(orden, check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def wav(self, nombre, tasa, amplitud, retraso=0, segundos=2.0, frecuencia=440.0):
+        """Escribe un tono estéreo de 16 bits; retraso, en muestras a esa tasa, lo atrasa."""
+        ruta = os.path.join(self.dir.name, nombre)
+        n = int(tasa * segundos)
+        datos = bytearray()
+        for i in range(n):
+            v = int(amplitud * math.sin(2 * math.pi * frecuencia * (i - retraso) / tasa))
+            datos += struct.pack("<hh", v, v)
+        with wave.open(ruta, "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(tasa)
+            w.writeframes(bytes(datos))
+        return ruta
+
+    def correr(self, *archivos):
+        return subprocess.run([self.exe, *archivos], capture_output=True, encoding="utf-8", check=True).stdout
+
+    def test_cociente_de_niveles_con_otra_tasa(self):
+        ref = self.wav("ref.wav", 48000, 10000)
+        a = self.wav("a.wav", 55930, 20000)
+        salida = self.correr(ref, a)
+        m = re.search(r"cociente (\d+\.\d+) \(izquierda", salida)
+        self.assertIsNotNone(m, salida)
+        self.assertAlmostEqual(float(m.group(1)), 2.0, delta=0.05)
+
+    def test_desfase_entre_a_y_b(self):
+        ref = self.wav("ref.wav", 48000, 10000)
+        a = self.wav("a.wav", 48000, 10000)
+        b = self.wav("b.wav", 48000, 10000, retraso=20)
+        salida = self.correr(ref, a, b)
+        m = re.search(r"desfase mediano ([+-]\d+) muestras", salida)
+        self.assertIsNotNone(m, salida)
+        self.assertEqual(int(m.group(1)), 20)
+
+    def test_rechaza_un_archivo_que_no_es_wav(self):
+        ruta = os.path.join(self.dir.name, "no_es_wav.wav")
+        with open(ruta, "wb") as f:
+            f.write(b"x" * 100)
+        r = subprocess.run([self.exe, ruta, ruta], capture_output=True, encoding="utf-8")
+        self.assertNotEqual(r.returncode, 0)
 
 
 if __name__ == "__main__":
