@@ -11,6 +11,7 @@ Con variables de entorno, además:
   RETRORECOMP_ROOT raíz del clon de retrorecomp: comprueba que los blobs de origen existen en su historial.
   SUNSET_ROOT      raíz del repo de Sunset Riders: comprueba que su copia del núcleo (src/nucleos/z80, o src/cpu/z80 si todavía
                    no lo adoptó) es idéntica a la de aquí.
+  SIMPSONS_ROOT    raíz del repo de Simpsons: comprueba que su copia del núcleo (src/nucleos/z80) es idéntica a la de aquí.
 """
 import hashlib
 import json
@@ -102,16 +103,24 @@ class Procedencia(unittest.TestCase):
 
 
 class Adopcion(unittest.TestCase):
-    def test_sunset_tiene_la_copia_exacta(self):
-        raiz = os.environ.get("SUNSET_ROOT")
+    """Los juegos que usan el núcleo común llevan una copia sin cambios, en src/nucleos/z80 (Sunset, antes de adoptarlo
+    con esa ruta, la tenía en src/cpu/z80)."""
+
+    def comprobar_copia(self, variable, juego, rutas):
+        raiz = os.environ.get(variable)
         if not raiz or not os.path.isdir(raiz):
-            self.skipTest("define SUNSET_ROOT con la raíz del repo de Sunset")
-        copia = next((c for c in (os.path.join(raiz, "src", "nucleos", "z80"), os.path.join(raiz, "src", "cpu", "z80"))
-                      if os.path.isfile(os.path.join(c, "z80.c"))), None)
-        self.assertIsNotNone(copia, "Sunset no tiene el núcleo en src/nucleos/z80 ni en src/cpu/z80")
+            self.skipTest("define %s con la raíz del repo de %s" % (variable, juego))
+        copia = next((c for c in (os.path.join(raiz, *r) for r in rutas) if os.path.isfile(os.path.join(c, "z80.c"))), None)
+        self.assertIsNotNone(copia, "%s no tiene el núcleo en %s" % (juego, " ni en ".join("/".join(r) for r in rutas)))
         for nombre in ARCHIVOS:
             self.assertEqual(blob_git(os.path.join(copia, nombre)), blob_git(os.path.join(AQUI, nombre)),
-                             "%s de Sunset ya no es igual al del núcleo común" % nombre)
+                             "%s de %s ya no es igual al del núcleo común" % (nombre, juego))
+
+    def test_sunset_tiene_la_copia_exacta(self):
+        self.comprobar_copia("SUNSET_ROOT", "Sunset", (("src", "nucleos", "z80"), ("src", "cpu", "z80")))
+
+    def test_simpsons_tiene_la_copia_exacta(self):
+        self.comprobar_copia("SIMPSONS_ROOT", "Simpsons", (("src", "nucleos", "z80"),))
 
 
 class SingleStepTests(unittest.TestCase):

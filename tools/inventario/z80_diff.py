@@ -87,12 +87,34 @@ def compilar_comun(cc, trabajo, carpeta, nombre="z80_uno"):
     return exe
 
 
+ORIGEN_SIMPSONS = "d1d271e5eca66cd91ff3477d3b508fe4369f6394"   # `main` de Simpsons con su Z80 propio, antes de adoptar el núcleo común
+ARCHIVOS_SIMPSONS = ("src/cpu/z80.c", "src/cpu/z80.h", "src/cpu/z80_ops.h", "src/machine/memlog.c", "src/machine/memlog.h")
+
+
+def raiz_simpsons_con_su_z80(trabajo, simpsons):
+    """La raíz de Simpsons de donde compilar su Z80 propio: la del árbol de trabajo o, si ya adoptó el núcleo común (y quitó
+    `src/cpu/z80.c`), una carpeta con los archivos que hacen falta sacados de git, del commit ORIGEN_SIMPSONS"""
+    if os.path.exists(os.path.join(simpsons, "src", "cpu", "z80.c")):
+        return simpsons
+    destino = os.path.join(trabajo, "simpsons_origen")
+    for ruta in ARCHIVOS_SIMPSONS:
+        r = subprocess.run(["git", "-C", simpsons, "show", "%s:%s" % (ORIGEN_SIMPSONS, ruta)], capture_output=True)
+        if r.returncode != 0:
+            raise FileNotFoundError("%s (ni en el árbol de trabajo ni en el commit %s de %s)" % (ruta, ORIGEN_SIMPSONS[:8], simpsons))
+        os.makedirs(os.path.dirname(os.path.join(destino, ruta)), exist_ok=True)
+        with open(os.path.join(destino, ruta), "wb") as f:
+            f.write(r.stdout)
+    return destino
+
+
 def compilar(cc, trabajo, simpsons, sunset, nombre="z80_uno", nucleo_comun=None):
-    """Compila `nombre`.c (en esta carpeta) con cada núcleo; devuelve los dos ejecutables (Simpsons, común). El común es el
-    de Sunset (`src/cpu/z80` o, si ya lo adoptó, `src/nucleos/z80`) salvo que se dé `nucleo_comun`"""
+    """Compila `nombre`.c (en esta carpeta) con cada núcleo; devuelve los dos ejecutables (Simpsons, común). El de Simpsons es
+    su Z80 propio (si ya adoptó el núcleo común, el del commit ORIGEN_SIMPSONS). El común es el de Sunset
+    (`src/cpu/z80` o, si ya lo adoptó, `src/nucleos/z80`) salvo que se dé `nucleo_comun`"""
     ext = ".exe" if os.name == "nt" else ""
     fuente = os.path.join(AQUI, nombre + ".c")
     exe_a = os.path.join(trabajo, nombre + "_simpsons" + ext)
+    simpsons = raiz_simpsons_con_su_z80(trabajo, simpsons)
     subprocess.run([cc, "-O1", "-w", "-DCORE_SIMPSONS", "-I", os.path.join(simpsons, "src", "cpu"), "-o", exe_a, fuente,
                     os.path.join(simpsons, "src", "cpu", "z80.c"), os.path.join(simpsons, "src", "machine", "memlog.c")],
                    check=True)
