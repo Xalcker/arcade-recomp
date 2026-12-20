@@ -49,7 +49,7 @@ Todavía no existe la carpeta `juegos/` ni se ha probado el flujo con un juego n
 - **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset Riders siguen en sus repos (`simpsons-arcade-recomp` y `sunsetriders-arcade-recomp`) hasta que adopten el núcleo compartido (fase 3).
 - **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause) y Musashi (MIT).
 - **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y solo sirve como referencia de datos y comportamiento; no se copia su código.
-- **K053260:** versión sin decidir. Primero hay que compararla con MAME.
+- **K053260:** la copia de Sunset (port de `k053260.cpp` de MAME, BSD-3-Clause), decidido el 20 de diciembre de 2026 al compararla con el código de MAME 0.289. La de Simpsons se aparta en el pan, el ADPCM, apagar la tecla y el reinicio.
 
 ## Reglas
 

@@ -8,6 +8,8 @@ sacaron las cifras están en [`tools/inventario/`](../tools/inventario/) y se co
 El 19 de diciembre de 2026 se añadieron las SingleStepTests del Z80 y del 68000 y la comparación con `retrorecomp/shared` (secciones «SingleStepTests del Z80», «Núcleo común (`retrorecomp/shared`)»
 y «68000 y CPU Konami»). Usan las pruebas que ya tenía el clon local de `retrorecomp` (`neo/testroms`, los commits que fija su `shared/testroms.py`) y su `origin/main` (5ba5ae2, 19 de octubre de 2026), sin descargar nada.
 
+El 20 de diciembre de 2026 se resolvió el K053260 leyendo `k053260.cpp` y `k053260.h` de MAME 0.289 (sección «K053260»): la copia de Sunset coincide con MAME en todo lo comprobado y la de Simpsons no.
+
 ## Resumen
 
 | Pieza | Copias | Diferencia | Decisión que sale de aquí |
@@ -17,7 +19,7 @@ y «68000 y CPU Konami»). Usan las pruebas que ya tenía el clon local de `retr
 | Konami 053248 | Solo Simpsons (propia) | — | Se queda en el juego hasta que haya un segundo juego con esa CPU |
 | YM2151, síntesis | Simpsons y Sunset (ports de ymfm, BSD-3-Clause) | 22 líneas, sin efecto en el sonido | Una sola copia |
 | YM2151, temporizadores y estado | Simpsons (por muestras, sin bit de ocupado) y Sunset (en ciclos del 68000, con ocupado) | Distinto modelo de tiempo | El de Sunset (ver «Sonido») |
-| K053260 | Simpsons (propia) y Sunset (port de MAME) | **Causa identificada:** el pan y la posición inicial del ADPCM; con esos dos cambios son idénticas | Decidir cuál copia MAME (sin resolver) |
+| K053260 | Simpsons (propia) y Sunset (port de MAME) | El pan y la posición inicial del ADPCM (con esos dos cambios son idénticas); además, apagar la tecla y el reinicio. **Contra el código de MAME 0.289, la de Sunset coincide y la de Simpsons falla en esos cuatro puntos** | La de Sunset, con el tamaño de la ROM como parámetro |
 | EEPROM ER5911 | Simpsons y Sunset (dos reescrituras) | Decodifican distinto ERAL y WRAL, y solo Sunset tiene RDY y el tiempo de CS | Una sola, la de Sunset más el guardado de Simpsons |
 | Cargador de sets | Simpsons (`romsets`, CRC-32) y Sunset (`ss_load`, CRC-32 y SHA-1) | Distinto alcance | Lo sustituye el descriptor de la fase 4 |
 | Vídeo | Simpsons (por chip) y Sunset (un solo archivo) | Estructura distinta; el comportamiento no se comparó | Nada compartido por ahora |
@@ -163,9 +165,33 @@ Son dos diferencias:
 Otras diferencias que no cambian la salida de las pruebas, o no se miden en ellas: apagar una tecla (Sunset pone a cero posición y salida, Simpsons solo detiene la voz; solo se nota leyendo la ROM por el registro `0x2E`), el reinicio (Sunset conserva el
 modo y las teclas, como MAME; Simpsons lo borra todo), el modo (Sunset guarda el byte, Simpsons sus tres bits bajos), la envoltura de direcciones (Sunset a 1 MB; Simpsons a 2 MB con comprobación contra el tamaño de la ROM) y dónde viven los latches con el 68000.
 
-**Cuál copia a MAME: sin resolver.** Simpsons **sí usa ADPCM** (el registro `0x2A` recibe `80` 220 veces, y `60`, `E0`, `20` y `A0` en 3600 cuadros de MAME) y Sunset no (siempre `00`): la copia de Sunset nunca se ejerció con ADPCM en su propio juego, y la de Simpsons
-nunca se comparó con el audio de MAME. Comparar el nivel por segundo del audio de MAME con el de Simpsons no discrimina (la correlación es 0,922 con las tres variantes), y el RMS total del recompilador (2250) es 1,7 veces el de MAME (1304), sin explicar.
-Para decidir hace falta una de dos cosas, las dos con permiso: leer `k053260.cpp` de MAME (la posición inicial del ADPCM y la tabla de pan) o instalar numpy y scipy para el análisis espectral de `oraculo.py audio`.
+### Cuál copia sigue a MAME: la de Sunset
+
+Simpsons **sí usa ADPCM** (el registro `0x2A` recibe `80` 220 veces, y `60`, `E0`, `20` y `A0` en 3600 cuadros de MAME) y Sunset no (siempre `00`): la copia de Sunset nunca se ejerció con ADPCM en su propio juego, y la de Simpsons nunca se comparó
+con el audio de MAME. Comparar el nivel por segundo del audio de MAME con el de Simpsons no discrimina (la correlación es 0,922 con las tres variantes), así que el audio no servía para decidirlo. Se decidió **leyendo el código**: el 20 de diciembre de 2026 se leyeron
+`src/devices/sound/k053260.cpp` (14 321 bytes, blob `55683cb2…`) y `k053260.h` (2969 bytes) de MAME en la etiqueta `mame0289`, la misma versión que usan las mediciones, desde `mamedev/mame` en GitHub. Se leyeron sin copiarlos al repo ni usarlos en
+código; de ahí salen solo los valores y el comportamiento de esta tabla. Es una comparación de lectura: no se corrió MAME con audio ADPCM (las ROM ya no están en `Documents`).
+
+| Punto | MAME 0.289 | Sunset | Simpsons |
+|---|---|---|---|
+| Pan | multiplicadores de 16 bits (`65536, 59870/26656, 53684/37950, 46341/46341…`) por el volumen, `>> 15` | igual | tabla de 7 bits (`127, 116/52, 104/73, 90/90…`) y `>> 6` |
+| Posición inicial al encender la tecla | 1 en ADPCM y 0 en PCM (el bit bajo es el nibble) | igual | 0 siempre |
+| Apagar la tecla | detiene la voz y pone a cero posición y salida | igual | solo detiene la voz |
+| Reinicio | solo las voces; teclas, modo y puertos conservan su valor | igual | borra todo |
+| Registro de modo (`0x2F`) | guarda el byte; solo cuentan los bits 0 y 1 | igual | guarda 3 bits; sin efecto observable |
+| Tipos de la voz | `m_output` s8, `m_counter` u16, `m_position` u32, `m_length` y `m_pitch` u16 | iguales | — (sin comparar el encabezado) |
+| Bucle, preincremento, nibble, tabla ADPCM, inversión, recorte a 16 bits | — | igual | igual |
+| Lectura de ROM por `0x2E` | solo con el bit 0 del modo; posición de la voz 0, que avanza con máscara `0xFFFF` | igual | igual |
+| Dirección de ROM | 21 bits (2 MB) | se enmascara a 1 MB (`K260_ROM_TAM`) | 21 bits, y 0 fuera de la ROM cargada |
+| Salidas SH1, SH2 y TIM2 (temporizador del chip, un paso cada 16 ciclos) | sí | no | no |
+
+Qué sale de aquí:
+
+- **La copia común es la de Sunset** (el port con su aviso BSD-3-Clause). Coincide con MAME en todo lo que se comparó; solo falta que el tamaño de la ROM sea un parámetro y no un 1 MB fijo, porque MAME decodifica 21 bits y la copia de Simpsons ya usa 2 MB.
+- **La de Simpsons tiene cuatro desviaciones** (pan, posición inicial del ADPCM, apagar la tecla y reinicio). Las dos primeras son las únicas que cambian el audio de las pruebas. La del ADPCM es la que importa, porque Simpsons sí lo usa: el propio comentario de MAME dice que empezar un byte antes
+  da desplazamientos de continua o desbordes y distorsión. Eso podría explicar parte de que el RMS del audio del recompilador (2250) sea 1,7 veces el de MAME (1304); **es una hipótesis, no se midió** y se comprueba al corregir la copia de Simpsons con las ROM a mano.
+- Ninguna de las dos copias modela las salidas SH1, SH2 y TIM2. Cuáles de ellas conectan los dos juegos no se comprobó.
+- **Licencia:** el encabezado de `k053260.cpp` dice `license:BSD-3-Clause` y `copyright-holders: Ernesto Corvi, Alex W. Jackson`, que es lo que anota el aviso de Sunset ([Sunset #6](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/6)); MAME no pone año. Queda comprobado y no hay que rehacer el port.
 
 ## EEPROM ER5911
 
@@ -245,7 +271,7 @@ No hay deriva: los archivos de Sunset coinciden con la versión actual de `share
 |---|---|---|
 | Núcleos comunes (Z80 y 68000 de Sunset) | `retrorecomp/shared` | MIT (`LICENSE` de retrorecomp, mismo titular). La copia de Sunset coincide byte a byte con `origin/main` (5ba5ae2), salvo el guardia de `M68K_INL` en `m68k_ops.h` (ver «Núcleo común») |
 | YM2151 (`opm.c`, `ss_opm.c` y sus tablas) | Port de ymfm (Aaron Giles) | BSD-3-Clause, con su aviso completo en los cuatro archivos desde Sunset #6 |
-| K053260 de Sunset | Port de `k053260.cpp` de MAME | BSD-3-Clause según su encabezado (Ernesto Corvi, Alex W. Jackson); **no se comprobó contra el archivo de MAME**. Excepción a «no copiar código de MAME» |
+| K053260 de Sunset | Port de `k053260.cpp` de MAME | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson); **comprobado el 20 de diciembre de 2026 contra el encabezado de `k053260.cpp` de MAME 0.289**. Excepción a «no copiar código de MAME» |
 | K053260 de Simpsons | Propia, «según el modelo de MAME» | MIT con [Simpsons #10](https://github.com/Xalcker/simpsons-arcade-recomp/pull/10) |
 | Z80 de Simpsons, Konami 053248, EEPROM, vídeo, cargador y estado guardado | Propias | MIT (Simpsons #10; Sunset ya la tenía) |
 | EEPROM, vídeo y sonido de Sunset | Propias, siguiendo el comportamiento de MAME | MIT |
@@ -259,7 +285,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa las 1 604 000 SingleStepTests y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
    núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
 2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME.
-3. **K053260 común**, después de decidir qué copia sigue a MAME (ADPCM y pan).
+3. **K053260 común:** la copia de Sunset (ver «K053260»), con el tamaño de la ROM como parámetro. Para Simpsons cambia el audio (pan y, sobre todo, el ADPCM); hay que corregirlo en su repo con las ROM a mano y medir el audio contra MAME.
 4. **EEPROM común.**
 5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` con el Z80, desde `shared/`.
 6. Cargador, vídeo y estado guardado esperan al descriptor de la fase 4.
@@ -267,7 +293,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 ## Lo que queda sin medir
 
 - El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
-- Qué copia del K053260 sigue a MAME (ADPCM, pan): necesita leer `k053260.cpp` o comparar audio con numpy y scipy.
+- El K053260 de Simpsons contra el audio de MAME después de corregirlo (pan, posición inicial del ADPCM, apagar la tecla y reinicio): la decisión de qué copia sigue a MAME salió de leer el código, no de oír el resultado. Falta saber si eso explica el RMS de 1,7 veces, y qué salidas SH1, SH2 y TIM2 usan los juegos.
 - El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
 - Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
 - La diferencia de 1,7 veces en el RMS del audio de Simpsons contra MAME y la causa de que su Z80 no siga a MAME desde el arranque.
