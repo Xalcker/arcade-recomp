@@ -15,7 +15,7 @@
  * síntesis es ss_opm.c. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x
  * 1024 menos (muestras & 15) x 64 en la carga. Tras cada escritura el chip queda ocupado 64 ciclos del YM (bit 7 del
  * estado). El IRQ del YM no está conectado en ssriders.
- * K053260: las voces están en ss_k053260.c. Los dos chips generan una muestra cada 64 ciclos de su reloj
+ * K053260: las voces están en el núcleo común (src/nucleos/k053260/k260.c). Los dos chips generan una muestra cada 64 ciclos de su reloj
  * (3,579545 MHz): el audio se genera de forma perezosa, hasta el instante de cada escritura del Z80 y al final del cuadro.
  *
  * Tiempo: todo se mide en ciclos del 68000 (16 MHz). El Z80 va a 8 MHz, así que una T son 2 ciclos.
@@ -73,7 +73,7 @@ void ss_audio_hasta(Ss *g, u64 ciclo)
     while (g->aud_n < n) {
         int32_t ym[2], k[2];
         opm_muestra(&g->opm, ym);
-        k260_muestra(&g->k260, g->kmuestras, k);
+        k260_muestra(&g->k260, g->kmuestras, SS_KMUESTRAS_TAM, k);
         for (int c = 0; c < 2; c++) {
             /* mezcla de MAME: YM2151 con ganancia 1,0 y K053260 con 0,70 */
             double v = (double)ym[c] + 0.70 * (double)k[c];
@@ -117,7 +117,7 @@ static u8 k_z80_rd(Ss *g, u16 off)
         return k260_estado(&g->k260);
     }
     if (off == 0x2Eu) {                     /* ROM de muestras, solo con el bit 0 del modo */
-        if (g->k260.modo & 1u) return k260_leer_rom(&g->k260, g->kmuestras);
+        if (g->k260.modo & 1u) return k260_leer_rom(&g->k260, g->kmuestras, SS_KMUESTRAS_TAM);
         return 0;
     }
     return 0;

@@ -1,7 +1,7 @@
 /*
  * Sonido de Sunset Riders: el Z80 a 8 MHz con el mapa de MAME (ssriders_audio_map), el K053260 visto
  * desde los dos lados (latches y estado), el kludge del 68000 que pide la IRQ del Z80 y el NMI que el
- * K053260 pide al Z80. Además genera el audio: el YM2151 (ss_opm.c) y las voces del K053260 (ss_k053260.c), mezclados como
+ * K053260 pide al Z80. Además genera el audio: el YM2151 (ss_opm.c) y las voces del K053260 (src/nucleos/k053260/k260.c), mezclados como
  * en MAME (YM2151 a 1,0 y K053260 a 0,70) en estéreo a 55930 Hz; se leen con ss_audio_leer.
  */
 #ifndef SS_SONIDO_H

@@ -1,5 +1,6 @@
 /*
- * K053260: port a C de k053260.cpp de MAME 0.289 (ver ss_k053260.h).
+ * K053260: port a C de k053260.cpp de MAME 0.289 (ver k260.h). Copia común de arcade-recomp (ver PROCEDENCIA.md): sale de
+ * ss_k053260.c de Sunset Riders, con el tamaño de la ROM como parámetro.
  *
  * BSD 3-Clause License. Copyright (c) Ernesto Corvi, Alex W. Jackson (los titulares que anota el encabezado de
  * k053260.cpp; MAME no anota el año). All rights reserved.
@@ -15,9 +16,18 @@
  */
 #include <string.h>
 
-#include "ss_k053260.h"
+#include "k260.h"
 
 #define RELOJES_POR_MUESTRA 64
+
+/* Byte de la ROM de muestras en una dirección del chip (ver k260.h) */
+static uint8_t byte_rom(const uint8_t *rom, uint32_t rom_tam, uint32_t dir)
+{
+    dir &= K260_DIR_MASCARA;
+    if (rom_tam == 0) return 0;
+    if (dir < rom_tam) return rom[dir];
+    return (rom_tam & (rom_tam - 1u)) == 0 ? rom[dir & (rom_tam - 1u)] : 0;
+}
 
 /* Multiplicadores de pan en formato 1.16 (ángulos de 0, 24, 35, 45, 55, 66 y 90 grados) */
 static const int32_t PAN_MUL[8][2] = {
@@ -119,15 +129,15 @@ uint8_t k260_estado(const K260 *k)
     return r;
 }
 
-uint8_t k260_leer_rom(K260 *k, const uint8_t *rom)
+uint8_t k260_leer_rom(K260 *k, const uint8_t *rom, uint32_t rom_tam)
 {
     K260Voz *v = &k->voz[0];
     uint32_t dir = v->inicio + v->posicion;
     v->posicion = (v->posicion + 1) & 0xffff;
-    return rom[dir & (K260_ROM_TAM - 1u)];
+    return byte_rom(rom, rom_tam, dir);
 }
 
-static void voz_mezclar(K260Voz *v, const uint8_t *rom, int32_t *salida)
+static void voz_mezclar(K260Voz *v, const uint8_t *rom, uint32_t rom_tam, int32_t *salida)
 {
     static const int8_t tabla_kadpcm[16] = { 0, 1, 2, 4, 8, 16, 32, 64, -128, -64, -32, -16, -8, -4, -2, -1 };
 
@@ -149,7 +159,7 @@ static void voz_mezclar(K260Voz *v, const uint8_t *rom, int32_t *salida)
         }
 
         uint32_t dir = v->inicio + (v->inverso ? (uint32_t)(0u - bytepos) : bytepos);
-        uint8_t dato = rom[dir & (K260_ROM_TAM - 1u)];
+        uint8_t dato = byte_rom(rom, rom_tam, dir);
 
         if (v->kadpcm) {
             if (v->posicion & 1) dato >>= 4;
@@ -162,12 +172,12 @@ static void voz_mezclar(K260Voz *v, const uint8_t *rom, int32_t *salida)
     salida[1] += (v->salida * v->vol_pan[1]) >> 15;
 }
 
-void k260_muestra(K260 *k, const uint8_t *rom, int32_t salida[2])
+void k260_muestra(K260 *k, const uint8_t *rom, uint32_t rom_tam, int32_t salida[2])
 {
     int32_t b[2] = { 0, 0 };
     if (k->modo & 2) {
         for (int i = 0; i < 4; i++)
-            if (k->voz[i].sonando) voz_mezclar(&k->voz[i], rom, b);
+            if (k->voz[i].sonando) voz_mezclar(&k->voz[i], rom, rom_tam, b);
     }
     for (int i = 0; i < 2; i++) salida[i] = b[i] < -32768 ? -32768 : b[i] > 32767 ? 32767 : b[i];
 }
