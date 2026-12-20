@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (14 de diciembre de 2026):** fases 0, 1 y 2 hechas, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene solo documentos y herramientas: el código de Simpsons y de Sunset Riders sigue en sus repos hasta la fase 3 (núcleos). El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y ese núcleo: el código de Simpsons y de Sunset Riders sigue en sus repos y ninguno usa todavía el núcleo común. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -32,6 +32,16 @@ audio_cmp C:\ruta\mame_audio.wav C:\ruta\a.wav C:\ruta\b.wav
 
 Las SingleStepTests las baja `make testroms` de retrorecomp (unos 450 MB); este repo no las versiona. `audio_cmp` compara el audio de MAME con el de dos compilaciones (solo biblioteca estándar de C; las ROM y los WAV no se versionan).
 
+## Núcleos comunes (fase 3)
+
+[`nucleos/k053260/`](nucleos/k053260/PROCEDENCIA.md): el K053260 (cuatro voces PCM y ADPCM de Konami), copia del port a C de `k053260.cpp` de MAME 0.289 que ya tenía Sunset Riders, con la ROM de muestras como parámetro. Lleva el aviso BSD-3-Clause de MAME en sus dos archivos (el resto del repo es MIT) y su procedencia anotada. Pruebas, sin ROM de ningún juego:
+
+```powershell
+python -m unittest discover -s nucleos/k053260 -p "test_*.py"
+```
+
+Con `SUNSET_ROOT` y `SIMPSONS_ROOT` apuntando a los repos de los juegos, esas pruebas comprueban además que el núcleo da lo mismo que la copia de cada uno (`tools/inventario/k260_equivalencia.py`).
+
 ## Alta de un juego nuevo
 
 Un juego entra siempre con el mismo flujo: una ficha por juego, compuertas de G0 a G7 y evidencia contra MAME en cada una.
@@ -49,7 +59,7 @@ Todavía no existe la carpeta `juegos/` ni se ha probado el flujo con un juego n
 ## Decisiones
 
 - **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset Riders siguen en sus repos (`simpsons-arcade-recomp` y `sunsetriders-arcade-recomp`) hasta que adopten el núcleo compartido (fase 3).
-- **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause) y Musashi (MIT).
+- **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause), el port del K053260 de MAME (BSD-3-Clause, ya en `nucleos/k053260/`) y Musashi (MIT).
 - **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y solo sirve como referencia de datos y comportamiento; no se copia su código.
 - **K053260:** la copia de Sunset (port de `k053260.cpp` de MAME, BSD-3-Clause), decidido el 20 de diciembre de 2026 al compararla con el código de MAME 0.289. La de Simpsons se aparta en el pan, el ADPCM, apagar la tecla y el reinicio; está corregida en [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12) y el audio contra MAME apenas cambia (ver `docs/INVENTARIO.md`).
 
