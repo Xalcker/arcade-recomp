@@ -154,10 +154,11 @@ Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está e
 
 ## Lo que este flujo todavía no tiene
 
-- `juegos/` y `nucleos/` son nombres propuestos: todavía no existen como carpetas, y la forma exacta (junto con el
-  descriptor) se decide en las fases 3 a 5 del plan.
-- Las herramientas de `tools/alta/` se probaron con un juego inventado y con las fichas reales de Simpsons y Sunset
-  (generadas y comprobadas contra MAME 0.289 y las ROMs locales), pero ninguna ficha real está todavía en `juegos/`.
+- `nucleos/` existe desde el 20 de diciembre de 2026 (K053260, Z80 y 68000) y `juegos/` también, con la ficha de `tmnt2`
+  como única entrada; la forma exacta de la carpeta de un juego (junto con el descriptor) se decide en las fases 3 a 5 del plan.
+- Las herramientas de `tools/alta/` se probaron con un juego inventado, con las fichas de Simpsons y Sunset (generadas y
+  comprobadas contra MAME 0.289 y las ROMs locales) y, en G0, con la de `tmnt2` (7 sets, 91 ROMs), que es la primera que
+  vive en `juegos/`. Simpsons y Sunset todavía no tienen la suya allí.
 - El validador no comprueba la evidencia de cada compuerta (no ejecuta los comandos que se anotan en `ESTADO.md`); solo
   que esté escrita y que las fechas, el PR y el orden sean coherentes.
 - Una prueba real con un juego de otra familia de hardware.
