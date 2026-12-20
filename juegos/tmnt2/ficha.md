@@ -153,9 +153,31 @@ Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 16000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+- Reloj efectivo del bus: 16 MHz, el del 68000 (`32_MHz_XTAL / 2` en `tmnt2_state::tmnt2`). Cada acceso al bus cuenta 4 ciclos del 68000, y el mapa de MAME no declara estados de espera para el 68000; los ciclos contra MAME se miden en G2 (G2.2).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `tmnt2_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Las direcciones sin dispositivo se leen como 0 (medido en MAME: 0x100000, 0x103FFE, 0x108000, 0x110000, 0x200000, 0x400000, 0x800000 y 0xFFFFFE, en palabra y en byte, en los 7 sets).
+
+  | Direcciones | Qué es (según MAME) | Compuerta |
+  |---|---|---|
+  | 0x000000-0x0FFFFF | ROM. Los cuatro archivos de 128 KB entrelazados por byte (`ROM_LOAD16_BYTE`) llenan 0x000000-0x07FFFF; de 0x080000 a 0x0FFFFF la ventana se lee como 0. La ROM del 68000 entrelazada por el cargador es, byte a byte, la que ve MAME en los 7 sets | G1 (hecha) |
+  | 0x104000-0x107FFF | RAM de trabajo, 16 KB | G1 (hecha) |
+  | 0x140000-0x140FFF | RAM de la paleta (cada escritura pasa por `palette_device::write16`) | G4 |
+  | 0x180000-0x183FFF | RAM de sprites (la escritura pasa por `k053245_scattered_word_w`) | G4 |
+  | 0x1C0000-0x1C0007 | Entradas P1, P2, P3 y P4 (lectura, una palabra cada una) | G2 |
+  | 0x1C0100 | Monedas y servicio (`COINS`, lectura) | G2 |
+  | 0x1C0102 | Salida de la EEPROM (DO) y su listo (lectura) | G2 |
+  | 0x1C0200 | EEPROM (DI, CS y reloj) y control de vídeo: atenuación de la paleta y banco de la ROM de sprites (escritura, byte bajo) | G2 |
+  | 0x1C0300 | Contadores de monedas, lectura de la ROM de caracteres por la RAM de vídeo y atenuación (escritura, byte bajo) | G2 |
+  | 0x1C0400 | Perro guardián (lectura y escritura) | G2 |
+  | 0x1C0500-0x1C057F | RAM («TMNT2 only (1J) unknown, mostly blit offsets» en MAME) | G2 |
+  | 0x1C0800-0x1C081F | Chip de protección 053990: **solo escritura** en este mapa (`tmnt2_prot_w`); Sunset, en cambio, lo lee en 0x1C0800 | G2 |
+  | 0x5A0000-0x5A001F | K053244, sprites (palabra) | G4 |
+  | 0x5C0600-0x5C0603 | K053260, puerto del 68000 (carril bajo) | G5 |
+  | 0x5C0604-0x5C0605 | Escritura que pide la IRQ del Z80 (`ssriders_soundkludge_w`) | G5 |
+  | 0x5C0700-0x5C071F | K053251, prioridad y paleta (escritura, carril bajo) | G4 |
+  | 0x600000-0x603FFF | K052109, tiles (palabra) | G4 |
+
+  Con el bus de G1 (`juegos/tmnt2/src/tmnt2_bus.c`), solo la ROM y la RAM de trabajo tienen dispositivo: todo lo demás de la tabla se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta. La ventana de ROM es de 1 MB, no de 768 KB como en Sunset (`0x000000-0x0BFFFF`).
+- Vector y nivel de la IRQ de vídeo: **nivel 4**, autovector 28 (el vector está en 0x70), la IRQ del K052109 (`irq_handler` apunta a `M68K_IRQ_4` en `tmnt2_state::tmnt2`), como en Sunset. Medido en la ROM de los 7 sets: el vector 28 apunta a 0x003C42 (`tmnt2` y `tmnt2o`), 0x003C76 (`tmht22pe`), 0x003C40 (`tmht24pe`), 0x003C5E (`tmnt22pu`), 0x003C6E (`tmnt24pu`) y 0x003DD0 (`tmnt2a`), y el vector 29 (nivel 5) es 0 en todos. SSP y PC de reset: 0x104B00 y 0x001000 en los 7 sets. En qué línea del cuadro se pide la IRQ se mide en G2 (campo «Vídeo»).
 
 ## CPU de sonido y chips
 
@@ -163,7 +185,18 @@ Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)
 - YM2151 OPM (`ymsnd`, audio): 3579545 Hz.
 - Konami 053260 KDSC (`k053260`, audio): 3579545 Hz.
 - Dispositivos según MAME: `m68000`, `z80`, `er5911_8`, `k052109`, `k053244`, `k053251`, `ym2151`, `k053260`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido (`ssriders_audio_map` de `tmnt2.cpp` de MAME 0.289, leído como datos; el mapa de los chips que cuelgan del 68000 está en «CPU principal»):
+
+  | Direcciones del Z80 | Qué es | Compuerta |
+  |---|---|---|
+  | 0x0000-0xEFFF | ROM (`063b01.2f`, 64 KB; el Z80 ve los primeros 0xF000 bytes) | G5 |
+  | 0xF000-0xF7FF | RAM, 2 KB | G5 |
+  | 0xF800-0xF801 | YM2151 (lectura y escritura) | G5 |
+  | 0xFA00-0xFA2F | K053260 (lectura y escritura) | G5 |
+  | 0xFC00 | Escritura `sound_arm_nmi_w`: baja la NMI y la bloquea 4 ciclos del Z80 | G5 |
+
+  La NMI la pide el K053260 (su salida SH1 → `z80_nmi_w`); la IRQ (IM 1, mantenida hasta que el Z80 la acepta) la pide el 68000 con la escritura a 0x5C0604. El comentario de `tmnt2_state::tmnt2` dice que el reloj del Z80 es el correcto pero que hay 1 ciclo de espera por acceso a ROM y RAM que MAME no emula (el test de ROM termina en 02 en vez de 00); el modelo propio se decide en G5. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,75 por lado.
+- Chips y sus mapas: el K053260 lee sus muestras de `063b06.1d` (2 MB); el K052109 y el K053245 (sus mapas, en la parte de vídeo) leen los gráficos de `063b12.16k`, `063b11.12k` (tiles) y `063b09.7l`, `063b07.3l`, `063b10.7k`, `063b08.3k` (sprites); la EEPROM es un ER5911 de 8 bits (128 bytes, `tmnt2_<versión>.nv` en cada set).
 
 ## Vídeo
 
@@ -200,9 +233,9 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Konami 053260 KDSC | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo: copia de `shared/` de retrorecomp, con el guardia de `M68K_INL` anotado como parche | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` (19 de octubre de 2026); arcade-recomp #22 (`2598cd6`) |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo: copia sin cambios de `shared/` de retrorecomp (solo el intérprete; el bus lo pone el juego, en G5) | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
+| YM2151 OPM | El port de ymfm que ya llevan Sunset y Simpsons; todavía no está en `nucleos/` y se trae en G5 con su aviso | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | Se fija al traerlo (G5) |
+| Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md) de este repo: port a C de `k053260.cpp` de MAME 0.289, con la ROM de muestras como parámetro (se usa en G5) | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289; arcade-recomp #17 (`7b4004a`) |
+| Chips de vídeo y de E/S (K052109, K053244, K053251, 053990, entradas, EEPROM y perro guardián) | Código propio por escribir en G2 y G4, con MAME 0.289 (`tmnt2.cpp` y los dispositivos que usa) solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
+| Cargador de sets y EEPROM | Código propio de este repo: `juegos/tmnt2/src/tmnt2_load.c`, con el patrón de `ss_load.c` de Sunset (tabla de tamaños, CRC-32 y SHA-1 de MAME). El SHA-1 es [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` para `sha1` |

@@ -68,6 +68,20 @@ python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mam
 
 La carpeta `juegos/` existe desde el 20 de diciembre de 2026 con la ficha de TMNT2 ([`juegos/tmnt2/`](juegos/tmnt2/ficha.md)): su G0 (el padre y los 6 clones, con las 91 ROM comprobadas contra MAME) es la primera prueba del flujo con un juego nuevo. TMNT2 es de la misma familia que Sunset, así que prueba poco; el estado de cada compuerta está en [`juegos/tmnt2/ESTADO.md`](juegos/tmnt2/ESTADO.md).
 
+**G1 de TMNT2 (CPU y ROM):** [`juegos/tmnt2/src/`](juegos/tmnt2/src/) trae la placa (`tmnt2.h`), su bus (ROM de 1 MB y RAM de 16 KB; lo demás, sin dispositivo hasta G2), el cargador de los 7 sets (tamaño, CRC-32 y SHA-1 de los 13 archivos de cada uno) y `tools/tmnt2check.c`. A diferencia de Sunset y Simpsons, que viven en otro repo y llevan una copia de cada núcleo, TMNT2 vive aquí y usa `nucleos/m68k` y `nucleos/sha1` directamente, sin copiarlos. Con tus ROM, MAME y las SingleStepTests: los 7 sets coinciden, el 68000 arranca en 0x001000 con la pila en 0x104B00 y corre 200 000 instrucciones sin excepciones, su ROM es byte a byte la que ve MAME 0.289 y pasa 1 000 058 de 1 000 058 SingleStepTests con la cabecera de su placa.
+
+```powershell
+python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
+```
+
+Sin ROM corren 8 de las 16 pruebas; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
+
+[`nucleos/sha1/`](nucleos/sha1/PROCEDENCIA.md): el SHA-1 que comprueba las ROM, copia **sin cambios** de `shared/` de [retrorecomp](https://github.com/Xalcker/retrorecomp) (MIT, mismo titular), idéntica a la que lleva Sunset. Pruebas: los vectores del estándar y 305 entradas contra `hashlib`.
+
+```powershell
+python -m unittest discover -s nucleos/sha1 -p "test_*.py"
+```
+
 ## Decisiones
 
 - **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset Riders siguen en sus repos (`simpsons-arcade-recomp` y `sunsetriders-arcade-recomp`) hasta que adopten el núcleo compartido (fase 3).

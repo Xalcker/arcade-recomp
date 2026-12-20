@@ -159,6 +159,10 @@ class SingleStepTests68000(unittest.TestCase):
             self.assertEqual(ms.main(["--sst", tmp, "--trabajo", tmp]), 2)
             self.assertEqual(ms.main(["--sst", tmp, "--trabajo", tmp, "--sunset", tmp, "--nucleo", tmp]), 2)
 
+    def test_host_solo_con_nucleo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(ms.main(["--sst", tmp, "--trabajo", tmp, "--sunset", tmp, "--host", tmp]), 2)
+
 
 FUENTE_K053260 = """static const uint8_t pan_tab[8][2] = {
     { 0, 0 }, { 127, 0 }, { 116, 52 }, { 104, 73 }, { 90, 90 }, { 73, 104 }, { 52, 116 }, { 0, 127 }

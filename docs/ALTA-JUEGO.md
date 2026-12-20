@@ -92,6 +92,23 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 | **G6 Partida** | Todos los sets, jugadores, récords | Corrida larga con entrada de prueba sin reinicios del watchdog | Cada set arranca con su EEPROM y el primer nivel se puede jugar |
 | **G7 Cierre** | Guardado de estado, entrada en el launcher, CI, README | CI verde en Linux y Windows; prueba de guardar y cargar | La carga de un estado da lo mismo que seguir sin cargar; el juego aparece en el launcher |
 
+### G1 en la práctica (lo que salió con TMNT2)
+
+- **Dónde va el código del juego:** en `juegos/<id>/`, junto a la ficha: `src/` (la placa, su `m68k_host.h`, el bus y el cargador),
+  `tools/` (el comprobador del juego, `tmnt2check`), `tests/` y `mame/` (los scripts de Lua). Usa `nucleos/` directamente, sin
+  copiarlos (las copias con procedencia son para juegos que viven en otro repo). El validador solo prohíbe ROMs, código generado y arte.
+- **La tabla del cargador es de C y la ficha es la fuente única:** una prueba compara, set por set y archivo por archivo, la
+  tabla de tamaños, CRC-32 y SHA-1 del cargador con `ficha.md`.
+- **«Conformidad de la CPU con este bus» se probó de tres maneras:** las SingleStepTests con la cabecera de la placa del juego
+  (`m68k_sst.py --nucleo nucleos/m68k --host juegos/<id>/src`), la ROM de la CPU volcada de MAME (`mame/volcar_programa.lua`)
+  contra la que carga el juego, byte a byte y en cada set, y unas lecturas de direcciones sin dispositivo en los dos lados.
+  Las SingleStepTests no usan el bus del juego (cada prueba lleva su RAM): lo que prueban es que el núcleo y la cabecera de
+  la placa son compatibles.
+- **MAME con los clones en subcarpetas:** `-rompath "CARPETA_DEL_PADRE;CARPETA_QUE_LA_CONTIENE"` encuentra los clones en
+  `CARPETA_DEL_PADRE/<clon>/` y el padre en `CARPETA_QUE_LA_CONTIENE/<padre>/` (la carpeta del padre tiene que llamarse como el set).
+- **Lo medido en MAME antes de escribir el bus:** qué se lee donde no hay dispositivo (0 en TMNT2; Sunset lee 0xFF), y cuánto
+  de la ventana de ROM tiene datos.
+
 ### G2.1: mismo estado inicial (antes de comparar nada)
 
 Es lo primero que se comprueba, como el issue 4 de Simpsons: EEPROM o NVRAM idénticas, interruptores DIP iguales, y las
@@ -157,8 +174,8 @@ Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está e
 - `nucleos/` existe desde el 20 de diciembre de 2026 (K053260, Z80 y 68000) y `juegos/` también, con la ficha de `tmnt2`
   como única entrada; la forma exacta de la carpeta de un juego (junto con el descriptor) se decide en las fases 3 a 5 del plan.
 - Las herramientas de `tools/alta/` se probaron con un juego inventado, con las fichas de Simpsons y Sunset (generadas y
-  comprobadas contra MAME 0.289 y las ROMs locales) y, en G0, con la de `tmnt2` (7 sets, 91 ROMs), que es la primera que
-  vive en `juegos/`. Simpsons y Sunset todavía no tienen la suya allí.
+  comprobadas contra MAME 0.289 y las ROMs locales) y, en G0 y G1, con la de `tmnt2` (7 sets, 91 ROMs), que es la primera
+  que vive en `juegos/`. Simpsons y Sunset todavía no tienen la suya allí.
 - El validador no comprueba la evidencia de cada compuerta (no ejecuta los comandos que se anotan en `ESTADO.md`); solo
   que esté escrita y que las fechas, el PR y el orden sean coherentes.
 - Una prueba real con un juego de otra familia de hardware.

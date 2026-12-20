@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Corre las SingleStepTests del 68000 contra el núcleo común (nucleos/m68k) o contra el que lleva Sunset Riders.
 
-    python tools/inventario/m68k_sst.py --sst RUTA/testroms/680x0/68000/v1 (--nucleo nucleos/m68k | --sunset RUTA_REPO)
+    python tools/inventario/m68k_sst.py --sst RUTA/testroms/680x0/68000/v1 (--nucleo nucleos/m68k [--host DIR] | --sunset RUTA_REPO)
                                         [--modo interprete|recomp|bus] [--familias SUBCADENA] [--trabajo DIR]
                                         [--cc clang] [--hilos 8] [--json ARCHIVO]
 
@@ -42,12 +42,17 @@ def compilar(cc, trabajo, sunset):
     return exe
 
 
-def compilar_nucleo(cc, trabajo, nucleo):
-    """El núcleo común (nucleos/m68k) con el arnés de SingleStepTests y la placa mínima de nucleos/m68k/pruebas"""
-    exe = os.path.join(trabajo, "m68ktest_nucleo" + (".exe" if os.name == "nt" else ""))
+def compilar_nucleo(cc, trabajo, nucleo, host=None):
+    """El núcleo común (nucleos/m68k) con el arnés de SingleStepTests y la placa mínima de nucleos/m68k/pruebas, o, con
+    `host`, con el m68k_host.h y la cabecera de la placa de un juego (la carpeta que los tiene, por ejemplo juegos/tmnt2/src)"""
+    exe = os.path.join(trabajo, "m68ktest_" + ("host" if host else "nucleo") + (".exe" if os.name == "nt" else ""))
     pruebas = os.path.join(nucleo, "pruebas")
-    cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-I", pruebas, "-I", nucleo,
-           "-o", exe, os.path.join(pruebas, "m68ktest.c"), os.path.join(nucleo, "m68k.c")]
+    # Los -I van en este orden: la carpeta del juego primero, para que su m68k_host.h tape al de pruebas/
+    incluir = ([host] if host else []) + [pruebas, nucleo]
+    cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS"]
+    for d in incluir:
+        cmd += ["-I", d]
+    cmd += ["-o", exe, os.path.join(pruebas, "m68ktest.c"), os.path.join(nucleo, "m68k.c")]
     subprocess.run(cmd, check=True)
     return exe
 
@@ -77,6 +82,8 @@ def main(argv=None):
     ap.add_argument("--sst", required=True, help="carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1)")
     ap.add_argument("--sunset", help="raíz del repo sunsetriders-arcade-recomp (su copia del núcleo y su arnés)")
     ap.add_argument("--nucleo", help="carpeta del núcleo común (nucleos/m68k de este repo), en lugar de la copia de Sunset")
+    ap.add_argument("--host", help="con --nucleo: la carpeta con el m68k_host.h y la cabecera de la placa de un juego "
+                                   "(juegos/tmnt2/src), en lugar de la placa mínima de pruebas/")
     ap.add_argument("--modo", choices=sorted(MODOS), default="interprete")
     ap.add_argument("--familias", help="solo las familias cuyo nombre contenga esta subcadena")
     ap.add_argument("--trabajo", help="carpeta para el ejecutable (por omisión, una temporal)")
@@ -92,7 +99,10 @@ def main(argv=None):
     if bool(args.sunset) == bool(args.nucleo):
         print("error: da exactamente uno de --sunset y --nucleo", file=sys.stderr)
         return 2
-    exe = compilar_nucleo(args.cc, trabajo, args.nucleo) if args.nucleo else compilar(args.cc, trabajo, args.sunset)
+    if args.host and not args.nucleo:
+        print("error: --host solo se usa con --nucleo", file=sys.stderr)
+        return 2
+    exe = compilar_nucleo(args.cc, trabajo, args.nucleo, args.host) if args.nucleo else compilar(args.cc, trabajo, args.sunset)
     archivos = sorted(f for f in os.listdir(args.sst) if f.endswith(".json.gz") and (not args.familias or args.familias in f))
     if not archivos:
         print("error: no hay archivos *.json.gz en %s" % args.sst, file=sys.stderr)
@@ -104,7 +114,7 @@ def main(argv=None):
     pasan = sum(p for _, p, _ in res)
     limpias = [n for n, p, t in res if p == t]
     print("68000 %s, modo %s: %d de %d pruebas (%.2f %%); familias sin ningún fallo: %d de %d" % (
-        "común" if args.nucleo else "de Sunset", args.modo, pasan, total, 100.0 * pasan / total, len(limpias), len(res)))
+        ("común, con la placa de %s" % args.host if args.host else "común") if args.nucleo else "de Sunset", args.modo, pasan, total, 100.0 * pasan / total, len(limpias), len(res)))
     for n, p, t in sorted(res, key=lambda x: (x[1] - x[2], x[0])):
         if p != t:
             print("  %-14s %5d de %5d" % (n, p, t))
