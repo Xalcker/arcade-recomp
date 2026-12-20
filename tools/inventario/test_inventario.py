@@ -9,7 +9,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import k053260_variantes as kv  # noqa: E402
+import m68k_sst as ms  # noqa: E402
 import z80_diff as zd  # noqa: E402
+import z80_sst as zs  # noqa: E402
 
 BASE = "cb36538f 15 cc00 c955 8ce9 6751 b780 baf0 eda2 a866 0100 636d 158e d484 cc cf 1 1 0 0 W1 6751=15 P0"
 
@@ -55,6 +57,94 @@ class ClasificacionZ80(unittest.TestCase):
 
     def test_igual_no_tiene_categorias(self):
         self.assertEqual(zd.categorias(zd.analizar(BASE), zd.analizar(BASE)), set())
+
+
+def prueba_sst():
+    """Una prueba de las SingleStepTests del Z80: LD A,n (3E 55) en 100, con la lectura de un puerto"""
+    ini = dict(pc=100, sp=200, a=1, b=2, c=3, d=4, e=5, f=0x40, h=6, l=7, i=8, r=9, ei=0, wz=0, ix=10, iy=11,
+               af_=12, bc_=13, de_=14, hl_=15, im=1, p=0, q=0, iff1=1, iff2=0, ram=[[100, 0x3e], [101, 0x55]])
+    fin = {k: v for k, v in ini.items() if k != "ram"}
+    fin.update(a=0x55, pc=102, r=10)
+    ciclos = [[100, None, "----"], [100, None, "r-m-"], [100, 0x3e, "----"], [101, None, "r-m-"], [101, 0x55, "----"],
+              [0x1234, 0x77, "-w-o"], [0x2000, 0x41, "-wm-"]]
+    return {"name": "3E 0000", "initial": ini, "final": fin, "cycles": ciclos, "ports": [[0x1234, 0x77, "w"], [0x20, 0x99, "r"]]}
+
+
+def salida_sst(t, **cambios):
+    """La línea que escribiría z80_sst.c para `t` si el núcleo hiciera justo lo que dice la prueba (más `cambios`)"""
+    f = dict(t["final"])
+    d = dict(cyc=len(t["cycles"]), halted=0, **{k: f[k] for k in zs.SALIDA if k in f})
+    d.update(cambios)
+    escrituras = d.pop("w", [(0x2000, 0x41)])
+    puertos = d.pop("io", [(1, 0x1234, 0x77), (0, 0x20, 0x99)])
+    s = " ".join(str(d[k]) for k in zs.SALIDA)
+    s += " W %d" % len(escrituras) + "".join(" %d %d" % w for w in escrituras)
+    s += " P %d" % len(puertos) + "".join(" %d %d %d" % p for p in puertos)
+    return s
+
+
+class SingleStepTestsZ80(unittest.TestCase):
+    def clases(self, modela=True, **cambios):
+        t = prueba_sst()
+        return zs.clases_de(t, zs.analizar_salida(salida_sst(t, **cambios)), modela)
+
+    def test_la_linea_de_entrada_solo_lleva_las_lecturas_de_puerto(self):
+        v = zs.linea_entrada(prueba_sst()).split()
+        self.assertEqual(len(v), 25 + 1 + 2 * 2 + 1 + 2)       # 25 campos, la RAM (2 pares), una lectura de puerto
+        self.assertEqual(v[25:], ["2", "100", "62", "101", "85", "1", "32", "153"])
+
+    def test_salida_igual_no_tiene_clases(self):
+        self.assertEqual(self.clases(), set())
+
+    def test_solo_r(self):
+        self.assertEqual(self.clases(r=11), {"R"})
+
+    def test_solo_bits_3_y_5_de_f(self):
+        self.assertEqual(self.clases(f=0x40 | 0x08), {"XY"})
+
+    def test_otra_bandera_es_banderas(self):
+        self.assertEqual(self.clases(f=0x41), {"banderas"})
+
+    def test_registro_o_pc_distintos(self):
+        self.assertEqual(self.clases(pc=101), {"regs"})
+        self.assertEqual(self.clases(b=3), {"regs"})
+
+    def test_ciclos(self):
+        self.assertEqual(self.clases(cyc=10), {"ciclos"})
+
+    def test_mismas_escrituras_en_otro_orden(self):
+        t = prueba_sst()
+        t["cycles"] += [[0x2001, 0x42, "-wm-"]]
+        o = zs.analizar_salida(salida_sst(t, w=[(0x2001, 0x42), (0x2000, 0x41)]))
+        self.assertEqual(zs.clases_de(t, o, True), {"orden"})
+        o = zs.analizar_salida(salida_sst(t, w=[(0x2000, 0x41), (0x2001, 0x43)]))
+        self.assertEqual(zs.clases_de(t, o, True), {"escrituras"})
+
+    def test_la_escritura_a_un_puerto_no_cuenta_como_escritura_a_la_ram(self):
+        self.assertEqual(self.clases(w=[(0x2000, 0x41), (0x1234, 0x77)]), {"escrituras"})
+
+    def test_puertos(self):
+        self.assertEqual(self.clases(io=[(1, 0x1234, 0x78), (0, 0x20, 0x99)]), {"puertos"})
+
+    def test_los_registros_internos_solo_se_comparan_si_el_nucleo_los_modela(self):
+        self.assertEqual(self.clases(modela=True, wz=5), {"wz"})
+        self.assertEqual(self.clases(modela=False, wz=-1, q=-1, p=-1, ei=-1), set())
+
+    def test_familia_del_archivo(self):
+        self.assertEqual(zs.familia("3e"), "llana")
+        self.assertEqual(zs.familia("cb 46"), "CB")
+        self.assertEqual(zs.familia("ed b0"), "ED")
+        self.assertEqual(zs.familia("dd 36"), "DD")
+        self.assertEqual(zs.familia("fd cb __ 46"), "FDCB")
+
+
+class SingleStepTests68000(unittest.TestCase):
+    def test_cuenta_de_una_familia(self):
+        self.assertEqual(ms.cuenta("ADD.w           8065/8065\n"), (8065, 8065))
+        self.assertEqual(ms.cuenta("ADD.w           5752/8065  <--\n"), (5752, 8065))
+
+    def test_si_no_imprime_nada_cuenta_como_falla(self):
+        self.assertEqual(ms.cuenta(""), (0, 1))
 
 
 FUENTE_K053260 = """static const uint8_t pan_tab[8][2] = {

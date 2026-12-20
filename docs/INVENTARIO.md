@@ -5,12 +5,15 @@ Mediciones del 14 de diciembre de 2026, sobre `main` de [`simpsons-arcade-recomp
 los dos juegos comparten o podrían compartir, qué copias hay, en qué se diferencian y con qué licencia entra cada una. Los arneses que
 sacaron las cifras están en [`tools/inventario/`](../tools/inventario/) y se corren con las rutas de los dos repos (ver «Cómo reproducirlo»).
 
+El 19 de diciembre de 2026 se añadieron las SingleStepTests del Z80 y del 68000 y la comparación con `retrorecomp/shared` (secciones «SingleStepTests del Z80», «Núcleo común (`retrorecomp/shared`)»
+y «68000 y CPU Konami»). Usan las pruebas que ya tenía el clon local de `retrorecomp` (`neo/testroms`, los commits que fija su `shared/testroms.py`) y su `origin/main` (5ba5ae2, 19 de octubre de 2026), sin descargar nada.
+
 ## Resumen
 
 | Pieza | Copias | Diferencia | Decisión que sale de aquí |
 |---|---|---|---|
-| Z80 | Simpsons (propia) y Sunset (núcleo común de `retrorecomp/shared`) | 1067 de 1786 clases de instrucción idénticas; el resto difiere en R, orden de escrituras, bits 3 y 5 de F, HALT, E/S por bloques y los ciclos de `LD (IX+d),n` y de las cadenas de prefijos | El común. Cambia en Simpsons los 3 T de `LD (IX+d),n`; hay que decidir qué pasa con su Z80 recompilado |
-| 68000 | Solo Sunset (copia sin cambios de `retrorecomp/shared`) | No hay con qué comparar; sin validación amplia | Falta permiso para descargar las SingleStepTests |
+| Z80 | Simpsons (propia) y Sunset (núcleo común de `retrorecomp/shared`, idéntico byte a byte) | 1067 de 1786 clases de instrucción idénticas; el resto difiere en R, orden de escrituras, bits 3 y 5 de F, HALT, E/S por bloques y los ciclos de `LD (IX+d),n` y de las cadenas de prefijos. **Con las SingleStepTests (1 604 000 pruebas): el común pasa 99,81 % (todo menos el orden de las escrituras de `EX (SP),HL`); el de Simpsons, 69,31 %** | El común. Cambia en Simpsons los 3 T de `LD (IX+d),n`; hay que decidir qué pasa con su Z80 recompilado |
+| 68000 | Solo Sunset (copia de `retrorecomp/shared`, idéntica salvo un guardia de 7 líneas en `m68k_ops.h`) | **SingleStepTests: 1 000 058 pruebas, 100 % en el intérprete y en el camino del código generado**; con la secuencia de accesos al bus, 78,21 % (lo mismo que dice retrorecomp) | Nada que unificar mientras sea un solo juego; entra a `nucleos/` junto con el Z80 |
 | Konami 053248 | Solo Simpsons (propia) | — | Se queda en el juego hasta que haya un segundo juego con esa CPU |
 | YM2151, síntesis | Simpsons y Sunset (ports de ymfm, BSD-3-Clause) | 22 líneas, sin efecto en el sonido | Una sola copia |
 | YM2151, temporizadores y estado | Simpsons (por muestras, sin bit de ocupado) y Sunset (en ciclos del 68000, con ocupado) | Distinto modelo de tiempo | El de Sunset (ver «Sonido») |
@@ -67,8 +70,50 @@ son parches de unas 20 líneas en una copia, no están en este repo; el volcado 
 
 Ninguno de los dos juegos ejecuta `LD A,R`, las instrucciones de E/S por bloques ni las cadenas de prefijos, así que no ven esas diferencias.
 
+### SingleStepTests del Z80
+
+Hasta aquí las dos copias solo se comparaban entre sí, y eso no dice cuál tiene razón. `tools/inventario/z80_sst.py` corre en cada núcleo los 1604 archivos de
+[SingleStepTests/z80](https://github.com/SingleStepTests/z80) (v1, 1000 pruebas por archivo, 1 604 000 en total): cada una da los registros, la RAM y los puertos antes y después de **una** instrucción y sus
+ciclos T, tomados del chip. Se compara todo: registros (con WZ, Q, P y EI donde el núcleo los modela, que es solo el común), bits 3 y 5 de F, R, RAM, accesos a puertos, la cuenta de ciclos T y el orden de las escrituras.
+
+| | Núcleo común (el de Sunset) | Núcleo de Simpsons |
+|---|---|---|
+| Pruebas que pasan | **1 601 000 (99,81 %)** | **1 111 785 (69,31 %)** |
+| Sin contar R | 1 601 000 | 1 429 148 (89,10 %) |
+| Sin contar R ni los bits 3 y 5 de F | 1 601 000 | 1 536 455 (95,79 %) |
+| Instrucciones (archivos) sin ningún fallo | 1601 de 1604 | 1064 de 1604 |
+
+**Núcleo común.** Lo único que falla es el orden de las escrituras de `EX (SP),HL` (`E3`, `DD E3` y `FD E3`: 3000 pruebas): escribe SP y luego SP+1, y el chip escribe primero SP+1. El estado final es correcto, y por eso
+el `z80test` del propio retrorecomp, que no compara el orden, pasa las 1 604 000 (se corrió también como comprobación cruzada del arnés). Solo se nota si la pila está en memoria con efectos; ninguno de los dos juegos ejecuta ese
+opcode. `PUSH`, `CALL` y `RST` sí salen en el orden del chip.
+
+**Núcleo de Simpsons**, por causa (pruebas que fallan; una puede caer en varias):
+
+| Causa | Archivos | Pruebas | Qué pasa |
+|---|---|---|---|
+| R | 335 | 335 000 | Las instrucciones con prefijo CB (256 archivos) y ED (79) suman 1 a R; el chip suma 2. DD, FD, DDCB y FDCB y las llanas están bien. |
+| Bits 3 y 5 de F | 151 | 107 444 | `BIT n,(HL)` (8 archivos), `BIT n,(IX+d)` y `BIT n,(IY+d)` (128), `SCF` y `CCF` con y sin prefijo (6), `LDIR`, `LDDR`, `CPIR` y `CPDR` (4), `INIR`, `OTIR`, `INDR` y `OTDR` (4) y `LD A,R` (1). El núcleo de Simpsons no modela MEMPTR. |
+| Orden de las escrituras | 66 | 54 040 | `PUSH`, `CALL` (con sus 8 condiciones), `RST` y `EX (SP),HL`, con DD y FD: escribe de abajo arriba y el chip escribe primero el byte alto. |
+| Banderas documentadas | 9 | 7525 | `LD A,R` (20 pruebas) y las ocho instrucciones de E/S por bloques (entre el 93 y el 95 % de sus pruebas). |
+| Registros | 4 | 4000 | `HALT` (`76`, `DD 76`, `FD 76`: el PC queda en el `HALT`; el chip lo deja en la instrucción siguiente) y `LD A,R` (R distinto). |
+| Ciclos | 2 | 2000 | `DD 36` y `FD 36` (`LD (IX+d),n`): 22 T contra 19. |
+
+Es lo mismo que veía la comparación entre las dos copias, ahora con el chip como referencia: **donde difieren, la razón la tiene el núcleo común.** Pesadas por lo que ejecuta cada juego (los contadores de arriba cruzados con los archivos que fallan):
+
+| Instrucciones ejecutadas en clases en que falla el núcleo de Simpsons | Simpsons (27 600 969) | Sunset (117 209 409) |
+|---|---|---|
+| Alguna causa | 1 353 314 (4,90 %) | 44 938 763 (38,34 %) |
+| Orden de las escrituras | 1 300 699 (4,71 %): casi todo `CALL`, 1 286 207 | 1 601 490 (1,37 %) |
+| R | 39 355 (0,14 %) | 42 826 218 (36,54 %): casi todo `BIT 1,(HL)`, 41 084 291 |
+| Bits 3 y 5 de F | 7623 (0,03 %) | 42 715 277 (36,44 %) |
+| `HALT` (registros) | 5612 (0,02 %) | — |
+| Ciclos (`DD 36`) | 4528 (0,02 %) | 7601 (0,01 %) |
+| En el núcleo común | **0** clases con fallo | **0** clases con fallo |
+
+(Los dos juegos ejecutan 134 y 210 clases de instrucción; el núcleo común pasa todas sus pruebas de esas clases.) Estas cifras coinciden con las de la comparación entre copias, que es una segunda comprobación del contador.
+
 **Conclusión.** Pasar el sonido de Simpsons al núcleo común cambia, en lo que ejecuta, un solo dato observable: los 3 T de más de `LD (IX+d),n` (que el núcleo común cuenta bien). El orden de las
-escrituras de la pila no se nota mientras la pila no esté en memoria con efectos. **No está medido:** el efecto en el sonido de pasar el núcleo, ni la velocidad del Z80 sin su recompilador (Sunset
+escrituras de la pila no se nota mientras la pila no esté en memoria con efectos, y R solo si el programa lo lee (`LD A,R`, que no ejecuta). **No está medido:** el efecto en el sonido de pasar el núcleo, ni la velocidad del Z80 sin su recompilador (Sunset
 corre solo interpretado).
 
 **La medición anterior no se sostiene como estaba.** El plan decía «20 semillas × 200 000 instrucciones: iguales, salvo R». Esta, por instrucción y con todas las clases, ve más cosas; las de arriba son
@@ -149,15 +194,56 @@ Los dos guardan la estructura entera de la máquina (sin las ROMs) con tamaño y
 
 ## 68000 y CPU Konami
 
-El 68000 está en un solo juego, Sunset, con la copia del núcleo común (`m68k_ops.h` es «la única fuente de verdad» para el intérprete y para el código generado). `m68ktest.c` lo prueba contra las SingleStepTests del 68000, que no están en este equipo y que
-`make testroms` descarga: **la validación amplia sigue pendiente de tu permiso.** El plan midió el 68000 de retrorecomp contra Musashi (mismo estado final en un bucle y una mezcla de registros; Musashi unas 2,7 veces más rápido en el intérprete).
-El Konami 053248 solo lo tiene Simpsons: se queda con él.
+El 68000 está en un solo juego, Sunset, con la copia del núcleo común (`m68k_ops.h` es «la única fuente de verdad» para el intérprete y para el código generado).
+
+**SingleStepTests.** `tools/inventario/m68k_sst.py` compila el `m68ktest.c` de Sunset con su `m68k.c` y corre las 124 familias de [SingleStepTests/680x0](https://github.com/SingleStepTests/680x0) (v1; el programa omite las dos
+pruebas con datos malos conocidos, [issue 4](https://github.com/SingleStepTests/680x0/issues/4)). Cada prueba da el estado del CPU, la cola de prefetch y la RAM antes y después de una instrucción, y sus ciclos:
+
+| Modo | Pruebas | Pasan | Familias sin fallo |
+|---|---|---|---|
+| Intérprete | 1 000 058 | **1 000 058 (100 %)** | 124 de 124 |
+| Código generado (`--recomp`: cada instrucción por su función `k_*` de `m68k_ops.h`, sin cola de prefetch) | 1 000 058 | **1 000 058 (100 %)** | 124 de 124 |
+| Con la secuencia de accesos al bus (`--bus`) | 1 000 058 | 782 189 (78,21 %) | 68 de 124 |
+
+Registros, banderas, ciclos y RAM son exactos por los dos caminos. Lo que el núcleo no modela es el orden exacto de los accesos al bus dentro de una instrucción (si una escritura va antes o después del último prefetch): `RTE` y `RTR` no
+pasan ninguna prueba en ese modo, y `PEA`, `TAS`, `BCLR`, `CLR.b`, `Scc` y `NEG.b` pasan entre el 7 y el 17 %. retrorecomp lo documenta igual («78 % con `m68ktest --bus`»). Solo importaría para un chip que reaccione a una escritura a mitad de instrucción; no se midió si Sunset lo necesita.
+El plan midió además el 68000 de retrorecomp contra Musashi (mismo estado final en un bucle y una mezcla de registros; Musashi unas 2,7 veces más rápido en el intérprete).
+
+**CPU Konami.** El 053248 solo lo tiene Simpsons: se queda con él. No se buscaron pruebas equivalentes a las SingleStepTests para esa CPU; hoy se comprueba con el oráculo contra MAME.
+
+## Núcleo común (`retrorecomp/shared`)
+
+**Qué es.** La carpeta `shared/` de [`retrorecomp`](https://github.com/Xalcker/retrorecomp) (MIT, público, mismo titular): 69 archivos con lo que repiten sus recompiladores de GB, NES, SMS, Genesis y Neo Geo. Los cinco viven
+en un solo repo desde la F1 de su `docs/PLAN-ORDEN.md` (hecha antes del 16 de octubre) y toman `shared/` de la misma carpeta; antes lo hacían por submódulo, y de ese coste salió el cambio. Lo que le sirve a un arcade:
+
+| Pieza | Archivos de `shared/` (líneas) | Sunset | Simpsons |
+|---|---|---|---|
+| Z80, intérprete y semántica | `z80.c` (201), `z80.h` (66), `z80_ops.h` (670) | Copia idéntica | Tiene el suyo (`z80.c` 340, `z80_ops.h` 288) |
+| Z80, recompilador y descubrimiento | `z80_recomp.h` (319), `z80_heuristicas.h` (366), `z80_dis.c/h` (231) | No lo usa: el Z80 corre interpretado | `zrecomp.cpp` (630) y `zruntime.c` propios; **no se compararon** |
+| 68000 | `m68k.c` (400), `m68k.h` (68), `m68k_ops.h` (1108), `m68k_dis.c/h` (266), `m68k_recomp.h` (165), `metrica.h` (142) | Copia idéntica salvo `m68k_ops.h` | No tiene 68000 |
+| Pruebas de CPU | `z80test.c` (291), `m68ktest.c` (256), `json.h` (94), `sst.py` (87), `testroms.py` (180) | `m68ktest.c`, `json.h` y `console.h`, idénticos | Solo `tools/cli/modtest.h` |
+| Utilidades | `sha1.c/h`, `console.h`, `files.c`, `wav.h` | `sha1.c/h` y `console.h` idénticos | Las suyas |
+| Lo que no es de un arcade | `psg.c` (SN76489 de Sega), `audio.c` (mezcla de GEN, NEO y SMS), `png`, `ui_*`, `player_*`, `libretro_min.h`, `settings.c`, `inputs.h`, `cli.h`, `visor_html.h`, `trazas.*`... | No | No |
+
+**Cuánto se parece la copia de Sunset.** Comparada byte a byte con `origin/main` de retrorecomp (5ba5ae2, 19 de octubre de 2026): `z80.c`, `z80.h`, `z80_ops.h`, `m68k.c`, `m68k.h`, `m68k_dis.c/h`, `m68k_recomp.h`, `metrica.h`, `sha1.c/h`
+y, en las pruebas, `m68ktest.c`, `json.h` y `console.h` son **idénticos**. La cabecera de `z80_host.h` («copia sin cambios») era cierta. **La excepción es `m68k_ops.h`** (1115 líneas contra 1108): Sunset añadió un guardia para que el código que genera `ssrecomp`
+defina `M68K_INL` sin `always_inline` (con unas 400 instrucciones por función, clang se queda sin memoria) y un `M68K_NORET` de reserva. Es la única modificación local de los núcleos y no cambia nada cuando `M68K_INL` no está definido. Los hosts (`z80_host.h`, `m68k_host.h`) son de cada placa y no cuentan.
+No hay deriva: los archivos de Sunset coinciden con la versión actual de `shared/` (cuyos últimos cambios son 19df6b8 en `z80.c`, ec167c3 en `z80_ops.h` y 463c04d en `m68k_ops.h`).
+
+**Qué sale de aquí para la fase 3.**
+
+- El Z80 y el 68000 de `nucleos/` pueden salir de `shared/` tal cual, con sus pruebas de SingleStepTests (`z80_sst.py` y `m68k_sst.py`) y un archivo con el commit de procedencia de retrorecomp. Los dos pasan el 100 % en estado final, banderas y ciclos.
+- Para que la copia pueda llamarse «sin cambios» hay que llevar el guardia de `M68K_INL` a `shared/` (siete líneas, en un PR de retrorecomp; no se probó allí), o mantenerlo como parche anotado.
+- Conviene un comprobador de procedencia (compara los archivos de `nucleos/` con el commit anotado de retrorecomp). No existe todavía.
+- El orden de las escrituras de `EX (SP),HL` es un defecto menor del núcleo común, aguas arriba (ver «SingleStepTests del Z80»); si se arregla en retrorecomp, llega a todos.
+- Está sin evaluar si `z80_recomp.h` puede sustituir al recompilador de Z80 de Simpsons (`zrecomp.cpp`): ese es el punto abierto de la fase 3 («qué hacer con el Z80 recompilado»).
+- Cómo se trae (copia con procedencia, `git subtree` o submódulo) lo decide la fase 3; la experiencia de retrorecomp con los submódulos (ver «Qué es») apunta a no usarlos.
 
 ## Licencias y procedencia
 
 | Pieza | Origen | Licencia |
 |---|---|---|
-| Núcleos comunes (Z80 y 68000 de Sunset) | `retrorecomp/shared` | MIT. Sunset trae una copia «sin cambios»; no hay un clon de `retrorecomp` en este equipo con que compararla |
+| Núcleos comunes (Z80 y 68000 de Sunset) | `retrorecomp/shared` | MIT (`LICENSE` de retrorecomp, mismo titular). La copia de Sunset coincide byte a byte con `origin/main` (5ba5ae2), salvo el guardia de `M68K_INL` en `m68k_ops.h` (ver «Núcleo común») |
 | YM2151 (`opm.c`, `ss_opm.c` y sus tablas) | Port de ymfm (Aaron Giles) | BSD-3-Clause, con su aviso completo en los cuatro archivos desde Sunset #6 |
 | K053260 de Sunset | Port de `k053260.cpp` de MAME | BSD-3-Clause según su encabezado (Ernesto Corvi, Alex W. Jackson); **no se comprobó contra el archivo de MAME**. Excepción a «no copiar código de MAME» |
 | K053260 de Simpsons | Propia, «según el modelo de MAME» | MIT con [Simpsons #10](https://github.com/Xalcker/simpsons-arcade-recomp/pull/10) |
@@ -170,19 +256,20 @@ MAME en conjunto es GPL-2.0 y cada archivo indica su licencia; solo los dos port
 
 Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus pruebas en verde):
 
-1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n`. Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
-   núcleo común, que en Sunset solo corre interpretado; no se midió cuánto cuesta ir solo interpretado.
+1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa las 1 604 000 SingleStepTests y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
+   núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
 2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME.
 3. **K053260 común**, después de decidir qué copia sigue a MAME (ADPCM y pan).
 4. **EEPROM común.**
-5. **68000:** nada que unificar mientras sea un solo juego; falta la validación amplia.
+5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` con el Z80, desde `shared/`.
 6. Cargador, vídeo y estado guardado esperan al descriptor de la fase 4.
 
 ## Lo que queda sin medir
 
 - El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
 - Qué copia del K053260 sigue a MAME (ADPCM, pan): necesita leer `k053260.cpp` o comparar audio con numpy y scipy.
-- La validación amplia del 68000 (SingleStepTests) y una copia de `retrorecomp/shared` con que comparar la de Sunset.
+- El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
+- Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
 - La diferencia de 1,7 veces en el RMS del audio de Simpsons contra MAME y la causa de que su Z80 no siga a MAME desde el arranque.
 - El comportamiento del vídeo (K052109, K053251, sprites) entre las dos copias, la EEPROM con un arnés y la síntesis del YM2151 contra ymfm.
 - Las copias de los núcleos que llevan `GENRecomp`, `NEORecomp` y los otros recompiladores públicos (en `noche/`), más antiguas que el núcleo común.
@@ -194,9 +281,16 @@ Con `clang` en el PATH y las rutas de los dos repos (nada se modifica en ellos; 
 ```powershell
 python tools/inventario/z80_diff.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/k053260_variantes.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/z80_sst.py --sst C:\ruta\retrorecomp\neo\testroms\z80\v1 --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/m68k_sst.py --sst C:\ruta\retrorecomp\neo\testroms\680x0\68000\v1 --sunset C:\ruta\sunsetriders-arcade-recomp --modo recomp
 python -m unittest discover -s tools/inventario -p "test_*.py"
 ```
 
 `z80_diff.py` acepta `--semillas`, `--pruebas`, `--json` y `--ejemplos`; `k053260_variantes.py`, `--escenarios`. Las cifras de arriba son con 4 semillas de 100 000 pruebas y 200 escenarios.
+`z80_sst.py` acepta `--archivos` (una subcadena, para correr unas pocas instrucciones), `--json` y `--ejemplos`; `m68k_sst.py`, `--modo interprete|recomp|bus` y `--familias`. Tardan unos 40 s (Z80, 1 604 000 pruebas
+por los dos núcleos) y 5 s (68000, por modo).
+
+Las SingleStepTests no se versionan ni se bajan solas: las descarga `make testroms` de retrorecomp (unos 450 MB; los commits que fija `shared/testroms.py` son `ebe1875d…` para el Z80 y `e0d5ece9…` para el 68000), y las de estas mediciones ya estaban en
+`neo/testroms` del clon local. Los arneses no modifican ni las pruebas ni los repos de los juegos. `z80_sst.py` necesita el `z80.c` del repo de Simpsons tal como está en `main`, sin instrumentar.
 Los contadores de instrucciones de cada juego (tabla de «Qué ejecutan los juegos de verdad») son un parche de unas 20 líneas sobre una copia: en Simpsons, un contador en `z80_exec` (modo `--mode interp`); en Sunset, uno antes
 de `z80_step` en `z80_un_paso` de `ss_sonido.c`.
