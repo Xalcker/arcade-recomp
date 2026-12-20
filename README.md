@@ -41,7 +41,7 @@ El código del 68000 se genera en el build desde la carpeta `ssriders/` del repo
 .\build\ssrun.exe "C:\ruta\a\tu\set\ssriders" --diff --frames 300
 ```
 
-Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de GENRecomp (`make testroms`); cómo se usan está al inicio de `tests/cpu/m68ktest.c`.
+Las SingleStepTests del 68000 (`m68ktest`) necesitan los archivos de prueba de GENRecomp (`make testroms`); cómo se usan está al inicio de `tests/cpu/m68ktest.c`. El 68000 es el núcleo común de [arcade-recomp](https://github.com/Xalcker/arcade-recomp) (`nucleos/m68k/`), copiado a `src/nucleos/m68k/` con su procedencia anotada en `PROCEDENCIA.md`.
 
 ## Comparar con MAME
 
