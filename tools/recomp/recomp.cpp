@@ -6,15 +6,14 @@
  *       Genera el intérprete de referencia a partir de las mismas plantillas
  *       de semántica que usa el recompilador (no depende de la ROM).
  *
- *   simpsons-recomp --rom-dir <dir> --out <dir> --set ID[:LIDER_Z80] [--cov a] [--hooks h] ...
+ *   simpsons-recomp --rom-dir <dir> --out <dir> --set ID [--cov a] [--hooks h] ...
  *       Recompila una o varias versiones del juego (cada --set abre una; los --cov y
  *       --hooks que le siguen son suyos). Analiza el programa de la CPU principal
  *       desde los vectores (y desde los puntos de entrada descubiertos en tiempo de
  *       ejecución que traiga la cobertura) y genera, por versión, kgen_ID_pNN.c (17
  *       archivos: zona fija y grupos de 4 bancos) y kgen_ID_table.c. Los bloques cuyo
  *       C es idéntico en dos versiones son una sola función (la define la primera).
- *       Las versiones con el mismo LIDER_Z80 (mismo programa de sonido) comparten
- *       zgen_LIDER.c, con la unión de sus entradas Z: de cobertura.
+ *       El Z80 no se recompila: corre con el núcleo común (src/nucleos/z80).
  *
  *   simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta
  *       Siembra la cobertura de una versión con las entradas de otra que caen en
@@ -793,7 +792,7 @@ static bool load_cov(const std::string &path)
         if (sscanf(line, "%7[^:]:%x", bk, &pc) != 2)
             continue;
         if (bk[0] == 'Z' || bk[0] == 'z')
-            continue; /* entradas del Z80: las lee zrecomp.cpp */
+            continue; /* entradas del Z80 de coberturas antiguas: el Z80 ya no se recompila */
         if (bk[0] == 'F' || bk[0] == 'f')
             b = FIXED;
         else
@@ -812,9 +811,6 @@ static bool load_cov(const std::string &path)
     return true;
 }
 
-int z80_recompile(const std::vector<uint8_t> &audio, const std::string &outdir, const std::string &leader,
-                  const std::vector<std::string> &covs);
-
 /* ------------------------------------------------------------------ */
 /* Versiones                                                            */
 /* ------------------------------------------------------------------ */
@@ -823,11 +819,10 @@ static const int NPARTS = 17; /* zona fija + grupos de 4 bancos */
 static int part_of(int bank) { return bank == FIXED ? 0 : 1 + bank / 4; }
 
 struct SetJob {
-    std::string id, zleader;
+    std::string id;
     int idx = -1;
     std::vector<std::string> covs;
     std::string hooks;
-    std::vector<uint8_t> audio;
 };
 
 static void reset_analysis()
@@ -843,13 +838,13 @@ static void reset_analysis()
     g_hooks.clear();
 }
 
-/* Imágenes de la CPU principal (0x80000) y del Z80 (128 KB) de una versión. */
-static bool load_set_images(const std::string &root, int idx, std::vector<uint8_t> &mainrom, std::vector<uint8_t> &audio)
+/* Imagen de la CPU principal (0x80000) de una versión. */
+static bool load_set_images(const std::string &root, int idx, std::vector<uint8_t> &mainrom)
 {
     const RomSet *rs = romset_get(idx);
     mainrom.assign(0x80000, 0xFF);
-    for (int i = 0; i < 5; i++) {
-        const RomFile &rf = i < 4 ? rs->prog[i] : rs->audio;
+    for (int i = 0; i < 4; i++) {
+        const RomFile &rf = rs->prog[i];
         char p[1280];
         std::vector<uint8_t> d;
         if (romset_locate(root.c_str(), idx, &rf, ROMSET_PROG_SIZE, p, sizeof p) || !read_file(p, d) ||
@@ -859,10 +854,7 @@ static bool load_set_images(const std::string &root, int idx, std::vector<uint8_
         }
         if (romset_crc32(d.data(), d.size()) != rf.crc)
             fprintf(stderr, "aviso: %s de «%s» tiene un CRC distinto al esperado (%08X)\n", rf.name, rs->id, rf.crc);
-        if (i < 4)
-            memcpy(&mainrom[(size_t)i * 0x20000], d.data(), 0x20000);
-        else
-            audio = d;
+        memcpy(&mainrom[(size_t)i * 0x20000], d.data(), 0x20000);
     }
     return true;
 }
@@ -876,8 +868,8 @@ static int seed_coverage(const std::string &root, const std::string &from, const
         fprintf(stderr, "error: versión desconocida (%s -> %s)\n", from.c_str(), to.c_str());
         return 2;
     }
-    std::vector<uint8_t> fm, fa, tm, ta;
-    if (!load_set_images(root, fi, fm, fa) || !load_set_images(root, ti, tm, ta))
+    std::vector<uint8_t> fm, tm;
+    if (!load_set_images(root, fi, fm) || !load_set_images(root, ti, tm))
         return 1;
     FILE *in = fopen(cov_from.c_str(), "r");
     if (!in) {
@@ -894,34 +886,26 @@ static int seed_coverage(const std::string &root, const std::string &from, const
         char bk[16];
         if (line[0] == '#' || sscanf(line, "%15[^:]:%x", bk, &pc) != 2)
             continue;
+        if (bk[0] == 'Z' || bk[0] == 'z')
+            continue; /* entradas del Z80 de coberturas antiguas: el Z80 ya no se recompila */
         bool same = true;
-        std::string key;
-        if (bk[0] == 'Z' || bk[0] == 'z') {
-            if (pc >= 0x8000)
+        bool fixed = bk[0] == 'F' || bk[0] == 'f' || pc >= 0x8000;
+        unsigned b = fixed ? 0 : (unsigned)strtoul(bk, nullptr, 16) & 0x3F;
+        if (pc < 0x6000)
+            continue;
+        for (int i = 0; i < WIN; i++) {
+            unsigned a = (pc + (unsigned)i) & 0xFFFF;
+            size_t off;
+            if (a >= 0x8000)
+                off = 0x78000 + (a - 0x8000);
+            else if (a >= 0x6000 && !fixed)
+                off = (size_t)b * 0x2000 + (a - 0x6000);
+            else
                 continue;
-            for (int i = 0; i < WIN && pc + i < 0x8000; i++)
-                if (fa[pc + i] != ta[pc + i])
-                    same = false;
-            key = fmt("Z:%04X", pc);
-        } else {
-            bool fixed = bk[0] == 'F' || bk[0] == 'f' || pc >= 0x8000;
-            unsigned b = fixed ? 0 : (unsigned)strtoul(bk, nullptr, 16) & 0x3F;
-            if (pc < 0x6000)
-                continue;
-            for (int i = 0; i < WIN; i++) {
-                unsigned a = (pc + (unsigned)i) & 0xFFFF;
-                size_t off;
-                if (a >= 0x8000)
-                    off = 0x78000 + (a - 0x8000);
-                else if (a >= 0x6000 && !fixed)
-                    off = (size_t)b * 0x2000 + (a - 0x6000);
-                else
-                    continue;
-                if (fm[off] != tm[off])
-                    same = false;
-            }
-            key = fixed ? fmt("F:%04X", pc) : fmt("%02X:%04X", b, pc);
+            if (fm[off] != tm[off])
+                same = false;
         }
+        std::string key = fixed ? fmt("F:%04X", pc) : fmt("%02X:%04X", b, pc);
         if (!same) {
             dropped++;
             continue;
@@ -955,10 +939,7 @@ int main(int argc, char **argv)
             outdir = argv[++i];
         else if (a == "--set" && i + 1 < argc) {
             SetJob j;
-            std::string v = argv[++i];
-            size_t c = v.find(':');
-            j.id = v.substr(0, c);
-            j.zleader = c == std::string::npos ? j.id : v.substr(c + 1);
+            j.id = argv[++i];
             jobs.push_back(j);
         } else if (a == "--cov" && i + 1 < argc) {
             if (jobs.empty())
@@ -997,11 +978,10 @@ int main(int argc, char **argv)
     if (!disasm_at.empty() && jobs.empty()) {
         SetJob j;
         j.id = "simpsons";
-        j.zleader = j.id;
         jobs.push_back(j);
     }
     if (romdir.empty() || outdir.empty() || jobs.empty()) {
-        fprintf(stderr, "uso: simpsons-recomp --rom-dir <dir> --out <dir> --set ID[:LIDER_Z80] [--cov archivo] [--hooks archivo] [--set ...]\n"
+        fprintf(stderr, "uso: simpsons-recomp --rom-dir <dir> --out <dir> --set ID [--cov archivo] [--hooks archivo] [--set ...]\n"
                         "     simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta\n"
                         "     simpsons-recomp --gen-interp <salida.c>\n");
         return 2;
@@ -1015,8 +995,7 @@ int main(int argc, char **argv)
     }
 
     if (!disasm_at.empty()) {
-        std::vector<uint8_t> au;
-        if (!load_set_images(romdir, jobs[0].idx, g_rom, au))
+        if (!load_set_images(romdir, jobs[0].idx, g_rom))
             return 1;
         unsigned bk = 0, pc = 0;
         if (sscanf(disasm_at.c_str(), "%x:%x", &bk, &pc) != 2)
@@ -1044,10 +1023,8 @@ int main(int argc, char **argv)
     int total_blocks = 0, total_shared = 0;
 
     for (SetJob &job : jobs) {
-        std::vector<uint8_t> au;
-        if (!load_set_images(romdir, job.idx, g_rom, au))
+        if (!load_set_images(romdir, job.idx, g_rom))
             return 1;
-        job.audio = au;
         reset_analysis();
 
         /* Vectores: reset, NMI, IRQ, FIRQ */
@@ -1154,34 +1131,6 @@ int main(int argc, char **argv)
     if (!write_text(outdir + "/kgen_hooks.c", hooks_text))
         return 1;
 
-    /* Z80: una tabla por programa de sonido distinto (todas las versiones con el mismo líder) */
-    std::vector<std::string> leaders;
-    for (SetJob &j : jobs)
-        if (std::find(leaders.begin(), leaders.end(), j.zleader) == leaders.end())
-            leaders.push_back(j.zleader);
-    for (const std::string &ld : leaders) {
-        const SetJob *lead = nullptr;
-        for (SetJob &j : jobs)
-            if (j.id == ld)
-                lead = &j;
-        if (!lead) {
-            fprintf(stderr, "error: el líder del Z80 %s no está entre las versiones\n", ld.c_str());
-            return 2;
-        }
-        std::vector<std::string> covs;
-        for (SetJob &j : jobs) {
-            if (j.zleader != ld)
-                continue;
-            if (j.audio != lead->audio) {
-                fprintf(stderr, "error: %s no tiene el mismo programa de sonido que %s\n", j.id.c_str(), ld.c_str());
-                return 2;
-            }
-            covs.insert(covs.end(), j.covs.begin(), j.covs.end());
-        }
-        int rc = z80_recompile(lead->audio, outdir, ld, covs);
-        if (rc)
-            return rc;
-    }
     printf("total: %d bloques en %zu versiones (%d compartidos entre versiones)\n", total_blocks, jobs.size(),
            total_shared);
     return 0;

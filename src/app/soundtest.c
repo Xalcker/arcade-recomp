@@ -131,7 +131,7 @@ static void run_frame(void)
      * Z80 ya aceptó el anterior y pasaron un par de cuadros. */
     if (s_gap > 0)
         s_gap--;
-    if (s_qn && !s_m.z80.irq_line && !s_gap) {
+    if (s_qn && !s_m.z80.irq && !s_gap) {
         machine_sound_command(&s_m, s_queue[0], 0);
         memmove(s_queue, s_queue + 1, (size_t)(--s_qn));
         s_gap = 2;

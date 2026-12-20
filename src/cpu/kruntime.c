@@ -71,7 +71,6 @@ int kruntime_select_set(const char *id)
             s_last_key = 0xFFFFFFFFu;
             memset(s_seen_fixed, 0, sizeof s_seen_fixed);
             memset(s_seen_banked, 0, sizeof s_seen_banked);
-            zruntime_select(k_set_code[i].zblocks, *k_set_code[i].znblocks);
         }
         return 0;
     }
@@ -124,7 +123,7 @@ int kruntime_has_interp(void)
 #endif
 }
 
-const char *kruntime_error(void) { return s_error[0] ? s_error : zruntime_error(); }
+const char *kruntime_error(void) { return s_error[0] ? s_error : NULL; }
 uint64_t kruntime_blocks_run(void) { return s_blocks; }
 uint64_t kruntime_interp_insns(void) { return s_interp; }
 uint64_t kruntime_validated(void) { return s_validated; }
@@ -149,15 +148,6 @@ void k_rt_illegal(KCpu *c)
 void k_rt_badidx(KCpu *c)
 {
     (void)c;
-}
-
-/* Entrada descubierta por otro despachador (el del Z80 usa el banco 0xFE). */
-void kruntime_note_key(uint32_t key, uint32_t from)
-{
-    if (s_nnew < MAX_NEW) {
-        s_new_from[s_nnew] = from;
-        s_new[s_nnew++] = key;
-    }
 }
 
 static void note_missing(uint16_t pc)
@@ -361,16 +351,13 @@ int kruntime_save_coverage(const char *path)
     for (int i = 0; i < s_nnew; i++) {
         uint32_t k = s_new[i];
         int b = (int)(k >> 16);
-        if (b == 0xFE)
-            fprintf(f, "Z:%04X", k & 0xFFFF);
-        else if (b == 0xFF)
+        if (b == 0xFF)
             fprintf(f, "F:%04X", k & 0xFFFF);
         else
             fprintf(f, "%02X:%04X", b, k & 0xFFFF);
         uint32_t from = s_new_from[i];
         if (from != 0xFFFFFFFFu)
-            fprintf(f, ((from >> 16) & 0xFF) == 0xFE ? "  # desde Z:%04X" : "  # desde %02X:%04X",
-                    ((from >> 16) & 0xFF) == 0xFE ? from & 0xFFFF : (from >> 16) & 0xFF, from & 0xFFFF);
+            fprintf(f, "  # desde %02X:%04X", (from >> 16) & 0xFF, from & 0xFFFF);
         fprintf(f, "\n");
     }
     fclose(f);

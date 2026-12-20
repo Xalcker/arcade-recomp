@@ -10,8 +10,9 @@
 
 /* La firma incluye el tamaño de cada parte: si cambia alguna estructura, los
  * estados viejos se rechazan en vez de cargarse mal. La versión (el último dígito) sube cuando la
- * estructura cambia sin cambiar de tamaño, o por si acaso: SIMPSST2 es el K053260 sobre el núcleo común. */
-#define MAGIC "SIMPSST2"
+ * estructura cambia sin cambiar de tamaño, o por si acaso: SIMPSST2 es el K053260 sobre el núcleo común y SIMPSST3, el
+ * Z80 sobre el núcleo común (el estado del Z80 y su reloj ya no son los de antes). */
+#define MAGIC "SIMPSST3"
 
 typedef struct Part {
     void *ptr;

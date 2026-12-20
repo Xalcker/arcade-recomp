@@ -376,8 +376,8 @@ static uint8_t io_read_raw(Machine *m, uint16_t a, int side_effects)
         return (uint8_t)~m->in.player[a - 0x1F90];
     case 0x1FC4:
         if (side_effects) {
-            m->z80.irq_line = 1;
-            m->z80.irq_hold = 1;
+            m->z80.irq = 1;
+            m->z80_irq_hold = 1;
         }
         return 0;
     case 0x1FC6: case 0x1FC7:
@@ -550,21 +550,8 @@ void k_setlines_cb(uint8_t v)
 
 
 
-static uint8_t z80_rd_raw(uint16_t a);
-
-uint8_t z80_rd(uint16_t a)
+uint8_t z80_read(Machine *m, uint16_t a)
 {
-    if (g_memlog.mode == MEMLOG_REPLAY)
-        return memlog_replay_read(a);
-    uint8_t v = z80_rd_raw(a);
-    if (g_memlog.mode == MEMLOG_RECORD)
-        memlog_record(a, v, 0);
-    return v;
-}
-
-static uint8_t z80_rd_raw(uint16_t a)
-{
-    Machine *m = g_m;
     if (a < 0x8000)
         return m->audiocpu[a];
     if (a < 0xC000) {
@@ -580,17 +567,8 @@ static uint8_t z80_rd_raw(uint16_t a)
     return 0xFF;
 }
 
-void z80_wr(uint16_t a, uint8_t v)
+void z80_write(Machine *m, uint16_t a, uint8_t v)
 {
-    Machine *m = g_m;
-    if (g_memlog.mode == MEMLOG_REPLAY) {
-        memlog_replay_write(a, v);
-        if (a != 0xFA00)
-            return;
-        /* el rearme del NMI es estado interno del Z80: se aplica también al repetir */
-    } else if (g_memlog.mode == MEMLOG_RECORD) {
-        memlog_record(a, v, 1);
-    }
     if (a >= 0xF000 && a < 0xF800) {
         m->zram[a - 0xF000] = v;
         return;
@@ -604,14 +582,14 @@ void z80_wr(uint16_t a, uint8_t v)
     if (a == 0xFA00) {
         /* Rearme del NMI: el siguiente pulso SH1 del K053260 (cada 64
          * ciclos, después de un bloqueo de 4 ciclos) dispara otro NMI. */
-        /* total_cycles todavía vale el inicio de la instrucción; la única
+        /* z80_total todavía vale el inicio de la instrucción; la única
          * escritura del juego es LD (FA00),A, de 13 ciclos, cuyo ciclo de
          * escritura es el último. Sin esto, el NMI podía llegar antes del HALT
          * que sigue y el Z80 se quedaba detenido para siempre (sin sonido). */
-        uint64_t t = m->z80.total_cycles + 13 + 4;
-        m->z80.nmi_at = (t + 63) & ~(uint64_t)63;
-        if (!m->z80.nmi_at)
-            m->z80.nmi_at = 64;
+        uint64_t t = m->z80_total + 13 + 4;
+        m->z80_nmi_at = (t + 63) & ~(uint64_t)63;
+        if (!m->z80_nmi_at)
+            m->z80_nmi_at = 64;
         return;
     }
     if (a >= 0xFC00 && a < 0xFC30) {
@@ -626,8 +604,42 @@ void z80_wr(uint16_t a, uint8_t v)
     }
 }
 
-uint8_t z80_in(uint16_t port) { (void)port; return 0xFF; }
-void z80_out(uint16_t port, uint8_t v) { (void)port; (void)v; }
+uint8_t z80_in(Machine *m, uint16_t port) { (void)m; (void)port; return 0xFF; }
+void z80_out(Machine *m, uint16_t port, uint8_t v) { (void)m; (void)port; (void)v; }
+
+/* Reinicia el Z80 y su reloj. Tras el reset, el primer pulso SH1 del K053260 (a los 64 ciclos) ya dispara un NMI: la línea
+ * NMI la activa cada pulso y solo la limpia una escritura en FA00. */
+static void z80_board_reset(Machine *m)
+{
+    z80_reset(&m->z80);
+    m->z80_total = 0;
+    m->z80_cycles = 0;
+    m->z80_irq_hold = 0;
+    m->z80_insns = 0;
+    m->z80_nmi_at = 64;
+}
+
+/* Corre el Z80 al menos `cycles` ciclos T (la última instrucción puede pasarse y el exceso se descuenta de la siguiente
+ * llamada). El NMI del K053260 llega cuando el reloj alcanza z80_nmi_at, y la INT que pide la CPU principal se baja al
+ * aceptarla. */
+static void z80_run(Machine *m, int cycles)
+{
+    Z80 *z = &m->z80;
+    m->z80_cycles += cycles;
+    while (m->z80_cycles > 0) {
+        if (m->z80_nmi_at && m->z80_total >= m->z80_nmi_at) {
+            m->z80_nmi_at = 0;
+            z->nmi = 1;
+        }
+        int acepta_int = !z->nmi && z->irq && z->iff1 && !z->ei; /* lo que z80_step va a atender, si hay algo */
+        int t = z80_step(m, z);
+        if (acepta_int && m->z80_irq_hold)
+            z->irq = 0;
+        m->z80_cycles -= t;
+        m->z80_total += (uint64_t)t;
+        m->z80_insns++;
+    }
+}
 
 /* ------------------------------------------------------------------ */
 /* Reset y planificación                                                */
@@ -657,10 +669,7 @@ void machine_reset(Machine *m)
     ym2151_init(Z80_CLOCK);
     memset(&m->cpu, 0, sizeof m->cpu);
     k_reset(&m->cpu);
-    z80_reset(&m->z80);
-    /* La línea NMI la activa cada pulso SH1 del K053260 y solo la limpia una
-     * escritura en FA00: tras el reset, el primer pulso ya dispara un NMI. */
-    m->z80.nmi_at = 64;
+    z80_board_reset(m);
 }
 
 static void run_main(Machine *m, int cycles)
@@ -675,7 +684,7 @@ static void sound_line(Machine *m)
     m->z80_acc += zc;
     int n = (int)m->z80_acc;
     m->z80_acc -= n;
-    z80_run(&m->z80, n);
+    z80_run(m, n);
 
     m->sound_acc += SOUND_RATE / (FRAME_RATE * LINES_PER_FRAME);
     while (m->sound_acc >= 1.0) {
@@ -713,8 +722,7 @@ void machine_sound_reset(Machine *m)
     m->z80_acc = 0;
     k053260_reset();
     ym2151_init(Z80_CLOCK);
-    z80_reset(&m->z80);
-    m->z80.nmi_at = 64;
+    z80_board_reset(m);
 }
 
 void machine_sound_command(Machine *m, uint8_t cmd, uint8_t param)
@@ -722,8 +730,8 @@ void machine_sound_command(Machine *m, uint8_t cmd, uint8_t param)
     g_m = m;
     k053260_main_write(0, cmd);
     k053260_main_write(1, param);
-    m->z80.irq_line = 1;
-    m->z80.irq_hold = 1;
+    m->z80.irq = 1;
+    m->z80_irq_hold = 1;
 }
 
 void machine_run_sound_frame(Machine *m)

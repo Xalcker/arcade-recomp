@@ -12,7 +12,7 @@ enum {
 };
 
 /* Versiones recompiladas en este binario (CMake recompila las que encuentra en SIMPSONS_ROM_DIR).
- * kruntime_select_set elige la que usarán kruntime_init y el despachador del Z80; devuelve 0 o -1
+ * kruntime_select_set elige la que usará kruntime_init; devuelve 0 o -1
  * si esa versión no está recompilada. Sin elección previa, kruntime_init usa «simpsons» o la primera. */
 int kruntime_set_count(void);
 const char *kruntime_set_id(int i);
@@ -34,17 +34,9 @@ const char *kruntime_error(void);
 /* Cobertura descubierta durante la ejecución. */
 int kruntime_new_entries(void);
 int kruntime_save_coverage(const char *path);
-void kruntime_note_key(uint32_t key, uint32_t from); /* banco 0xFE = Z80 */
 /* Llamar tras cargar un estado: si la CPU quedó a mitad de un bloque, se
  * interpreta hasta el siguiente (solo si se compiló con intérprete). */
 void kruntime_resync(void);
-
-/* Despachador del Z80 (zruntime.c); usa el mismo modo que la CPU principal. */
-struct ZEntry;
-void zruntime_select(const struct ZEntry *table, int count); /* tabla del Z80 de la versión elegida */
-int zruntime_blocks(void);
-const char *zruntime_error(void);
-uint64_t zruntime_validated(void);
 
 /* Estadísticas */
 uint64_t kruntime_blocks_run(void);
