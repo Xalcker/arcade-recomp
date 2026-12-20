@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común y el Z80 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y esos dos núcleos: el código de Simpsons y de Sunset Riders sigue en sus repos; Sunset y Simpsons usan los dos núcleos comunes (K053260: [Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7) y [Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14); Z80: [Sunset #8](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/8) y [Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)), cada uno con una copia en su repo. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, el Z80 común y el 68000 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y esos tres núcleos: el código de Simpsons y de Sunset Riders sigue en sus repos; Sunset y Simpsons usan los dos primeros núcleos comunes (K053260: [Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7) y [Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14); Z80: [Sunset #8](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/8) y [Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)), cada uno con una copia en su repo; el 68000 común es el mismo código que ya corre Sunset en su repo, y su adopción va aparte. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -25,7 +25,7 @@ contrasta con las SingleStepTests y con `retrorecomp/shared`. Los arneses de [`t
 python tools/inventario/z80_diff.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/k053260_variantes.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/z80_sst.py --sst C:\ruta\retrorecomp\neo\testroms\z80\v1 --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
-python tools/inventario/m68k_sst.py --sst C:\ruta\retrorecomp\neo\testroms\680x0\68000\v1 --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/m68k_sst.py --sst C:\ruta\retrorecomp\neo\testroms\680x0\68000\v1 --nucleo nucleos/m68k
 clang -O2 -o audio_cmp tools/inventario/audio_cmp.c
 audio_cmp C:\ruta\mame_audio.wav C:\ruta\a.wav C:\ruta\b.wav
 ```
@@ -46,6 +46,12 @@ Con `SUNSET_ROOT` y `SIMPSONS_ROOT` apuntando a los repos de los juegos, esas pr
 
 ```powershell
 python -m unittest discover -s nucleos/z80 -p "test_*.py"
+```
+
+[`nucleos/m68k/`](nucleos/m68k/PROCEDENCIA.md): el 68000 (intérprete, semántica de cada instrucción compartida con el código generado, desensamblador, ayudas del recompilador y la métrica común), copia de `shared/` de [retrorecomp](https://github.com/Xalcker/retrorecomp), la misma que ya usa Sunset Riders (MIT, mismo titular; sin código de MAME ni de Musashi). **Con una sola diferencia, anotada como parche:** `m68k_ops.h` lleva el guardia de `M68K_INL` (siete líneas) que necesita el código que genera el recompilador de Sunset; la prueba exige que, sin esas líneas, el archivo sea el de retrorecomp. Cada juego pone su `m68k_host.h` y su bus. Pruebas: 103 comprobaciones en C sin ROM de ningún juego, y con `SST_M68K` (la carpeta `testroms/680x0/68000/v1` que baja `make testroms` de retrorecomp) las 1 000 058 SingleStepTests: pasan todas en el intérprete y en el camino del código generado, y 782 189 (78,21 %) con la secuencia de accesos al bus, lo mismo que documenta retrorecomp.
+
+```powershell
+python -m unittest discover -s nucleos/m68k -p "test_*.py"
 ```
 
 ## Alta de un juego nuevo
