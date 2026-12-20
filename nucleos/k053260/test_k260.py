@@ -83,20 +83,40 @@ class Licencia(unittest.TestCase):
             self.assertEqual(r.returncode, 0, "el blob %s no está en %s" % (blob, raiz))
 
 
-class Adopcion(unittest.TestCase):
-    """Los juegos que usan el núcleo común llevan una copia sin cambios (con SUNSET_ROOT, la de Sunset)."""
+ADAPTADOR = os.path.join(RAIZ, "tools", "inventario", "k053260_adaptador.py")
 
-    def test_sunset_tiene_la_copia_exacta(self):
-        raiz = os.environ.get("SUNSET_ROOT")
+
+class Adopcion(unittest.TestCase):
+    """Los juegos que usan el núcleo común llevan una copia sin cambios (con SUNSET_ROOT y SIMPSONS_ROOT)."""
+
+    def comprobar_copia(self, variable, juego):
+        raiz = os.environ.get(variable)
         copia = os.path.join(raiz or "", "src", "nucleos", "k053260")
         if not raiz or not os.path.isfile(os.path.join(copia, "k260.c")):
-            self.skipTest("define SUNSET_ROOT con una rama de Sunset que ya use el núcleo común")
+            self.skipTest("define %s con una rama de %s que ya use el núcleo común" % (variable, juego))
         for nombre in ("k260.c", "k260.h"):
             with open(os.path.join(AQUI, nombre), "rb") as f:
                 nuestro = f.read()
             with open(os.path.join(copia, nombre), "rb") as f:
                 suyo = f.read()
-            self.assertEqual(nuestro, suyo, "%s de Sunset ya no es igual al del núcleo común" % nombre)
+            self.assertEqual(nuestro, suyo, "%s de %s ya no es igual al del núcleo común" % (nombre, juego))
+
+    def test_sunset_tiene_la_copia_exacta(self):
+        self.comprobar_copia("SUNSET_ROOT", "Sunset")
+
+    def test_simpsons_tiene_la_copia_exacta(self):
+        self.comprobar_copia("SIMPSONS_ROOT", "Simpsons")
+
+    def test_adaptador_de_simpsons_hace_lo_de_antes(self):
+        raiz = os.environ.get("SIMPSONS_ROOT")
+        if not raiz or not os.path.isfile(os.path.join(raiz, "src", "nucleos", "k053260", "k260.c")):
+            self.skipTest("define SIMPSONS_ROOT con una rama de Simpsons que ya use el núcleo común")
+        if not compilador():
+            self.skipTest("sin compilador de C")
+        r = subprocess.run([sys.executable, "-I", ADAPTADOR, "--simpsons", raiz, "--escenarios", "60",
+                            "--cc", os.path.basename(compilador())], capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, "%s%s" % (r.stdout, r.stderr))
+        self.assertIn("IGUALES", r.stdout)
 
 
 class Equivalencia(unittest.TestCase):
