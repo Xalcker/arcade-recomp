@@ -77,11 +77,12 @@ def categorias(a, b):
     return cats
 
 
-def compilar(cc, trabajo, simpsons, sunset):
+def compilar(cc, trabajo, simpsons, sunset, nombre="z80_uno"):
+    """Compila `nombre`.c (en esta carpeta) con cada núcleo; devuelve los dos ejecutables (Simpsons, común)"""
     ext = ".exe" if os.name == "nt" else ""
-    fuente = os.path.join(AQUI, "z80_uno.c")
-    exe_a = os.path.join(trabajo, "z80_uno_simpsons" + ext)
-    exe_b = os.path.join(trabajo, "z80_uno_comun" + ext)
+    fuente = os.path.join(AQUI, nombre + ".c")
+    exe_a = os.path.join(trabajo, nombre + "_simpsons" + ext)
+    exe_b = os.path.join(trabajo, nombre + "_comun" + ext)
     subprocess.run([cc, "-O1", "-w", "-DCORE_SIMPSONS", "-I", os.path.join(simpsons, "src", "cpu"), "-o", exe_a, fuente,
                     os.path.join(simpsons, "src", "cpu", "z80.c"), os.path.join(simpsons, "src", "machine", "memlog.c")],
                    check=True)

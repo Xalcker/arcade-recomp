@@ -18,13 +18,17 @@ python tools/oraculo/oraculo.py comparar mame.txt recomp.txt
 
 ## Inventario de núcleos (fase 2)
 
-[`docs/INVENTARIO.md`](docs/INVENTARIO.md) compara, pieza por pieza, las copias de Simpsons y Sunset Riders (Z80, YM2151, K053260, EEPROM, cargador, vídeo, estado guardado) y su licencia. Los arneses
-de [`tools/inventario/`](tools/inventario/) sacan las cifras de los dos repos sin modificarlos (hace falta `clang`):
+[`docs/INVENTARIO.md`](docs/INVENTARIO.md) compara, pieza por pieza, las copias de Simpsons y Sunset Riders (Z80, 68000, YM2151, K053260, EEPROM, cargador, vídeo, estado guardado) y su licencia, y las
+contrasta con las SingleStepTests y con `retrorecomp/shared`. Los arneses de [`tools/inventario/`](tools/inventario/) sacan las cifras de los dos repos sin modificarlos (hace falta `clang`):
 
 ```powershell
 python tools/inventario/z80_diff.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/k053260_variantes.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/z80_sst.py --sst C:\ruta\retrorecomp\neo\testroms\z80\v1 --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/m68k_sst.py --sst C:\ruta\retrorecomp\neo\testroms\680x0\68000\v1 --sunset C:\ruta\sunsetriders-arcade-recomp
 ```
+
+Las SingleStepTests las baja `make testroms` de retrorecomp (unos 450 MB); este repo no las versiona.
 
 ## Alta de un juego nuevo
 
