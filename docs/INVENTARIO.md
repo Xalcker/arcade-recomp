@@ -332,7 +332,7 @@ No hay deriva: los archivos de Sunset coinciden con la versión actual de `share
 
 **Qué sale de aquí para la fase 3.**
 
-- El Z80 y el 68000 de `nucleos/` pueden salir de `shared/` tal cual, con sus pruebas de SingleStepTests (`z80_sst.py` y `m68k_sst.py`) y un archivo con el commit de procedencia de retrorecomp. Los dos pasan el 100 % en estado final, banderas y ciclos.
+- El Z80 y el 68000 de `nucleos/` pueden salir de `shared/` tal cual, con sus pruebas de SingleStepTests (`z80_sst.py` y `m68k_sst.py`) y un archivo con el commit de procedencia de retrorecomp. Los dos pasan el 100 % en estado final, banderas y ciclos. **El Z80 ya está** (20 de diciembre de 2026) en [`nucleos/z80/`](../nucleos/z80/PROCEDENCIA.md), copia sin cambios con sus blobs anotados y sus SingleStepTests (`z80_sst.py --nucleo nucleos/z80`: 1 601 000 de 1 604 000, solo `EX (SP),HL` por el orden de las escrituras); falta el 68000.
 - Para que la copia pueda llamarse «sin cambios» hay que llevar el guardia de `M68K_INL` a `shared/` (siete líneas, en un PR de retrorecomp; no se probó allí), o mantenerlo como parche anotado.
 - Conviene un comprobador de procedencia (compara los archivos de `nucleos/` con el commit anotado de retrorecomp). No existe todavía.
 - El orden de las escrituras de `EX (SP),HL` es un defecto menor del núcleo común, aguas arriba (ver «SingleStepTests del Z80»); si se arregla en retrorecomp, llega a todos.
@@ -356,13 +356,13 @@ MAME en conjunto es GPL-2.0 y cada archivo indica su licencia; solo los dos port
 
 Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus pruebas en verde):
 
-1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa las 1 604 000 SingleStepTests y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
+1. **Z80 común en Simpsons** (el núcleo ya está en [`nucleos/z80/`](../nucleos/z80/PROCEDENCIA.md); falta que lo adopte Simpsons, y Sunset moverlo de `src/cpu/z80/` a `src/nucleos/z80/`, sin cambiar un byte). El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa 1 601 000 de las 1 604 000 SingleStepTests, y solo falla el orden de las escrituras de `EX (SP),HL`, y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
    núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
 2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME. Las rutas de mezcla (ganancia por chip, por salida y por lado, que en MAME son datos de cada juego, con casos mono, solo un chip y canales invertidos; ver «Mezcla de Sunset Riders») pasan al descriptor de la fase 4.
 3. **K053260 común:** hecho el 20 de diciembre de 2026 en [`nucleos/k053260/`](../nucleos/k053260/PROCEDENCIA.md): la copia de Sunset (ver «K053260») con el tamaño de la ROM como parámetro y la dirección de 21 bits. Con 300 escenarios por modo da muestras, estado de las voces y lecturas de la ROM idénticos a los de las copias de los dos juegos
    (la de Sunset, incluida la estructura entera, y la de Simpsons posterior a #12), y con la de Simpsons anterior a #12 da diferencias. **Sunset ya lo adoptó** ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7), copia sin cambios en su repo; con sus ROM, el volcado por cuadro y el audio de `ssrun` salen idénticos byte a byte y `ctest` pasa 12 de 12); **Simpsons también** ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14)): un adaptador (`src/sound/k053260.c`) sobre el núcleo que conserva su API, los puertos con la CPU principal y la ROM, comparado con su copia propia de antes con `tools/inventario/k053260_adaptador.py` (idénticos en cada lectura, muestra, puerto, tecla, modo y voz); con sus ROM, el volcado por cuadro, el vídeo y el audio de 71 s salen idénticos byte a byte, y guardar, cargar y rebobinar el estado funcionan. Lo único que cambia es el estado guardado (16 bytes más, firma `SIMPSST2`), así que las huellas de estado se fijaron de nuevo (ver «Referencias actuales de Simpsons» de `PLAN.md`). Los latches y el NMI siguen en cada juego.
 4. **EEPROM común.**
-5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` con el Z80, desde `shared/`.
+5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` como el Z80, desde `shared/` (falta traerlo; lleva el guardia de `M68K_INL` de Sunset, que no es de retrorecomp todavía).
 6. Cargador, vídeo y estado guardado esperan al descriptor de la fase 4.
 
 ## Lo que queda sin medir
@@ -385,6 +385,7 @@ Con `clang` en el PATH y las rutas de los dos repos (nada se modifica en ellos; 
 python tools/inventario/z80_diff.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/k053260_variantes.py --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
 python tools/inventario/z80_sst.py --sst C:\ruta\retrorecomp\neo\testroms\z80\v1 --simpsons C:\ruta\simpsons --sunset C:\ruta\sunsetriders-arcade-recomp
+python tools/inventario/z80_sst.py --sst C:\ruta\retrorecomp\neo\testroms\z80\v1 --nucleo nucleos/z80
 python tools/inventario/m68k_sst.py --sst C:\ruta\retrorecomp\neo\testroms\680x0\68000\v1 --sunset C:\ruta\sunsetriders-arcade-recomp --modo recomp
 python -m unittest discover -s tools/inventario -p "test_*.py"
 ```

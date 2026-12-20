@@ -4,6 +4,7 @@
     python tools/inventario/z80_sst.py --sst RUTA/testroms/z80/v1 --simpsons RUTA_REPO --sunset RUTA_REPO
                                        [--archivos SUBCADENA] [--trabajo DIR] [--cc clang] [--json ARCHIVO]
                                        [--hilos 8] [--filas 40] [--ejemplos]
+    python tools/inventario/z80_sst.py --sst RUTA/testroms/z80/v1 --nucleo nucleos/z80    (solo el núcleo común de esa carpeta)
 
 `--sst` es la carpeta con los `*.json.gz` de https://github.com/SingleStepTests/z80 (la baja `make testroms` de retrorecomp, con el
 commit fijado en `shared/testroms.py`). Cada prueba da los registros, la RAM y los puertos antes y después de UNA instrucción, y
@@ -99,14 +100,15 @@ def clases_de(t, o, modela_interno):
 
 
 def procesar(arg):
-    """Un archivo de pruebas, en los dos núcleos: {núcleo: {clase: pruebas, "pasa": n, "pruebas": n}} y un ejemplo por clase"""
+    """Un archivo de pruebas, en cada núcleo de `exes` (pares nombre, ejecutable): {núcleo: {clase: pruebas, "pasa": n,
+    "pruebas": n}} y un ejemplo por clase"""
     ruta, exes = arg
     with gzip.open(ruta, "rt", encoding="utf-8") as f:
         pruebas = json.load(f)
     entrada = "\n".join(linea_entrada(t) for t in pruebas) + "\n"
     res = {}
     ejemplos = {}
-    for nombre, exe in zip(NUCLEOS, exes):
+    for nombre, exe in exes:
         p = subprocess.run([exe], input=entrada, capture_output=True, text=True, check=True)
         lineas = p.stdout.splitlines()
         if len(lineas) != len(pruebas):
@@ -142,8 +144,10 @@ def familia(nombre):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sst", required=True, help="carpeta con los *.json.gz de las SingleStepTests del Z80 (testroms/z80/v1)")
-    ap.add_argument("--simpsons", required=True, help="raíz del repo simpsons-arcade-recomp")
-    ap.add_argument("--sunset", required=True, help="raíz del repo sunsetriders-arcade-recomp")
+    ap.add_argument("--simpsons", help="raíz del repo simpsons-arcade-recomp (con --sunset; no hace falta con --nucleo)")
+    ap.add_argument("--sunset", help="raíz del repo sunsetriders-arcade-recomp (con --simpsons; no hace falta con --nucleo)")
+    ap.add_argument("--nucleo", help="carpeta del núcleo común (z80.c, z80.h y z80_ops.h; por ejemplo nucleos/z80 de este repo): "
+                                     "corre solo ese núcleo y no hacen falta --simpsons ni --sunset")
     ap.add_argument("--archivos", help="solo los archivos cuyo nombre contenga esta subcadena")
     ap.add_argument("--trabajo", help="carpeta para los ejecutables (por omisión, una temporal)")
     ap.add_argument("--cc", default="clang")
@@ -155,9 +159,14 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")   # con `python -I` no vale PYTHONIOENCODING
 
+    if not args.nucleo and not (args.simpsons and args.sunset):
+        ap.error("hace falta --nucleo, o --simpsons y --sunset")
     trabajo = args.trabajo or tempfile.mkdtemp(prefix="z80_sst_")
     os.makedirs(trabajo, exist_ok=True)
-    exes = z80_diff.compilar(args.cc, trabajo, args.simpsons, args.sunset, "z80_sst")
+    if args.nucleo:
+        exes = [("comun", z80_diff.compilar_comun(args.cc, trabajo, args.nucleo, "z80_sst"))]
+    else:
+        exes = list(zip(NUCLEOS, z80_diff.compilar(args.cc, trabajo, args.simpsons, args.sunset, "z80_sst")))
     archivos = sorted(f for f in os.listdir(args.sst) if f.endswith(".json.gz") and (not args.archivos or args.archivos in f))
     if not archivos:
         print("error: no hay archivos *.json.gz en %s" % args.sst, file=sys.stderr)
@@ -171,11 +180,11 @@ def main(argv=None):
             for k, v in ej.items():
                 ejemplos.setdefault(k, (nombre,) + v)
 
-    for nucleo in NUCLEOS:
+    for nucleo in [n for n, _ in exes]:
         total = sum(r[nucleo]["pruebas"] for r in porarchivo.values())
         pasan = sum(r[nucleo].get("pasa", 0) for r in porarchivo.values())
         limpios = sum(1 for r in porarchivo.values() if r[nucleo].get("pasa", 0) == r[nucleo]["pruebas"])
-        print("== Núcleo %s ==" % ("de Simpsons" if nucleo == "simpsons" else "común (Sunset)"))
+        print("== Núcleo %s ==" % ("de Simpsons" if nucleo == "simpsons" else "común (%s)" % (args.nucleo if args.nucleo else "Sunset")))
         print("pruebas: %d; pasan: %d (%.2f %%); archivos sin ningún fallo: %d de %d" % (
             total, pasan, 100.0 * pasan / total, limpios, len(porarchivo)))
         sin_r = sum(r[nucleo].get("pasa_sin_R", 0) for r in porarchivo.values())

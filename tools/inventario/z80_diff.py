@@ -77,19 +77,30 @@ def categorias(a, b):
     return cats
 
 
-def compilar(cc, trabajo, simpsons, sunset, nombre="z80_uno"):
-    """Compila `nombre`.c (en esta carpeta) con cada núcleo; devuelve los dos ejecutables (Simpsons, común)"""
+def compilar_comun(cc, trabajo, carpeta, nombre="z80_uno"):
+    """Compila `nombre`.c (en esta carpeta) con el núcleo común de `carpeta` (z80.c, z80.h y z80_ops.h; por ejemplo
+    `nucleos/z80` de este repo o `src/cpu/z80` de Sunset); devuelve el ejecutable"""
+    ext = ".exe" if os.name == "nt" else ""
+    exe = os.path.join(trabajo, nombre + "_comun" + ext)
+    subprocess.run([cc, "-O1", "-w", "-DCORE_COMUN", "-I", os.path.join(AQUI, "host"), "-I", carpeta, "-o", exe,
+                    os.path.join(AQUI, nombre + ".c"), os.path.join(carpeta, "z80.c")], check=True)
+    return exe
+
+
+def compilar(cc, trabajo, simpsons, sunset, nombre="z80_uno", nucleo_comun=None):
+    """Compila `nombre`.c (en esta carpeta) con cada núcleo; devuelve los dos ejecutables (Simpsons, común). El común es el
+    de Sunset (`src/cpu/z80` o, si ya lo adoptó, `src/nucleos/z80`) salvo que se dé `nucleo_comun`"""
     ext = ".exe" if os.name == "nt" else ""
     fuente = os.path.join(AQUI, nombre + ".c")
     exe_a = os.path.join(trabajo, nombre + "_simpsons" + ext)
-    exe_b = os.path.join(trabajo, nombre + "_comun" + ext)
     subprocess.run([cc, "-O1", "-w", "-DCORE_SIMPSONS", "-I", os.path.join(simpsons, "src", "cpu"), "-o", exe_a, fuente,
                     os.path.join(simpsons, "src", "cpu", "z80.c"), os.path.join(simpsons, "src", "machine", "memlog.c")],
                    check=True)
-    subprocess.run([cc, "-O1", "-w", "-DCORE_COMUN", "-I", os.path.join(AQUI, "host"),
-                    "-I", os.path.join(sunset, "src", "cpu", "z80"), "-o", exe_b, fuente,
-                    os.path.join(sunset, "src", "cpu", "z80", "z80.c")], check=True)
-    return exe_a, exe_b
+    if nucleo_comun is None:
+        nucleo_comun = os.path.join(sunset, "src", "cpu", "z80")
+        if not os.path.exists(os.path.join(nucleo_comun, "z80.c")):
+            nucleo_comun = os.path.join(sunset, "src", "nucleos", "z80")
+    return exe_a, compilar_comun(cc, trabajo, nucleo_comun, nombre)
 
 
 def ejecutar(exe, semilla, n):
