@@ -1,5 +1,7 @@
 # Archivos de los juegos: nunca se versionan
 /roms/
+# ...ni dentro de la carpeta de un juego (el validador de tools/alta tampoco los admite)
+/juegos/*/roms/
 *.zip
 *.7z
 *.nv

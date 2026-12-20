@@ -66,7 +66,7 @@ python tools/alta/ficha_desde_mame.py ssriders --clones todos --carpeta juegos -
 python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mame C:\ruta\a\mame.exe
 ```
 
-Todavía no existe la carpeta `juegos/` ni se ha probado el flujo con un juego nuevo.
+La carpeta `juegos/` existe desde el 20 de diciembre de 2026 con la ficha de TMNT2 ([`juegos/tmnt2/`](juegos/tmnt2/ficha.md)): su G0 (el padre y los 6 clones, con las 91 ROM comprobadas contra MAME) es la primera prueba del flujo con un juego nuevo. TMNT2 es de la misma familia que Sunset, así que prueba poco; el estado de cada compuerta está en [`juegos/tmnt2/ESTADO.md`](juegos/tmnt2/ESTADO.md).
 
 ## Decisiones
 
