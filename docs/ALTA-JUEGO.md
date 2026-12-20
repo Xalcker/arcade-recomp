@@ -132,6 +132,34 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   la constante esté mal: hay que poner el valor a mano. Y al lanzar una sola prueba con `python -I -m unittest`, el módulo no se
   encuentra y da error, que parece un fallo detectado: usa `discover -s . -p test_x.py -k nombre`.
 
+### G3 en la práctica (lo que salió con TMNT2)
+
+- **Es un port del recompilador del juego anterior, no uno nuevo:** `juegos/tmnt2/tools/tmnt2recomp.c` sale de `ssrecomp` (Sunset),
+  que sale de GENRecomp, y comparte con ellos `nucleos/m68k/m68k_recomp.h` y `m68k_ops.h`. Lo propio de cada placa son cuatro
+  cosas: lo que el análisis da por una dirección razonable (`sane_abs` y `abs_target`), los vectores que siembra (los 64 de la
+  placa, no los 256 del 68000), el tamaño del programa (en TMNT2, 512 KB con datos en una ventana de 1 MB) y cómo se carga el set.
+  Con el set padre: 34 077 instrucciones (29,6 % del programa) en 154 funciones y 32 archivos, 8 MB de C.
+- **El código generado no se versiona y vale para un solo set:** las pruebas lo generan en una carpeta temporal y lo borran
+  (compilarlo con `-O1` tarda unos 40 s con 8 hilos). Los seis clones cambian el programa del 68000: el código del padre con la
+  ROM de `tmnt2a` da una diferencia en el cuadro 0, y `validate` la dice.
+- **La regla de la IRQ ya estaba decidida en G2, y G3 solo la respeta:** `tmnt2_despues` corre tras cada instrucción en el
+  intérprete (`m68k_run`) y en el código generado (la macro `AFTER` de `tmnt2_recomp.h`), y el código generado sale de su
+  función en cuanto hay una IRQ que la máscara deja pasar; la entrada a la IRQ la hace el mismo bucle (`m68k_run_hybrid`). Se
+  prueba comparando el ciclo y el PC de cada entrada (`--medir-irq`) en los dos caminos, y que la IRQ caiga en más de un punto
+  del bucle de espera (si no, la prueba no distinguiría «por instrucción» de «por bloque»).
+- **Los modos de `tmnt2run`:** `--mode interp|recomp|validate`, como pide el apartado de arriba. `--trace` solo en `interp` (el
+  intérprete anota cada instrucción de ROM que ejecuta y `tmnt2recomp --trace` la suma al análisis); `--seed S` cambia la entrada
+  de P1 (la semilla 1 es la de la ficha y la de MAME); `--forzar-wd K` hace caducar el watchdog en el cuadro K, que en una corrida
+  normal no pasa y es la única forma de probar la salida del código generado por un reinicio.
+- **El criterio se prueba también al revés:** con `--no-tables --no-spec` el análisis solo sigue el flujo desde los vectores (967
+  instrucciones) y el criterio sale PENDIENTE (12 millones de instrucciones interpretadas en 3000 cuadros); aun así `validate` da
+  cero diferencias, así que el paso entre código generado e intérprete, función por función, también es exacto.
+- **Lo que esta evidencia no cubre:** la entrada de la ficha no sale, hasta donde se midió (5 350 instrucciones de ROM ejecutadas
+  en 3000 cuadros y sin crecer con una entrada al azar), de un tramo corto del juego; el código de la partida, si es otro, no
+  está ejercitado y el criterio se repite en G6 con una partida. Las pruebas del generador necesitan la ROM: una imagen
+  sintética para correrlas sin ROM (la integración continua de G7 no tiene ninguna) queda pendiente.
+- **TMNT2 no tiene botón Start:** en MAME, `P1` tiene cuatro direcciones y dos botones; la partida se arranca con el botón 1.
+
 ### G2.1: mismo estado inicial (antes de comparar nada)
 
 Es lo primero que se comprueba, como el issue 4 de Simpsons: EEPROM o NVRAM idénticas, interruptores DIP iguales, y las
@@ -160,7 +188,7 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
   cuáles difieren; el rango de cada pila se anota en la ficha, en «Regiones del oráculo».
 - **Mismos nombres de opciones** en el programa de línea de comandos: `--dump-frames ARCHIVO`, `--dump-samples N`,
   `--set ID`, `--frames N`, `--wav ARCHIVO`, `--nvram ARCHIVO`, y `--mode interp|recomp|validate`. (Sunset usa hoy
-  `--recomp` y `--diff`; se alinea en la fase 4.)
+  `--recomp` y `--diff`; se alinea en la fase 4. `tmnt2run` ya usa `--mode`.)
 - **Mismo orden de salida:** primero se compara el recompilador contra el intérprete del propio juego (debe dar lo mismo) y
   después contra MAME.
 - **Determinismo:** dos corridas con la misma entrada dan el mismo archivo.
