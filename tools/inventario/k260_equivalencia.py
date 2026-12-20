@@ -7,6 +7,8 @@
 Compila `k260_equivalencia.c` una vez por juego y lo corre: con las mismas escrituras al azar, las muestras, el estado de las
 voces y la lectura de la ROM por 0x2E tienen que ser idénticos (ver el comentario de ese archivo). Con Sunset se compara
 también la estructura entera. Hace falta un compilador de C; los repos de los juegos no se modifican.
+La copia de Sunset es `src/machine/ss_k053260.c`; si ya no está en el árbol de trabajo (Sunset adoptó el núcleo común y la quitó),
+se saca del commit de origen del núcleo (ORIGEN_SUNSET) con `git show`, así que la comparación sigue siendo contra el original.
 Código de salida: 0 si todo es igual, 1 si hay diferencias, 2 si falta algo.
 """
 import argparse
@@ -18,14 +20,29 @@ import tempfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 NUCLEO = os.path.join(os.path.dirname(os.path.dirname(AQUI)), "nucleos", "k053260")
 RENOMBRES = ("k260_reiniciar", "k260_escribir", "k260_estado", "k260_leer_rom", "k260_muestra")
+ORIGEN_SUNSET = "72e62165d0d8fee3b0d56729604ce223b6eeac6b"   # commit de Sunset de donde salió el núcleo (ver PROCEDENCIA.md)
+
+
+def carpeta_sunset(trabajo, raiz):
+    """Carpeta con ss_k053260.c y ss_k053260.h: la del árbol de trabajo de Sunset o, si ya no están, la del commit de origen."""
+    carpeta = os.path.join(raiz, "src", "machine")
+    if os.path.exists(os.path.join(carpeta, "ss_k053260.c")):
+        return carpeta
+    destino = os.path.join(trabajo, "sunset_origen")
+    os.makedirs(destino, exist_ok=True)
+    for nombre in ("ss_k053260.c", "ss_k053260.h"):
+        r = subprocess.run(["git", "-C", raiz, "show", "%s:src/machine/%s" % (ORIGEN_SUNSET, nombre)], capture_output=True)
+        if r.returncode != 0:
+            raise FileNotFoundError("%s (ni en el árbol de trabajo ni en el commit %s de %s)" % (nombre, ORIGEN_SUNSET[:8], raiz))
+        with open(os.path.join(destino, nombre), "wb") as f:
+            f.write(r.stdout)
+    return destino
 
 
 def compilar_sunset(cc, trabajo, raiz):
     """Compila ss_k053260.c con sus nombres cambiados (sunset renombra las cinco funciones y los dos tipos) y el arnés."""
-    fuente = os.path.join(raiz, "src", "machine", "ss_k053260.c")
-    cabecera_dir = os.path.dirname(fuente)
-    if not os.path.exists(fuente):
-        raise FileNotFoundError(fuente)
+    cabecera_dir = carpeta_sunset(trabajo, raiz)
+    fuente = os.path.join(cabecera_dir, "ss_k053260.c")
     defs = ["-D%s=ss_%s" % (n, n) for n in RENOMBRES] + ["-DK260=SsK260", "-DK260Voz=SsK260Voz"]
     objeto = os.path.join(trabajo, "ss_k053260.o")
     subprocess.run([cc, "-O1", "-w", "-c", "-I", cabecera_dir, *defs, "-o", objeto, fuente], check=True)

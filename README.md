@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y ese núcleo: el código de Simpsons y de Sunset Riders sigue en sus repos y ninguno usa todavía el núcleo común. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (20 de diciembre de 2026):** fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El repo tiene documentos, herramientas y ese núcleo: el código de Simpsons y de Sunset Riders sigue en sus repos; Sunset ya usa el núcleo común (una copia en su repo, [Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7)) y Simpsons todavía no. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
