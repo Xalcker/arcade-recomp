@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de TMNT2. Las de G3 (recompilación) están en test_tmnt2_recomp.py.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque) y G4 (vídeo) de TMNT2. Las de G3 (recompilación) están en test_tmnt2_recomp.py.
 
     python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
@@ -33,7 +33,8 @@ RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
-FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c")] + [
+FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c", "tmnt2_prot.c",
+                                                   "tmnt2_video.c")] + [
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
     os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
@@ -52,7 +53,7 @@ def compilar(cc, salida, principal, extra=()):
     cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS"] + list(extra)
     for d in INCLUIR:
         cmd += ["-I", d]
-    cmd += ["-o", salida, principal] + FUENTES
+    cmd += ["-o", salida, principal] + FUENTES + ([] if os.name == "nt" else ["-lm"])     # -lm: la protección usa pow
     c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
@@ -383,9 +384,9 @@ class ArranqueConMame(Programas):
                 j = json.loads(c.stdout)
                 self.assertEqual(j["errores"], [])
                 regiones = {r["region"]: r["distintos"] for r in j["regiones"]}
-                # Lo que no depende de dónde llega la IRQ es idéntico en los 300 cuadros: la paleta y la RAM sin las pilas ni
-                # los registros que guarda el manejador
-                for nombre in ("pal", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
+                # Lo que no depende de dónde llega la IRQ es idéntico en los 300 cuadros: la paleta, la RAM de sprites (que arma la
+                # protección 053990: G4) y la RAM sin las pilas ni los registros que guarda el manejador
+                for nombre in ("pal", "spr", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
                     self.assertEqual(regiones[nombre], 0, "la región %s difiere de MAME" % nombre)
                 self.assertGreater(regiones["ram"], 0, "la RAM entera difiere en las pilas (si deja de hacerlo, hay que revisar las regiones)")
                 # ...y también todo lo que el 68000 escribe en la EEPROM, el control y el sonido, y sus 64 primeras lecturas

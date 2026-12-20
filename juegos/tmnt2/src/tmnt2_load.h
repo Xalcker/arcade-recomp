@@ -35,4 +35,12 @@ int tmnt2_cargar_set(Tmnt2 *g, const char *carpeta, const char *set, u8 eeprom[1
  * en G4. 0 si todo coincide. */
 int tmnt2_verificar_graficos(const char *carpeta, const char *set, char *err, size_t errn);
 
+/* Regiones de gráficos como las deja MAME (ROM_LOAD32_WORD): los tiles del K052109 (TMNT2_TILES_TAM bytes: 063b12.16k en las
+ * posiciones 0-1 de cada 4 bytes y 063b11.12k en las 2-3) y los sprites del K053245 (TMNT2_SPRITES_TAM bytes: 063b09.7l y 063b07.3l
+ * en los primeros 2 MB, 063b10.7k y 063b08.3k en el siguiente, y la última mitad vacía). Los seis archivos se comprueban con
+ * tamaño, CRC-32 y SHA-1. 0 si todo coincide; si no, 1 y un mensaje en err. */
+#define TMNT2_TILES_TAM    0x100000u
+#define TMNT2_SPRITES_TAM  0x400000u
+int tmnt2_cargar_graficos(const char *carpeta, const char *set, u8 *tiles, u8 *sprites, char *err, size_t errn);
+
 #endif

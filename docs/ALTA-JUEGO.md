@@ -154,11 +154,49 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **El criterio se prueba también al revés:** con `--no-tables --no-spec` el análisis solo sigue el flujo desde los vectores (967
   instrucciones) y el criterio sale PENDIENTE (12 millones de instrucciones interpretadas en 3000 cuadros); aun así `validate` da
   cero diferencias, así que el paso entre código generado e intérprete, función por función, también es exacto.
-- **Lo que esta evidencia no cubre:** la entrada de la ficha no sale, hasta donde se midió (5 350 instrucciones de ROM ejecutadas
-  en 3000 cuadros y sin crecer con una entrada al azar), de un tramo corto del juego; el código de la partida, si es otro, no
-  está ejercitado y el criterio se repite en G6 con una partida. Las pruebas del generador necesitan la ROM: una imagen
-  sintética para correrlas sin ROM (la integración continua de G7 no tiene ninguna) queda pendiente.
+- **Lo que esta evidencia no cubre:** G3 anotó, sin haberlo mirado, que la entrada de la ficha quizá no salía de un tramo corto
+  del juego (5 350 instrucciones de ROM ejecutadas en 3000 cuadros). Las capturas de G4 lo corrigen: esa entrada sí arranca la
+  partida (el noticiero, «SCENE 1» y el nivel 1), y esas instrucciones incluyen su comienzo. Lo que sigue sin ejercitarse es lo que
+  el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitan la
+  ROM: una imagen sintética para correrlas sin ROM (la integración continua de G7 no tiene ninguna) queda pendiente.
 - **TMNT2 no tiene botón Start:** en MAME, `P1` tiene cuatro direcciones y dos botones; la partida se arranca con el botón 1.
+
+### G4 en la práctica (lo que salió con TMNT2)
+
+- **Cuando el hardware ya lo hizo otro juego, el vídeo se porta, no se escribe:** TMNT2 y Sunset comparten los chips y, en MAME, el
+  dibujo (`tmnt2_state` hereda de `ssriders_state`). `juegos/tmnt2/src/tmnt2_video.c` parte de `ss_video.c` de Sunset (mismo
+  titular y licencia, con la procedencia en la ficha) y salió idéntico a MAME a la primera salvo dos cosas, que dieron las
+  capturas: (1) **el origen de la imagen** (el área visible de TMNT2 empieza en la columna 8 del cuadro de la placa, la de Sunset
+  en la 16: con el origen en la 16 salía 8 píxeles desplazada) y (2) **el muestreo de un sprite con zoom y volteo** (hay que contar
+  el píxel de origen desde el otro extremo del destino, no como «15 menos el del sentido normal»; con una escala inexacta cambia
+  un píxel del borde y solo se vio en una silueta de la introducción). Lo segundo también afecta a Sunset, que no lo tiene.
+- **Lo nuevo de la placa fue la protección:** el 053990 de TMNT2 arma los sprites a partir de una entrada de la ROM y de las variables
+  del objeto, en vez de dejar que el juego escriba los atributos. Se escribió de nuevo desde el comportamiento de MAME y se
+  comprobó con la **RAM de sprites como región del oráculo**: que `spr` sea idéntica a la de MAME en 1500 cuadros prueba la protección
+  sin mirar un solo píxel (la curva de zoom es una aproximación de MAME, así que se comprueba que salga lo mismo, no que sea la real).
+  Una región nueva obliga a declararla en la ficha, en el emisor propio y en el script de MAME, en el mismo orden en la línea `H`.
+- **Las capturas de MAME:** `mame/captura.lua` guarda una cada N fotogramas con la entrada de la ficha; MAME guarda capturas también
+  con `-video none` (`-snapshot_directory CARPETA`; salen en `CARPETA/<set>/0000.png`...) y miden 304 x 224, el área visible, no el
+  cuadro entero. `oraculo.py imagenes REF OTRA --cada N` las compara píxel a píxel con las del programa del juego
+  (`tmnt2run --png CARPETA --cada N`: `cuadro_<k + 1>.png` es la captura k) y, con `--diff`, guarda REF | OTRA | diferencia x4. No
+  necesita Pillow: lee los cinco filtros de PNG con la biblioteca estándar. Se miran muchas capturas, no doce: 60 con la entrada de la
+  ficha (incluido un fundido con atenuación real), 40 con una entrada al azar (la partida, con enemigos y zoom) y las de los clones.
+- **Sombras y atenuación:** en 6000 fotogramas de partida el juego solo usó la atenuación (los fundidos), nunca la sombra ni el
+  resaltado, así que esas dos se comparan forzando los registros (`mame/variantes.lua` y `tmnt2run --variantes`: 36 combinaciones). Un
+  tap de escritura sobre la RAM de sprites, como el de Sunset, no sirve para forzar la sombra en TMNT2, porque la protección escribe
+  esa RAM sin pasar por el bus: el bit se pone en la RAM justo antes de que el juego pida la copia al búfer del K053245 (el tap está en
+  0x5A000C).
+- **Una captura cada tantos fotogramas no ve lo que cambia de un fotograma al siguiente:** las 60 y las 40 capturas salían idénticas
+  y la prueba densa (una por fotograma, los 300 primeros) encontró 8 que no, todas en la autoprueba del arranque, donde la pantalla
+  se redibuja casi a cada fotograma. Cuando una comparación difiere, se mide en este orden: (1) ¿las escrituras del 68000 son las
+  mismas, en orden, dirección y dato, y a qué ciclo? (`mame/medir_escrituras.lua` y `tmnt2run --medir-escrituras`; MAME da el tiempo
+  del principio de la instrucción y el emulador el del acceso, así que salen 10 ciclos de diferencia constante); (2) ¿es el estado
+  igual al terminar el fotograma? (se vuelca la memoria en los dos y se compara); (3) ¿depende de cuándo se toma la foto? (se mueve
+  por todo el cuadro). En TMNT2 las tres dieron «igual», y la diferencia, de la que no se encontró la causa, queda anotada y acotada
+  en la ficha y en una prueba que fija qué fotogramas difieren.
+- **Mirar antes de afirmar:** G3 dejó anotado, sin medirlo, que la entrada de prueba quizá no salía del modo de atracción. Las capturas
+  mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (TMNT2 no tiene Start), con el noticiero de April
+  hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 
 ### G2.1: mismo estado inicial (antes de comparar nada)
 

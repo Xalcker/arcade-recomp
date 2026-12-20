@@ -8,6 +8,9 @@ Uso:
   oraculo.py legado ARCHIVO [-o OUT]  escribe un volcado v1 de Simpsons en el formato anterior (byte a byte)
   oraculo.py importar ARCHIVO -o OUT  pasa un volcado anterior de Simpsons al formato v1
   oraculo.py audio REF.wav OTRO.wav   compara dos grabaciones de audio (necesita numpy; scipy es opcional)
+  oraculo.py imagenes REF OTRA [--cada N] [--primero P] [--n N] [--json] [--diff CARPETA]
+                                      compara píxel a píxel las capturas de dos carpetas (la de MAME: 0000.png, 0001.png...;
+                                      la propia: cuadro_<P + j * N>.png)
 
 Solo usa la biblioteca estándar de Python 3.8 o superior, salvo `audio`. Códigos de salida: 0 iguales,
 1 hay diferencias, 2 error o volcados incomparables.
@@ -15,8 +18,11 @@ Solo usa la biblioteca estándar de Python 3.8 o superior, salvo `audio`. Códig
 import argparse
 import hashlib
 import json
+import os
 import re
+import struct
 import sys
+import zlib
 from collections import namedtuple
 
 FORMATO = 1
@@ -613,6 +619,146 @@ def audio(ref, otro):
     return 0
 
 
+# -- imágenes -----------------------------------------------------------------------------------------------------
+_FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def leer_png(ruta):
+    """Lee un PNG sin entrelazar de 8 bits, RGB o RGBA, con la biblioteca estándar. Devuelve (ancho, alto, bytes RGB)."""
+    with open(ruta, "rb") as f:
+        d = f.read()
+    if d[:8] != _FIRMA_PNG:
+        raise ErrorFormato("%s: no es un PNG" % ruta)
+    i, idat, cab = 8, [], None
+    while i + 8 <= len(d):
+        n, tipo = struct.unpack(">I4s", d[i:i + 8])
+        trozo = d[i + 8:i + 8 + n]
+        if len(trozo) != n:
+            raise ErrorFormato("%s: PNG cortado" % ruta)
+        if tipo == b"IHDR":
+            cab = struct.unpack(">IIBBBBB", trozo)
+        elif tipo == b"IDAT":
+            idat.append(trozo)
+        elif tipo == b"IEND":
+            break
+        i += 12 + n
+    if cab is None or not idat:
+        raise ErrorFormato("%s: PNG sin cabecera o sin datos" % ruta)
+    ancho, alto, profundidad, tipo_color, _, _, entrelazado = cab
+    if profundidad != 8 or tipo_color not in (2, 6) or entrelazado != 0:
+        raise ErrorFormato("%s: solo se admiten PNG de 8 bits, RGB o RGBA y sin entrelazar" % ruta)
+    try:
+        crudo = zlib.decompress(b"".join(idat))
+    except zlib.error as e:
+        raise ErrorFormato("%s: datos del PNG dañados (%s)" % (ruta, e))
+    bpp = 3 if tipo_color == 2 else 4
+    fila = ancho * bpp
+    if len(crudo) < (fila + 1) * alto:
+        raise ErrorFormato("%s: PNG con menos datos de los que dice su cabecera" % ruta)
+    salida, previa = bytearray(), bytearray(fila)
+    p = 0
+    for _ in range(alto):
+        filtro = crudo[p]
+        cur = bytearray(crudo[p + 1:p + 1 + fila])
+        p += 1 + fila
+        if filtro == 2:
+            cur = bytearray((a + b) & 255 for a, b in zip(cur, previa))
+        elif filtro in (1, 3, 4):
+            for x in range(fila):
+                a = cur[x - bpp] if x >= bpp else 0
+                b = previa[x]
+                if filtro == 1:
+                    pred = a
+                elif filtro == 3:
+                    pred = (a + b) >> 1
+                else:
+                    c = previa[x - bpp] if x >= bpp else 0
+                    pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                    pred = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                cur[x] = (cur[x] + pred) & 255
+        elif filtro != 0:
+            raise ErrorFormato("%s: filtro de PNG desconocido (%d)" % (ruta, filtro))
+        salida += cur
+        previa = cur
+    if bpp == 4:
+        salida = bytearray(b for k, b in enumerate(salida) if k % 4 != 3)
+    return ancho, alto, bytes(salida)
+
+
+def escribir_png(ruta, ancho, alto, rgb):
+    """Escribe un PNG RGB de 8 bits (sin filtro) con la biblioteca estándar."""
+    def trozo(tipo, datos):
+        c = struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+        return struct.pack(">I", len(datos)) + tipo + datos + c
+
+    fila = ancho * 3
+    crudo = b"".join(b"\x00" + rgb[y * fila:(y + 1) * fila] for y in range(alto))
+    with open(ruta, "wb") as f:
+        f.write(_FIRMA_PNG + trozo(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 2, 0, 0, 0)) +
+                trozo(b"IDAT", zlib.compress(crudo, 6)) + trozo(b"IEND", b""))
+
+
+def imagenes(ref, otra, cada=250, primero=None, n=None, carpeta_diff=None):
+    """Compara píxel a píxel las capturas de `ref` (0000.png, 0001.png... como las guarda MAME) con las de `otra`
+    (cuadro_<primero + j * cada>.png, como las guarda el programa del juego). Devuelve un dict con un resultado por captura."""
+    primero = cada if primero is None else primero
+    if n is None:
+        n = len([x for x in os.listdir(ref) if re.fullmatch(r"\d{4}\.png", x)])
+    if n == 0:
+        raise ErrorFormato("%s: no hay capturas (0000.png, 0001.png...)" % ref)
+    if carpeta_diff:
+        os.makedirs(carpeta_diff, exist_ok=True)
+    capturas, errores = [], []
+    for j in range(n):
+        nombre = "cuadro_%05d.png" % (primero + j * cada)
+        a_ruta, b_ruta = os.path.join(ref, "%04d.png" % j), os.path.join(otra, nombre)
+        a, b = leer_png(a_ruta), leer_png(b_ruta)
+        if a[:2] != b[:2]:
+            errores.append("%s: %dx%d contra %dx%d" % (nombre, a[0], a[1], b[0], b[1]))
+            continue
+        ancho, alto, da, db = a[0], a[1], a[2], b[2]
+        distintos, maximo, xs, ys = 0, 0, [], []
+        if da != db:
+            for k in range(0, len(da), 3):
+                if da[k:k + 3] != db[k:k + 3]:
+                    distintos += 1
+                    maximo = max(maximo, max(abs(da[k + c] - db[k + c]) for c in range(3)))
+                    xs.append((k // 3) % ancho)
+                    ys.append((k // 3) // ancho)
+        c = {"captura": j, "archivo": nombre, "distintos": distintos, "total": ancho * alto, "maximo": maximo,
+             "caja": [min(xs), min(ys), max(xs), max(ys)] if distintos else None}
+        capturas.append(c)
+        if distintos and carpeta_diff:
+            dif = bytearray()
+            for k in range(0, len(da), 3):
+                dif += bytes(min(255, 4 * abs(da[k + q] - db[k + q])) for q in range(3))
+            filas = []
+            for y in range(alto):
+                filas.append(da[y * ancho * 3:(y + 1) * ancho * 3] + db[y * ancho * 3:(y + 1) * ancho * 3] +
+                             bytes(dif[y * ancho * 3:(y + 1) * ancho * 3]))
+            escribir_png(os.path.join(carpeta_diff, nombre), ancho * 3, alto, b"".join(filas))
+    iguales = not errores and all(c["distintos"] == 0 for c in capturas)
+    return {"referencia": ref, "otra": otra, "capturas": capturas, "errores": errores, "iguales": iguales}
+
+
+def informe_imagenes(r, salida):
+    for c in r["capturas"]:
+        if c["distintos"]:
+            salida.write("%s: %d píxeles distintos de %d (%.2f %%), diferencia máxima %d, caja %s\n" % (
+                c["archivo"], c["distintos"], c["total"], 100.0 * c["distintos"] / c["total"], c["maximo"],
+                tuple(c["caja"])))
+        else:
+            salida.write("%s: idéntica\n" % c["archivo"])
+    for e in r["errores"]:
+        salida.write("ERROR: %s\n" % e)
+    n = len(r["capturas"])
+    salida.write("%d capturas comparadas: %d idénticas, %d distintas%s\n" % (
+        n, sum(1 for c in r["capturas"] if not c["distintos"]), sum(1 for c in r["capturas"] if c["distintos"]),
+        ", %d con error" % len(r["errores"]) if r["errores"] else ""))
+    salida.write("IGUALES: todas las capturas son idénticas píxel a píxel\n" if r["iguales"] else
+                 "DIFERENCIAS: ver arriba\n")
+
+
 # -- línea de órdenes ---------------------------------------------------------------------------------------------
 def main(argv=None):
     for flujo in (sys.stdout, sys.stderr):
@@ -640,6 +786,14 @@ def main(argv=None):
     au = sub.add_parser("audio", help="compara dos WAV (necesita numpy)")
     au.add_argument("ref")
     au.add_argument("otro")
+    ig = sub.add_parser("imagenes", help="compara píxel a píxel las capturas de dos carpetas")
+    ig.add_argument("ref", metavar="REF", help="carpeta de referencia (las capturas de MAME: 0000.png, 0001.png...)")
+    ig.add_argument("otra", metavar="OTRA", help="carpeta propia (cuadro_<PRIMERO + j * CADA>.png)")
+    ig.add_argument("--cada", type=int, default=250, help="fotogramas entre capturas (250)")
+    ig.add_argument("--primero", type=int, help="número del cuadro_N.png de la captura 0 (por omisión, CADA)")
+    ig.add_argument("--n", type=int, help="cuántas capturas comparar (todas las de REF)")
+    ig.add_argument("--json", action="store_true", help="resultado en JSON")
+    ig.add_argument("--diff", metavar="CARPETA", help="guarda REF | OTRA | diferencia x4 de cada captura que difiere")
     args = ap.parse_args(argv)
     try:
         if args.orden == "comparar":
@@ -668,6 +822,14 @@ def main(argv=None):
             return 0
         if args.orden == "audio":
             return audio(args.ref, args.otro)
+        if args.orden == "imagenes":
+            r = imagenes(args.ref, args.otra, args.cada, args.primero, args.n, args.diff)
+            if args.json:
+                json.dump(r, sys.stdout, indent=2, ensure_ascii=False)
+                print()
+            else:
+                informe_imagenes(r, sys.stdout)
+            return 2 if r["errores"] else (0 if r["iguales"] else 1)
     except ErrorFormato as e:
         print("error: %s" % e, file=sys.stderr)
         return 2

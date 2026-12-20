@@ -6,6 +6,7 @@
 
 #include "tmnt2_oraculo.h"
 #include "tmnt2_placa.h"
+#include "tmnt2_video.h"
 
 void tmnt2_encender(Tmnt2 *g, const u8 *eeprom)
 {
@@ -14,6 +15,7 @@ void tmnt2_encender(Tmnt2 *g, const u8 *eeprom)
     memset(g->spr, 0, sizeof g->spr);
     memset(g->k52109, 0, sizeof g->k52109);
     memset(g->k53244, 0, sizeof g->k53244);
+    memset(g->k53245_buf, 0, sizeof g->k53245_buf);
     memset(g->k53251, 0, sizeof g->k53251);
     memset(g->k53260, 0, sizeof g->k53260);
     memset(g->ram1c, 0, sizeof g->ram1c);
@@ -34,6 +36,7 @@ void tmnt2_encender(Tmnt2 *g, const u8 *eeprom)
     g->est_irq = g->est_irq_ack = g->est_irq_reg_w = 0;
     g->est_wd_toques = g->est_wd_reset = 0;
     g->est_prot_escrituras = g->est_sonido = g->est_sin_logica = 0;
+    g->est_prot_sprites = g->est_prot_ignoradas = 0;
     er5911_init(&g->eeprom, eeprom);
     tmnt2_reset(g);
 }
@@ -50,6 +53,7 @@ void tmnt2_reset(Tmnt2 *g)
 /* La IRQ de vblank: solo si el juego tiene habilitado el bit 2 de 0x1D00 */
 static void vblank_inicio(Tmnt2 *g)
 {
+    if (g->video) tmnt2_video_vblank(g);          /* la foto del vídeo para el dibujo (MAME dibuja al empezar el vblank) */
     if (g->irq_k52109 & 0x04u) {
         g->cpu.ipl = 4;
         g->est_irq++;
@@ -79,6 +83,7 @@ void tmnt2_cuadro_inicio(Tmnt2 *g)
      * instrucción (~0,45 µs por cuadro) */
     g->cuadro_ini = g->cuadros == 0 ? TMNT2_CICLOS_FASE : g->cuadro_ini + TMNT2_CICLOS_CUADRO;
     g->vblank_hecho = 0;
+    if (g->video) tmnt2_video_inicio_cuadro(g);   /* el scroll se toma al terminar el vblank anterior */
 }
 
 void tmnt2_cuadro(Tmnt2 *g)

@@ -2,6 +2,7 @@
 
     python -m unittest discover -s tools/oraculo -p "test_*.py"
 """
+import json
 import os
 import sys
 import tempfile
@@ -242,6 +243,153 @@ class Legado(Base):
         a = self.leer("a.txt", volcado("mame", CUERPO_BASE))
         b = self.leer("b.txt", volcado("recomp", CUERPO_BASE).replace("# juego simpsons", "# juego simpsons\n# nota x"))
         self.assertEqual(oraculo.huella(a), oraculo.huella(b))
+
+
+def codificar_png(ancho, alto, rgb, filtros=(0,), color=2):
+    """PNG de 8 bits con el filtro de cada fila tomado en ciclo de `filtros` (0 ninguno, 1 sub, 2 arriba, 3 media, 4 Paeth),
+    para probar que `oraculo.leer_png` los deshace todos (los PNG de MAME usan los cinco)."""
+    import struct
+    import zlib
+    bpp = 3 if color == 2 else 4
+    if color == 6:
+        rgb = b"".join(rgb[k:k + 3] + b"\xff" for k in range(0, len(rgb), 3))
+    fila, previa, crudo = ancho * bpp, bytes(ancho * bpp), bytearray()
+    for y in range(alto):
+        cur = rgb[y * fila:(y + 1) * fila]
+        f = filtros[y % len(filtros)]
+        out = bytearray()
+        for x in range(fila):
+            a = cur[x - bpp] if x >= bpp else 0
+            b = previa[x]
+            c = previa[x - bpp] if x >= bpp else 0
+            if f == 0:
+                pred = 0
+            elif f == 1:
+                pred = a
+            elif f == 2:
+                pred = b
+            elif f == 3:
+                pred = (a + b) >> 1
+            else:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pred = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+            out.append((cur[x] - pred) & 255)
+        crudo += bytes([f]) + out
+        previa = cur
+
+    def trozo(tipo, datos):
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, color, 0, 0, 0)) +
+            trozo(b"IDAT", zlib.compress(bytes(crudo))) + trozo(b"IEND", b""))
+
+
+def imagen_de_prueba(ancho=7, alto=5, semilla=1):
+    return bytes((x * 37 + y * 11 + c * 53 + semilla * 7) % 256 for y in range(alto) for x in range(ancho) for c in range(3))
+
+
+class Imagenes(Base):
+    """`oraculo.py imagenes`: capturas de MAME (0000.png...) contra las del programa del juego (cuadro_N.png)."""
+
+    def carpetas(self):
+        ref, otra = os.path.join(self.dir.name, "ref"), os.path.join(self.dir.name, "otra")
+        os.makedirs(ref)
+        os.makedirs(otra)
+        return ref, otra
+
+    def poner(self, carpeta, nombre, datos):
+        with open(os.path.join(carpeta, nombre), "wb") as f:
+            f.write(datos)
+
+    def correr(self, *args):
+        import contextlib
+        import io
+        salida, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(err):
+            rc = oraculo.main(["imagenes"] + list(args))
+        return rc, salida.getvalue(), err.getvalue()
+
+    def test_los_cinco_filtros_de_png_se_deshacen(self):
+        img = imagen_de_prueba(9, 8)
+        for filtros in ((0,), (1,), (2,), (3,), (4,), (1, 2, 3, 4, 0)):
+            ruta = os.path.join(self.dir.name, "f.png")
+            self.poner(self.dir.name, "f.png", codificar_png(9, 8, img, filtros))
+            self.assertEqual(oraculo.leer_png(ruta), (9, 8, img), filtros)
+
+    def test_rgba_se_lee_como_rgb(self):
+        img = imagen_de_prueba(6, 4)
+        self.poner(self.dir.name, "f.png", codificar_png(6, 4, img, (4,), color=6))
+        self.assertEqual(oraculo.leer_png(os.path.join(self.dir.name, "f.png")), (6, 4, img))
+
+    def test_escribir_y_leer_son_inversos(self):
+        img = imagen_de_prueba(11, 3)
+        ruta = os.path.join(self.dir.name, "e.png")
+        oraculo.escribir_png(ruta, 11, 3, img)
+        self.assertEqual(oraculo.leer_png(ruta), (11, 3, img))
+
+    def test_capturas_identicas(self):
+        ref, otra = self.carpetas()
+        for j in range(3):
+            img = imagen_de_prueba(semilla=j)
+            self.poner(ref, "%04d.png" % j, codificar_png(7, 5, img, (4, 1, 3)))      # como MAME: filtros adaptativos
+            self.poner(otra, "cuadro_%05d.png" % (250 * (j + 1)), codificar_png(7, 5, img))   # como el juego: sin filtro
+        rc, salida, _ = self.correr(ref, otra)
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("3 capturas comparadas: 3 idénticas, 0 distintas", salida)
+        self.assertIn("IGUALES", salida)
+
+    def test_un_pixel_distinto_se_cuenta_y_se_ubica(self):
+        ref, otra = self.carpetas()
+        img = bytearray(imagen_de_prueba(7, 5))
+        self.poner(ref, "0000.png", codificar_png(7, 5, bytes(img), (2,)))
+        img[(3 * 7 + 4) * 3 + 1] ^= 0x10                                       # el píxel (4, 3), canal verde
+        self.poner(otra, "cuadro_00250.png", codificar_png(7, 5, bytes(img)))
+        rc, salida, _ = self.correr(ref, otra, "--json")
+        self.assertEqual(rc, 1)
+        c = json.loads(salida)["capturas"][0]
+        self.assertEqual((c["distintos"], c["maximo"], c["caja"]), (1, 16, [4, 3, 4, 3]))
+        rc, salida, _ = self.correr(ref, otra)
+        self.assertIn("1 píxeles distintos de 35", salida)
+        self.assertIn("DIFERENCIAS", salida)
+
+    def test_cada_y_primero_eligen_el_nombre(self):
+        ref, otra = self.carpetas()
+        img = imagen_de_prueba()
+        self.poner(ref, "0000.png", codificar_png(7, 5, img))
+        self.poner(ref, "0001.png", codificar_png(7, 5, img))
+        self.poner(otra, "cuadro_01510.png", codificar_png(7, 5, img))
+        self.poner(otra, "cuadro_01520.png", codificar_png(7, 5, img))
+        self.assertEqual(self.correr(ref, otra, "--cada", "10", "--primero", "1510")[0], 0)
+        self.assertEqual(self.correr(ref, otra, "--cada", "10", "--primero", "1510", "--n", "1")[0], 0)
+        self.assertEqual(self.correr(ref, otra)[0], 2)                           # cuadro_00250.png no existe
+
+    def test_tamanos_distintos_es_un_error(self):
+        ref, otra = self.carpetas()
+        self.poner(ref, "0000.png", codificar_png(7, 5, imagen_de_prueba(7, 5)))
+        self.poner(otra, "cuadro_00250.png", codificar_png(8, 5, imagen_de_prueba(8, 5)))
+        rc, salida, _ = self.correr(ref, otra)
+        self.assertEqual(rc, 2)
+        self.assertIn("7x5 contra 8x5", salida)
+
+    def test_sin_capturas_o_con_un_archivo_que_no_es_png(self):
+        ref, otra = self.carpetas()
+        self.assertEqual(self.correr(ref, otra)[0], 2)                           # REF vacía
+        self.poner(ref, "0000.png", b"no soy un png")
+        self.poner(otra, "cuadro_00250.png", codificar_png(7, 5, imagen_de_prueba()))
+        rc, _, err = self.correr(ref, otra)
+        self.assertEqual(rc, 2)
+        self.assertIn("no es un PNG", err)
+
+    def test_diff_guarda_la_imagen_de_lo_que_difiere(self):
+        ref, otra = self.carpetas()
+        a, b = imagen_de_prueba(), bytearray(imagen_de_prueba())
+        b[0] ^= 0xFF
+        self.poner(ref, "0000.png", codificar_png(7, 5, a))
+        self.poner(otra, "cuadro_00250.png", codificar_png(7, 5, bytes(b)))
+        diff = os.path.join(self.dir.name, "diff")
+        self.assertEqual(self.correr(ref, otra, "--diff", diff)[0], 1)
+        ancho, alto, _ = oraculo.leer_png(os.path.join(diff, "cuadro_00250.png"))
+        self.assertEqual((ancho, alto), (21, 5))                                # REF | OTRA | diferencia
 
 
 class Hashes(unittest.TestCase):

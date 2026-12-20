@@ -54,7 +54,7 @@ int tmnt2_oraculo_abrir(Tmnt2 *g, const char *ruta, const char *set, uint64_t ma
     tmnt2_oraculo_activo = 1;
     u32 irq = ((u32)g->rom[0x70] << 24) | ((u32)g->rom[0x71] << 16) | ((u32)g->rom[0x72] << 8) | g->rom[0x73];
     fprintf(f, "# oraculo 1\n# juego tmnt2\n# set %s\n# emisor recomp tmnt2run\n# irq main %06x\n# hash adler32\n", set, (unsigned)irq);
-    fprintf(f, "# region ram main 104000 4000\n# region pal main 140000 1000\n");
+    fprintf(f, "# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n");
     fprintf(f, "# region ram_baja_sin_pila main 104000 %x\n# region ram_media_sin_pila main %x %x\n# region ram_alta_sin_pila main %x %x\n",
             (unsigned)RAM_BAJA_TAM, (unsigned)(0x104000u + RAM_MEDIA_DESDE), (unsigned)RAM_MEDIA_TAM,
             (unsigned)(0x104000u + RAM_ALTA_DESDE), (unsigned)(0x4000u - RAM_ALTA_DESDE));
@@ -108,8 +108,8 @@ void tmnt2_oraculo_despues(Tmnt2 *g)
     if (hecho) return;
     if (maximo && cuadros >= maximo) { hecho = 1; return; }
     cuadros++;
-    fprintf(f, "H %llu %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
-            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->ram, RAM_BAJA_TAM),
+    fprintf(f, "H %llu %08x %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
+            (unsigned)adler32(g->spr, sizeof g->spr), (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->ram, RAM_BAJA_TAM),
             (unsigned)adler32(g->ram + RAM_MEDIA_DESDE, RAM_MEDIA_TAM),
             (unsigned)adler32(g->ram + RAM_ALTA_DESDE, sizeof g->ram - RAM_ALTA_DESDE));
     if (dir_binarios) escribir_binario(g);
