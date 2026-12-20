@@ -9,8 +9,9 @@
 #include <string.h>
 
 /* La firma incluye el tamaño de cada parte: si cambia alguna estructura, los
- * estados viejos se rechazan en vez de cargarse mal. */
-#define MAGIC "SIMPSST1"
+ * estados viejos se rechazan en vez de cargarse mal. La versión (el último dígito) sube cuando la
+ * estructura cambia sin cambiar de tamaño, o por si acaso: SIMPSST2 es el K053260 sobre el núcleo común. */
+#define MAGIC "SIMPSST2"
 
 typedef struct Part {
     void *ptr;

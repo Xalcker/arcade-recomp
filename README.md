@@ -223,7 +223,8 @@ que quizá no esté recompilado (hace falta el modo Descubrimiento).
    - tilemaps K052109;
    - sprites K053246/K053247 y mezclador K053251;
    - EEPROM ER5911;
-   - YM2151 (síntesis en `src/sound/opm.c`, port de ymfm, BSD-3-Clause) y K053260.
+   - YM2151 (síntesis en `src/sound/opm.c`, port de ymfm, BSD-3-Clause) y K053260 (voces en `src/nucleos/k053260`, el núcleo
+     común de arcade-recomp, port de MAME con licencia BSD-3-Clause; los puertos con la CPU principal, en `src/sound/k053260.c`).
 
 ### Completar la cobertura
 
@@ -462,6 +463,10 @@ MIT. Ver [LICENSE](LICENSE). La licencia cubre el código de este repo, no el ju
 
 El YM2151 (`src/sound/opm.c` y `opm_tablas.h`) es un port de ymfm (Aaron Giles, BSD-3-Clause) y conserva su aviso
 en esos archivos.
+
+Las voces del K053260 (`src/nucleos/k053260/k260.c` y `k260.h`) son un port de `k053260.cpp` de MAME 0.289 (Ernesto Corvi
+y Alex W. Jackson, BSD-3-Clause), copiado sin cambios del núcleo común de [arcade-recomp](https://github.com/Xalcker/arcade-recomp);
+conserva su aviso en esos archivos y su procedencia está en `src/nucleos/k053260/PROCEDENCIA.md`.
 
 ## Créditos
 
