@@ -12,12 +12,12 @@ if(WIN32)
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 endif()
 
-# Núcleo de la placa: 68000 y Z80 de retrorecomp (src/cpu/m68k, src/cpu/z80), sus hosts, su bus (src/machine),
+# Núcleo de la placa: 68000 de retrorecomp (src/cpu/m68k) y Z80 común de arcade-recomp (src/nucleos/z80), sus hosts, su bus (src/machine),
 # E/S, EEPROM, protección, sonido y control de cuadros
 add_library(ss_core STATIC
   src/cpu/m68k/m68k.c
   src/cpu/m68k/m68k_dis.c
-  src/cpu/z80/z80.c
+  src/nucleos/z80/z80.c
   src/machine/eeprom_er5911.c
   src/machine/ss_bus.c
   src/machine/ss_io.c
@@ -35,7 +35,7 @@ target_include_directories(ss_core PUBLIC
   src/machine
   src/nucleos/k053260
   src/cpu/m68k
-  src/cpu/z80
+  src/nucleos/z80
   src/common)
 if(UNIX)
   target_link_libraries(ss_core PUBLIC m)
