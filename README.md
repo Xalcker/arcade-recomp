@@ -74,7 +74,15 @@ La carpeta `juegos/` existe desde el 20 de diciembre de 2026 con la ficha de TMN
 python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 ```
 
-Sin ROM corren 8 de las 16 pruebas; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
+**G2 de TMNT2 (arranque):** el bus ahora lleva la E/S del mapa de MAME (entradas, monedas, EEPROM, watchdog, el registro de la IRQ del K052109, paleta, sprites y los chips sin lógica todavía), `tmnt2_placa.c` controla el cuadro (vblank, IRQ de nivel 4 y watchdog) y `tools/tmnt2run.c` corre el intérprete y escribe el volcado del oráculo (`--dump-frames`, `--dump-samples`, `--set`, `--frames`, `--nvram`). `mame/volcado_cuadros.lua` escribe el mismo volcado desde MAME 0.289, con la misma entrada de prueba. Con tus ROM y MAME, en los 7 sets: la paleta y la RAM sin las pilas ni los registros que guarda el manejador de la IRQ son **idénticas a MAME en todos los cuadros** (600 por set y 1500 en `tmnt2`), y también lo son las 64 primeras lecturas de la EEPROM y todo lo que el juego escribe en ella, en las monedas y en el K053260; los toques al watchdog salen con los mismos intervalos de ciclos. La diferencia que queda (en qué punto del bucle de espera atiende la IRQ el 68000) está explicada en [`juegos/tmnt2/ficha.md`](juegos/tmnt2/ficha.md) y no cambia el estado del juego; por ella G2 queda **acotada**, no «hecha» (ver [`juegos/tmnt2/ESTADO.md`](juegos/tmnt2/ESTADO.md)).
+
+Sin ROM corren 9 de las 22 pruebas; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
+
+[`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
+
+```powershell
+python -m unittest discover -s nucleos/er5911 -p "test_*.py"
+```
 
 [`nucleos/sha1/`](nucleos/sha1/PROCEDENCIA.md): el SHA-1 que comprueba las ROM, copia **sin cambios** de `shared/` de [retrorecomp](https://github.com/Xalcker/retrorecomp) (MIT, mismo titular), idéntica a la que lleva Sunset. Pruebas: los vectores del estándar y 305 entradas contra `hashlib`.
 

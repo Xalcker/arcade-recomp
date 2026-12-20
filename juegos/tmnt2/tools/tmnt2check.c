@@ -17,6 +17,7 @@
 
 #include "sha1.h"
 #include "tmnt2_load.h"
+#include "tmnt2_placa.h"
 
 static Tmnt2 g;     /* 3 MB: no cabe en la pila */
 
@@ -64,7 +65,7 @@ static int comprobar(const char *carpeta, const char *set, long instrucciones, c
     printf("%s: 13 archivos verificados (tamaño, CRC-32 y SHA-1)\n", set);
     printf("%s: rom68k sha1 %s\n", set, hex);
 
-    tmnt2_encender(&g);
+    tmnt2_encender(&g, eeprom);
     printf("%s: reset SSP=%06X PC=%06X ciclos=%llu\n", set, g.cpu.a[7] & 0xFFFFFFu, g.cpu.pc & 0xFFFFFFu, (unsigned long long)g.cyc);
 
     if (instrucciones > 0) {
