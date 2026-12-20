@@ -243,6 +243,24 @@ Para comprobarlo se compiló una copia de trabajo con tres mezclas elegibles y s
 - **El volcado de cuadros no cambia con la mezcla** (idéntico byte a byte al de `main`): solo cambian el audio y la huella del estado final, que incluye el audio.
 - **El cambio está en [Simpsons #13](https://github.com/Xalcker/simpsons-arcade-recomp/pull/13)** (una línea en `sound_line`, con la mezcla de la fila «Rutas de MAME»); su audio es byte a byte el de esa fila. El audio del juego queda a la mitad de volumen, que es el de MAME.
 
+### Mezcla de Sunset Riders (20 de diciembre de 2026)
+
+Sunset Riders no tiene archivo propio en MAME 0.289: está en `src/mame/konami/tmnt2.cpp` (183 082 bytes, blob `dffef79c…`, etiqueta `mame0289`; solo lectura, fuera del repo y sin copiar nada), en `ssriders_state::ssriders`, y no en `ssriders.cpp`, que no existe. Lo que se pidió leer era la configuración de sonido de Sunset Riders,
+y de ese archivo solo se leyeron las rutas de mezcla de las máquinas que ahí se configuran:
+
+| Máquina de `tmnt2.cpp` | YM2151 | K053260 |
+|---|---|---|
+| `ssriders` (**Sunset Riders**) | salida 0 a 1,0 a la izquierda y salida 1 a 1,0 a la derecha | 0,70 por lado |
+| `tmnt2` | 1,0 por lado | 0,75 por lado |
+| `lgtnfght` | 1,0 por lado | 0,70 por lado |
+| `punkshot` | mono, todas las salidas a 1,0 | mono, 0,70 |
+| `blswhstl` | 0,70 por lado | 0,50 con los canales invertidos («fixed inverted stereo channels») |
+| `glfgreat` | no tiene | 1,0 con los canales invertidos |
+
+- **La mezcla de Sunset coincide con la de MAME.** `ss_audio_hasta` de `ss_sonido.c` (Sunset, `main` 72e6216) hace `ym[c] + 0,70 · k[c]` por canal, que son las rutas de `ssriders_state::ssriders`. No hay nada que cambiar en Sunset. Es una comparación de lectura: no se midió audio de Sunset contra MAME.
+- **La mezcla que tenía Simpsons era la de `tmnt2`** (YM2151 a 1,0 con cada salida a su lado y K053260 a 0,75); no se sabe si salió de ahí. Simpsons, en cambio, mezcla el YM2151 en mono (solo su salida izquierda, a los dos lados) a 0,5 y el K053260 a 0,5.
+- **Las rutas son datos de cada juego**, con cuatro formas distintas (mono, estéreo, solo un chip y canales invertidos), así que el descriptor de la fase 4 tiene que llevar ganancia por chip, por salida y por lado. El tercer juego previsto, TMNT, es de la familia de `tmnt2.cpp`, pero su mezcla no se leyó.
+
 ## EEPROM ER5911
 
 Mismo chip de 128 × 8 y dos reescrituras. Simpsons (`eeprom.c`): máquina de estados con el bit `dirty` para guardar el archivo y la opción `eeprom_dummy_bit`. Sunset (`eeprom_er5911.c`): sigue la máquina de estados de MAME
@@ -334,7 +352,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 
 1. **Z80 común en Simpsons.** El cambio de comportamiento observable es el de los 3 T de `LD (IX+d),n` (con el chip como referencia: el común pasa las 1 604 000 SingleStepTests y el de Simpsons, el 69,31 %). Primero hay que decidir qué hacer con el recompilador del Z80 de Simpsons (`zrecomp.cpp`, `zruntime.c`, la validación bloque a bloque) al pasar al
    núcleo común, que en Sunset solo corre interpretado (retrorecomp trae su propio recompilador de Z80, `z80_recomp.h`, sin evaluar para esto); no se midió cuánto cuesta ir solo interpretado.
-2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME. Las rutas de mezcla (ganancia por chip y por salida, que en MAME son datos de cada juego) pasan al descriptor de la fase 4.
+2. **Sonido común:** una sola copia de la síntesis del YM2151, y los temporizadores, el ocupado y el reparto de tiempo del Z80 de `ss_sonido.c` para los dos. Aquí se espera que el Z80 de Simpsons se acerque a MAME. Las rutas de mezcla (ganancia por chip, por salida y por lado, que en MAME son datos de cada juego, con casos mono, solo un chip y canales invertidos; ver «Mezcla de Sunset Riders») pasan al descriptor de la fase 4.
 3. **K053260 común:** la copia de Sunset (ver «K053260»), con el tamaño de la ROM como parámetro. Para Simpsons el audio casi no cambia (el ADPCM se desplaza una muestra y el nivel sube un 0,4 %), y las huellas del estado y del audio (`--hash-frames`) hay que fijarlas de nuevo; los volcados de cuadros del oráculo no cambian.
 4. **EEPROM común.**
 5. **68000:** nada que unificar mientras sea un solo juego; ya está validado (100 % de las SingleStepTests), entra a `nucleos/` con el Z80, desde `shared/`.
@@ -345,7 +363,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 - El Z80 de Simpsons sin su recompilador (velocidad) y el efecto de pasar al núcleo común en el audio.
 - El 3 % de nivel que sobra en el audio de Simpsons con la mezcla de MAME (del 2,3 % al 4,1 % según el lado y la mezcla) y 1 dB en 8 kHz; y el cociente por segundo, que sigue entre 0,78 y 1,22 (percentiles 10 y 90), probablemente por la alineación del YM2151 de Simpsons con el de MAME. No se aisló.
 - Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos.
-- Si la mezcla de Sunset (YM2151 a 1,0 y K053260 a 0,70, según el comentario de `ss_sonido.c`) coincide con las rutas de `ssriders.cpp` de MAME: ese archivo no se leyó.
+- El audio de Sunset contra MAME: la mezcla coincide con `tmnt2.cpp` por lectura, pero no se grabó ni se midió audio de Sunset (no hay ROM de Sunset en el equipo). La mezcla de TMNT, el tercer juego previsto, tampoco se leyó.
 - El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
 - Un comprobador de procedencia de `nucleos/` contra retrorecomp, y si `z80_recomp.h` de retrorecomp puede sustituir al recompilador de Z80 de Simpsons.
 - La causa de que el Z80 de Simpsons no siga a MAME desde el arranque.
