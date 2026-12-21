@@ -18,9 +18,11 @@
  *                     Solo está en un tmnt2run compilado con -DTMNT2_CON_RECOMP y con el código generado de ese set
  *   --mode validate   los dos a la vez, cuadro a cuadro: se detiene en la primera diferencia (registros, memorias, chips, ciclos)
  *
- * --forzar-wd K hace que el watchdog caduque en el cuadro K (en las dos máquinas con validate): la prueba del reinicio, que en una
- * corrida normal no pasa. --dump-frames escribe el volcado (formato v1, docs/ORACULO.md; con --mode interp o recomp) y --dump-samples N lo corta tras N
- * entradas a la IRQ. --binarios CARPETA escribe además la RAM entera de cada muestra (el MAME_BINARIOS=1 de volcado_cuadros.lua),
+ * --png CARPETA guarda la imagen cada N fotogramas (--cada N, 250) como cuadro_<k + 1>.png, de 304 x 224 (la captura de
+ * mame/captura.lua es la misma); --variantes fuerza, desde el fotograma 1500, 36 combinaciones de atenuado y sombra de 10 fotogramas
+ * (mame/variantes.lua hace lo mismo en MAME). --forzar-wd K hace que el watchdog caduque en el cuadro K (en las dos máquinas con
+ * validate): la prueba del reinicio, que en una corrida normal no pasa. --dump-frames escribe el volcado (formato v1,
+ * docs/ORACULO.md; con --mode interp o recomp) y --dump-samples N lo corta tras N entradas a la IRQ. --binarios CARPETA escribe además la RAM entera de cada muestra (el MAME_BINARIOS=1 de volcado_cuadros.lua),
  * para ver qué bytes se separan de MAME. --medir-watchdog ARCHIVO anota el ciclo y el PC de cada toque al watchdog, para medir los
  * ciclos contra MAME (G2.2); --medir-irq ARCHIVO, el ciclo en que el 68000 empieza a atender cada IRQ de nivel 4.
  */
@@ -32,6 +34,7 @@
 #include "tmnt2_load.h"
 #include "tmnt2_oraculo.h"
 #include "tmnt2_placa.h"
+#include "tmnt2_video.h"
 #ifdef TMNT2_CON_RECOMP
 #include "tmnt2_recomp.h"
 #endif
@@ -59,10 +62,107 @@ static void gancho_irq(Tmnt2 *p, int level)
     if (medida_irq && level == 4) fprintf(medida_irq, "%ld %llu %06X\n", ++entradas, (unsigned long long)p->cyc, (unsigned)(p->cpu.pc & 0xFFFFFFu));
 }
 
+/* --png: capturas de la imagen (G4). Un PNG cada png_cada fotogramas, sin compresión (bloques «stored» de zlib): suficiente para
+ * compararlo con el de MAME con `oraculo.py imagenes` */
+static const char *png_dir;
+static long png_cada = 250;
+static int variantes;               /* --variantes: del fotograma 1500, 36 combinaciones de atenuado y sombra de 10 fotogramas cada una */
+static unsigned no_impl;            /* usos de funciones de vídeo sin dibujar */
+static Tmnt2Video *vid;
+
+static void png_trozo(FILE *f, const char *tipo, const u8 *datos, u32 n)
+{
+    u8 *b = malloc((size_t)n + 4);
+    u8 cab[4] = { (u8)(n >> 24), (u8)(n >> 16), (u8)(n >> 8), (u8)n };
+    memcpy(b, tipo, 4);
+    if (n) memcpy(b + 4, datos, n);
+    uint32_t crc = tmnt2_crc32(b, (size_t)n + 4);
+    u8 pie[4] = { (u8)(crc >> 24), (u8)(crc >> 16), (u8)(crc >> 8), (u8)crc };
+    fwrite(cab, 1, 4, f);
+    fwrite(b, 1, (size_t)n + 4, f);
+    fwrite(pie, 1, 4, f);
+    free(b);
+}
+
+static int escribir_png(const char *ruta, const u8 *rgb, int w, int h)
+{
+    size_t fila = (size_t)w * 3 + 1, n = fila * (size_t)h;
+    u8 *crudo = malloc(n);
+    u8 *z = malloc(n + n / 65535 * 5 + 64);
+    if (!crudo || !z) { free(crudo); free(z); return 1; }
+    for (int y = 0; y < h; y++) {
+        crudo[(size_t)y * fila] = 0;
+        memcpy(crudo + (size_t)y * fila + 1, rgb + (size_t)y * (size_t)w * 3, (size_t)w * 3);
+    }
+    size_t zn = 0;
+    z[zn++] = 0x78; z[zn++] = 0x01;
+    for (size_t p = 0; p < n; ) {
+        size_t t = n - p > 65535 ? 65535 : n - p;
+        z[zn++] = (p + t == n);
+        z[zn++] = (u8)t; z[zn++] = (u8)(t >> 8); z[zn++] = (u8)~t; z[zn++] = (u8)(~t >> 8);
+        memcpy(z + zn, crudo + p, t);
+        zn += t; p += t;
+    }
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n; i++) { a = (a + crudo[i]) % 65521u; b = (b + a) % 65521u; }
+    uint32_t ad = b << 16 | a;
+    z[zn++] = (u8)(ad >> 24); z[zn++] = (u8)(ad >> 16); z[zn++] = (u8)(ad >> 8); z[zn++] = (u8)ad;
+    FILE *f = fopen(ruta, "wb");
+    if (!f) { free(crudo); free(z); return 1; }
+    static const u8 firma[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+    u8 ihdr[13] = { (u8)(w >> 24), (u8)(w >> 16), (u8)(w >> 8), (u8)w, (u8)(h >> 24), (u8)(h >> 16), (u8)(h >> 8), (u8)h, 8, 2, 0, 0, 0 };
+    fwrite(firma, 1, 8, f);
+    png_trozo(f, "IHDR", ihdr, 13);
+    png_trozo(f, "IDAT", z, (u32)zn);
+    png_trozo(f, "IEND", NULL, 0);
+    fclose(f);
+    free(crudo); free(z);
+    return 0;
+}
+
+/* Guarda un PNG cada png_cada fotogramas (el fotograma k ya corrió: es el cuadro_<k + 1>.png, y la captura k de mame/captura.lua) */
+static void foto(long k)
+{
+    if (!png_dir || !vid || (k + 1) % png_cada) return;
+    static u8 rgb[TMNT2_ANCHO * TMNT2_ALTO * 3];
+    if (!tmnt2_video_dibujar(vid, rgb, &no_impl)) return;
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", png_dir, k + 1);
+    if (escribir_png(ruta, rgb, TMNT2_ANCHO, TMNT2_ALTO)) fprintf(stderr, "no se pudo escribir %s\n", ruta);
+    unsigned sombra, resalte, atenuado;
+    tmnt2_video_estadistica(vid, &sombra, &resalte, &atenuado);
+    printf("cuadro %ld: píxeles en sombra %u, en resalte %u, con atenuado %u\n", k + 1, sombra, resalte, atenuado);
+}
+
+/* Combinaciones forzadas (--variantes); la misma tabla está en mame/variantes.lua */
+static void forzar_variante(long cuadro)
+{
+    if (!variantes || !vid) return;
+    long i = (cuadro - 1500) / 10;
+    if (cuadro < 1500 || i >= 36) { tmnt2_video_forzar(vid, 0, 0, 0, 0, 0); return; }
+    static const int en[3] = { 0x3E, 0x2E, 0x3D }, dv[3] = { 0, 3, 7 }, dc[2] = { 0x00, 0x10 };
+    tmnt2_video_forzar(vid, 1, dv[(i / 3) % 3], dc[(i / 9) % 2], en[i % 3], (int)((i / 18) % 2));
+}
+
+/* --medir-escrituras: una línea «n ciclo pc dirección dato carriles» por cada escritura del 68000 a lo que dibuja la imagen (la paleta,
+ * el K053244, el K053251, el K052109 y 0x1C0200 y 0x1C0300; mame/medir_escrituras.lua escribe lo mismo), para medir contra MAME
+ * la fase de lo que se dibuja en el arranque */
+static FILE *medida_esc;
+static long escrituras_n;
+static void gancho_escritura(Tmnt2 *p, u32 a, u16 dato, u16 lanes)
+{
+    int de_video = (a >= 0x140000u && a < 0x141000u) || (a >= 0x5A0000u && a < 0x5A0020u) || (a >= 0x5C0700u && a < 0x5C0720u) ||
+                   (a >= 0x600000u && a < 0x604000u) || a == 0x1C0200u || a == 0x1C0300u;
+    if (medida_esc && de_video)
+        fprintf(medida_esc, "%ld %llu %06X %06X %04X %04X\n", ++escrituras_n, (unsigned long long)p->cyc,
+                (unsigned)(p->cpu.pc & 0xFFFFFFu), (unsigned)a, (unsigned)dato, (unsigned)lanes);
+}
+
 static int uso(void)
 {
     fprintf(stderr, "uso: tmnt2run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--juego] "
-                    "[--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] [--sin-entrada]\n");
+                    "[--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] [--sin-entrada] "
+                    "[--png CARPETA [--cada N] [--variantes]]\n");
     return 2;
 }
 
@@ -109,6 +209,7 @@ static const char *comparar(const Tmnt2 *a, const Tmnt2 *b)
     if (memcmp(a->k52109, b->k52109, sizeof a->k52109)) return "K052109";
     if (memcmp(a->k53244, b->k53244, sizeof a->k53244) || memcmp(a->k53251, b->k53251, sizeof a->k53251) ||
         memcmp(a->k53260, b->k53260, sizeof a->k53260)) return "K053244, K053251 o K053260";
+    if (memcmp(a->k53245_buf, b->k53245_buf, sizeof a->k53245_buf)) return "búfer de sprites del K053245";
     if (memcmp(a->ram1c, b->ram1c, sizeof a->ram1c) || memcmp(a->prot, b->prot, sizeof a->prot) ||
         a->reg_1c0200 != b->reg_1c0200 || a->reg_1c0300 != b->reg_1c0300) return "E/S 0x1C0200-0x1C08FF";
     if (memcmp(&a->eeprom, &b->eeprom, sizeof a->eeprom)) return "EEPROM";
@@ -116,6 +217,7 @@ static const char *comparar(const Tmnt2 *a, const Tmnt2 *b)
         a->wd_ultimo != b->wd_ultimo || a->cuadros != b->cuadros) return "tiempo o IRQ del K052109";
     if (a->est_irq != b->est_irq || a->est_irq_ack != b->est_irq_ack || a->est_wd_reset != b->est_wd_reset ||
         a->est_wd_toques != b->est_wd_toques || a->est_prot_escrituras != b->est_prot_escrituras ||
+        a->est_prot_sprites != b->est_prot_sprites || a->est_prot_ignoradas != b->est_prot_ignoradas ||
         a->est_sonido != b->est_sonido || a->est_sin_logica != b->est_sin_logica) return "estadística de la placa";
     if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo ||
         memcmp(a->exc_count, b->exc_count, sizeof a->exc_count)) return "accesos sin dispositivo o excepciones";
@@ -176,7 +278,7 @@ static int escribir_traza(const char *ruta, const u32 *t)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *nvram = NULL, *binarios = NULL, *medir = NULL, *medir_irq = NULL;
-    const char *traza = NULL;
+    const char *traza = NULL, *medir_esc = NULL;
     long frames = 1800, dump_cuadros = 0, forzar_wd = -1;
     unsigned seed = 1;
     int sin_entrada = 0, modo = MODO_INTERP, juego = 0;
@@ -194,6 +296,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = (unsigned)strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--forzar-wd") && i + 1 < argc) forzar_wd = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--png") && i + 1 < argc) png_dir = argv[++i];
+        else if (!strcmp(argv[i], "--cada") && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--variantes")) variantes = 1;
         else if (!strcmp(argv[i], "--trace") && i + 1 < argc) traza = argv[++i];
         else if (!strcmp(argv[i], "--dump-frames") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--dump-samples") && i + 1 < argc) dump_cuadros = strtol(argv[++i], NULL, 10);
@@ -201,12 +306,15 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--binarios") && i + 1 < argc) binarios = argv[++i];
         else if (!strcmp(argv[i], "--medir-watchdog") && i + 1 < argc) medir = argv[++i];
         else if (!strcmp(argv[i], "--medir-irq") && i + 1 < argc) medir_irq = argv[++i];
+        else if (!strcmp(argv[i], "--medir-escrituras") && i + 1 < argc) medir_esc = argv[++i];
         else if (argv[i][0] != '-' && !carpeta) carpeta = argv[i];
         else return uso();
     }
     if (!carpeta) return uso();
     if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
     if (dump && modo == MODO_VALIDATE) { fprintf(stderr, "--dump-frames no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
+    if ((png_dir || variantes) && modo == MODO_VALIDATE) { fprintf(stderr, "--png no va con --mode validate\n"); return 2; }
+    if (png_cada < 1 || (variantes && !png_dir)) return uso();
     if (!set) set = tmnt2_nombre_de_set(0);
 #ifndef TMNT2_CON_RECOMP
     if (modo != MODO_INTERP) {
@@ -220,6 +328,15 @@ int main(int argc, char **argv)
 #ifdef TMNT2_CON_RECOMP
     if (modo == MODO_VALIDATE && cargar(&g2, carpeta, set, nvram, eeprom)) return 1;
 #endif
+    if (png_dir) {
+        char err[512] = "";
+        vid = tmnt2_video_nuevo();
+        if (!vid || tmnt2_video_cargar(vid, carpeta, set, err, sizeof err)) {
+            fprintf(stderr, "FALLA: %s\n", vid ? err : "sin memoria");
+            return 1;
+        }
+        g.video = vid;
+    }
     if (dump && tmnt2_oraculo_abrir(&g, dump, set, (uint64_t)dump_cuadros)) {
         fprintf(stderr, "FALLA: no se pudo crear %s\n", dump);
         return 1;
@@ -234,6 +351,11 @@ int main(int argc, char **argv)
         medida_irq = fopen(medir_irq, "wb");
         if (!medida_irq) { fprintf(stderr, "FALLA: no se pudo crear %s\n", medir_irq); return 1; }
         tmnt2_gancho_irq = gancho_irq;
+    }
+    if (medir_esc) {
+        medida_esc = fopen(medir_esc, "wb");
+        if (!medida_esc) { fprintf(stderr, "FALLA: no se pudo crear %s\n", medir_esc); return 1; }
+        tmnt2_gancho_escritura = gancho_escritura;
     }
     u32 *t = NULL;
     if (traza) {
@@ -255,6 +377,7 @@ int main(int argc, char **argv)
 #endif
         }
         if (!sin_entrada) entrada(&g, k, seed, juego);
+        forzar_variante(k);
         if (modo == MODO_INTERP) tmnt2_cuadro(&g);
 #ifdef TMNT2_CON_RECOMP
         else if (modo == MODO_RECOMP) tmnt2_cuadro_nativo(&g);
@@ -270,11 +393,13 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        foto(k);
         if (tmnt2_oraculo_activo && tmnt2_oraculo_hecho()) { k++; break; }
     }
     tmnt2_oraculo_cerrar();
     if (medida) fclose(medida);
     if (medida_irq) fclose(medida_irq);
+    if (medida_esc) fclose(medida_esc);
     printf("%s: %ld fotogramas, %llu ciclos del 68000, PC=%06X, IRQ de nivel 4: %lu (reconocidas %lu), toques al watchdog: %lu, "
            "reinicios por watchdog: %lu\n", set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned long)g.est_irq,
            (unsigned long)g.est_irq_ack, (unsigned long)g.est_wd_toques, (unsigned long)g.est_wd_reset);
@@ -282,6 +407,9 @@ int main(int argc, char **argv)
            (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo, g.cpu.halted, (unsigned long)g.est_prot_escrituras);
     for (int v = 0; v < VEC_COUNT; v++)
         if (g.exc_count[v]) printf("%s: excepciones vector %d: %lu\n", set, v, (unsigned long)g.exc_count[v]);
+    if (vid)
+        printf("%s: dibujo: %u usos de funciones sin dibujar (imagen volteada o scroll por filas y columnas a la vez); la protección armó "
+               "%lu sprites y ignoró %lu disparos\n", set, no_impl, (unsigned long)g.est_prot_sprites, (unsigned long)g.est_prot_ignoradas);
     if (t && escribir_traza(traza, t)) return 1;
     free(t);
 #ifdef TMNT2_CON_RECOMP

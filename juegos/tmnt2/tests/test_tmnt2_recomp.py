@@ -51,7 +51,7 @@ def compilar_generado(cc, gen, salida):
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
         objetos = list(pool.map(una, fuentes))
-    c = subprocess.run([cc, "-o", salida] + objetos, capture_output=True, encoding="utf-8", errors="replace")
+    c = subprocess.run([cc, "-o", salida] + objetos + ([] if os.name == "nt" else ["-lm"]), capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
 
@@ -274,6 +274,24 @@ class CodigoRecompilado(Recompilacion):
         self.assertIn("sin diferencias en 1500 fotogramas", r.stdout)
         self.assertNotIn("DIFERENCIA", r.stdout)
 
+    def test_las_imagenes_del_codigo_recompilado_son_las_del_interprete(self):
+        # (G4) el dibujo toma sus fotos del estado de la placa: si el código recompilado hiciera algo distinto (un registro de vídeo,
+        # el búfer de sprites, la protección), la imagen cambiaría. Se compara el archivo PNG, byte a byte
+        exe = self.recompilado("tmnt2")
+        for opciones in ((), ("--juego", "--seed", "4")):
+            with self.subTest(opciones=opciones), tempfile.TemporaryDirectory() as tmp:
+                a, b = os.path.join(tmp, "interp"), os.path.join(tmp, "recomp")
+                os.makedirs(a)
+                os.makedirs(b)
+                ra = ejecutar(self.interprete, self.carpeta, "--frames", 2001, "--png", a, "--cada", 100, *opciones)
+                rb = ejecutar(exe, self.carpeta, "--mode", "recomp", "--frames", 2001, "--png", b, "--cada", 100, *opciones)
+                self.assertEqual((ra.returncode, rb.returncode), (0, 0), ra.stdout + rb.stdout + rb.stderr)
+                self.assertEqual(sorted(os.listdir(a)), sorted(os.listdir(b)))
+                self.assertEqual(len(os.listdir(a)), 20)
+                for n in os.listdir(a):
+                    with open(os.path.join(a, n), "rb") as fa, open(os.path.join(b, n), "rb") as fb:
+                        self.assertEqual(fa.read(), fb.read(), n)
+
     def test_la_irq_se_acepta_en_la_misma_instruccion_y_el_mismo_ciclo(self):
         # La regla de G3: las dos rutas aceptan la IRQ entre dos instrucciones. Si el recompilado la aceptara por bloque, el ciclo y
         # el PC de cada entrada (--medir-irq) serían otros
@@ -335,7 +353,7 @@ class RecompiladoContraMame(Recompilacion):
                 self.assertEqual(j["errores"], [])
                 regiones = {x["region"]: x["distintos"] for x in j["regiones"]}
                 # Lo mismo que el intérprete en G2: lo que no depende de dónde llega la IRQ es idéntico a MAME en los 300 cuadros
-                for nombre in ("pal", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
+                for nombre in ("pal", "spr", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
                     self.assertEqual(regiones[nombre], 0, "la región %s difiere de MAME" % nombre)
                 for nombre, f in {x["flujo"]: x for x in j["flujos"]}.items():
                     self.assertEqual(f["distintos"], 0, nombre)

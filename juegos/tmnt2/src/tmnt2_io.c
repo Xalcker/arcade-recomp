@@ -8,11 +8,14 @@
  * byte impar va a la otra mitad del chip (+0x2000). La EEPROM solo actúa si se escribe el byte bajo. Los puertos de entrada son
  * activos bajos: 1 = sin pulsar.
  *
- * Sin lógica en G2 (memoria que se guarda y se lee): paleta, sprites, registros de sprites, prioridad, chip de tiles y chip
- * de protección. El sonido (0x5C0600 y el kludge 0x5C0604) guarda los latches del lado del 68000; el Z80 es de G5.
+ * Memoria que se guarda y se lee, sin más lógica: la paleta, la RAM de sprites, la prioridad (K053251) y el chip de tiles (K052109;
+ * el dibujo es de G4: tmnt2_video.c). Con lógica en G4: los registros 6 y 7 del K053244 (el búfer de sprites) y el chip de
+ * protección 053990 (tmnt2_prot.c: arma sprites en la RAM de sprites). El sonido (0x5C0600 y el kludge 0x5C0604) guarda los latches
+ * del lado del 68000; el Z80 es de G5.
  */
 #include "tmnt2_io.h"
 #include "tmnt2_oraculo.h"
+#include "tmnt2_prot.h"
 
 #define K52109_BASE 0x600000u
 #define IRQ_BIT     0x04u       /* bit 2 de 0x1D00: IRQ de vblank habilitada (y reconocida al bajar) */
@@ -29,16 +32,39 @@ static u16 mem_rd(const u8 *m, u32 off)
     return (u16)((m[off] << 8) | m[off + 1]);
 }
 
-/* Registros del K053244 (0x5A0000): A1 no está conectado, así que 0x5A0002 es un espejo de 0x5A0000. Sin la lógica del chip (la
- * copia de la RAM de sprites a su búfer es de G4): se guardan y se leen. */
-static void k53244_wr(Tmnt2 *g, u32 off, u16 dato, u16 lanes)
+/* Sprites: el K053245 solo ve 0x800 bytes de los 0x4000 de la RAM (a la CPU le llegan todos). A1, A5 y A6 no llegan al chip: la
+ * palabra i del chip es la palabra ((i & 7) << 1) | ((i >> 3) << 6) de la RAM (MAME: k053245_scattered_word_r/w en tmnt2.cpp). El
+ * búfer es lo que dibuja el chip; se llena con lo que hay en la RAM de sprites cuando el juego toca el registro 6 del K053244. */
+static void k53245_copiar(Tmnt2 *g)
 {
-    mem_wr(g->k53244, off & ~2u, dato, lanes);
+    for (u32 i = 0; i < 0x400u; i++) {
+        u32 w = ((i & 7u) << 1) | ((i >> 3) << 6);
+        g->k53245_buf[i] = (u16)((g->spr[2 * w] << 8) | g->spr[2 * w + 1]);
+    }
 }
 
-static u16 k53244_rd(const Tmnt2 *g, u32 off)
+static void k53245_limpiar(Tmnt2 *g)
 {
-    return mem_rd(g->k53244, off & ~2u);
+    for (u32 i = 0; i < 0x400u; i += 8) g->k53245_buf[i] = 0;     /* la palabra 0 de cada sprite: activo y prioridad */
+}
+
+/* Registros del K053244 (0x5A0000): A1 no está conectado, así que 0x5A0002 es un espejo de 0x5A0000. El registro r vive en el byte
+ * 2 * (r & ~1) + (r & 1); tocar el 6 copia la RAM de sprites al búfer y el 7 lo limpia. */
+static void k53244_wr(Tmnt2 *g, u32 off, u16 dato, u16 lanes)
+{
+    off &= ~2u;
+    mem_wr(g->k53244, off, dato, lanes);
+    if (off == 12u) {
+        if (lanes & T2_LANE_PAR)   k53245_copiar(g);
+        if (lanes & T2_LANE_IMPAR) k53245_limpiar(g);
+    }
+}
+
+static u16 k53244_rd(Tmnt2 *g, u32 off)
+{
+    off &= ~2u;
+    if (off == 12u) { k53245_limpiar(g); k53245_copiar(g); return 0; }   /* MAME evalúa los dos accesos; el juego los usa para escribir */
+    return mem_rd(g->k53244, off);
 }
 
 /* ¿Está la pantalla en el vblank? El cuadro empieza en la línea 0 (el primero, TMNT2_CICLOS_FASE ciclos después del reset: los
@@ -107,6 +133,9 @@ static u16 k52109_rd(const Tmnt2 *g, u32 a, u16 lanes)
     return g->k52109[w + 0x2000u];
 }
 
+/* Un gancho opcional para medir (G4): lo llama cada escritura del 68000 a la E/S, con el ciclo ya puesto al día */
+void (*tmnt2_gancho_escritura)(Tmnt2 *g, u32 a, u16 dato, u16 lanes);
+
 static void k52109_wr(Tmnt2 *g, u32 a, u16 dato, u16 lanes)
 {
     u32 w = (a - K52109_BASE) >> 1;
@@ -167,13 +196,14 @@ void tmnt2_io_wr(Tmnt2 *g, u32 a, u16 dato, u16 lanes)
 {
     a &= 0xFFFFFEu;
     if (tmnt2_oraculo_activo) tmnt2_oraculo_w68k(g, a, dato, lanes);   /* solo anota lo que declara el volcado */
+    if (tmnt2_gancho_escritura) tmnt2_gancho_escritura(g, a, dato, lanes);
     if (a >= 0x140000u && a < 0x141000u) { mem_wr(g->pal, a - 0x140000u, dato, lanes); return; }
     if (a >= 0x180000u && a < 0x184000u) { mem_wr(g->spr, a - 0x180000u, dato, lanes); return; }
     if (a == 0x1C0200u) { eeprom_ctrl(g, dato, lanes); return; }
     if (a == 0x1C0300u) { if (lanes & T2_LANE_IMPAR) g->reg_1c0300 = (u8)dato; return; }
     if (a == 0x1C0400u) { watchdog_toca(g); return; }
     if (a >= 0x1C0500u && a < 0x1C0580u) { mem_wr(g->ram1c, a - 0x1C0500u, dato, lanes); return; }
-    if (a >= 0x1C0800u && a < 0x1C0820u) { g->est_prot_escrituras++; mem_wr(g->prot, a - 0x1C0800u, dato, lanes); return; }
+    if (a >= 0x1C0800u && a < 0x1C0820u) { tmnt2_prot_escribir(g, (a - 0x1C0800u) >> 1, dato, lanes); return; }
     if (a >= 0x5A0000u && a < 0x5A0020u) { k53244_wr(g, a - 0x5A0000u, dato, lanes); return; }
     if (a >= 0x5C0600u && a < 0x5C0604u) {
         /* K053260: el byte bajo va al puerto 0 o 1 del lado del juego (MAME: portdata[offset & 1]) */

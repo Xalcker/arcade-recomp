@@ -16,14 +16,15 @@
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (sin monedas ni botones) (0)
 --
 -- Salida (formato v1; regiones y observaciones en la cabecera del archivo):
---   H cuadro ram pal baja media alta   Adler-32 de la RAM principal 0x104000-0x107FFF, la paleta 0x140000-0x140FFF y la RAM
---                                principal sin el contexto de la CPU interrumpida (las regiones *_sin_pila, ver la cabecera)
+--   H cuadro ram spr pal baja media alta   Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF, la
+--                                paleta 0x140000-0x140FFF y la RAM principal sin el contexto de la CPU interrumpida (las
+--                                regiones *_sin_pila, ver la cabecera)
 --   W cuadro main dir valor      el 68000 escribe en 0x5C0600-0x5C0605 (K053260 y disparo de la IRQ del Z80), en 0x1C0200
 --                                (EEPROM y control de vídeo) o en 0x1C0300 (monedas y control)
 --   R cuadro main dir valor      el 68000 lee 0x1C0100-0x1C0103 (monedas y EEPROM): las 64 primeras
--- No declara todavía la RAM de sprites (la escribe la protección 053990: G4) ni la del Z80 ni lo que el Z80 escribe en el YM2151 y
--- el K053260 (G5): las regiones y los eventos de un volcado tienen que ser los de la ficha, y `tmnt2run` aún no los tiene. Con
--- MAME_BINARIOS=1, cuadro_NNNNN.bin sí lleva las cuatro memorias (RAM, sprites, paleta y RAM del Z80), en ese orden.
+-- No declara todavía la RAM del Z80 ni lo que el Z80 escribe en el YM2151 y el K053260 (G5): las regiones y los eventos de un
+-- volcado tienen que ser los de la ficha, y `tmnt2run` aún no los tiene. Con MAME_BINARIOS=1, cuadro_NNNNN.bin sí lleva las cuatro
+-- memorias (RAM, sprites, paleta y RAM del Z80), en ese orden.
 --
 -- Ejemplo (desde la carpeta de MAME; el padre y los clones, en subcarpetas, como en las pruebas):
 --   set MAME_SALIDA=C:\salida & set MAME_IRQS=1500
@@ -62,7 +63,7 @@ local okn, romname = pcall(emu.romname)
 f:write("# oraculo 1\n# juego tmnt2\n")
 f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "tmnt2", okv and tostring(version) or ""))
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x70) << 16) | cpu:read_u16(0x72)))
-f:write("# region ram main 104000 4000\n# region pal main 140000 1000\n")
+f:write("# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n")
 -- Las pilas del 68000 y los registros que guarda el manejador de la IRQ dependen del punto exacto donde llega: se dejan fuera de
 -- estas tres regiones, que son el resto de la RAM principal. Dónde están se midió volcando la RAM entera en cada IRQ
 -- (MAME_BINARIOS=1) en MAME y en tmnt2run y viendo qué bytes difieren (ver la ficha, «Regiones del oráculo»): USP en 0x104900 y
@@ -167,12 +168,13 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
   cuadro = cuadro + 1
   if cada > 0 and cuadro % cada == 0 then
     local ram = leer(cpu, 0x104000, 0x4000)
+    local spr = leer(cpu, 0x180000, 0x4000)
     local pal = leer(cpu, 0x140000, 0x1000)
-    f:write(string.format("H %d %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(pal),
+    f:write(string.format("H %d %08x %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(spr), adler32(pal),
       adler32(ram:sub(1, 0x440)), adler32(ram:sub(0x47C + 1, 0x47C + 0x284)), adler32(ram:sub(0xB00 + 1))))
     if binarios then
       local b = io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb")
-      b:write(ram, leer(cpu, 0x180000, 0x4000), pal, leer(z80, 0xF000, 0x800))
+      b:write(ram, spr, pal, leer(z80, 0xF000, 0x800))
       b:close()
     end
   end

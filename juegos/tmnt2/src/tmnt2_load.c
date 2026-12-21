@@ -227,6 +227,43 @@ int tmnt2_cargar_set(Tmnt2 *g, const char *carpeta, const char *set, u8 eeprom[1
     return 0;
 }
 
+/* ROM_LOAD32_WORD de MAME: el primer archivo da las palabras de las posiciones 0-1 de cada 4 bytes y el segundo (cargado 2 bytes
+ * más allá) las de las posiciones 2-3. `tam` es el tamaño de cada archivo; en `dst` entran 2 * tam bytes. */
+static void entrelazar_32(u8 *dst, const u8 *a, const u8 *b, size_t tam)
+{
+    for (size_t i = 0; i < tam / 2; i++) {
+        dst[4 * i + 0] = a[2 * i];
+        dst[4 * i + 1] = a[2 * i + 1];
+        dst[4 * i + 2] = b[2 * i];
+        dst[4 * i + 3] = b[2 * i + 1];
+    }
+}
+
+int tmnt2_cargar_graficos(const char *carpeta, const char *set, u8 *tiles, u8 *sprites, char *err, size_t errn)
+{
+    int idx = indice_set(set);
+    if (idx < 0) { snprintf(err, errn, "set desconocido: %s", set); return 1; }
+    char dir[1024];
+    carpeta_del_set(dir, sizeof dir, carpeta, idx);
+
+    u8 *buf[C_SPR3 - C_TILE0 + 1] = { NULL };
+    int malo = 0;
+    for (int i = C_TILE0; i <= C_SPR3 && !malo; i++) {
+        buf[i - C_TILE0] = malloc(comunes[i].tam);
+        if (!buf[i - C_TILE0]) { snprintf(err, errn, "sin memoria"); malo = 1; break; }
+        malo = cargar_verificado(carpeta, dir, &comunes[i], buf[i - C_TILE0], err, errn);
+    }
+    if (!malo) {
+        memset(tiles, 0, TMNT2_TILES_TAM);
+        memset(sprites, 0, TMNT2_SPRITES_TAM);      /* la segunda mitad de la región de sprites queda vacía, como en MAME */
+        entrelazar_32(tiles, buf[0], buf[1], comunes[C_TILE0].tam);
+        entrelazar_32(sprites, buf[2], buf[3], comunes[C_SPR0].tam);
+        entrelazar_32(sprites + 2 * comunes[C_SPR0].tam, buf[4], buf[5], comunes[C_SPR2].tam);
+    }
+    for (size_t i = 0; i < sizeof buf / sizeof buf[0]; i++) free(buf[i]);
+    return malo;
+}
+
 int tmnt2_verificar_graficos(const char *carpeta, const char *set, char *err, size_t errn)
 {
     int idx = indice_set(set);

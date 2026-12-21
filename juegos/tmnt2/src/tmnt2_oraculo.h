@@ -2,15 +2,17 @@
  * Volcado por cuadro en el formato v1 del oráculo (docs/ORACULO.md): el mismo que escribe mame/volcado_cuadros.lua. Un cuadro es
  * una entrada del 68000 a la IRQ de nivel 4 (la del K052109): la muestra se toma con el contexto ya apilado y antes de la
  * primera instrucción del manejador, que es justo lo que ve tmnt2_despues tras la interrupción. Lo que declara la cabecera:
- *   H cuadro ram pal baja media alta Adler-32 de la RAM principal (0x104000-0x107FFF), la paleta (0x140000-0x140FFF) y la RAM
- *                                    principal sin el contexto de la CPU interrumpida (las pilas y los registros que guarda el
- *                                    manejador): ram_baja_, ram_media_ y ram_alta_sin_pila; ver tmnt2_oraculo.c
+ *   H cuadro ram spr pal baja media alta
+ *                                    Adler-32 de la RAM principal (0x104000-0x107FFF), la RAM de sprites (0x180000-0x183FFF), la
+ *                                    paleta (0x140000-0x140FFF) y la RAM principal sin el contexto de la CPU interrumpida (las
+ *                                    pilas y los registros que guarda el manejador): ram_baja_, ram_media_ y ram_alta_sin_pila;
+ *                                    ver tmnt2_oraculo.c
  *   W cuadro main 5c0600-5c0605 v    escrituras del 68000 al K053260 y al disparo de la IRQ del Z80 (byte o palabra)
  *   W cuadro main 1c0200 v           ... a la EEPROM y al control de vídeo
  *   W cuadro main 1c0300 v           ... a las monedas y el control
  *   R cuadro main 1c0100-1c0103 v    las 64 primeras lecturas de las monedas y la EEPROM
- * No lleva la RAM de sprites (la protección 053990 la escribe: G4), ni la RAM del Z80 ni lo del sonido (G5): MAME sí las
- * declara, y el comparador solo compara lo que está en los dos volcados.
+ * No lleva la RAM del Z80 ni lo del sonido (G5): MAME sí las declara, y el comparador solo compara lo que está en los dos volcados.
+ * La RAM de sprites (G4) es lo que arma la protección 053990: que coincida con la de MAME prueba la protección.
  * Hay un solo volcado abierto a la vez, de la placa que se pase a tmnt2_oraculo_abrir; las demás no escriben nada.
  */
 #ifndef TMNT2_ORACULO_H

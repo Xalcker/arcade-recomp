@@ -5,9 +5,11 @@
  *
  * G1 (CPU y ROM): la ROM del 68000, su RAM de trabajo y el bus.
  * G2 (arranque): las entradas, las monedas, la EEPROM, el perro guardián, la IRQ de nivel 4 y el control de cuadro. La paleta, los
- * sprites, los registros de sprites, la prioridad y el chip de tiles son memoria que se guarda y se lee, sin lógica (G4); la
- * protección 053990 guarda lo que se le escribe y no dibuja sprites (G4); el sonido (el Z80 y el K053260) es de G5.
+ * sprites, los registros de sprites, la prioridad y el chip de tiles son memoria que se guarda y se lee, sin lógica (hasta G4); la
+ * protección 053990 guarda lo que se le escribe (hasta G4); el sonido (el Z80 y el K053260) es de G5.
  * G3 (recompilación): met_c0, para la métrica del código recompilado (tmnt2_recomp.h).
+ * G4 (vídeo): el búfer de sprites del K053245, la protección 053990 (tmnt2_prot.c: arma sprites en la RAM de sprites) y el renderizador
+ * (tmnt2_video.c).
  */
 #ifndef TMNT2_H
 #define TMNT2_H
@@ -74,6 +76,7 @@ typedef struct Tmnt2 {
     u8   spr[0x4000];           /* RAM de sprites 0x180000-0x183FFF */
     u8   k52109[0x4000];        /* chip de tiles 0x600000-0x603FFF: byte par en [0..0x1FFF], byte impar en [0x2000..] */
     u8   k53244[0x20];          /* registros de sprites 0x5A0000 */
+    u16  k53245_buf[0x400];     /* búfer de sprites del K053245: lo llena el registro 6 del K053244 (G4) y lo vacía el 7 */
     u8   k53251[0x10];          /* prioridad 0x5C0700 (solo bytes impares) */
     u8   k53260[4];             /* K053260 0x5C0600: latches del lado del 68000 (solo bytes impares); el Z80 es de G5 */
     u8   ram1c[0x80];           /* 0x1C0500-0x1C057F */
@@ -95,6 +98,7 @@ typedef struct Tmnt2 {
     int  vblank_hecho;          /* 1 si ya se emitió la IRQ de este cuadro */
     u32  cuadros;               /* cuadros de vídeo terminados */
     u64  met_c0;                /* G3: ciclo en que empezó la instrucción que corre el código recompilado (para la métrica) */
+    struct Tmnt2Video *video;   /* G4: NULL, o el renderizador (tmnt2_video.h): toma una foto del vídeo al empezar el cuadro y el vblank */
 
     /* Estadística (tmnt2run y las pruebas) */
     u32  est_irq;               /* IRQ 4 emitidas (vblank con IRQ habilitada) */
@@ -103,6 +107,8 @@ typedef struct Tmnt2 {
     u32  est_wd_toques;         /* toques al watchdog (escrituras y lecturas de 0x1C0400) */
     u32  est_wd_reset;          /* reinicios por watchdog */
     u32  est_prot_escrituras;   /* escrituras al chip de protección */
+    u32  est_prot_sprites;      /* G4: sprites que la protección escribió en la RAM de sprites (órdenes 0x82 completas) */
+    u32  est_prot_ignoradas;    /* G4: disparos de la protección con otra orden (se ignoran, como MAME) */
     u32  est_sonido;            /* accesos del 68000 a 0x5C0600-0x5C0605 (latches y kludge) */
     u32  est_sin_logica;        /* lecturas de E/S de solo escritura o sin lógica */
 } Tmnt2;

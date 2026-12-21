@@ -23,6 +23,9 @@ void tmnt2_io_wr(Tmnt2 *g, u32 a, u16 dato, u16 lanes);
 /* NULL, o quien se entera de cada toque al watchdog (la medida de ciclos de G2.2 contra MAME, en tmnt2run) */
 extern void (*tmnt2_gancho_watchdog)(Tmnt2 *g);
 
+/* NULL, o quien se entera de cada escritura del 68000 a la E/S (a alineada a palabra, como en tmnt2_io_wr): la medida del arranque
+ * de G4 contra MAME, en tmnt2run */
+extern void (*tmnt2_gancho_escritura)(Tmnt2 *g, u32 a, u16 dato, u16 lanes);
 /* NULL, o quien se entera de cada interrupción que atiende el 68000 (al empezar la entrada, con `cyc` en ese ciclo) */
 extern void (*tmnt2_gancho_irq)(Tmnt2 *g, int level);
 

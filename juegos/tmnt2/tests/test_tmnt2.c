@@ -1,13 +1,14 @@
 /*
- * Pruebas de G1 y G2 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de sets, los
+ * Pruebas de G1, G2 y G4 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de sets, los
  * errores del cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S
- * (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo). Las pruebas con tus
- * ROM (los 7 sets, la ROM del 68000 contra MAME y los volcados) están en test_tmnt2.py.
+ * (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que
+ * arma sprites y el búfer de sprites del K053245. Las pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados
+ * y las imágenes) están en test_tmnt2.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/er5911 \
  *         -o test_tmnt2 test_tmnt2.c ../src/tmnt2_load.c ../src/tmnt2_bus.c ../src/tmnt2_io.c ../src/tmnt2_placa.c \
- *         ../src/tmnt2_oraculo.c ../../../nucleos/m68k/m68k.c ../../../nucleos/sha1/sha1.c \
- *         ../../../nucleos/er5911/eeprom_er5911.c && ./test_tmnt2
+ *         ../src/tmnt2_oraculo.c ../src/tmnt2_prot.c ../src/tmnt2_video.c ../../../nucleos/m68k/m68k.c \
+ *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c -lm && ./test_tmnt2
  */
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +17,7 @@
 #include "tmnt2_load.h"
 #include "tmnt2_oraculo.h"
 #include "tmnt2_placa.h"
+#include "tmnt2_prot.h"
 
 static Tmnt2 g;     /* 3 MB: no cabe en la pila */
 
@@ -322,6 +324,148 @@ static void t_irq_y_watchdog(void)
 }
 
 static char salida_volcado[4096];
+/* ---- G4: la protección 053990 arma sprites y el K053244 copia la RAM de sprites a su búfer ---- */
+
+static u16 spr16(u32 a) { return (u16)(g.spr[a - 0x180000u] << 8 | g.spr[a - 0x180000u + 1]); }
+
+/* Una entrada de la ROM (0x002000): código, banderas, x local e y local */
+static void prot_entrada(u16 codigo, u16 banderas, int x, int y)
+{
+    w16(0x2000, codigo); w16(0x2002, banderas); w16(0x2004, (u16)x); w16(0x2006, (u16)y);
+}
+
+/* Las variables del objeto (24 palabras en la RAM, 0x105000): banderas, posición global y zoom */
+static void prot_vars(u16 f2, int xmod, int ymod, int zmod, u16 xzoom, u16 yzoom, u16 color)
+{
+    memset(&g.ram[0x1000], 0, 48);
+    m68k_wr16(&g, 0x105000, f2);
+    m68k_wr16(&g, 0x10500C, (u16)xmod);
+    m68k_wr16(&g, 0x10500E, (u16)ymod);
+    m68k_wr16(&g, 0x105010, (u16)zmod);
+    m68k_wr16(&g, 0x10501C, xzoom);
+    m68k_wr16(&g, 0x10501E, yzoom);
+    m68k_wr16(&g, 0x10502A, color);
+}
+
+/* Los parámetros del chip (origen 0x002000, destino 0x180100 y variables 0x105000) y la orden; con `dispara`, la palabra de disparo */
+static void prot_orden(u16 orden, int dispara)
+{
+    m68k_wr16(&g, 0x1C0800, 0x2000); m68k_wr16(&g, 0x1C0802, 0x0000);
+    m68k_wr16(&g, 0x1C0804, 0x0100); m68k_wr16(&g, 0x1C0806, 0x0018);
+    m68k_wr16(&g, 0x1C0808, 0x5000); m68k_wr16(&g, 0x1C080A, 0x0010);
+    m68k_wr16(&g, 0x1C0810, orden);
+    if (dispara) m68k_wr16(&g, 0x1C0818, 0);
+}
+
+/* Lo que el chip dejó en el sprite de destino: atributos, código, y, x y atributos 2 con el color */
+static void prot_resultado(u16 attr1, u16 codigo, int y, int x, u16 attr2_color, const char *caso)
+{
+    CHECK(spr16(0x180100) == attr1, "%s: atributos 1: %04x, se esperaba %04x", caso, spr16(0x180100), attr1);
+    CHECK(spr16(0x180104) == codigo, "%s: código: %04x, se esperaba %04x", caso, spr16(0x180104), codigo);
+    CHECK(spr16(0x180108) == (u16)y, "%s: y: %04x, se esperaba %04x", caso, spr16(0x180108), (u16)y);
+    CHECK(spr16(0x18010C) == (u16)x, "%s: x: %04x, se esperaba %04x", caso, spr16(0x18010C), (u16)x);
+    CHECK(spr16(0x180118) == attr2_color, "%s: atributos 2 y color: %04x, se esperaba %04x", caso, spr16(0x180118), attr2_color);
+}
+
+static void t_prot(void)
+{
+    io_preparar();
+    /* Sin orden o sin el byte alto de la palabra 12, no hace nada */
+    prot_entrada(0x1234, 0x1085, 10, -4);
+    prot_vars(0x8060, 100, 50, 3, 0, 0, 0x0700);
+    prot_orden(0x8100, 1);
+    CHECK(g.est_prot_ignoradas == 1 && g.est_prot_sprites == 0 && spr16(0x180104) == 0, "otra orden (0x81): se ignora y no escribe");
+    prot_orden(0x8200, 0);
+    m68k_wr8(&g, 0x1C0819, 0);
+    CHECK(g.est_prot_sprites == 0, "una escritura al byte bajo de la palabra de disparo no dispara");
+    CHECK(g.prot[0x10] == 0x82 && g.prot[0x11] == 0x00 && g.est_prot_escrituras >= 9, "los parámetros se guardan");
+
+    /* Sin escala (f2 & 0x3B == 0x20): x e y locales más la posición global; la altura suma también z */
+    m68k_wr8(&g, 0x1C0818, 0);                             /* el byte par (el alto) sí dispara */
+    CHECK(g.est_prot_sprites == 1, "el byte alto de la palabra 12 dispara");
+    prot_resultado(0x8400, 0x1234, -4 + 3 + 50, 10 + 100, 0x80 | 0x60 | 7, "sin escala");
+
+    /* Con zoom: la curva (ver tmnt2_prot.c) estira x con zoom 0x6F00 y encoge y con zoom 0x2000 */
+    prot_vars(0x8040, 100, 50, 3, 0x6F00, 0x2000, 0x0700);
+    prot_orden(0x8200, 1);
+    prot_resultado(0x8400, 0x1234, -1 + 3 + 50, 21 + 100, 0x80 | 0x40 | 7, "zoom x estirado e y encogido");
+    prot_entrada(0x1234, 0x1085, -10, 100);
+    prot_vars(0x8040, 0, 0, 0, 0x6F00, 0x2000, 0x0700);
+    prot_orden(0x8200, 1);
+    CHECK((int16_t)spr16(0x18010C) == -21 && (int16_t)spr16(0x180108) == 26, "la curva respeta el signo: -10 a -21 y 100 a 26");
+    prot_vars(0x8040, 0, 0, 0, 0x4F00, 0x0400, 0x0700);
+    prot_orden(0x8200, 1);
+    CHECK((int16_t)spr16(0x18010C) == -10 && (int16_t)spr16(0x180108) == 0, "zoom 0x4F00: sin cambio; zoom 0x0400: la altura se pierde");
+    /* Valores grandes, donde el exponente 1,891292 y la constante de la curva se notan (con 1,89 salen 216, -216 y 1597) */
+    prot_entrada(0x1234, 0x1085, 100, -100);
+    prot_vars(0x8040, 0, 0, 0, 0x6F00, 0x6F00, 0x0700);
+    prot_orden(0x8200, 1);
+    CHECK((int16_t)spr16(0x18010C) == 217 && (int16_t)spr16(0x180108) == -217, "la curva con 100 y -100 a zoom 0x6F00: 217 y -217");
+    prot_entrada(0x1234, 0x1085, 300, 0);
+    prot_vars(0x8040, 0, 0, 0, 0x8F00, 0x4F00, 0x0700);
+    prot_orden(0x8200, 1);
+    CHECK((int16_t)spr16(0x18010C) == 1604, "la curva con 300 a zoom 0x8F00: 1604");
+
+    /* Volteo en x: invierte la x local y el bit 0x1000 */
+    prot_entrada(0x1234, 0x1085, 10, -4);
+    prot_vars(0xC040, 100, 50, 3, 0x6F00, 0x2000, 0x0700);
+    prot_orden(0x8200, 1);
+    prot_resultado(0x9400, 0x1234, -1 + 3 + 50, -21 + 100, 0x80 | 0x40 | 7, "volteo en x");
+
+    /* Mantener la proporción (f2 & 0x14): el zoom de y es el de x, y el bit 0x4000 de los atributos */
+    prot_vars(0x8054, 100, 50, 3, 0x6F00, 0x2000, 0x0700);
+    prot_orden(0x8200, 1);
+    prot_resultado(0xC400, 0x1234, -8 + 3 + 50, 21 + 100, 0x80 | 0x40 | 7, "mantener la proporción");
+
+    /* Color: el modificador manda salvo con el color base 0xF o con la orden de sombra (byte bajo 1) */
+    prot_entrada(0x1234, 0x108F, 10, -4);
+    prot_vars(0x8060, 100, 50, 3, 0, 0, 0x0700);
+    prot_orden(0x8200, 1);
+    CHECK((spr16(0x180118) & 0x1F) == 0x0F, "color base 0xF: no se modifica");
+    prot_entrada(0x1234, 0x1085, 10, -4);
+    prot_orden(0x8201, 1);
+    prot_resultado(0x8400, 0x1234, -4 + 50, 10 + 100, 0x80 | 0x60 | 5, "sombra (orden 0x8201): sin z ni modificador de color");
+    prot_vars(0x8060, 100, 50, 3, 0, 0, 0x2000);
+    prot_orden(0x8200, 1);
+    CHECK((spr16(0x180118) & 0x1F) == 5, "un modificador de color mayor que 0x1F no se aplica");
+
+    /* Lo que el chip lee: la ROM del programa, la RAM, la RAM de sprites; lo demás, 0 */
+    w16(0x7FFFE, 0xABCD);
+    m68k_wr16(&g, 0x107FFE, 0x1357);
+    m68k_wr16(&g, 0x183FFE, 0x2468);
+    CHECK(tmnt2_prot_leer_palabra(&g, 0x7FFFEu / 2) == 0xABCD && tmnt2_prot_leer_palabra(&g, 0x107FFEu / 2) == 0x1357 &&
+          tmnt2_prot_leer_palabra(&g, 0x183FFEu / 2) == 0x2468, "lee la ROM, la RAM y los sprites");
+    w16(0x80000, 0x1111);
+    CHECK(tmnt2_prot_leer_palabra(&g, 0x80000u / 2) == 0 && tmnt2_prot_leer_palabra(&g, 0x108000u / 2) == 0 &&
+          tmnt2_prot_leer_palabra(&g, 0x140000u / 2) == 0, "lo demás se lee 0 (la ROM por encima de 0x07FFFF también)");
+}
+
+static void t_k53245(void)
+{
+    io_preparar();
+    /* El K053245 ve 0x800 bytes de los 0x4000: la palabra i del chip es la ((i & 7) << 1) | ((i >> 3) << 6) de la RAM */
+    m68k_wr16(&g, 0x180000, 0x8001);          /* palabra 0 del sprite 0: activo y prioridad 1 */
+    m68k_wr16(&g, 0x180018, 0x00E7);          /* palabra 6 del sprite 0: atributos 2 y color (palabra 12 de la RAM) */
+    m68k_wr16(&g, 0x180002, 0x7777);          /* palabra 1 de la RAM: A1 no llega al chip */
+    m68k_wr16(&g, 0x180080, 0x8003);          /* palabra 0 del sprite 1 (palabra 64 de la RAM) */
+    m68k_wr16(&g, 0x183F90, 0x1357);          /* el último sprite (127, desde 0x183F80): su palabra 4 es la 4 * 2 = 8 de su bloque de 64 */
+    CHECK(g.k53245_buf[0] == 0 && g.k53245_buf[8] == 0, "el búfer sigue vacío mientras el juego no toca el registro 6");
+    m68k_wr8(&g, 0x5A000C, 0);                /* el byte alto del registro 6: copia */
+    CHECK(g.k53245_buf[0] == 0x8001 && g.k53245_buf[6] == 0x00E7 && g.k53245_buf[8] == 0x8003, "copia la RAM de sprites al búfer: palabras 0 y 6 del sprite 0 y 0 del 1");
+    CHECK(g.k53245_buf[1] == 0, "las palabras de la RAM que no llegan al chip no están en el búfer");
+    CHECK(g.k53245_buf[127 * 8 + 4] == 0x1357, "el último sprite");
+    m68k_wr8(&g, 0x5A000D, 0);                /* el byte bajo: limpia la palabra 0 de cada sprite */
+    CHECK(g.k53245_buf[0] == 0 && g.k53245_buf[8] == 0 && g.k53245_buf[6] == 0x00E7 && g.k53245_buf[127 * 8 + 4] == 0x1357,
+          "limpiar solo borra la palabra 0 de cada sprite");
+    m68k_wr16(&g, 0x5A0004, 0x7788);          /* otros registros no tocan el búfer */
+    CHECK(g.k53245_buf[6] == 0x00E7, "los demás registros no copian ni limpian");
+    memset(g.k53245_buf, 0, sizeof g.k53245_buf);
+    CHECK(m68k_rd16(&g, 0x5A000C) == 0 && g.k53245_buf[0] == 0x8001 && g.k53245_buf[8] == 0x8003, "leer el registro 6 también copia, y da 0");
+    memset(g.k53245_buf, 0, sizeof g.k53245_buf);
+    m68k_wr16(&g, 0x5A000E, 0);               /* A1 no está conectada: 0x5A000E es un espejo de 0x5A000C (palabra completa) */
+    CHECK(g.k53245_buf[0] == 0 && g.k53245_buf[6] == 0x00E7, "el espejo copia y limpia");
+}
+
 static const char *carpeta_tmp = ".";           /* donde escribe el volcado de la prueba (argv[1]) */
 
 static void t_oraculo(void)
@@ -351,7 +495,7 @@ static void t_oraculo(void)
         fclose(f);
         salida_volcado[n] = 0;
         CHECK(strstr(salida_volcado, "# oraculo 1\n# juego tmnt2\n# set tmnt2\n") == salida_volcado, "la cabecera empieza como pide el formato");
-        CHECK(strstr(salida_volcado, "# hash adler32\n# region ram main 104000 4000\n# region pal main 140000 1000\n"), "regiones declaradas");
+        CHECK(strstr(salida_volcado, "# hash adler32\n# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n"), "regiones declaradas");
         CHECK(strstr(salida_volcado, "W 0 main 1c0201 06\nW 0 main 1c0300 0102\nW 0 main 5c0601 5a\nW 0 main 5c0604 1111\n"), "escrituras anotadas, byte y palabra");
         CHECK(!strstr(salida_volcado, "W 0 main 140000"), "la paleta no se anota como evento");
         CHECK(strstr(salida_volcado, "R 0 main 1c0103 f3\nR 0 main 1c0102 00f3\n"), "lecturas anotadas con su ancho");
@@ -372,6 +516,8 @@ int main(int argc, char **argv)
     t_io();
     t_eeprom();
     t_irq_y_watchdog();
+    t_prot();
+    t_k53245();
     t_oraculo();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
