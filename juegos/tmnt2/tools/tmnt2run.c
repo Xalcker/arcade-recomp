@@ -25,6 +25,8 @@
  * docs/ORACULO.md; con --mode interp o recomp) y --dump-samples N lo corta tras N entradas a la IRQ. --binarios CARPETA escribe además la RAM entera de cada muestra (el MAME_BINARIOS=1 de volcado_cuadros.lua),
  * para ver qué bytes se separan de MAME. --medir-watchdog ARCHIVO anota el ciclo y el PC de cada toque al watchdog, para medir los
  * ciclos contra MAME (G2.2); --medir-irq ARCHIVO, el ciclo en que el 68000 empieza a atender cada IRQ de nivel 4.
+ * --wav ARCHIVO guarda el audio (YM2151 y K053260 mezclados como en MAME, estéreo de 16 bits a 55930 Hz; G5); se compara con el de
+ * MAME (`mame -wavwrite`) con `oraculo.py audio`.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,6 +36,7 @@
 #include "tmnt2_load.h"
 #include "tmnt2_oraculo.h"
 #include "tmnt2_placa.h"
+#include "tmnt2_sonido.h"
 #include "tmnt2_video.h"
 #ifdef TMNT2_CON_RECOMP
 #include "tmnt2_recomp.h"
@@ -134,6 +137,61 @@ static void foto(long k)
     printf("cuadro %ld: píxeles en sombra %u, en resalte %u, con atenuado %u\n", k + 1, sombra, resalte, atenuado);
 }
 
+/* --wav: el audio de cada cuadro, en un WAV estéreo de 16 bits a TMNT2_AUD_FRECUENCIA Hz (G5) */
+static const char *wav_ruta;
+static FILE *wav_f;
+static u32 wav_muestras;
+
+static void wav_u32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+/* Cabecera WAV de 44 bytes para `muestras` muestras estéreo de 16 bits */
+static void wav_cabecera(u8 h[44], u32 muestras)
+{
+    memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
+    wav_u32(h + 4, 36u + muestras * 4u);
+    wav_u32(h + 24, TMNT2_AUD_FRECUENCIA);
+    wav_u32(h + 28, TMNT2_AUD_FRECUENCIA * 4u);
+    h[32] = 4; h[33] = 0; h[34] = 16; h[35] = 0;
+    memcpy(h + 36, "data", 4);
+    wav_u32(h + 40, muestras * 4u);
+}
+
+static int wav_abrir(void)
+{
+    if (!wav_ruta) return 0;
+    wav_f = fopen(wav_ruta, "wb");
+    if (!wav_f) { fprintf(stderr, "FALLA: no se pudo crear %s\n", wav_ruta); return 1; }
+    u8 h[44];
+    wav_cabecera(h, 0);
+    fwrite(h, 1, sizeof h, wav_f);
+    return 0;
+}
+
+/* Pasa al archivo el audio que generó el último cuadro */
+static void wav_cuadro(Tmnt2 *p)
+{
+    if (!wav_f) return;
+    int16_t buf[2 * 1024];
+    size_t n;
+    while ((n = tmnt2_audio_leer(p, buf, 1024)) > 0) {
+        u8 b[4 * 1024];
+        for (size_t i = 0; i < 2 * n; i++) { b[2 * i] = (u8)(buf[i] & 0xff); b[2 * i + 1] = (u8)((buf[i] >> 8) & 0xff); }
+        fwrite(b, 4, n, wav_f);
+        wav_muestras += (u32)n;
+    }
+}
+
+static void wav_cerrar(void)
+{
+    if (!wav_f) return;
+    u8 h[44];
+    wav_cabecera(h, wav_muestras);
+    fseek(wav_f, 0, SEEK_SET);
+    fwrite(h, 1, sizeof h, wav_f);
+    fclose(wav_f);
+    printf("audio: %u muestras (%.2f s) en %s\n", wav_muestras, (double)wav_muestras / TMNT2_AUD_FRECUENCIA, wav_ruta);
+}
+
 /* Combinaciones forzadas (--variantes); la misma tabla está en mame/variantes.lua */
 static void forzar_variante(long cuadro)
 {
@@ -162,7 +220,7 @@ static int uso(void)
 {
     fprintf(stderr, "uso: tmnt2run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--juego] "
                     "[--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] [--sin-entrada] "
-                    "[--png CARPETA [--cada N] [--variantes]]\n");
+                    "[--png CARPETA [--cada N] [--variantes]] [--wav ARCHIVO]\n");
     return 2;
 }
 
@@ -213,6 +271,17 @@ static const char *comparar(const Tmnt2 *a, const Tmnt2 *b)
     if (memcmp(a->ram1c, b->ram1c, sizeof a->ram1c) || memcmp(a->prot, b->prot, sizeof a->prot) ||
         a->reg_1c0200 != b->reg_1c0200 || a->reg_1c0300 != b->reg_1c0300) return "E/S 0x1C0200-0x1C08FF";
     if (memcmp(&a->eeprom, &b->eeprom, sizeof a->eeprom)) return "EEPROM";
+    if (memcmp(&a->z80, &b->z80, sizeof a->z80) || a->zreloj != b->zreloj || memcmp(a->zram, b->zram, sizeof a->zram)) return "Z80";
+    if (memcmp(&a->opm, &b->opm, sizeof a->opm) || a->ym_dir != b->ym_dir || a->ym_estado != b->ym_estado ||
+        a->ym_a_proximo != b->ym_a_proximo || a->ym_b_proximo != b->ym_b_proximo || a->ym_a_resto != b->ym_a_resto ||
+        a->ym_b_resto != b->ym_b_resto || a->ym_ocupado_fin != b->ym_ocupado_fin) return "YM2151";
+    if (memcmp(&a->k260, &b->k260, sizeof a->k260) || a->nmi_linea != b->nmi_linea || a->nmi_fin != b->nmi_fin ||
+        a->k_disparo != b->k_disparo || a->k_proximo != b->k_proximo) return "K053260 o NMI del Z80";
+    if (a->aud_n != b->aud_n || memcmp(a->aud_anillo, b->aud_anillo, sizeof a->aud_anillo)) return "audio";
+    if (a->est_z80_nmi != b->est_z80_nmi || a->est_z80_irq != b->est_z80_irq || a->est_z80_irq_acep != b->est_z80_irq_acep ||
+        a->est_z80_latch != b->est_z80_latch || a->est_z80_estado != b->est_z80_estado || a->est_z80_ym != b->est_z80_ym ||
+        a->est_z80_sin_dispositivo != b->est_z80_sin_dispositivo || a->z80_ult_sin_dispositivo != b->z80_ult_sin_dispositivo)
+        return "estadística del sonido";
     if (a->irq_k52109 != b->irq_k52109 || a->vblank_hecho != b->vblank_hecho || a->cuadro_ini != b->cuadro_ini ||
         a->wd_ultimo != b->wd_ultimo || a->cuadros != b->cuadros) return "tiempo o IRQ del K052109";
     if (a->est_irq != b->est_irq || a->est_irq_ack != b->est_irq_ack || a->est_wd_reset != b->est_wd_reset ||
@@ -299,6 +368,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--png") && i + 1 < argc) png_dir = argv[++i];
         else if (!strcmp(argv[i], "--cada") && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--variantes")) variantes = 1;
+        else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav_ruta = argv[++i];
         else if (!strcmp(argv[i], "--trace") && i + 1 < argc) traza = argv[++i];
         else if (!strcmp(argv[i], "--dump-frames") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--dump-samples") && i + 1 < argc) dump_cuadros = strtol(argv[++i], NULL, 10);
@@ -314,6 +384,7 @@ int main(int argc, char **argv)
     if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
     if (dump && modo == MODO_VALIDATE) { fprintf(stderr, "--dump-frames no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
     if ((png_dir || variantes) && modo == MODO_VALIDATE) { fprintf(stderr, "--png no va con --mode validate\n"); return 2; }
+    if (wav_ruta && modo == MODO_VALIDATE) { fprintf(stderr, "--wav no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
     if (png_cada < 1 || (variantes && !png_dir)) return uso();
     if (!set) set = tmnt2_nombre_de_set(0);
 #ifndef TMNT2_CON_RECOMP
@@ -342,6 +413,7 @@ int main(int argc, char **argv)
         return 1;
     }
     if (binarios) tmnt2_oraculo_binarios(binarios);
+    if (wav_abrir()) return 1;
     if (medir) {
         medida = fopen(medir, "wb");
         if (!medida) { fprintf(stderr, "FALLA: no se pudo crear %s\n", medir); return 1; }
@@ -394,9 +466,11 @@ int main(int argc, char **argv)
         }
 #endif
         foto(k);
+        wav_cuadro(&g);
         if (tmnt2_oraculo_activo && tmnt2_oraculo_hecho()) { k++; break; }
     }
     tmnt2_oraculo_cerrar();
+    wav_cerrar();
     if (medida) fclose(medida);
     if (medida_irq) fclose(medida_irq);
     if (medida_esc) fclose(medida_esc);
@@ -407,6 +481,10 @@ int main(int argc, char **argv)
            (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo, g.cpu.halted, (unsigned long)g.est_prot_escrituras);
     for (int v = 0; v < VEC_COUNT; v++)
         if (g.exc_count[v]) printf("%s: excepciones vector %d: %lu\n", set, v, (unsigned long)g.exc_count[v]);
+    printf("%s: sonido: NMI del K053260 %lu, kludge del 68000 %lu (IRQ del Z80 aceptadas %lu), lecturas de latch %lu, accesos al YM2151 %lu, "
+           "accesos del Z80 sin dispositivo %lu (último %04X)\n", set, (unsigned long)g.est_z80_nmi, (unsigned long)g.est_z80_irq,
+           (unsigned long)g.est_z80_irq_acep, (unsigned long)g.est_z80_latch, (unsigned long)g.est_z80_ym,
+           (unsigned long)g.est_z80_sin_dispositivo, (unsigned)g.z80_ult_sin_dispositivo);
     if (vid)
         printf("%s: dibujo: %u usos de funciones sin dibujar (imagen volteada o scroll por filas y columnas a la vez); la protección armó "
                "%lu sprites y ignoró %lu disparos\n", set, no_impl, (unsigned long)g.est_prot_sprites, (unsigned long)g.est_prot_ignoradas);

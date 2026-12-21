@@ -11,11 +11,12 @@
  * Memoria que se guarda y se lee, sin más lógica: la paleta, la RAM de sprites, la prioridad (K053251) y el chip de tiles (K052109;
  * el dibujo es de G4: tmnt2_video.c). Con lógica en G4: los registros 6 y 7 del K053244 (el búfer de sprites) y el chip de
  * protección 053990 (tmnt2_prot.c: arma sprites en la RAM de sprites). El sonido (0x5C0600 y el kludge 0x5C0604) guarda los latches
- * del lado del 68000; el Z80 es de G5.
+ * del lado del 68000; el Z80, el YM2151 y el K053260 están en tmnt2_sonido.c (G5).
  */
 #include "tmnt2_io.h"
 #include "tmnt2_oraculo.h"
 #include "tmnt2_prot.h"
+#include "tmnt2_sonido.h"
 
 #define K52109_BASE 0x600000u
 #define IRQ_BIT     0x04u       /* bit 2 de 0x1D00: IRQ de vblank habilitada (y reconocida al bajar) */
@@ -181,7 +182,7 @@ u16 tmnt2_io_rd(Tmnt2 *g, u32 a, u16 lanes)
     if (a >= 0x5A0000u && a < 0x5A0020u) return k53244_rd(g, a - 0x5A0000u);
     if (a >= 0x5C0600u && a < 0x5C0604u) {
         /* K053260, solo el byte bajo (umask 0x00FF de MAME): cada palabra tiene dos puertos del lado del juego; el que se lee es
-         * el 2 + (palabra & 1), que escribe el Z80 (G5; hasta entonces, 0) */
+         * el 2 + (palabra & 1), que escribe el Z80 (0xFA02-0xFA03 desde su lado) */
         g->est_sonido++;
         return (u16)g->k53260[2 + (((a - 0x5C0600u) >> 1) & 1)];
     }
@@ -211,7 +212,7 @@ void tmnt2_io_wr(Tmnt2 *g, u32 a, u16 dato, u16 lanes)
         if (lanes & T2_LANE_IMPAR) g->k53260[((a - 0x5C0600u) >> 1) & 1] = (u8)dato;
         return;
     }
-    if (a == 0x5C0604u) { g->est_sonido++; return; }           /* el «kludge» que pide la IRQ del Z80 (G5) */
+    if (a == 0x5C0604u) { g->est_sonido++; tmnt2_sonido_kludge(g); return; }   /* el «kludge» que pide la IRQ del Z80 */
     if (a >= 0x5C0700u && a < 0x5C0720u) {
         if (lanes & T2_LANE_IMPAR) g->k53251[((a - 0x5C0700u) >> 1) & 0xF] = (u8)dato;
         return;

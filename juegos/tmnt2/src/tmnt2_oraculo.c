@@ -30,6 +30,7 @@ static uint64_t maximo;      /* 0 = sin límite */
 static int hecho;
 static int irq_pendiente;
 static unsigned lecturas;
+static u8 zram_vblank[sizeof ((Tmnt2 *)0)->zram];   /* RAM del Z80 al empezar el último vblank */
 
 static uint32_t adler32(const u8 *b, size_t n)
 {
@@ -54,7 +55,7 @@ int tmnt2_oraculo_abrir(Tmnt2 *g, const char *ruta, const char *set, uint64_t ma
     tmnt2_oraculo_activo = 1;
     u32 irq = ((u32)g->rom[0x70] << 24) | ((u32)g->rom[0x71] << 16) | ((u32)g->rom[0x72] << 8) | g->rom[0x73];
     fprintf(f, "# oraculo 1\n# juego tmnt2\n# set %s\n# emisor recomp tmnt2run\n# irq main %06x\n# hash adler32\n", set, (unsigned)irq);
-    fprintf(f, "# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n");
+    fprintf(f, "# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n# region zram audio f000 800\n");
     fprintf(f, "# region ram_baja_sin_pila main 104000 %x\n# region ram_media_sin_pila main %x %x\n# region ram_alta_sin_pila main %x %x\n",
             (unsigned)RAM_BAJA_TAM, (unsigned)(0x104000u + RAM_MEDIA_DESDE), (unsigned)RAM_MEDIA_TAM,
             (unsigned)(0x104000u + RAM_ALTA_DESDE), (unsigned)(0x4000u - RAM_ALTA_DESDE));
@@ -62,6 +63,7 @@ int tmnt2_oraculo_abrir(Tmnt2 *g, const char *ruta, const char *set, uint64_t ma
                "(104440-10447b) quedan fuera de las tres regiones *_sin_pila: dependen del punto exacto donde llega la IRQ\n");
     fprintf(f, "# entrada moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha\n");
     fprintf(f, "# observa W main 5c0600 5c0605\n# observa W main 1c0200 1c0201\n# observa W main 1c0300 1c0301\n");
+    fprintf(f, "# observa W audio f800 f801\n# observa W audio fa00 fa2f\n# observa W audio fc00 fc00\n");
     fprintf(f, "# observa R main 1c0100 1c0103 primeras %u\n", LECTURAS_MAX);
     return 0;
 }
@@ -85,15 +87,19 @@ void tmnt2_oraculo_binarios(const char *carpeta) { dir_binarios = carpeta; }
 static void escribir_binario(const Tmnt2 *g)
 {
     char ruta[600];
-    static const u8 ceros[0x800];
     snprintf(ruta, sizeof ruta, "%s/cuadro_%05llu.bin", dir_binarios, (unsigned long long)cuadros);
     FILE *b = fopen(ruta, "wb");
     if (!b) return;
     fwrite(g->ram, 1, sizeof g->ram, b);
     fwrite(g->spr, 1, sizeof g->spr, b);
     fwrite(g->pal, 1, sizeof g->pal, b);
-    fwrite(ceros, 1, sizeof ceros, b);
+    fwrite(zram_vblank, 1, sizeof zram_vblank, b);
     fclose(b);
+}
+
+void tmnt2_oraculo_vblank(Tmnt2 *g)
+{
+    if (g == placa) memcpy(zram_vblank, g->zram, sizeof zram_vblank);
 }
 
 void tmnt2_oraculo_irq(Tmnt2 *g, int nivel)
@@ -108,8 +114,9 @@ void tmnt2_oraculo_despues(Tmnt2 *g)
     if (hecho) return;
     if (maximo && cuadros >= maximo) { hecho = 1; return; }
     cuadros++;
-    fprintf(f, "H %llu %08x %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
-            (unsigned)adler32(g->spr, sizeof g->spr), (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(g->ram, RAM_BAJA_TAM),
+    fprintf(f, "H %llu %08x %08x %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
+            (unsigned)adler32(g->spr, sizeof g->spr), (unsigned)adler32(g->pal, sizeof g->pal),
+            (unsigned)adler32(zram_vblank, sizeof zram_vblank), (unsigned)adler32(g->ram, RAM_BAJA_TAM),
             (unsigned)adler32(g->ram + RAM_MEDIA_DESDE, RAM_MEDIA_TAM),
             (unsigned)adler32(g->ram + RAM_ALTA_DESDE, sizeof g->ram - RAM_ALTA_DESDE));
     if (dir_binarios) escribir_binario(g);
@@ -126,6 +133,13 @@ void tmnt2_oraculo_w68k(Tmnt2 *g, u32 a, u16 dato, u16 lanes)
         fprintf(f, "W %llu main %06x %02x\n", (unsigned long long)cuadros, (unsigned)(a + 1), (unsigned)(dato & 0xFF));
     else
         fprintf(f, "W %llu main %06x %02x\n", (unsigned long long)cuadros, (unsigned)a, (unsigned)(dato >> 8));
+}
+
+void tmnt2_oraculo_wz80(Tmnt2 *g, u16 a, u8 v)
+{
+    if (g != placa || hecho) return;
+    if (a == 0xF800u || a == 0xF801u || (a >= 0xFA00u && a <= 0xFA2Fu) || a == 0xFC00u)
+        fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)a, (unsigned)v);
 }
 
 void tmnt2_oraculo_r68k(Tmnt2 *g, u32 a, u16 valor, int bytes)

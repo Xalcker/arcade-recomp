@@ -10,6 +10,8 @@
  * G3 (recompilación): met_c0, para la métrica del código recompilado (tmnt2_recomp.h).
  * G4 (vídeo): el búfer de sprites del K053245, la protección 053990 (tmnt2_prot.c: arma sprites en la RAM de sprites) y el renderizador
  * (tmnt2_video.c).
+ * G5 (sonido): el Z80 con su mapa, el YM2151, el K053260 (las voces y el NMI que pide al Z80), los latches con el 68000 y el audio
+ * mezclado (tmnt2_sonido.c).
  */
 #ifndef TMNT2_H
 #define TMNT2_H
@@ -18,8 +20,11 @@
 #include <stdint.h>
 
 #include "eeprom_er5911.h"
+#include "k260.h"
 #include "m68k.h"
 #include "metrica.h"
+#include "opm.h"
+#include "z80.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -45,6 +50,13 @@ enum {
 /* Programa del Z80 (063b01.2f, 64 KB) y muestras del K053260 (063b06.1d, 2 MB) */
 #define TMNT2_ZROM_TAM       0x10000u
 #define TMNT2_KMUESTRAS_TAM  0x200000u
+/* Sonido (MAME: tmnt2_state::tmnt2): el Z80 a 8 MHz (1 T = 2 ciclos del 68000) y el YM2151 y el K053260 a 3,579545 MHz, que
+ * generan una muestra cada 64 ciclos de su reloj (55930 Hz). Los timers A y B del YM2151 y el temporizador del K053260 cuentan en
+ * ese reloj. */
+#define TMNT2_CLK_K053260    3579545u
+#define TMNT2_CLK_YM         3579545u
+#define TMNT2_AUD_FRECUENCIA 55930u
+#define TMNT2_AUD_ANILLO     8192u      /* muestras estéreo que guarda el anillo de audio (~0,15 s) */
 
 /* Tiempo del arcade (MAME: 68000 a 32 MHz / 2 = 16 MHz; pantalla de 384 x 264 píxeles a 6 MHz = 24 MHz / 4, vblank desde la
  * línea 240; como Sunset Riders) */
@@ -66,8 +78,8 @@ typedef struct Tmnt2 {
     u32 *trace;                 /* NULL: sin traza de código */
     u8   rom[TMNT2_ROM_TAM];    /* programa, en el orden del bus (big-endian) */
     u8   ram[TMNT2_RAM_TAM];    /* RAM principal */
-    u8   zrom[TMNT2_ZROM_TAM];  /* programa del Z80 (G5) */
-    u8   kmuestras[TMNT2_KMUESTRAS_TAM];   /* muestras del K053260 (G5) */
+    u8   zrom[TMNT2_ZROM_TAM];  /* programa del Z80 (063b01.2f): se leen 0x0000-0xEFFF */
+    u8   kmuestras[TMNT2_KMUESTRAS_TAM];   /* muestras del K053260 (063b06.1d) */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 
@@ -78,11 +90,33 @@ typedef struct Tmnt2 {
     u8   k53244[0x20];          /* registros de sprites 0x5A0000 */
     u16  k53245_buf[0x400];     /* búfer de sprites del K053245: lo llena el registro 6 del K053244 (G4) y lo vacía el 7 */
     u8   k53251[0x10];          /* prioridad 0x5C0700 (solo bytes impares) */
-    u8   k53260[4];             /* K053260 0x5C0600: latches del lado del 68000 (solo bytes impares); el Z80 es de G5 */
+    u8   k53260[4];             /* K053260 0x5C0600: latches y estado (solo bytes impares); el lado del Z80 está en tmnt2_sonido.c */
     u8   ram1c[0x80];           /* 0x1C0500-0x1C057F */
     u8   prot[0x20];            /* chip de protección 053990, 0x1C0800-0x1C081F (solo escritura): lo escrito, tal cual (G4) */
     u8   reg_1c0200;            /* último valor escrito en 0x1C0200 (atenuación y banco de sprites: G4) */
     u8   reg_1c0300;            /* último valor escrito en 0x1C0300 (monedas, RMRD y atenuación: G4) */
+
+    /* Sonido (G5, tmnt2_sonido.c): el Z80 a 8 MHz (1 T = 2 ciclos del 68000) con su memoria de MAME */
+    Z80  z80;                   /* registros del Z80 (núcleo común nucleos/z80) */
+    u8   zram[0x800];           /* RAM del Z80: 0xF000-0xF7FF */
+    u8   ym_dir;                /* YM2151: registro elegido (escritura en 0xF800) */
+    Opm  opm;                   /* YM2151: registros y voces (núcleo común nucleos/ym2151) */
+    u8   ym_estado;             /* YM2151: flags de los timers A (bit 0) y B (bit 1); los lee el Z80 en 0xF801 */
+    u64  ym_a_proximo;          /* ciclo del 68000 del siguiente desbordamiento del timer A (~0: parado) */
+    u64  ym_b_proximo;          /* igual para el timer B */
+    u64  ym_a_resto;            /* parte fraccionaria (en 1/TMNT2_CLK_YM de ciclo del 68000) que arrastra el timer A de un periodo al siguiente */
+    u64  ym_b_resto;            /* igual para el timer B */
+    u64  ym_ocupado_fin;        /* ciclo del 68000 hasta el que el YM2151 está ocupado tras una escritura (bit 7 del estado) */
+    u64  zreloj;                /* tiempo del Z80 en ciclos del 68000 */
+    u8   nmi_linea;             /* línea NMI vista desde el K053260: 1 hasta que el Z80 escriba 0xFC00 */
+    u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
+    u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
+    u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
+    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (núcleo común nucleos/k053260) */
+    /* Audio: una muestra cada 64 ciclos del reloj de los chips (55930 Hz, estéreo), generada al ritmo del Z80 */
+    u64  aud_n;                 /* muestras generadas desde el encendido */
+    int16_t aud_anillo[2 * TMNT2_AUD_ANILLO];   /* últimas muestras (izquierda, derecha) para quien las lea */
+    u64  aud_leidas;            /* muestras que ya entregó tmnt2_audio_leer */
 
     /* E/S */
     Er5911 eeprom;              /* EEPROM ER5911 de 8 bits: 0x1C0102 (lectura) y 0x1C0200 (escritura) */
@@ -110,6 +144,14 @@ typedef struct Tmnt2 {
     u32  est_prot_sprites;      /* G4: sprites que la protección escribió en la RAM de sprites (órdenes 0x82 completas) */
     u32  est_prot_ignoradas;    /* G4: disparos de la protección con otra orden (se ignoran, como MAME) */
     u32  est_sonido;            /* accesos del 68000 a 0x5C0600-0x5C0605 (latches y kludge) */
+    u32  est_z80_nmi;           /* G5: NMI pendientes creados por el K053260 (aceptados por el Z80) */
+    u32  est_z80_irq;           /* escrituras del 68000 al kludge 0x5C0604 (piden la IRQ del Z80) */
+    u32  est_z80_irq_acep;      /* IRQ del Z80 aceptadas */
+    u32  est_z80_latch;         /* lecturas del Z80 de los latches del 68000 (0xFA00-0xFA01) */
+    u32  est_z80_estado;        /* escrituras del Z80 al estado para el 68000 (0xFA02-0xFA03) */
+    u32  est_z80_ym;            /* accesos al YM2151 (0xF800-0xF801) */
+    u32  est_z80_sin_dispositivo; /* accesos del Z80 a direcciones o puertos sin dispositivo */
+    u16  z80_ult_sin_dispositivo; /* última de esas direcciones */
     u32  est_sin_logica;        /* lecturas de E/S de solo escritura o sin lógica */
 } Tmnt2;
 

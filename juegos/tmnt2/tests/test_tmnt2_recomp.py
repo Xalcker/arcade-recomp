@@ -292,6 +292,26 @@ class CodigoRecompilado(Recompilacion):
                     with open(os.path.join(a, n), "rb") as fa, open(os.path.join(b, n), "rb") as fb:
                         self.assertEqual(fa.read(), fb.read(), n)
 
+    def test_el_audio_del_codigo_recompilado_es_el_del_interprete(self):
+        # (G5) el Z80 y los chips de sonido corren desde tmnt2_despues, que llaman los dos caminos tras cada instrucción: el audio y lo
+        # que el Z80 escribe a los chips tienen que salir byte a byte iguales (el WAV y el volcado)
+        exe = self.recompilado("tmnt2")
+        for opciones in ((), ("--juego", "--seed", "4")):
+            with self.subTest(opciones=opciones), tempfile.TemporaryDirectory() as tmp:
+                wa, wb = os.path.join(tmp, "interp.wav"), os.path.join(tmp, "recomp.wav")
+                va, vb = os.path.join(tmp, "interp.txt"), os.path.join(tmp, "recomp.txt")
+                ra = ejecutar(self.interprete, self.carpeta, "--frames", 2000, "--wav", wa, "--dump-frames", va, "--dump-samples", 1000, *opciones)
+                rb = ejecutar(exe, self.carpeta, "--mode", "recomp", "--frames", 2000, "--wav", wb, "--dump-frames", vb, "--dump-samples", 1000, *opciones)
+                self.assertEqual((ra.returncode, rb.returncode), (0, 0), ra.stdout + rb.stdout + rb.stderr)
+                with open(wa, "rb") as fa, open(wb, "rb") as fb:
+                    audio_a, audio_b = fa.read(), fb.read()
+                self.assertGreater(len(audio_a), 1000000)
+                self.assertTrue(audio_a == audio_b, "el audio del código recompilado no es el del intérprete")
+                with open(va, "rb") as fa, open(vb, "rb") as fb:
+                    volcado_a, volcado_b = fa.read(), fb.read()
+                self.assertGreater(volcado_a.count(b" audio f80"), 1000)
+                self.assertTrue(volcado_a == volcado_b, "los volcados con el sonido son distintos")
+
     def test_la_irq_se_acepta_en_la_misma_instruccion_y_el_mismo_ciclo(self):
         # La regla de G3: las dos rutas aceptan la IRQ entre dos instrucciones. Si el recompilado la aceptara por bloque, el ciclo y
         # el PC de cada entrada (--medir-irq) serían otros
@@ -353,7 +373,7 @@ class RecompiladoContraMame(Recompilacion):
                 self.assertEqual(j["errores"], [])
                 regiones = {x["region"]: x["distintos"] for x in j["regiones"]}
                 # Lo mismo que el intérprete en G2: lo que no depende de dónde llega la IRQ es idéntico a MAME en los 300 cuadros
-                for nombre in ("pal", "spr", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
+                for nombre in ("pal", "spr", "zram", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
                     self.assertEqual(regiones[nombre], 0, "la región %s difiere de MAME" % nombre)
                 for nombre, f in {x["flujo"]: x for x in j["flujos"]}.items():
                     self.assertEqual(f["distintos"], 0, nombre)

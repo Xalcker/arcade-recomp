@@ -3,6 +3,7 @@
  * del núcleo (nucleos/m68k) no lo necesita.
  */
 #include "tmnt2_recomp.h"
+#include "tmnt2_sonido.h"
 
 /* El código que el juego copia a la RAM no está en el análisis todavía: cuenta como «RAM» en la métrica */
 RecompFn ram_lookup(Tmnt2 *g, u32 pc)
@@ -28,5 +29,6 @@ void tmnt2_cuadro_nativo(Tmnt2 *g)
 {
     tmnt2_cuadro_inicio(g);
     m68k_run_hybrid(g, tmnt2_despues, tmnt2_nativo);
+    tmnt2_audio_hasta(g, g->cyc);    /* igual que tmnt2_cuadro: el audio llega hasta el final del cuadro */
     g->cuadros++;
 }

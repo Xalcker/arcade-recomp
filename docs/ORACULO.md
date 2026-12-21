@@ -181,7 +181,8 @@ El audio no va en el volcado. Cada lado graba un WAV (MAME con `-wavwrite`, sin 
 mudo; el recompilador con su opción `--wav`) y `oraculo.py audio REF.wav OTRO.wav` los compara: remuestrea el segundo
 a la tasa del primero y da el nivel global, la correlación por tramos de 0,1 s (tras alinear hasta 20 ms) y el espectro
 medio por bandas. Necesita numpy; con scipy remuestrea mejor. Es lo único del comparador que no usa solo la
-biblioteca estándar.
+biblioteca estándar. Sin numpy sirve [`tools/inventario/audio_cmp.c`](../tools/inventario/audio_cmp.c) (solo C estándar): da el cociente
+de niveles y la correlación del nivel por segundo y de la envolvente de 10 ms (así se midió el audio de Sunset y el de TMNT2).
 
 ## Qué debe cumplir un emisor
 
@@ -199,3 +200,4 @@ biblioteca estándar.
 |---|---|---|
 | Simpsons | `tools/mame_frames.lua` | `simpsons-cli --dump-frames ARCHIVO --dump-samples N` |
 | Sunset Riders | `tools/mame/volcado_cuadros.lua` | `ssrun --dump-frames ARCHIVO` |
+| TMNT2 | `juegos/tmnt2/mame/volcado_cuadros.lua` | `tmnt2run --dump-frames ARCHIVO --dump-samples N` (el audio, con `--wav ARCHIVO`) |

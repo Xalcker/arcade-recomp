@@ -373,7 +373,7 @@ No hay deriva: los archivos de Sunset coinciden con la versión actual de `share
 | Pieza | Origen | Licencia |
 |---|---|---|
 | Núcleos comunes (Z80 y 68000 de Sunset) | `retrorecomp/shared` | MIT (`LICENSE` de retrorecomp, mismo titular). La copia de Sunset coincide byte a byte con `origin/main` (5ba5ae2), salvo el guardia de `M68K_INL` en `m68k_ops.h` (ver «Núcleo común») |
-| YM2151 (`opm.c`, `ss_opm.c` y sus tablas) | Port de ymfm (Aaron Giles) | BSD-3-Clause, con su aviso completo en los cuatro archivos desde Sunset #6 |
+| YM2151 (`opm.c`, `ss_opm.c`, `nucleos/ym2151/opm.c` y sus tablas) | Port de ymfm (Aaron Giles) | BSD-3-Clause, con su aviso completo en los cuatro archivos desde Sunset #6; la copia común de `nucleos/ym2151/` (20 de diciembre de 2026, G5 de TMNT2) sale de la de Sunset y conserva el aviso en `opm.c` y `opm_tablas.h` |
 | K053260 de Sunset | Port de `k053260.cpp` de MAME | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson); **comprobado el 20 de diciembre de 2026 contra el encabezado de `k053260.cpp` de MAME 0.289**. Excepción a «no copiar código de MAME» |
 | K053260 de Simpsons | Propia, «según el modelo de MAME» | MIT con [Simpsons #10](https://github.com/Xalcker/simpsons-arcade-recomp/pull/10) |
 | Z80 de Simpsons, Konami 053248, EEPROM, vídeo, cargador y estado guardado | Propias | MIT (Simpsons #10; Sunset ya la tenía) |
