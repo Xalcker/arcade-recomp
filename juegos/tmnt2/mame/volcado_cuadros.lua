@@ -16,20 +16,23 @@
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (sin monedas ni botones) (0)
 --
 -- Salida (formato v1; regiones y observaciones en la cabecera del archivo):
---   H cuadro ram spr pal baja media alta   Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF, la
---                                paleta 0x140000-0x140FFF y la RAM principal sin el contexto de la CPU interrumpida (las
---                                regiones *_sin_pila, ver la cabecera)
+--   H cuadro ram spr pal zram baja media alta   Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF,
+--                                la paleta 0x140000-0x140FFF, la RAM del Z80 0xF000-0xF7FF y la RAM principal sin el contexto de la
+--                                CPU interrumpida (las regiones *_sin_pila, ver la cabecera). La RAM del Z80 es la de la hora de
+--                                esta lectura del vector, que en MAME es la del vblank: el Z80 solo avanza hasta el límite de cada
+--                                franja de tiempo, y el vblank (que levanta la IRQ) es uno de esos límites (docs/ORACULO.md)
 --   W cuadro main dir valor      el 68000 escribe en 0x5C0600-0x5C0605 (K053260 y disparo de la IRQ del Z80), en 0x1C0200
 --                                (EEPROM y control de vídeo) o en 0x1C0300 (monedas y control)
+--   W cuadro audio dir valor     el Z80 escribe en el YM2151 (0xF800-0xF801), en el K053260 (0xFA00-0xFA2F) o en 0xFC00 (arma el NMI)
 --   R cuadro main dir valor      el 68000 lee 0x1C0100-0x1C0103 (monedas y EEPROM): las 64 primeras
--- No declara todavía la RAM del Z80 ni lo que el Z80 escribe en el YM2151 y el K053260 (G5): las regiones y los eventos de un
--- volcado tienen que ser los de la ficha, y `tmnt2run` aún no los tiene. Con MAME_BINARIOS=1, cuadro_NNNNN.bin sí lleva las cuatro
--- memorias (RAM, sprites, paleta y RAM del Z80), en ese orden.
+-- Con MAME_BINARIOS=1, cuadro_NNNNN.bin lleva las cuatro memorias (RAM, sprites, paleta y RAM del Z80), en ese orden.
+-- El audio que sale se graba con la opción de MAME -wavwrite archivo.wav (sin -sound none: saldría en silencio); se compara con el de
+-- `tmnt2run --wav` con `oraculo.py audio`.
 --
 -- Ejemplo (desde la carpeta de MAME; el padre y los clones, en subcarpetas, como en las pruebas):
 --   set MAME_SALIDA=C:\salida & set MAME_IRQS=1500
 --   mame.exe tmnt2 -rompath "RUTA\roms\tmnt2;RUTA\roms" -autoboot_script RUTA\juegos\tmnt2\mame\volcado_cuadros.lua -video none
---            -sound none -nothrottle -skip_gameinfo -seconds_to_run 100
+--            -sound none -nothrottle -skip_gameinfo -seconds_to_run 100          (con -wavwrite C:\salida\sonido.wav, sin -sound none)
 --
 -- Nota técnica: los manejadores que devuelve install_write_tap tienen que quedar en una variable global. Si Lua los recoge
 -- como basura, MAME quita el tap sin avisar.
@@ -63,7 +66,7 @@ local okn, romname = pcall(emu.romname)
 f:write("# oraculo 1\n# juego tmnt2\n")
 f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "tmnt2", okv and tostring(version) or ""))
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x70) << 16) | cpu:read_u16(0x72)))
-f:write("# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n")
+f:write("# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n# region zram audio f000 800\n")
 -- Las pilas del 68000 y los registros que guarda el manejador de la IRQ dependen del punto exacto donde llega: se dejan fuera de
 -- estas tres regiones, que son el resto de la RAM principal. Dónde están se midió volcando la RAM entera en cada IRQ
 -- (MAME_BINARIOS=1) en MAME y en tmnt2run y viendo qué bytes difieren (ver la ficha, «Regiones del oráculo»): USP en 0x104900 y
@@ -74,6 +77,7 @@ f:write("# nota las pilas (USP 104900 y SSP 104b00, 200 bytes cada una) y los re
   .. "(104440-10447b) quedan fuera de las tres regiones *_sin_pila: dependen del punto exacto donde llega la IRQ\n")
 f:write("# entrada " .. (sin_entrada and "ninguna" or "moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha") .. "\n")
 f:write("# observa W main 5c0600 5c0605\n# observa W main 1c0200 1c0201\n# observa W main 1c0300 1c0301\n")
+f:write("# observa W audio f800 f801\n# observa W audio fa00 fa2f\n# observa W audio fc00 fc00\n")
 f:write("# observa R main 1c0100 1c0103 primeras 64\n")
 
 local cuadro = 0        -- entradas a la IRQ ya tomadas
@@ -117,6 +121,15 @@ end
 tap_w(cpu, 0x5C0600, 0x5C0605, "latch68k", w68)
 tap_w(cpu, 0x1C0200, 0x1C0201, "eeprom_w", w68)
 tap_w(cpu, 0x1C0300, 0x1C0301, "ctl_w", w68)
+
+-- El Z80 escribe por bytes: el offset es la dirección
+local function z(offset, data)
+  if terminado then return end
+  f:write(string.format("W %d audio %04x %02x\n", cuadro, offset & 0xFFFF, data & 0xFF))
+end
+tap_w(z80, 0xF800, 0xF801, "ym2151", z)
+tap_w(z80, 0xFA00, 0xFA2F, "k053260", z)
+tap_w(z80, 0xFC00, 0xFC00, "nmi", z)
 
 -- Lecturas de las monedas y de la EEPROM (las 64 primeras, para el estado inicial)
 TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x1C0100, 0x1C0103, "estado_r", protegido(function(offset, data, mask)
@@ -170,11 +183,12 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
     local ram = leer(cpu, 0x104000, 0x4000)
     local spr = leer(cpu, 0x180000, 0x4000)
     local pal = leer(cpu, 0x140000, 0x1000)
-    f:write(string.format("H %d %08x %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(spr), adler32(pal),
+    local zr = leer(z80, 0xF000, 0x800)
+    f:write(string.format("H %d %08x %08x %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(spr), adler32(pal), adler32(zr),
       adler32(ram:sub(1, 0x440)), adler32(ram:sub(0x47C + 1, 0x47C + 0x284)), adler32(ram:sub(0xB00 + 1))))
     if binarios then
       local b = io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb")
-      b:write(ram, spr, pal, leer(z80, 0xF000, 0x800))
+      b:write(ram, spr, pal, zr)
       b:close()
     end
   end

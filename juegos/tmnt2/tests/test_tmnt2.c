@@ -2,13 +2,16 @@
  * Pruebas de G1, G2 y G4 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de sets, los
  * errores del cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S
  * (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que
- * arma sprites y el búfer de sprites del K053245. Las pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados
- * y las imágenes) están en test_tmnt2.py.
+ * arma sprites, el búfer de sprites del K053245 y el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el NMI
+ * del Z80 y la mezcla del audio). Las pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el
+ * audio) están en test_tmnt2.py y test_tmnt2_sonido.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/er5911 \
+ *         -I ../../../nucleos/z80 -I ../../../nucleos/k053260 -I ../../../nucleos/ym2151 \
  *         -o test_tmnt2 test_tmnt2.c ../src/tmnt2_load.c ../src/tmnt2_bus.c ../src/tmnt2_io.c ../src/tmnt2_placa.c \
- *         ../src/tmnt2_oraculo.c ../src/tmnt2_prot.c ../src/tmnt2_video.c ../../../nucleos/m68k/m68k.c \
- *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c -lm && ./test_tmnt2
+ *         ../src/tmnt2_oraculo.c ../src/tmnt2_prot.c ../src/tmnt2_video.c ../src/tmnt2_sonido.c ../../../nucleos/m68k/m68k.c \
+ *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/z80/z80.c \
+ *         ../../../nucleos/k053260/k260.c ../../../nucleos/ym2151/opm.c -lm && ./test_tmnt2
  */
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +21,7 @@
 #include "tmnt2_oraculo.h"
 #include "tmnt2_placa.h"
 #include "tmnt2_prot.h"
+#include "tmnt2_sonido.h"
 
 static Tmnt2 g;     /* 3 MB: no cabe en la pila */
 
@@ -468,6 +472,283 @@ static void t_k53245(void)
 
 static const char *carpeta_tmp = ".";           /* donde escribe el volcado de la prueba (argv[1]) */
 
+/* --- El sonido (G5): el mapa del Z80, el YM2151, el K053260 y el audio --- */
+
+/* El Z80 se prepara con el programa de zrom ya puesto: tmnt2_encender lo deja en reset (PC 0) con los chips a cero */
+static void sonido_preparar(void)
+{
+    memset(&g, 0, sizeof g);
+    w32(0, 0x00104B00u);
+    w32(4, 0x00001000u);
+    w16(0x1000, 0x60FE);
+}
+
+/* Muestras (izquierda y derecha) del anillo de audio de la placa, como las lee quien graba el WAV */
+static size_t leer_audio(int16_t *dst, size_t max) { return tmnt2_audio_leer(&g, dst, max); }
+
+static void t_sonido(void)
+{
+    /* Mapa del Z80: ROM 0x0000-0xEFFF (no se escribe), RAM 0xF000-0xF7FF y lo demás sin dispositivo (se lee 0xFF) */
+    sonido_preparar();
+    g.zrom[0x1234] = 0x5A;
+    g.zrom[0xEFFF] = 0xA5;
+    g.zrom[0xF000] = 0x77;                    /* fuera de la ventana de ROM: el Z80 ve RAM */
+    g.zram[3] = 0x99;
+    tmnt2_encender(&g, NULL);
+    CHECK(g.zram[3] == 0 && g.z80.pc == 0 && g.nmi_linea == 1, "el encendido pone a cero la RAM del Z80 y deja el Z80 en reset");
+    CHECK(z80_read(&g, 0x1234) == 0x5A && z80_read(&g, 0xEFFF) == 0xA5, "Z80: la ROM llega a 0xEFFF");
+    z80_write(&g, 0x1234, 0x00);
+    CHECK(z80_read(&g, 0x1234) == 0x5A, "Z80: la ROM no se escribe");
+    z80_write(&g, 0xF000, 0x11);
+    z80_write(&g, 0xF7FF, 0x22);
+    CHECK(z80_read(&g, 0xF000) == 0x11 && z80_read(&g, 0xF7FF) == 0x22 && g.zram[0] == 0x11 && g.zram[0x7FF] == 0x22,
+          "Z80: RAM de 0xF000 a 0xF7FF");
+    CHECK(g.est_z80_sin_dispositivo == 0, "nada de eso es «sin dispositivo»");
+    CHECK(z80_read(&g, 0xF900) == 0xFF && z80_read(&g, 0xFB00) == 0xFF && z80_read(&g, 0xFC00) == 0xFF && z80_read(&g, 0xFFFF) == 0xFF &&
+          g.est_z80_sin_dispositivo == 4 && g.z80_ult_sin_dispositivo == 0xFFFF, "Z80: sin dispositivo se lee 0xFF y se cuenta");
+    z80_write(&g, 0xF900, 0x55);
+    CHECK(g.est_z80_sin_dispositivo == 5, "y escribir ahí tampoco hace nada");
+    CHECK(z80_in(&g, 0x12) == 0xFF && g.est_z80_sin_dispositivo == 6, "el Z80 no tiene E/S");
+    z80_out(&g, 0x12, 0);
+    CHECK(g.est_z80_sin_dispositivo == 7, "ni salida");
+
+    /* Latches con el 68000: el Z80 lee 0xFA00-0xFA01 (lo que el 68000 escribió en 0x5C0601 y 0x5C0603) y escribe 0xFA02-0xFA03 */
+    m68k_wr8(&g, 0x5C0601, 0x5A);
+    m68k_wr8(&g, 0x5C0603, 0xA5);
+    CHECK(z80_read(&g, 0xFA00) == 0x5A && z80_read(&g, 0xFA01) == 0xA5 && g.est_z80_latch == 2, "K053260: el Z80 lee los latches del 68000");
+    z80_write(&g, 0xFA02, 0x11);
+    z80_write(&g, 0xFA03, 0x22);
+    CHECK(m68k_rd8(&g, 0x5C0601) == 0x11 && m68k_rd8(&g, 0x5C0603) == 0x22 && g.est_z80_estado == 2,
+          "K053260: el 68000 lee lo que el Z80 escribe en 0xFA02 y 0xFA03");
+    z80_write(&g, 0xFA00, 0x99);
+    CHECK(g.k53260[0] == 0x5A, "el Z80 no escribe los latches del 68000");
+
+    /* YM2151: 0xF800 elige el registro (se lee 0xFF) y 0xF801 da el dato (escritura) o el estado (lectura); tras cada escritura el
+     * chip queda ocupado 64 ciclos de su reloj (286 del 68000) y el bit 7 del estado lo dice */
+    tmnt2_encender(&g, NULL);
+    CHECK(z80_read(&g, 0xF800) == 0xFF && z80_read(&g, 0xF801) == 0x00, "YM2151: el estado en reposo es 0 y 0xF800 no se lee");
+    g.zreloj = 1000;
+    z80_write(&g, 0xF800, 0x20);
+    z80_write(&g, 0xF801, 0xC7);
+    CHECK(g.opm.reg[0x20] == 0xC7 && g.ym_dir == 0x20, "YM2151: el dato va al registro elegido");
+    CHECK(g.ym_ocupado_fin == 1000 + 286, "ocupado 64 ciclos del YM = 286 del 68000 (%llu)", (unsigned long long)g.ym_ocupado_fin);
+    g.zreloj = 1000 + 285;
+    CHECK((z80_read(&g, 0xF801) & 0x80) == 0x80, "ocupado hasta el ciclo 286");
+    g.zreloj = 1000 + 286;
+    CHECK((z80_read(&g, 0xF801) & 0x80) == 0, "y libre desde ahí");
+
+    /* Los timers: A cuenta (1024 - NA) x 64 ciclos del YM y B (256 - NB) x 1024; su bandera sube solo con el enable del registro 0x14 */
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xF800, 0x10); z80_write(&g, 0xF801, 0xFF);     /* NA = 1020 (con 0x11 = 0): 4 x 64 = 256 ciclos del YM = 1144 del 68000 */
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x01);     /* carga A, sin enable de la bandera */
+    tmnt2_sonido_hasta(&g, 1200);
+    CHECK((g.ym_estado & 1) == 0, "timer A sin el enable de su bandera: no sube");
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xF800, 0x10); z80_write(&g, 0xF801, 0xFF);
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x05);     /* carga A y enable de la bandera A */
+    /* El periodo son 256 ciclos del YM = 1144,24 ciclos del 68000: 1144 el primero. Con el Z80 en NOP (8 ciclos cada uno), el tiempo del
+     * Z80 solo toma múltiplos de 8: 1136 antes del desbordamiento y 1144 en él */
+    tmnt2_sonido_hasta(&g, 1136);
+    CHECK((g.ym_estado & 1) == 0 && (z80_read(&g, 0xF801) & 1) == 0, "timer A: todavía no (periodo de 1144 ciclos)");
+    tmnt2_sonido_hasta(&g, 1144);
+    CHECK((g.ym_estado & 1) == 1 && (z80_read(&g, 0xF801) & 1) == 1, "timer A: la bandera sube al desbordar");
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x15);     /* reset de la bandera A, sigue cargado */
+    CHECK((g.ym_estado & 1) == 0, "escribir el bit 4 del 0x14 baja la bandera A");
+    tmnt2_sonido_hasta(&g, 1144 + 1136);
+    CHECK((g.ym_estado & 1) == 0, "y no vuelve a subir hasta el periodo siguiente");
+    tmnt2_sonido_hasta(&g, 1144 + 1144 + 8);
+    CHECK((g.ym_estado & 1) == 1, "pero sí en él (el timer sigue corriendo)");
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xF800, 0x10); z80_write(&g, 0xF801, 0xFF);     /* NA = 1023 (los 2 bits bajos van en el registro 0x11): 64 ciclos del YM = 286 del 68000 */
+    z80_write(&g, 0xF800, 0x11); z80_write(&g, 0xF801, 0x03);
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x05);
+    tmnt2_sonido_hasta(&g, 280);
+    CHECK((g.ym_estado & 1) == 0, "timer A con NA de 10 bits: todavía no (periodo de 286 ciclos)");
+    tmnt2_sonido_hasta(&g, 288);
+    CHECK((g.ym_estado & 1) == 1, "timer A con NA de 10 bits: los 2 bits bajos del registro 0x11 cuentan");
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xF800, 0x12); z80_write(&g, 0xF801, 0xFF);     /* NB = 255: un periodo de 1024 ciclos del YM (4577 del 68000) */
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x0A);     /* carga B y enable de la bandera B */
+    /* El primer periodo es más corto: 16 - ((muestras + 1) & 15) = 15 muestras de 64 ciclos del YM = 4291 ciclos del 68000 (el ajuste
+     * de MAME, medido en Sunset); el segundo ya es de 4577 y llega a 4291 + 4577 = 8868 */
+    tmnt2_sonido_hasta(&g, 4288);
+    CHECK((g.ym_estado & 2) == 0, "timer B: todavía no (el primer periodo es de 4291 ciclos)");
+    tmnt2_sonido_hasta(&g, 4296);
+    CHECK((g.ym_estado & 2) == 2 && (g.ym_estado & 1) == 0, "timer B: sube la bandera B y no la A");
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x2A);     /* baja la bandera B, sigue cargado */
+    tmnt2_sonido_hasta(&g, 8864);
+    CHECK((g.ym_estado & 2) == 0, "timer B: el segundo periodo es de 4577 ciclos (todavía no)");
+    tmnt2_sonido_hasta(&g, 8872);
+    CHECK((g.ym_estado & 2) == 2, "timer B: y sube en él");
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x00);     /* se paran los dos timers */
+    z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x20);
+    CHECK(g.ym_b_proximo == ~(u64)0 && g.ym_a_proximo == ~(u64)0 && (g.ym_estado & 2) == 0, "parar los timers y bajar la bandera B");
+
+    /* La IRQ que pide el 68000 (kludge 0x5C0604) y el Z80 en IM 1: la rutina de 0x0038 escribe en la RAM del Z80 */
+    sonido_preparar();
+    static const u8 programa[] = { 0x31, 0x00, 0xF8,             /* 0000 LD SP,0xF800 */
+                                   0xED, 0x56,                   /* 0003 IM 1 */
+                                   0xFB,                         /* 0005 EI */
+                                   0x18, 0xFE };                 /* 0006 JR $ */
+    static const u8 rutina[] = { 0x3E, 0x77,                     /* 0038 LD A,0x77 */
+                                 0x32, 0x00, 0xF0,               /* 003A LD (0xF000),A */
+                                 0xFB, 0xED, 0x4D };             /* 003D EI; RETI */
+    memcpy(g.zrom, programa, sizeof programa);
+    memcpy(g.zrom + 0x38, rutina, sizeof rutina);
+    g.zrom[0x66] = 0xED; g.zrom[0x67] = 0x45;                     /* 0066 RETN: la rutina del NMI */
+    tmnt2_encender(&g, NULL);
+    tmnt2_sonido_hasta(&g, 400);
+    CHECK(g.zram[0] == 0 && g.est_z80_irq == 0, "sin la IRQ del 68000 la rutina no corre");
+    m68k_wr16(&g, 0x5C0604, 0x1111);
+    CHECK(g.z80.irq == 1 && g.est_z80_irq == 1 && g.est_sonido == 1, "el kludge pide la IRQ del Z80");
+    tmnt2_sonido_hasta(&g, 800);
+    CHECK(g.zram[0] == 0x77 && g.est_z80_irq_acep == 1 && g.z80.irq == 0, "el Z80 atiende la IRQ (IM 1) una vez y la línea baja");
+    tmnt2_sonido_hasta(&g, 4000);
+    CHECK(g.est_z80_irq_acep == 1, "no la atiende dos veces");
+    /* Con un NMI y una IRQ a la vez, el Z80 atiende primero el NMI (que apaga las interrupciones) y la IRQ queda esperando: ni se
+     * cuenta como aceptada ni baja su línea hasta que RETN las vuelve a permitir */
+    g.zram[0] = 0;
+    g.z80.nmi = 1;
+    g.z80.irq = 1;
+    tmnt2_sonido_hasta(&g, g.zreloj + 1);
+    CHECK(g.est_z80_irq_acep == 1 && g.z80.irq == 1 && g.z80.nmi == 0 && g.zram[0] == 0, "NMI e IRQ a la vez: entra el NMI y la IRQ espera (aceptadas %u)", (unsigned)g.est_z80_irq_acep);
+    tmnt2_sonido_hasta(&g, g.zreloj + 400);
+    CHECK(g.est_z80_irq_acep == 2 && g.z80.irq == 0 && g.zram[0] == 0x77, "y la IRQ entra después del RETN");
+
+    /* El NMI: el K053260 lo pide con la subida de su pin SH1 (cada 4 disparos de 16 ticks = unos 286 ciclos del 68000), pero la
+     * línea empieza en alto tras el reset y solo vuelve a bajar cuando el Z80 escribe 0xFC00 */
+    sonido_preparar();
+    tmnt2_encender(&g, NULL);
+    tmnt2_sonido_hasta(&g, 5000);
+    CHECK(g.est_z80_nmi == 0 && g.nmi_linea == 1, "tras el reset la línea NMI está alta: no hay NMI");
+    z80_write(&g, 0xFC00, 0x00);
+    CHECK(g.nmi_linea == 0 && g.nmi_fin == g.zreloj + 8, "0xFC00 baja la línea y la bloquea 4 T (8 ciclos)");
+    u64 fin_bloqueo = g.nmi_fin;
+    while (!g.est_z80_nmi && g.zreloj < 30000) tmnt2_sonido_hasta(&g, g.zreloj + 1);
+    CHECK(g.est_z80_nmi == 1 && g.nmi_linea == 1, "la subida siguiente de SH1 pide un NMI");
+    /* SH1 sube en los disparos 0, 4, 8... del temporizador: el disparo n cae en 16 (n + 1) ticks de 3,579545 MHz, en ciclos del 68000 */
+    u64 esperado = 0;
+    for (u32 m = 0; ; m++) {
+        u64 t = 16ull * (4u * m + 1u) * 16000000u / 3579545u;
+        if (t >= fin_bloqueo) { esperado = t; break; }
+    }
+    CHECK(g.zreloj >= esperado && g.zreloj < esperado + 16, "el NMI llega en la primera subida de SH1 tras el bloqueo (ciclo %llu, esperado %llu)",
+          (unsigned long long)g.zreloj, (unsigned long long)esperado);
+    tmnt2_sonido_hasta(&g, g.zreloj + 5000);
+    CHECK(g.est_z80_nmi == 1, "y no hay otro hasta que el Z80 vuelva a escribir 0xFC00");
+    z80_write(&g, 0xFC00, 0x00);
+    tmnt2_sonido_hasta(&g, g.zreloj + 1000);
+    CHECK(g.est_z80_nmi == 2, "con el aviso, el segundo");
+
+    /* Audio: una muestra cada 64 ciclos del reloj de los chips (3,579545 MHz): 55930 por segundo. Tonos del YM2151 y del K053260
+     * contra una copia de cada chip con las mismas escrituras y la mezcla de MAME (YM2151 a 1,0 y K053260 a 0,75 por lado, hecha con
+     * enteros: 4 ym + 3 k, redondeado) */
+    sonido_preparar();
+    tmnt2_encender(&g, NULL);
+    CHECK(g.aud_n == 0, "sin ciclos no hay muestras");
+    tmnt2_audio_hasta(&g, 16000000u);
+    CHECK(g.aud_n == 55930u, "un segundo del 68000 son 55930 muestras (%llu)", (unsigned long long)g.aud_n);
+    static int16_t buf[2 * 9000];
+    size_t n = leer_audio(buf, 9000);
+    int callado = 1;
+    for (size_t i = 0; i < 2 * n; i++) if (buf[i]) callado = 0;
+    CHECK(n == TMNT2_AUD_ANILLO && callado, "el anillo guarda las %u últimas y sin voces suenan a 0", (unsigned)TMNT2_AUD_ANILLO);
+    CHECK(leer_audio(buf, 9000) == 0, "y lo leído no se entrega otra vez");
+
+    sonido_preparar();
+    for (u32 i = 0; i < 0x80; i++) g.kmuestras[0x1000 + i] = (u8)(i < 0x40 ? 0x30 + i : 0x100 - 0x30 - (i - 0x40));
+    tmnt2_encender(&g, NULL);
+    static Opm yespejo;
+    static K260 kespejo;
+    opm_iniciar(&yespejo);
+    k260_reiniciar(&kespejo);
+    static const u8 ym_reg[][2] = { { 0x20, 0xC7 }, { 0x28, 0x4A }, { 0x30, 0x00 }, { 0x38, 0x00 }, { 0x40, 0x01 }, { 0x48, 0x01 },
+                                    { 0x50, 0x01 }, { 0x58, 0x01 }, { 0x60, 0x00 }, { 0x68, 0x00 }, { 0x70, 0x00 }, { 0x78, 0x00 },
+                                    { 0x80, 0x1F }, { 0x88, 0x1F }, { 0x90, 0x1F }, { 0x98, 0x1F }, { 0xA0, 0x00 }, { 0xA8, 0x00 },
+                                    { 0xB0, 0x00 }, { 0xB8, 0x00 }, { 0xC0, 0x00 }, { 0xC8, 0x00 }, { 0xD0, 0x00 }, { 0xD8, 0x00 },
+                                    { 0xE0, 0x0F }, { 0xE8, 0x0F }, { 0xF0, 0x0F }, { 0xF8, 0x0F }, { 0x08, 0x78 } };
+    for (size_t i = 0; i < sizeof ym_reg / sizeof ym_reg[0]; i++) {
+        z80_write(&g, 0xF800, ym_reg[i][0]);
+        z80_write(&g, 0xF801, ym_reg[i][1]);
+        opm_escribir(&yespejo, ym_reg[i][0], ym_reg[i][1]);
+    }
+    static const u8 k_reg[][2] = { { 0x08, 0x00 }, { 0x09, 0x01 }, { 0x0A, 0x40 }, { 0x0B, 0x00 }, { 0x0C, 0x00 }, { 0x0D, 0x10 },
+                                   { 0x0E, 0x00 }, { 0x0F, 0x7F }, { 0x2C, 0x01 }, { 0x2F, 0x02 }, { 0x2A, 0x01 }, { 0x28, 0x01 } };   /* pan 1: solo a la izquierda */
+    for (size_t i = 0; i < sizeof k_reg / sizeof k_reg[0]; i++) {
+        z80_write(&g, 0xFA00 + k_reg[i][0], k_reg[i][1]);
+        k260_escribir(&kespejo, k_reg[i][0], k_reg[i][1]);
+    }
+    tmnt2_audio_hasta(&g, 60000u);          /* 209 muestras */
+    n = leer_audio(buf, 9000);
+    CHECK(n == 209 && g.aud_n == 209, "60000 ciclos son 209 muestras (%llu)", (unsigned long long)g.aud_n);
+    long iguales = 0, con_ym = 0, con_k = 0;
+    for (size_t s = 0; s < n; s++) {
+        int32_t ym[2], k[2];
+        opm_muestra(&yespejo, ym);
+        k260_muestra(&kespejo, g.kmuestras, TMNT2_KMUESTRAS_TAM, k);
+        for (int c = 0; c < 2; c++) {
+            long t = 4L * ym[c] + 3L * k[c];                      /* 4 x (ym + 0,75 k) */
+            long esperado = t >= 0 ? (t + 2) / 4 : -((-t + 2) / 4);
+            if (esperado < -32768) esperado = -32768;
+            if (esperado > 32767) esperado = 32767;
+            if (buf[2 * s + (size_t)c] == esperado) iguales++;
+            if (ym[c]) con_ym++;
+            if (k[c]) con_k++;
+        }
+    }
+    CHECK(iguales == 2 * (long)n, "la mezcla es YM2151 + 0,75 K053260 en cada lado: %ld de %ld muestras", iguales, 2 * (long)n);
+    CHECK(con_ym > 100 && con_k > 100, "y las dos fuentes suenan en la prueba (YM2151 %ld, K053260 %ld muestras)", con_ym, con_k);
+    long izq_distinta_de_der = 0;
+    for (size_t s = 0; s < n; s++) if (buf[2 * s] != buf[2 * s + 1]) izq_distinta_de_der++;
+    CHECK(izq_distinta_de_der > 100, "con la voz del K053260 solo a la izquierda, los dos lados no son iguales (%ld muestras)", izq_distinta_de_der);
+    CHECK(z80_read(&g, 0xFA29) == k260_estado(&kespejo) && (z80_read(&g, 0xFA29) & 1), "el estado de las voces (0xFA29) lo da el K053260");
+    CHECK(z80_read(&g, 0xFA2E) == 0, "0xFA2E no lee la ROM de muestras con el bit 0 del modo en 0");
+
+    /* El audio se genera de forma perezosa, pero hasta el instante de cada acceso del Z80 que mira o cambia las voces: una voz que se
+     * enciende en el ciclo 0 y se apaga en el 40000 suena en las ~139 primeras muestras y no en las siguientes, y una voz corta ya
+     * terminó cuando el Z80 lee el estado mucho después */
+    sonido_preparar();
+    for (u32 i = 0; i < 0x80; i++) g.kmuestras[0x1000 + i] = (u8)(0x30 + i);
+    tmnt2_encender(&g, NULL);
+    static const u8 voz_larga[][2] = { { 0x08, 0x00 }, { 0x09, 0x01 }, { 0x0A, 0x40 }, { 0x0B, 0x00 }, { 0x0C, 0x00 }, { 0x0D, 0x10 },
+                                       { 0x0E, 0x00 }, { 0x0F, 0x7F }, { 0x2C, 0x04 }, { 0x2F, 0x02 }, { 0x2A, 0x01 }, { 0x28, 0x01 } };
+    for (size_t i = 0; i < sizeof voz_larga / sizeof voz_larga[0]; i++) z80_write(&g, 0xFA00 + voz_larga[i][0], voz_larga[i][1]);
+    g.zreloj = 40000;
+    z80_write(&g, 0xFA28, 0x00);                                  /* apaga la voz 0 en el ciclo 40000 */
+    tmnt2_audio_hasta(&g, 60000u);
+    n = leer_audio(buf, 9000);
+    long antes = 0, despues = 0;
+    for (size_t s = 0; s < n; s++) {
+        if (buf[2 * s] || buf[2 * s + 1]) { if (s < 139) antes++; else despues++; }
+    }
+    CHECK(n == 209 && antes > 100 && despues == 0, "una voz encendida en el ciclo 0 y apagada en el 40000 suena hasta ahí: %ld muestras antes, %ld después", antes, despues);
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xFA00 + 0x08, 0xFF); z80_write(&g, 0xFA00 + 0x09, 0x0F);      /* tono máximo */
+    z80_write(&g, 0xFA00 + 0x0A, 0x02); z80_write(&g, 0xFA00 + 0x0B, 0x00);      /* 2 muestras */
+    z80_write(&g, 0xFA00 + 0x0D, 0x10); z80_write(&g, 0xFA00 + 0x0F, 0x7F);
+    z80_write(&g, 0xFA00 + 0x2F, 0x02);
+    z80_write(&g, 0xFA28, 0x01);
+    g.zreloj = 20000;
+    CHECK(z80_read(&g, 0xFA29) == 0, "el estado de las voces es el del instante de la lectura: la voz corta ya terminó (%02X)", z80_read(&g, 0xFA29));
+
+    /* La lectura de la ROM de muestras por 0xFA2E (modo con el bit 0) avanza la dirección de la voz 0 */
+    tmnt2_encender(&g, NULL);
+    z80_write(&g, 0xFA00 + 0x0C, 0x00); z80_write(&g, 0xFA00 + 0x0D, 0x10); z80_write(&g, 0xFA00 + 0x0E, 0x00);
+    z80_write(&g, 0xFA00 + 0x2F, 0x01);
+    CHECK(z80_read(&g, 0xFA2E) == g.kmuestras[0x1000] && z80_read(&g, 0xFA2E) == g.kmuestras[0x1001], "0xFA2E lee la ROM de muestras desde el inicio de la voz 0");
+
+    /* Reiniciar la placa reinicia el Z80 y los chips, y no toca la RAM del Z80 ni los latches (MAME: machine_reset) */
+    z80_write(&g, 0xF000, 0x42);
+    g.k53260[0] = 0x33;
+    g.z80.pc = 0x1234;
+    z80_write(&g, 0xF800, 0x20); z80_write(&g, 0xF801, 0xC7);
+    tmnt2_reset(&g);
+    CHECK(g.z80.pc == 0 && g.nmi_linea == 1, "el reinicio de la placa reinicia el Z80 (PC 0x%04X, línea NMI %d)", g.z80.pc, g.nmi_linea);
+    CHECK(g.opm.reg[0x20] == 0xC0 && g.ym_dir == 0 && g.ym_a_proximo == ~(u64)0,
+          "y el YM2151 (el registro 0x20 vuelve a su valor de reset, 0xC0: %02X)", g.opm.reg[0x20]);
+    CHECK(g.zram[0] == 0x42 && g.k53260[0] == 0x33, "pero no toca la RAM del Z80 ni los latches");
+}
+
 static void t_oraculo(void)
 {
     char ruta[600];
@@ -483,6 +764,11 @@ static void t_oraculo(void)
     m68k_wr8(&g, 0x5C0601, 0x5A);
     m68k_wr16(&g, 0x5C0604, 0x1111);
     m68k_wr16(&g, 0x140000, 0x2222);        /* no está declarado */
+    z80_write(&g, 0xF801, 0x2A);            /* el YM2151 */
+    z80_write(&g, 0xF000, 0x01);            /* la RAM del Z80: no está declarada como evento */
+    z80_write(&g, 0xFA05, 0x07);            /* el K053260 */
+    z80_write(&g, 0xFC00, 0x00);            /* el aviso del NMI */
+    z80_write(&g, 0x0000, 0x55);            /* la ROM: no se escribe, no se anota */
     (void)m68k_rd8(&g, 0x1C0103);
     (void)m68k_rd16(&g, 0x1C0102);
     (void)m68k_rd16(&g, 0x1C0000);          /* no está declarado */
@@ -497,6 +783,10 @@ static void t_oraculo(void)
         CHECK(strstr(salida_volcado, "# oraculo 1\n# juego tmnt2\n# set tmnt2\n") == salida_volcado, "la cabecera empieza como pide el formato");
         CHECK(strstr(salida_volcado, "# hash adler32\n# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n"), "regiones declaradas");
         CHECK(strstr(salida_volcado, "W 0 main 1c0201 06\nW 0 main 1c0300 0102\nW 0 main 5c0601 5a\nW 0 main 5c0604 1111\n"), "escrituras anotadas, byte y palabra");
+        CHECK(strstr(salida_volcado, "# region pal main 140000 1000\n# region zram audio f000 800\n"), "la RAM del Z80 es una región (G5)");
+        CHECK(strstr(salida_volcado, "# observa W audio f800 f801\n# observa W audio fa00 fa2f\n# observa W audio fc00 fc00\n"), "y las escrituras del Z80 se observan");
+        CHECK(strstr(salida_volcado, "W 0 audio f801 2a\nW 0 audio fa05 07\nW 0 audio fc00 00\n"), "escrituras del Z80 anotadas");
+        CHECK(!strstr(salida_volcado, "W 0 audio f000") && !strstr(salida_volcado, "W 0 audio 0000"), "la RAM y la ROM del Z80 no se anotan como eventos");
         CHECK(!strstr(salida_volcado, "W 0 main 140000"), "la paleta no se anota como evento");
         CHECK(strstr(salida_volcado, "R 0 main 1c0103 f3\nR 0 main 1c0102 00f3\n"), "lecturas anotadas con su ancho");
         CHECK(!strstr(salida_volcado, "1c0000"), "lo no declarado no se anota");
@@ -518,6 +808,7 @@ int main(int argc, char **argv)
     t_irq_y_watchdog();
     t_prot();
     t_k53245();
+    t_sonido();
     t_oraculo();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;

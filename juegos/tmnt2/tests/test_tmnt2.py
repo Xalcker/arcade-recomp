@@ -34,11 +34,13 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c", "tmnt2_prot.c",
-                                                   "tmnt2_video.c")] + [
+                                                   "tmnt2_video.c", "tmnt2_sonido.c")] + [
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
-    os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c")]
+    os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c"), os.path.join(RAIZ, "nucleos", "z80", "z80.c"),
+    os.path.join(RAIZ, "nucleos", "k053260", "k260.c"), os.path.join(RAIZ, "nucleos", "ym2151", "opm.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
-           os.path.join(RAIZ, "nucleos", "er5911")]
+           os.path.join(RAIZ, "nucleos", "er5911"), os.path.join(RAIZ, "nucleos", "z80"), os.path.join(RAIZ, "nucleos", "k053260"),
+           os.path.join(RAIZ, "nucleos", "ym2151")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o")
 # Direcciones sin efectos que se leen en MAME y en tmnt2check (ni E/S ni chips: 0x1C0000-0x1C08FF, 0x5A0000-0x5C07FF, 0x600000-0x603FFF)
@@ -386,18 +388,22 @@ class ArranqueConMame(Programas):
                 regiones = {r["region"]: r["distintos"] for r in j["regiones"]}
                 # Lo que no depende de dónde llega la IRQ es idéntico en los 300 cuadros: la paleta, la RAM de sprites (que arma la
                 # protección 053990: G4) y la RAM sin las pilas ni los registros que guarda el manejador
-                for nombre in ("pal", "spr", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
+                # ...y la RAM del Z80 (G5, la del instante del vblank)
+                for nombre in ("pal", "spr", "zram", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
                     self.assertEqual(regiones[nombre], 0, "la región %s difiere de MAME" % nombre)
                 self.assertGreater(regiones["ram"], 0, "la RAM entera difiere en las pilas (si deja de hacerlo, hay que revisar las regiones)")
-                # ...y también todo lo que el 68000 escribe en la EEPROM, el control y el sonido, y sus 64 primeras lecturas
+                # ...y también todo lo que el 68000 escribe en la EEPROM, el control y el sonido, sus 64 primeras lecturas y lo que el Z80
+                # escribe en el YM2151, el K053260 y el aviso del NMI (G5): mismo orden, mismo valor y mismo cuadro
                 flujos = {f["flujo"]: f for f in j["flujos"]}
-                self.assertEqual(sorted(flujos), ["R main 1c0100-1c0103", "W main 1c0200-1c0201", "W main 1c0300-1c0301",
-                                                   "W main 5c0600-5c0605"])
+                self.assertEqual(sorted(flujos), ["R main 1c0100-1c0103", "W audio f800-f801", "W audio fa00-fa2f", "W audio fc00",
+                                                   "W main 1c0200-1c0201", "W main 1c0300-1c0301", "W main 5c0600-5c0605"])
                 for nombre, f in flujos.items():
                     self.assertEqual(f["distintos"], 0, nombre)
                     self.assertEqual(f["eventos_a"], f["eventos_b"], nombre)
                 self.assertEqual(flujos["R main 1c0100-1c0103"]["eventos_a"], 64)
                 self.assertGreater(flujos["W main 1c0200-1c0201"]["eventos_a"], 10000)
+                self.assertGreater(flujos["W audio f800-f801"]["eventos_a"], 3000)
+                self.assertGreater(flujos["W audio fa00-fa2f"]["eventos_a"], 30000)
 
     def test_los_ciclos_entre_toques_al_watchdog_son_los_de_mame(self):
         carpeta, mame, rompath = self.preparar()
@@ -468,7 +474,8 @@ class SingleStepTests(unittest.TestCase):
             salida = os.path.join(tmp, "cuentas.json")
             r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(RAIZ, "nucleos", "m68k"),
                                 "--host", os.path.join(JUEGO, "src"), "--incluir", os.path.join(RAIZ, "nucleos", "er5911"),
-                                "--modo", modo, "--trabajo", tmp, "--json", salida,
+                                "--incluir", os.path.join(RAIZ, "nucleos", "z80"), "--incluir", os.path.join(RAIZ, "nucleos", "k053260"),
+                                "--incluir", os.path.join(RAIZ, "nucleos", "ym2151"), "--modo", modo, "--trabajo", tmp, "--json", salida,
                                 "--cc", os.path.basename(cc)], capture_output=True, encoding="utf-8", errors="replace")
             self.assertIn(r.returncode, (0, 1), "%s%s" % (r.stdout, r.stderr))
             with open(salida, encoding="utf-8") as f:

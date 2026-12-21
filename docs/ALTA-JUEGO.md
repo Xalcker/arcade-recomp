@@ -198,6 +198,36 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (TMNT2 no tiene Start), con el noticiero de April
   hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 
+### G5 en la práctica (lo que salió con TMNT2)
+
+- **Cuando la familia de hardware ya la hizo otro juego, el sonido se porta del que sigue a MAME:** `juegos/tmnt2/src/tmnt2_sonido.c` parte
+  de `ss_sonido.c` de Sunset Riders (en MAME, `tmnt2_state` y `ssriders_state` comparten el mapa del Z80 y los mismos chips) con lo que
+  cambia en este arcade: la mezcla del K053260 (0,75 y no 0,70), la ROM de muestras (2 MB) y el programa del Z80. No hizo falta tocar el
+  modelo de tiempo. El YM2151 pasó a un núcleo común, `nucleos/ym2151` (copia con procedencia del port de ymfm de Sunset, con su aviso
+  BSD-3-Clause y una prueba que fija su salida); el Z80 y el K053260 ya estaban.
+- **Todo se mide en ciclos del 68000** (el Z80 son 2 por T): tras cada instrucción del 68000, el Z80 corre hasta el ciclo actual y acaba
+  la instrucción que cruza el límite (así lo hace MAME), y los chips generan su audio de forma perezosa, hasta el instante de cada
+  escritura del Z80 y al final del cuadro. Los timers del YM2151 y el temporizador del NMI del K053260 viven en el módulo del juego y
+  cuentan con la parte fraccionaria arrastrada: sin eso la deriva respecto de MAME llega a ~10 ppm (medido en Sunset).
+- **La RAM del Z80 del oráculo es la del instante del vblank, no la de la lectura del vector** (`docs/ORACULO.md`): el volcado del
+  emulador lleva el Z80 hasta el ciclo del vblank, guarda su RAM y sigue. La región nueva `zram` obliga a declararla en la ficha, en el
+  emisor propio y en el script de MAME, en el mismo orden de la línea `H` (`ram spr pal zram` y las `_sin_pila`).
+- **Qué se compara:** (1) lo que el Z80 escribe en los chips (los flujos `W audio`): el mismo orden y valor; (2) la RAM del Z80 en cada
+  cuadro; (3) el audio, con `mame -wavwrite` (no puede ir con `-sound none`: sale en silencio; con `-video none -nothrottle` MAME corre
+  unas 3,6 veces más rápido que el tiempo real) contra `tmnt2run --wav`. `oraculo.py audio` pide numpy; si no está instalado, sirve
+  `tools/inventario/audio_cmp.c`, que usa solo la biblioteca estándar de C (se compila en las pruebas): da el cociente de niveles y la
+  correlación del nivel por segundo y de la envolvente de 10 ms, que son las cifras con que se compara con Sunset.
+- **`oraculo.py comparar` cuenta por posición:** un evento que cae en el cuadro contiguo cuenta como distinto (y en el vblank hay unos
+  pocos, ±1 en un cuadro), y un evento de más o de menos en un lado **desplaza todo lo que sigue**: en TMNT2, una escritura de más en
+  MAME (la 257 112 de 265 211 del K053260) dio «8053 distintos». Para separar «otro cuadro», «otro valor» y «uno de más» hay que
+  alinear los flujos ignorando el cuadro (`test_tmnt2_sonido.py` compara así el orden y el valor), y mirar los eventos de alrededor.
+- **Un experimento que salió negativo, y vale anotarlo:** la RAM del Z80 difiere de MAME en 1 byte de cada 55 cuadros. Si fuera un
+  desfase constante del instante del corte, desplazarlo lo arreglaría: se probó de -16 a +16 ciclos del 68000 y la cifra no baja (de 104
+  a 127 de 6000 cuadros, sin un mínimo), así que no lo es. Es la misma situación de G2 (el punto de la IRQ) y de G4 (el arranque): la
+  causa exige mirar el planificador de MAME, y se anota acotada en vez de ajustar una constante hasta que salga.
+- **Lo que este juego ejerce y Sunset no:** el ADPCM del K053260 (el registro 0x2A recibe 0x40, la voz 2 en ADPCM, 151 veces en 6000
+  cuadros): el audio sale dentro de lo medido en Sunset con ese camino incluido, aunque no se separó cuánto aporta.
+
 ### G2.1: mismo estado inicial (antes de comparar nada)
 
 Es lo primero que se comprueba, como el issue 4 de Simpsons: EEPROM o NVRAM idénticas, interruptores DIP iguales, y las
