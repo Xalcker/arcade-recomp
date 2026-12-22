@@ -249,7 +249,7 @@ int machine_save_nvram(Machine *m, const char *path)
 /* Volcado por cuadro (simpsons-cli --dump-frames)                      */
 /* ------------------------------------------------------------------ */
 
-/* Formato v1 del oráculo (arcade-recomp, docs/ORACULO.md); lo mismo escribe tools/mame_frames.lua. Un cuadro es una
+/* Formato v1 del oráculo (arcade-recomp, docs/ORACULO.md); lo mismo escribe mame/mame_frames.lua. Un cuadro es una
  * entrada a la IRQ de la CPU principal, con el contexto ya apilado y antes del manejador:
  *   H cuadro ram zram                 FNV-1a de 32 bits de la RAM de trabajo (0x4000-0x5FFF) y de la del Z80
  *   W cuadro main 1fc6|1fc7 valor     escritura de la CPU principal en un puerto del K053260

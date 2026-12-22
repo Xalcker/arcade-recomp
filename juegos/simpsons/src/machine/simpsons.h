@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 #include "../cpu/konami_cpu.h"
-#include "../nucleos/z80/z80.h"
+#include "z80.h"
 #include "eeprom.h"
 
 #define MAIN_CLOCK 3000000.0
@@ -53,7 +53,7 @@ typedef struct Machine {
     uint8_t firq_enable;
     int firq_start, firq_end;  /* ciclos de la línea en que cambia la FIRQ (-1 = no) */
 
-    /* CPU de sonido: el Z80 es el núcleo común (src/nucleos/z80) y la placa lleva su reloj y sus interrupciones */
+    /* CPU de sonido: el Z80 es el núcleo común (nucleos/z80) y la placa lleva su reloj y sus interrupciones */
     Z80 z80;
     uint64_t z80_total;        /* ciclos T del Z80 desde el reinicio; se suman al terminar cada instrucción */
     int32_t z80_cycles;        /* ciclos T que faltan por ejecutar; puede quedar negativo y se arrastra a la línea siguiente */
@@ -107,7 +107,7 @@ int machine_load_nvram(Machine *m, const char *path);
 int machine_save_nvram(Machine *m, const char *path);
 
 /* Volcado por cuadro (simpsons-cli --dump-frames): formato v1 del oráculo (arcade-recomp, docs/ORACULO.md), el mismo
- * que escribe tools/mame_frames.lua. machine_dump_open: 0 si se abre el archivo; max_samples = 0 significa sin límite
+ * que escribe mame/mame_frames.lua. machine_dump_open: 0 si se abre el archivo; max_samples = 0 significa sin límite
  * de cuadros; chips = 1 anota también las escrituras del Z80 al YM2151 y al K053260; primeras = cuántas lecturas de
  * 0x1F81 y de 0x1FCA se anotan (estado inicial; 128 por omisión en el CLI). */
 int machine_dump_open(const char *path, uint64_t max_samples, int chips, unsigned primeras);

@@ -89,8 +89,12 @@ int kruntime_init(int mode)
         if (kruntime_select_set("simpsons"))
             kruntime_select_set(k_set_code[0].id);
     }
-    if (s_set < 0)
+    if (s_set < 0) {
+        /* sin código recompilado (compilado sin ROMs): solo queda el intérprete */
+        s_mode = mode;
+        s_error[0] = 0;
         return 0;
+    }
     const KBlockEntry *tab = k_set_code[s_set].blocks;
     const int ntab = *k_set_code[s_set].nblocks;
     memset(s_fixed, 0, sizeof s_fixed);

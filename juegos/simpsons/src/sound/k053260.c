@@ -1,4 +1,4 @@
-/* Konami K053260 de Simpsons: adaptador sobre el núcleo común (src/nucleos/k053260). Ver k053260.h. */
+/* Konami K053260 de Simpsons: adaptador sobre el núcleo común (nucleos/k053260). Ver k053260.h. */
 #include "k053260.h"
 #include <string.h>
 

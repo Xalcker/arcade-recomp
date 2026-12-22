@@ -1,17 +1,14 @@
 /*
  * simpsons-cli — ejecución sin ventana, para pruebas y descubrimiento.
  *
- *   simpsons-cli [--rom-dir dir] [--frames N] [--mode recomp|discover|interp|validate]
+ *   simpsons-cli --rom-dir dir [--frames N] [--mode recomp|discover|interp|validate]
  *                [--shot archivo.png] [--shot-every N] [--cov archivo] [--coin-at N] [--wav archivo]
  *                [--start-at N] [--autoplay] [--players N]
  *                [--dump-frames archivo [--dump-samples N] [--dump-chips] [--dump-reads N]]  volcado por cuadro (formato v1 del oráculo,
- *                                    el de tools/mame_frames.lua); --dump-samples corta tras N entradas a la IRQ (cuadros),
+ *                                    el de mame/mame_frames.lua); --dump-samples corta tras N entradas a la IRQ (cuadros),
  *                                    como MAME; --dump-chips anota también las escrituras del Z80 a los chips de sonido;
  *                                    --dump-reads N, las N primeras lecturas de 0x1F81 y 0x1FCA (128 por omisión)
  *                [--state archivo --save-at N --load-at N]
- *                [--menu-shot a.png [--menu-sel N] [--menu-slot N] [--menu-vol N] [--menu-msg texto]]
- *                                    dibuja el menú del juego sobre el cuadro final (más a.png a 3x: a_x3.png)
- *                [--menu-page 1|2]   (con --menu-shot) abre «Ajustes del juego» (1) o «Mods» (2)
  *                [--set ID]          versión del juego (set de MAME: simpsons, simpsons2pj...); por omisión simpsons.
  *                                    Con --mode discover y sin --cov, la cobertura va a coverage/ID_cov.txt
  *                [--list-sets]       lista las versiones con ROMs completas en --rom-dir y las recompiladas en el binario
@@ -27,7 +24,6 @@
 #include "../../src/machine/simpsons.h"
 #include "../../src/machine/savestate.h"
 #include "../../src/machine/rewind.h"
-#include "../../src/app/menu.h"
 #include "../../src/machine/settings.h"
 #include "../../src/machine/romsets.h"
 #include "modtest.h"
@@ -170,47 +166,6 @@ static void write_frame(const char *path, const Machine *m)
         write_image(path, m->frame, SCREEN_W, SCREEN_H);
     else
         write_image(path, g_video_wide_frame, SCREEN_W + 2 * s_wide, SCREEN_H);
-}
-
-/* --menu-shot: dibuja el menú superpuesto sobre una copia del cuadro actual y
- * lo guarda en PNG (a escala 1 y, además, a 3x con sufijo _x3 para revisarlo). */
-static const char *s_menu_shot;
-static int s_menu_sel, s_menu_slot = 3, s_menu_vol = 70;
-static const char *s_menu_msg = "";
-static int s_menu_page;           /* 1 = ajustes del juego, 2 = mods (--menu-page) */
-static int s_menu_mods_off;       /* la versión elegida no admite mods */
-static const uint8_t *s_menu_nv;  /* EEPROM de la que salen los valores de los ajustes */
-
-static void write_menu_shot(const uint32_t *frame)
-{
-    static uint32_t out[SCREEN_W * SCREEN_H], big[SCREEN_W * 3 * SCREEN_H * 3];
-    Menu menu;
-    menu_open(&menu, s_menu_slot, s_menu_vol, 0, (1u << 1) | (1u << 3) | (1u << 7));
-    if (s_menu_nv)
-        menu_load_settings(&menu, s_menu_nv);
-    menu_set_mods(&menu, g_mods, g_mod_stage);
-    menu_set_mods_off(&menu, s_menu_mods_off);
-    if (s_menu_page == 1 || s_menu_page == 2) {
-        for (int i = 0; i < (s_menu_page == 1 ? 6 : 7); i++) /* hasta «Ajustes del juego» o «Mods» */
-            menu_input(&menu, MI_DOWN);
-        menu_input(&menu, MI_ACCEPT);
-    }
-    for (int i = 0; i < s_menu_sel; i++)
-        menu_input(&menu, MI_DOWN);
-    if (s_menu_msg[0])
-        menu_set_message(&menu, s_menu_msg);
-    menu_draw(&menu, frame, out, SCREEN_W, SCREEN_H);
-    write_image(s_menu_shot, out, SCREEN_W, SCREEN_H);
-    for (int y = 0; y < SCREEN_H * 3; y++)
-        for (int x = 0; x < SCREEN_W * 3; x++)
-            big[y * SCREEN_W * 3 + x] = out[(y / 3) * SCREEN_W + x / 3];
-    char p[600];
-    size_t n = strlen(s_menu_shot);
-    if (n > 4 && !strcmp(s_menu_shot + n - 4, ".png"))
-        snprintf(p, sizeof p, "%.*s_x3.png", (int)(n - 4), s_menu_shot);
-    else
-        snprintf(p, sizeof p, "%s_x3.png", s_menu_shot);
-    write_image(p, big, SCREEN_W * 3, SCREEN_H * 3);
 }
 
 /* WAV estéreo de 16 bits; el encabezado se completa al cerrar. */
@@ -452,7 +407,7 @@ static int run_rewind_test(Machine *m, int N, int autoplay, int players, int coi
 
 int main(int argc, char **argv)
 {
-    const char *romdir = "simpsons";
+    const char *romdir = NULL;
     const char *shot = NULL;
     const char *cov = NULL;
     const char *wav = NULL;
@@ -474,23 +429,6 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--rom-dir") && i + 1 < argc) romdir = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
-        else if (!strcmp(argv[i], "--menu-shot") && i + 1 < argc) s_menu_shot = argv[++i];
-        else if (!strcmp(argv[i], "--menu-sel") && i + 1 < argc) s_menu_sel = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--menu-slot") && i + 1 < argc) s_menu_slot = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--menu-vol") && i + 1 < argc) s_menu_vol = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--menu-msg") && i + 1 < argc) s_menu_msg = argv[++i];
-        else if (!strcmp(argv[i], "--menu-msg-file") && i + 1 < argc) {
-            /* el mensaje en un archivo UTF-8 (los argumentos de la consola no lo son) */
-            static char buf[96];
-            FILE *mf = fopen(argv[++i], "rb");
-            size_t got = mf ? fread(buf, 1, sizeof buf - 1, mf) : 0;
-            if (mf)
-                fclose(mf);
-            while (got > 0 && (buf[got - 1] == '\n' || buf[got - 1] == '\r'))
-                got--;
-            buf[got] = 0;
-            s_menu_msg = buf;
-        }
         else if (!strcmp(argv[i], "--shot-every") && i + 1 < argc) shot_every = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--wide") && i + 1 < argc) { s_wide = atoi(argv[++i]); if (s_wide < 0) s_wide = 0; if (s_wide > VIDEO_WIDE_MAX) s_wide = VIDEO_WIDE_MAX; g_video_wide = s_wide; }
         else if (!strcmp(argv[i], "--cov") && i + 1 < argc) cov = argv[++i];
@@ -546,7 +484,6 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--hash-log") && i + 1 < argc) hash_log = argv[++i];
         else if (!strcmp(argv[i], "--mod-stats")) mod_stats = 1;
         else if (!strcmp(argv[i], "--stats-every") && i + 1 < argc) stats_every = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--menu-page") && i + 1 < argc) s_menu_page = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--state") && i + 1 < argc) state_path = argv[++i];
         else if (!strcmp(argv[i], "--save-at") && i + 1 < argc) save_at = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--load-at") && i + 1 < argc) load_at = atoi(argv[++i]);
@@ -569,6 +506,10 @@ int main(int argc, char **argv)
             fprintf(stderr, "argumento desconocido: %s\n", argv[i]);
             return 2;
         }
+    }
+    if (!romdir) {
+        fprintf(stderr, "Falta --rom-dir: la carpeta con tus ROMs de MAME.\n");
+        return 2;
     }
     if (list_sets) {
         for (int i = 0; i < romset_count(); i++) {
@@ -613,7 +554,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "error: %s\n", err);
         return 1;
     }
-    menu_set_tiles(m.tiles, 0x100000);
     int nb = kruntime_init(mode);
     printf("versión: %s — %s\n", game_set, romset_get(set)->title);
     printf("bloques recompilados: %d\n", nb);
@@ -644,8 +584,6 @@ int main(int argc, char **argv)
                    d->offset, m.eeprom.mem[d->offset]);
         }
     }
-    s_menu_nv = m.eeprom.mem;
-    s_menu_mods_off = set != ROMSET_PARENT;
     machine_reset(&m);
 
     if (sound_scan) {
@@ -762,8 +700,6 @@ int main(int argc, char **argv)
     }
     if (nvram_out && machine_save_nvram(&m, nvram_out))
         fprintf(stderr, "no se pudo guardar la NVRAM %s\n", nvram_out);
-    if (s_menu_shot)
-        write_menu_shot(m.frame);
     if (shot && !shot_every)
         write_frame(shot, &m);
     printf("bloques ejecutados: %llu, instrucciones interpretadas: %llu, bloques validados: %llu\n",

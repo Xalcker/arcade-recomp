@@ -48,7 +48,7 @@ Fijadas el 20 de diciembre de 2026 con `main` de Sunset en `72e6216`, las ROM de
 
 Tomadas el 13 de diciembre de 2026:
 
-1. **Repo:** un monorepo privado (`Xalcker/arcade-recomp`, ya en GitHub como repo privado). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3. *El 21 de diciembre de 2026 Sunset entró al monorepo con su historial (`git subtree`); Simpsons sigue en el suyo.*
+1. **Repo:** un monorepo privado (`Xalcker/arcade-recomp`, ya en GitHub como repo privado). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3. *El 21 de diciembre de 2026 Sunset entró al monorepo con su historial (`git subtree`), y Simpsons el 22.*
 2. **Nombre:** `arcade-recomp`.
 3. **Licencia:** MIT. Nada de lo medido necesita código de SF2Recomp, así que no hace falta GPL. El código de terceros conserva su aviso (ymfm BSD-3-Clause, el port del K053260 de MAME BSD-3-Clause, Musashi MIT).
 4. **MAME:** dependencia de desarrollo, versión 0.289 fija, con los scripts en el repo y MAME fuera del repo. No se copia su código.
@@ -81,7 +81,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 
 ## Estado (20 de diciembre de 2026)
 
-*Actualización del 21 de diciembre de 2026: Sunset entró al repo (`juegos/ssriders/`, con su historial y sin copias de los núcleos). Lo que este apartado dice de «los dos juegos siguen en sus repos» ya vale solo para Simpsons.*
+*Actualización del 21 de diciembre de 2026: Sunset entró al repo (`juegos/ssriders/`, con su historial y sin copias de los núcleos). El 22 entró Simpsons: lo que este apartado dice de «los dos juegos siguen en sus repos» ya no vale para ninguno.*
 
 Hoy el monorepo tiene documentos, herramientas y tres núcleos: el K053260 común (`nucleos/k053260/`, copia con procedencia del port de Sunset), el Z80 común (`nucleos/z80/`, copia con procedencia de `retrorecomp/shared`) y el 68000 común (`nucleos/m68k/`, copia con procedencia de `retrorecomp/shared` con un parche anotado); ningún otro código de Simpsons ni de Sunset ha entrado. Es lo previsto: los dos juegos siguen en sus repos; Sunset y Simpsons ya usan el K053260 común (una copia en `src/nucleos/k053260/` de cada repo), y los dos usan también el Z80 común (una copia en `src/nucleos/z80/` de cada repo); Sunset usa también el 68000 común (una copia en `src/nucleos/m68k/` de su repo). Además hay un cuarto módulo pequeño, el SHA-1 (`nucleos/sha1/`, copia sin cambios de `retrorecomp/shared`), y el primer juego que vive en este repo: TMNT2 (`juegos/tmnt2/`, compuertas G0, G1, G3 y G6 hechas y G2, G4, G5 y G7 acotadas), que usa `nucleos/` directamente. A los núcleos se suma la EEPROM ER5911 (`nucleos/er5911/`, copia sin cambios de la de Sunset) y, desde G5 de TMNT2 (20 de diciembre de 2026), el YM2151 (`nucleos/ym2151/`, copia con procedencia del port de ymfm de Sunset, que por ahora solo usa TMNT2).
 

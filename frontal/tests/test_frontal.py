@@ -128,6 +128,63 @@ class Ventana(unittest.TestCase):
         self.assertEqual(punto(10, 10), (255, 0, 0))
         self.assertEqual(punto(w - 10, h - 10), (0, 0, 255))
 
+    def foto(self, *mas):
+        ruta = os.path.join(tempfile.mkdtemp(dir=self.tmp.name), "foto.ppm")
+        r, c = self.jugar("", 2, "--escala", "3", "--foto", ruta, *mas)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(ruta, "rb") as f:
+            _, medidas, _, pixeles = f.read().split(b"\n", 3)
+        w, h = (int(x) for x in medidas.split())
+        return (w, h), (lambda x, y: tuple(pixeles[3 * (y * w + x):3 * (y * w + x) + 3])), c
+
+    def test_imagen_ancha(self):
+        medidas, punto, c = self.foto("--opcion", "ancho=Sí")    # el valor como sale en el menú, con su acento
+        self.assertEqual((medidas, c["ancha"]), ((240, 144), 1))      # 64 de 4:3 pasan a 80: la misma altura, más ancha
+        self.assertEqual(punto(5, 70), (0, 255, 0))
+        self.assertEqual(punto(40, 70), (255, 0, 0))
+        self.assertEqual(punto(235, 70), (0, 255, 0))
+
+    def test_opcion_al_momento_se_guarda(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        abrir = "0 1 menu\n" + "".join("%d %d m_aba\n" % (2 + 2 * i, 3 + 2 * i) for i in range(6))
+        _, c = self.jugar(abrir + "14 15 m_der\n16 17 m_atras\n", 20, datos=d)
+        self.assertEqual(c["ancha"], 1)
+        with open(os.path.join(d, "opciones.ini"), encoding="utf-8") as f:
+            texto = f.read()
+        self.assertIn("ancho=1\n", texto)
+        self.assertNotIn("nivel", texto)                  # la de la memoria no volátil no va ahí
+        _, c = self.jugar("", 2, datos=d)
+        self.assertEqual(c["ancha"], 1)
+
+    def test_guardar_y_reiniciar(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        pasos = ["menu"] + ["m_aba"] * 7 + ["m_aceptar", "m_der", "m_aba", "m_aceptar"]
+        guion = "".join("%d %d %s\n" % (5 + 2 * i, 6 + 2 * i, a) for i, a in enumerate(pasos))
+        r, c = self.jugar(guion, 40, datos=d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((c["nivel"], c["reinicios"]), (1, 1), r.stdout)
+        with open(os.path.join(d, "prueba.nv"), "rb") as f:
+            self.assertEqual(f.read()[2], 1)
+        self.assertFalse(os.path.exists(os.path.join(d, "opciones.ini")))
+
+    def test_opcion_de_la_linea_de_ordenes(self):
+        _, c = self.jugar("", 3, "--opcion", "nivel=3")   # por el texto del menú (no por la posición)
+        self.assertEqual((c["nivel"], c["reinicios"]), (2, 1))
+        r, _ = self.jugar("", 3, "--opcion", "nivel=9")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("opción no válida", r.stderr)
+
+    def test_interruptor_de_prueba(self):
+        _, c = self.jugar("5 6 servicio\n", 10)
+        self.assertEqual(c["prueba"], 1)
+        _, c = self.jugar("5 6 servicio\n8 9 servicio\n", 10)
+        self.assertEqual(c["prueba"], 0)
+
+    def test_fallo_de_la_placa(self):
+        r, c = self.jugar("5 6 j1_b4\n", 100)
+        self.assertEqual((r.returncode, c["contador"]), (1, 6), r.stdout)
+        self.assertIn("fallo de prueba", r.stderr)
+
     def test_con_audio_y_ritmo_termina(self):
         r, c = self.jugar("", 30, ritmo=True, sonido=True)
         self.assertEqual((r.returncode, c["contador"]), (0, 30), r.stderr)

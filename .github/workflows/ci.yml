@@ -1,6 +1,6 @@
 # Integración continua sin las ROM de ningún juego: el repo no las trae. Corre las pruebas que no las necesitan (las que sí, las de
 # MAME y las de SingleStepTests se saltan solas si faltan TMNT2_ROMS, MAME_EXE o SST_*) y compila los programas de cada juego con
-# CMake; en Sunset Riders corre además sus pruebas en C con ctest.
+# CMake; en Sunset Riders y Simpsons corre además sus pruebas en C con ctest.
 name: ci
 
 on:
@@ -54,3 +54,9 @@ jobs:
           cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
           cmake --build build/ssriders
           ctest --test-dir build/ssriders --output-on-failure
+      - name: Compilar y probar Simpsons (sin ROM, con el intérprete)
+        shell: bash
+        run: |
+          cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/simpsons
+          ctest --test-dir build/simpsons --output-on-failure

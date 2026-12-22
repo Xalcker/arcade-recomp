@@ -6,6 +6,10 @@
  *       Genera el intérprete de referencia a partir de las mismas plantillas
  *       de semántica que usa el recompilador (no depende de la ROM).
  *
+ *   simpsons-recomp --gen-hooks <hooks.txt> <salida.c>
+ *       Genera la tabla de ganchos de los mods que consulta el intérprete, para
+ *       compilar sin ROMs.
+ *
  *   simpsons-recomp --rom-dir <dir> --out <dir> --set ID [--cov a] [--hooks h] ...
  *       Recompila una o varias versiones del juego (cada --set abre una; los --cov y
  *       --hooks que le siguen son suyos). Analiza el programa de la CPU principal
@@ -13,7 +17,7 @@
  *       ejecución que traiga la cobertura) y genera, por versión, kgen_ID_pNN.c (17
  *       archivos: zona fija y grupos de 4 bancos) y kgen_ID_table.c. Los bloques cuyo
  *       C es idéntico en dos versiones son una sola función (la define la primera).
- *       El Z80 no se recompila: corre con el núcleo común (src/nucleos/z80).
+ *       El Z80 no se recompila: corre con el núcleo común (nucleos/z80).
  *
  *   simpsons-recomp --rom-dir <dir> --seed DESDE HASTA --cov cov_desde --seed-out cov_hasta
  *       Siembra la cobertura de una versión con las entradas de otra que caen en
@@ -661,6 +665,22 @@ static bool load_hooks(const std::string &path)
     return true;
 }
 
+/* La tabla de ganchos en C (kgen_hooks.c); vacía si no hay ninguno. */
+static std::string hooks_table_c()
+{
+    std::string hk = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
+    if (g_hooks.empty())
+        return hk + "const KHookEntry k_hook_table[] = { { 0, 0, 0 } };\nconst int k_hook_count = 0;\n";
+    for (auto &kv : g_hooks)
+        hk += fmt("int %s(KCpu *c);\n", kv.second.name.c_str());
+    hk += "\nconst KHookEntry k_hook_table[] = {\n";
+    for (auto &kv : g_hooks)
+        hk += fmt("    { 0x%02X%04Xu, (%s), %s },\n", kv.first.bank & 0xFF, kv.first.pc, kv.second.mask.c_str(),
+                  kv.second.name.c_str());
+    hk += "    { 0, 0, 0 }\n};\n";
+    return hk + fmt("const int k_hook_count = %d;\n", (int)g_hooks.size());
+}
+
 static std::string gen_block(const Loc &l, int *ninsn)
 {
     std::string o, decls;
@@ -933,6 +953,8 @@ int main(int argc, char **argv)
         std::string a = argv[i];
         if (a == "--gen-interp" && i + 1 < argc)
             return gen_interp(argv[++i]);
+        else if (a == "--gen-hooks" && i + 2 < argc) /* solo la tabla de ganchos, para compilar sin ROMs */
+            return load_hooks(argv[i + 1]) && write_text(argv[i + 2], hooks_table_c()) ? 0 : 1;
         else if (a == "--rom-dir" && i + 1 < argc)
             romdir = argv[++i];
         else if (a == "--out" && i + 1 < argc)
@@ -1088,22 +1110,14 @@ int main(int argc, char **argv)
             return 1;
 
         if (!g_hooks.empty()) {
-            std::string hk = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n";
             for (auto &kv : g_hooks) {
                 if (!kv.second.used) {
                     fprintf(stderr, "error: el gancho %s (%s) no cae en ningún bloque recompilado\n",
                             kv.second.name.c_str(), locstr(kv.first).c_str());
                     return 1;
                 }
-                hk += fmt("int %s(KCpu *c);\n", kv.second.name.c_str());
             }
-            hk += "\nconst KHookEntry k_hook_table[] = {\n";
-            for (auto &kv : g_hooks)
-                hk += fmt("    { 0x%02X%04Xu, (%s), %s },\n", kv.first.bank & 0xFF, kv.first.pc, kv.second.mask.c_str(),
-                          kv.second.name.c_str());
-            hk += "    { 0, 0, 0 }\n};\n";
-            hk += fmt("const int k_hook_count = %d;\n", (int)g_hooks.size());
-            hooks_text = hk;
+            hooks_text = hooks_table_c();
             have_hooks = true;
         }
 
@@ -1125,9 +1139,10 @@ int main(int argc, char **argv)
     }
 
     /* Tabla de ganchos de los mods (la usa el intérprete): vacía si ninguna versión los lleva. */
-    if (!have_hooks)
-        hooks_text = "/* Generado por simpsons-recomp. NO EDITAR. */\n#include \"kgen.h\"\n\n"
-                     "const KHookEntry k_hook_table[] = { { 0, 0, 0 } };\nconst int k_hook_count = 0;\n";
+    if (!have_hooks) {
+        g_hooks.clear();
+        hooks_text = hooks_table_c();
+    }
     if (!write_text(outdir + "/kgen_hooks.c", hooks_text))
         return 1;
 

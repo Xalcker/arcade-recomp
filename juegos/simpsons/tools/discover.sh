@@ -2,13 +2,15 @@
 # Ciclo de descubrimiento: ejecuta varios escenarios en modo descubrimiento,
 # recompila con la cobertura nueva y repite hasta que no aparezca código nuevo.
 #
-# Uso: tools/discover.sh [--set ID[,ID...]|all] [--rom-dir DIR] [carpeta_build] [iteraciones_max]
+# Uso, desde la raíz del monorepo:
+#   bash juegos/simpsons/tools/discover.sh --rom-dir DIR [--set ID[,ID...]|all] [carpeta_build] [iteraciones_max]
 #
+#   --rom-dir   carpeta de las ROMs del set principal (obligatoria)
 #   --set ID    versión(es) del juego a descubrir (ver src/machine/romsets.def). Por omisión, simpsons.
 #               "all" toma todas las que el binario trae recompiladas (simpsons-cli --list-sets).
-#   --rom-dir   carpeta de las ROMs (por omisión, la del simpsons-cli: simpsons)
+#   carpeta_build  la del build configurado con -DSIMPSONS_ROMS (por omisión, build/simpsons)
 #
-# La cobertura de cada versión va a coverage/<ID>_cov.txt (la del set principal, a simpsons_cov.txt).
+# La cobertura de cada versión va a juegos/simpsons/coverage/<ID>_cov.txt (la del set principal, a simpsons_cov.txt).
 # Los escenarios de una iteración corren en paralelo, cada uno con su archivo temporal, y al final se
 # anexan al archivo de la versión. Los sets de 2 jugadores solo usan los escenarios de 1 y 2 jugadores.
 # Una versión nueva conviene sembrarla antes desde la principal para ahorrar iteraciones:
@@ -25,12 +27,15 @@ while [ $# -gt 0 ]; do
         *) POS+=("$1"); shift ;;
     esac
 done
-BUILD="${POS[0]:-build}"
+if [ -z "$ROMDIR" ]; then
+    echo "Falta --rom-dir DIR (la carpeta de las ROMs del set simpsons)." >&2
+    exit 2
+fi
+BUILD="${POS[0]:-build/simpsons}"
 MAX="${POS[1]:-8}"
 CLI="$BUILD/simpsons-cli"
 [ -x "$CLI.exe" ] && CLI="$CLI.exe"
-ROMARG=()
-[ -n "$ROMDIR" ] && ROMARG=(--rom-dir "$ROMDIR")
+ROMARG=(--rom-dir "$ROMDIR")
 JOBS="${JOBS:-10}"
 
 if [ "$SETS" = "all" ]; then
@@ -60,7 +65,7 @@ SCENARIOS2=(
     "--frames 30000 --service-at 300 --test-walk 15"
 )
 
-COVDIR="coverage"
+COVDIR="$(cd "$(dirname "$0")/.." && pwd)/coverage"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

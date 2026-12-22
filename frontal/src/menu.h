@@ -23,12 +23,20 @@ typedef enum {
     MENU_PANTALLA,                /* alternar pantalla completa */
     MENU_ASIGNAR,                 /* esperar la tecla nueva para menu_control_elegido() */
     MENU_FABRICA,                 /* teclas de fábrica */
+    MENU_OPCION,                  /* cambió la opción del juego (pag, op): su valor está en valor[pag][op] */
+    MENU_APLICAR,                 /* «Guardar y reiniciar» en la página pag: sus valores están en valor[pag] */
     MENU_SALIR
 } MenuOrden;
 
 typedef struct {
-    int pagina;                   /* 0 la principal, 1 la de controles */
-    int fila, fila_ctl;
+    int pagina;                   /* 0 la principal, 1 la de controles, 2 una página de opciones del juego */
+    int fila, fila_ctl, fila_op;
+    /* las opciones del juego (arcade_juego.h): las pone menu_opciones() y quien abre el menú llena los valores */
+    const ArcadePagina *paginas;
+    int n_paginas;
+    int valor[ARCADE_PAGINAS][ARCADE_OPCIONES];
+    int antes[ARCADE_OPCIONES];   /* los de la página con «Guardar y reiniciar», al entrar */
+    int pag, op;                  /* la página abierta y la opción que cambió */
     int jugador;                  /* en la de controles */
     int esperando;                /* 1: esperando la tecla nueva */
     int ranura, volumen, completa;
@@ -38,6 +46,8 @@ typedef struct {
 } Menu;
 
 void menu_abrir(Menu *m, int ranura, int volumen, int completa, unsigned ocupadas);
+/* Las opciones propias del juego, tras menu_abrir(). El menú principal admite ARCADE_FILAS_PROPIAS filas de ellas */
+void menu_opciones(Menu *m, const ArcadePagina *paginas, int n);
 MenuOrden menu_entrada(Menu *m, unsigned teclas);
 /* La acción (AC_DE) del control número `fila` del jugador elegido, y la del que se está asignando */
 int menu_control(const Menu *m, int fila);

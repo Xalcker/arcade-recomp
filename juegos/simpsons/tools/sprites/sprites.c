@@ -1019,7 +1019,7 @@ static void usage(void)
 
 int main(int argc, char **argv)
 {
-    const char *romdir = "simpsons";
+    const char *romdir = NULL;
     const char *out = NULL, *state_path = NULL;
     int do_static = 0, do_live = 0, frames = 3000, players = 2, load_at = -1, bg = 1;
     for (int i = 1; i < argc; i++) {
@@ -1038,7 +1038,7 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (!out || (!do_static && !do_live)) {
+    if (!romdir || !out || (!do_static && !do_live)) {
         usage();
         return 2;
     }

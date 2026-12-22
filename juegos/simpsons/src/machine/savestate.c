@@ -114,18 +114,42 @@ static char s_file_set[24];
 
 const char *state_file_set(void) { return s_file_set; }
 
-int state_save_file(const Machine *m, const char *path)
+size_t state_file_size(void) { return state_size() + TRAILER_SIZE; }
+
+size_t state_write(const Machine *m, uint8_t *buf)
 {
     size_t n = state_size();
-    uint8_t *buf = (uint8_t *)malloc(n + TRAILER_SIZE);
-    if (!buf)
-        return -1;
     state_save(m, buf);
     memset(buf + n, 0, TRAILER_SIZE);
     memcpy(buf + n, TRAILER_MAGIC, 8);
     const RomSet *rs = romset_get(m->romset);
     snprintf((char *)buf + n + 8, 24, "%s", rs ? rs->id : "simpsons");
-    n += TRAILER_SIZE;
+    return n + TRAILER_SIZE;
+}
+
+int state_read(Machine *m, const uint8_t *buf, size_t len)
+{
+    size_t n = state_size();
+    snprintf(s_file_set, sizeof s_file_set, "simpsons");
+    if (len == n + TRAILER_SIZE && !memcmp(buf + n, TRAILER_MAGIC, 8)) {
+        memcpy(s_file_set, buf + n + 8, 24);
+        s_file_set[23] = 0;
+        len = n;
+    } else if (len != n) {
+        return len ? -2 : -1;
+    }
+    const RomSet *rs = romset_get(m->romset);
+    if (strcmp(s_file_set, rs ? rs->id : "simpsons"))
+        return -3; /* de otra versión del juego */
+    return state_load(m, buf, len) == 0 ? 0 : -2;
+}
+
+int state_save_file(const Machine *m, const char *path)
+{
+    uint8_t *buf = (uint8_t *)malloc(state_file_size());
+    if (!buf)
+        return -1;
+    size_t n = state_write(m, buf);
     FILE *f = fopen(path, "wb");
     int ok = f && fwrite(buf, 1, n, f) == n;
     if (f && fclose(f))
@@ -136,31 +160,16 @@ int state_save_file(const Machine *m, const char *path)
 
 int state_load_file(Machine *m, const char *path)
 {
-    size_t n = state_size();
+    size_t max = state_file_size() + 1; /* uno de más para notar un archivo más largo */
     FILE *f = fopen(path, "rb");
     if (!f)
         return -1;
-    uint8_t *buf = (uint8_t *)malloc(n + TRAILER_SIZE + 1);
-    size_t got = buf ? fread(buf, 1, n + TRAILER_SIZE + 1, f) : 0;
+    uint8_t *buf = (uint8_t *)malloc(max);
+    size_t got = buf ? fread(buf, 1, max, f) : 0;
     fclose(f);
     if (!buf)
         return -1;
-    int r;
-    snprintf(s_file_set, sizeof s_file_set, "simpsons");
-    if (got == n + TRAILER_SIZE && !memcmp(buf + n, TRAILER_MAGIC, 8)) {
-        memcpy(s_file_set, buf + n + 8, 24);
-        s_file_set[23] = 0;
-        got = n;
-    } else if (got != n) {
-        free(buf);
-        return got ? -2 : -1;
-    }
-    const RomSet *rs = romset_get(m->romset);
-    if (strcmp(s_file_set, rs ? rs->id : "simpsons")) {
-        free(buf);
-        return -3; /* de otra versión del juego */
-    }
-    r = state_load(m, buf, got);
+    int r = state_read(m, buf, got);
     free(buf);
-    return r == 0 ? 0 : -2;
+    return r;
 }

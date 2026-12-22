@@ -63,10 +63,58 @@ int main(void)
     menu_entrada(&m, MI_ACEPTAR);
     CHECK(m.pagina == 1 && menu_entrada(&m, MI_ATRAS) == MENU_NADA && m.pagina == 0, "atrás vuelve sin cerrar");
 
+    /* las opciones del juego: una suelta, una página al momento, otra que reinicia y una no disponible */
+    static const char *const no_si[] = { "No", "Sí" }, *const tres[] = { "uno", "dos", "tres" };
+    static const ArcadeOpcion suelta[] = { { "a", "Suelta", no_si, 2, NULL } };
+    static const ArcadeOpcion momento[] = { { "b", "Al momento", no_si, 2, "aviso de la opción" } };
+    static const ArcadeOpcion luego[] = { { "c", "Primera", tres, 3, NULL }, { "d", "Segunda", no_si, 2, NULL } };
+    static const ArcadePagina paginas[] = {
+        { NULL, NULL, NULL, 0, 1, suelta },
+        { "Mods", "aviso de la página", NULL, 0, 1, momento },
+        { "Ajustes", NULL, NULL, 1, 2, luego },
+    };
+    menu_abrir(&m, 0, 80, 0, 0);
+    menu_opciones(&m, paginas, 3);
+    bajar(6);
+    CHECK(menu_entrada(&m, MI_DER) == MENU_OPCION && m.pag == 0 && m.op == 0 && m.valor[0][0] == 1, "la suelta cambia");
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_OPCION && m.valor[0][0] == 0, "Enter da la vuelta");
+    bajar(1);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_NADA && m.pagina == 2 && m.pag == 1, "abre su página");
+    CHECK(!strcmp(m.mensaje, "aviso de la página"), "con el aviso de la página");
+    CHECK(menu_entrada(&m, MI_DER) == MENU_OPCION && m.valor[1][0] == 1, "se aplica al momento");
+    CHECK(!strcmp(m.mensaje, "aviso de la opción"), "con el aviso de la opción");
+    CHECK(menu_entrada(&m, MI_IZQ) == MENU_OPCION && !m.mensaje[0], "sin aviso en el primer valor");
+    bajar(1);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_NADA && m.pagina == 0 && m.fila == 7, "volver deja en la misma fila");
+    bajar(1);
+    menu_entrada(&m, MI_ACEPTAR);
+    CHECK(m.pagina == 2 && m.pag == 2 && m.fila_op == 0, "la que reinicia");
+    CHECK(menu_entrada(&m, MI_IZQ) == MENU_NADA && m.valor[2][0] == 2, "no aplica al cambiar");
+    CHECK(menu_entrada(&m, MI_ATRAS) == MENU_NADA && m.pagina == 0 && m.valor[2][0] == 0, "atrás descarta");
+    menu_entrada(&m, MI_ACEPTAR);
+    bajar(2);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_NADA && !strcmp(m.mensaje, "No hay cambios que guardar"), "sin cambios");
+    bajar(2);                                    /* de «Guardar y reiniciar» pasa por «Volver» a la primera */
+    menu_entrada(&m, MI_DER);
+    bajar(2);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_APLICAR && m.pag == 2 && m.valor[2][0] == 1, "guardar y reiniciar");
+    menu_abrir(&m, 0, 80, 0, 0);
+    menu_opciones(&m, paginas, 3);
+    bajar(9);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_NADA && m.pagina == 1, "los controles van tras las filas del juego");
+    static const ArcadePagina cerrada[] = { { "Mods", NULL, "aquí no hay mods", 0, 1, momento } };
+    menu_abrir(&m, 0, 80, 0, 0);
+    menu_opciones(&m, cerrada, 1);
+    bajar(6);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_NADA && m.pagina == 0 && !strcmp(m.mensaje, "aquí no hay mods"), "cerrada");
+    menu_abrir(&m, 0, 80, 0, 0);
+    menu_opciones(&m, paginas, 3);
+
     /* el dibujo, en una capa con márgenes para ver que no se sale */
     static uint32_t capa[MENU_ANCHO * MENU_ALTO + 2];
     capa[0] = capa[MENU_ANCHO * MENU_ALTO + 1] = 0x12345678u;
-    for (int pagina = 0; pagina < 2; pagina++) {
+    m.pag = 2;                                   /* la página de opciones abierta */
+    for (int pagina = 0; pagina < 3; pagina++) {
         m.pagina = pagina;
         menu_mensaje(&m, "un mensaje larguísimo que no cabe de ninguna manera en el panel ¿verdad? ¡Sí!");
         menu_dibujar(&m, capa + 1);

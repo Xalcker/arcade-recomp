@@ -141,5 +141,6 @@ static void resumen(const void *p, char *dst, size_t n)
 const ArcadeJuego arcade_juego = {
     "ssriders", SS_SET_RECOMP, SS_ANCHO, SS_ALTO, 16000000.0 / SS_CICLOS_CUADRO, SS_AUD_FRECUENCIA,
     abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
-    estado_tam, estado_guardar, estado_cargar, nv, resumen
+    estado_tam, estado_guardar, estado_cargar, nv, resumen,
+    .ancho_actual = NULL            /* de lo opcional no usa nada: queda en NULL */
 };

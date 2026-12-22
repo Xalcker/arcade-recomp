@@ -1,6 +1,6 @@
 -- mame_frames.lua - volcado por cuadro de The Simpsons (set simpsons, MAME 0.289) para compararlo con el
 -- recompilador (src/machine/simpsons.c). Escribe el formato v1 del oráculo (arcade-recomp, docs/ORACULO.md), el mismo
--- que `simpsons-cli --dump-frames`; se compara con arcade-recomp/tools/oraculo/oraculo.py. Sigue el mismo criterio que
+-- que `simpsons-cli --dump-frames`; se compara con tools/oraculo/oraculo.py del monorepo. Sigue el mismo criterio que
 -- tools/mame_sound_cmds.lua de SF2Recomp.
 --
 -- Cuadro: cada entrada al manejador de la IRQ de la CPU principal (vector 0xFFF8 del 053248). Es el punto en

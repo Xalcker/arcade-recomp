@@ -1,7 +1,7 @@
 /*
  * Konami K053260: 4 voces PCM/ADPCM + latches de comunicación.
  *
- * Las voces, las teclas, el modo y la mezcla son el núcleo común de arcade-recomp (src/nucleos/k053260, port de
+ * Las voces, las teclas, el modo y la mezcla son el núcleo común de arcade-recomp (nucleos/k053260, port de
  * k053260.cpp de MAME 0.289, BSD-3-Clause; ver su PROCEDENCIA.md). Este archivo y k053260.c son el adaptador de Simpsons:
  * conservan la API y los nombres de siempre y añaden lo que el núcleo deja a cada juego, los cuatro latches con la CPU
  * principal (portdata) y la ROM de muestras. El rearme del NMI está en simpsons.c.
@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#include "../nucleos/k053260/k260.h"
+#include "k260.h"
 
 typedef struct K053260 {
     uint8_t portdata[4];    /* 0 y 1: de la CPU principal al Z80; 2 y 3: del Z80 a la CPU principal */

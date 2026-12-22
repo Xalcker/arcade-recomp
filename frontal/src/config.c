@@ -34,7 +34,7 @@ static const struct { int accion; SDL_Scancode tecla; } fijas[] = {
     { AC_RANURA_SIG, SDL_SCANCODE_F6 },      { AC_REINICIAR, SDL_SCANCODE_F3 },
     { AC_PAUSA, SDL_SCANCODE_P },            { AC_SILENCIO, SDL_SCANCODE_F9 },
     { AC_PANTALLA, SDL_SCANCODE_F11 },       { AC_REBOBINAR, SDL_SCANCODE_BACKSPACE },
-    { AC_AVANCE, SDL_SCANCODE_TAB },
+    { AC_AVANCE, SDL_SCANCODE_TAB },         { AC_SERVICIO, SDL_SCANCODE_F2 },
     { AC_M_ARR, SDL_SCANCODE_UP },           { AC_M_ABA, SDL_SCANCODE_DOWN },
     { AC_M_IZQ, SDL_SCANCODE_LEFT },         { AC_M_DER, SDL_SCANCODE_RIGHT },
     { AC_M_ACEPTAR, SDL_SCANCODE_RETURN },   { AC_M_ACEPTAR, SDL_SCANCODE_KP_ENTER },
@@ -42,7 +42,7 @@ static const struct { int accion; SDL_Scancode tecla; } fijas[] = {
 };
 
 static const int reservadas[] = {
-    SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F3, SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F8, SDL_SCANCODE_F9,
+    SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F8, SDL_SCANCODE_F9,
     SDL_SCANCODE_F11, SDL_SCANCODE_P, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_TAB
 };
 
@@ -57,6 +57,7 @@ void config_fabrica(Config *c)
     config_teclas_de_fabrica(c);
     c->volumen = 100;
     c->completa = 0;
+    c->suave = 0;
 }
 
 /* "j1_arr" ... para las líneas del archivo */
@@ -89,6 +90,9 @@ void config_leer(Config *c, const char *ruta)
             } else if (!strcmp(linea, "pantalla_completa")) {
                 c->completa = atoi(valor) != 0;
                 bien = 1;
+            } else if (!strcmp(linea, "filtro_suave")) {
+                c->suave = atoi(valor) != 0;
+                bien = 1;
             } else {
                 int a = arcade_accion_de_nombre(linea);
                 SDL_Scancode s = *valor ? SDL_GetScancodeFromName(valor) : SDL_SCANCODE_UNKNOWN;
@@ -108,7 +112,7 @@ int config_guardar(const Config *c, const char *ruta)
     FILE *f = fopen(ruta, "w");
     if (!f) return 1;
     fprintf(f, "# Configuración común de arcade-recomp. Las teclas son por posición física (teclado en inglés)\n");
-    fprintf(f, "volumen=%d\npantalla_completa=%d\n", c->volumen, c->completa);
+    fprintf(f, "volumen=%d\npantalla_completa=%d\nfiltro_suave=%d\n", c->volumen, c->completa, c->suave);
     Config de_fabrica;
     config_teclas_de_fabrica(&de_fabrica);
     for (int a = 0; a < AC_SALIR; a++) {

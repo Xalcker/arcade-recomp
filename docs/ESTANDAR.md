@@ -52,8 +52,10 @@ El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada
 `frontal` pone el `main`, escribe los archivos y remuestrea el audio. El título, el fabricante, el año, los sets, los jugadores y
 las ROM irán en `juego.json`, no en la estructura: `arcade` tiene que leerlos antes de que el juego exista compilado.
 
-Dos cosas faltan en el contrato y se agregan cuando haga falta: las **opciones propias de un juego** (los mods y los ajustes de la
-EEPROM de Simpsons), que mostrará el menú común, y el **volcado del oráculo** sin ventana.
+Las **opciones propias de un juego** (los mods, los ajustes de la EEPROM y la pantalla ancha de Simpsons) se declaran en el contrato
+como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. También son optativos la imagen de ancho
+variable, el interruptor de prueba, el aviso de un fallo de la placa y una instantánea más corta que el estado para el rebobinado.
+Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando haga falta.
 
 ## Preparar y jugar
 
@@ -113,9 +115,14 @@ después.
    - *Hecho (21 de diciembre de 2026):* Sunset abre con `ssriders`, preparado por set (`SS_SET`); con las mismas entradas guarda
      el mismo estado que `ssplay`. Las dos ventanas anteriores ya no están.
 3. **Simpsons** entra ya con el estándar. Se retiran `launcher_win32.c` y `platform_win32.c`.
+   - *Hecho (22 de diciembre de 2026):* Simpsons abre con `simpsons`; el menú común muestra sus ajustes, sus mods y la pantalla
+     ancha; con las mismas entradas guarda el mismo estado que el núcleo anterior. No pasaron a la ventana común la prueba de sonido y
+     música (un programa aparte en la anterior) ni lo que era del launcher y queda para `arcade`: «Volver al launcher», la carpeta de
+     ROMs, la versión, la escala y el modo de la CPU (hoy, opciones de la línea de órdenes).
 4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Hasta entonces cada juego se compila con CMake y se abre directo.
 
-Los programas sin ventana (`ssrun`, `tmnt2run`) se quedan hasta que el ejecutable de cada juego dé sus mismos volcados.
+Los programas sin ventana (`simpsons-cli`, `ssrun`, `tmnt2run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
+volcados.
 
 ## Dependencia: SDL3
 

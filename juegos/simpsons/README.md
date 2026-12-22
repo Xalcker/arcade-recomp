@@ -1,405 +1,173 @@
-# The Simpsons (Konami, 1991) — recompilación estática
+# The Simpsons (Konami, arcade 1991): recompilación estática
 
-Recompilador estático del arcade *The Simpsons* (set `simpsons` de MAME y sus 8 clones) a C99
-portable, con el hardware de la placa reimplementado y un launcher para Windows.
+Recompilador estático del arcade *The Simpsons* (set `simpsons` de MAME y sus 8 clones) a C99 portable, con el hardware de la placa reimplementado. El programa de la CPU principal (Konami 053248, derivado del 6809) se traduce a funciones C al compilar y el juego corre con ese código; el intérprete sirve para descubrir código que falte, para validar y para correr sin código generado, y se puede quitar del binario.
 
-El programa de la CPU principal (Konami 053248, derivado del 6809) se traduce
-a funciones C en tiempo de compilación. El juego corre con ese código nativo;
-el intérprete solo existe para descubrir código que falte y para validar, y se
-puede quitar del binario.
+Este juego tenía su propio repo (`simpsons-arcade-recomp`) y entró al monorepo el 22 de diciembre de 2026, con su historial. El Z80, el YM2151 y el K053260 son los de [`nucleos/`](../../nucleos); aquí queda lo de la placa. Sus compuertas están en [ESTADO.md](ESTADO.md) y la ficha en [ficha.md](ficha.md). Todos los comandos de este documento se corren desde la raíz del monorepo.
 
-## Requisitos
+## Lo que no incluye
 
-- CMake 3.20 o posterior y un compilador C99/C++17 (probado con clang 23 y Ninja en Windows).
-- Las ROMs de MAME (no se incluyen), como mínimo el set `simpsons`. Por omisión se buscan en `simpsons/`.
-  Las demás versiones son opcionales (ver «Versiones del juego»).
+El repo no trae ROMs, código generado a partir del juego ni arte del juego. Para correrlo necesitas tus propias ROMs (set `simpsons` de MAME).
 
-## Compilar
+## Cómo poner las ROMs
+
+La carpeta del set `simpsons` contiene sus programas, el del Z80, la EEPROM y los gráficos y sonidos, que comparten todas las versiones. Cada clon va en una subcarpeta con su nombre (por ejemplo `simpsons\simpsons2pj\`) y solo necesita los archivos que cambian; el resto se busca en la carpeta del principal y en las de los demás sets, primero por nombre y después por CRC-32. También sirven los sets completos de MAME. La carpeta puede estar donde quieras; si la pones dentro del monorepo, usa `roms\simpsons\`, que está en `.gitignore`.
+
+## Compilar y probar
+
+Hacen falta CMake 3.20 o más reciente, Ninja y clang con clang++ (LLVM) y, para jugar, SDL 3 (ver [`frontal/README.md`](../../frontal/README.md)):
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release
+$env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake --build build
+cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DSIMPSONS_ROMS=C:\ruta\roms\simpsons
 ```
 
-La compilación ejecuta primero `simpsons-recomp`. Este analiza las ROMs y genera
-`build/generated/kgen_*.c` (un archivo por banco), además del intérprete de
-referencia `konami_interp.c`. Después compila todo junto.
+```powershell
+cmake --build build/simpsons
+```
 
-Opciones de CMake:
+```powershell
+ctest --test-dir build/simpsons
+```
 
-| Opción | Valor por omisión | Efecto |
+Con `SIMPSONS_ROMS`, `simpsons-recomp` genera el C de la CPU principal durante el build (un archivo por banco) y después compila todo junto. Sin `SIMPSONS_ROMS` compila igual, con el intérprete, y corre la prueba que no necesita ROM. Sin SDL3 no se arma `simpsons`.
+
+| Opción de CMake | Valor por omisión | Efecto |
 |---|---|---|
-| `SIMPSONS_WITH_INTERP` | `ON` | Incluye el intérprete. Con `OFF`, el binario contiene solo código recompilado. |
-| `SIMPSONS_BUILD_GUI` | `ON` | Construye `simpsons.exe` (ventana y launcher). |
-| `SIMPSONS_ROM_DIR` | `simpsons/` | Carpeta de ROMs para la recompilación y la ruta inicial del launcher. |
-| `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` | Cobertura del set principal; la de cada clon es `coverage/<set>_cov.txt`, en la misma carpeta. |
-| `SIMPSONS_SETS` | `auto` | Versiones que se recompilan: `auto` (todas las que tengan sus ROMs completas en `SIMPSONS_ROM_DIR`) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
+| `SIMPSONS_ROMS` | vacía | Carpeta de ROMs de la que se recompila. |
+| `SIMPSONS_SETS` | `auto` | Versiones que se recompilan: `auto` (todas las que estén completas) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
+| `SIMPSONS_WITH_INTERP` | `ON` | Incluye el intérprete. Con `OFF`, el binario solo tiene código recompilado. |
+| `SIMPSONS_WITH_MODS` | `ON` | Incluye los ganchos de los mods. |
+| `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` de este juego | Cobertura del set principal; la de cada clon es `<set>_cov.txt`, en la misma carpeta. |
 
-### Sin Visual Studio (LLVM-MinGW)
+Con `auto`, si agregas ROMs después vuelve a configurar. Al configurar, CMake dice qué versiones recompila.
 
-Con LLVM-MinGW no hace falta Visual Studio ni el SDK de Windows: clang, lld y las bibliotecas de mingw-w64
-vienen en un solo zip. Descárgalo con `winget download --id MartinStorsjo.LLVM-MinGW.UCRT --exact` o desde su página de
-releases, extráelo y compila con el toolchain del repo (CMake y Ninja también hacen falta):
+Las pruebas en Python (las tablas del cargador contra `ficha.md`) son:
 
 ```powershell
-$env:LLVM_MINGW = "C:\ruta\llvm-mingw-20261202-ucrt-x86_64"
+python -m unittest discover -s juegos/simpsons/tests -p "test_*.py"
 ```
 
-```powershell
-cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/llvm-mingw-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
-```
-
-```powershell
-cmake --build build
-```
-
-Los ejecutables resultantes solo importan DLL del sistema y las API de UCRT de Windows 10 y 11. El
-generador `simpsons-recomp` se enlaza de forma estática para que no necesite las DLL de LLVM.
-
-## Versiones del juego
-
-El programa trae recompiladas varias versiones de MAME y, al arrancar, el launcher lista solo las que
-de verdad puedes jugar: las que están recompiladas en este ejecutable **y** cuyas ROMs están completas
-en la carpeta (se comprueba el nombre y el tamaño de cada archivo; si un CRC no coincide se avisa,
-pero se permite jugar).
-
-| Set de MAME | Nombre en el launcher | Jugadores |
-|---|---|---|
-| `simpsons` (principal) | The Simpsons (4 jugadores, Mundo, versión 1) | 4 |
-| `simpsons4pe` | 4 jugadores, Mundo, versión 2 | 4 |
-| `simpsons4pe2` | 4 jugadores, Mundo, versión 3 | 4 |
-| `simpsons4pa` | 4 jugadores, Asia | 4 |
-| `simpsons2p` | 2 jugadores, Mundo, versión 1 | 2 |
-| `simpsons2p2` | 2 jugadores, Mundo, versión 2 | 2 |
-| `simpsons2p3` | 2 jugadores, Mundo, versión 3 | 2 |
-| `simpsons2pa` | 2 jugadores, Asia | 2 |
-| `simpsons2pj` | 2 jugadores, Japón | 2 |
-
-La lista vive en `src/machine/romsets.def` (nombres de archivo y CRC de MAME); la leen tanto el código C
-como CMake.
-
-**Carpetas.** `simpsons/` es el set principal y contiene los programas, el Z80, los gráficos y los
-sonidos compartidos. Cada clon va en una subcarpeta con su nombre (`simpsons/simpsons2pj/`) y solo
-necesita los archivos que cambian; el resto se busca en la carpeta del principal y en las de los demás
-sets, primero por nombre y después por CRC (así sirven los archivos con otro nombre pero el mismo
-contenido, por ejemplo `072-v02.16c` y `072-g02.16c`). También sirven los sets completos de MAME.
-
-**Qué se recompila.** Cada versión tiene su propio código recompilado, porque el programa de la CPU
-cambia entre versiones. Los bloques idénticos byte a byte se comparten, así que el binario crece mucho
-menos que 9 veces. El Z80 de sonido no se recompila: corre interpretado con el núcleo común (ver más
-abajo), cada versión con su ROM de audio (`072-e03.6g` o `072-g03.6g`). CMake decide qué versiones se
-construyen al configurar:
-
-```powershell
-cmake -S . -B build -DSIMPSONS_SETS=simpsons;simpsons2pj
-```
-
-Con `auto` (el valor por omisión) se recompilan todas las que tengan sus ROMs completas en ese momento;
-si agregas ROMs después, vuelve a configurar con `cmake -S . -B build`. Al configurar, CMake imprime
-`Versiones que se recompilan: ...`. Si no hay ninguna completa, falla con un mensaje claro.
-
-**Qué cambia al jugar otra versión.**
-
-- La EEPROM es una por versión: `nvram/<set>.nv`. Si no existe, se crea con los valores de fábrica de
-  esa versión (los de 2 jugadores traen otros valores que los de 4). «Ajustes del juego» del launcher
-  y del menú del juego editan la EEPROM de la versión que tengas elegida.
-- Los estados guardados llevan anotada la versión. Cargar uno de otra versión se rechaza con un mensaje
-  («la ranura N es de otra versión del juego (...)»); los estados viejos, sin anotación, se toman como
-  del set principal. La ranura (`states/simpsons_N.sst`) es compartida, así que guardar en una versión
-  sobrescribe la ranura de otra.
-- Los **mods** solo existen para el set principal, porque sus ganchos son direcciones de ese programa.
-  En las demás versiones el botón «Mods» del launcher aparece desactivado, la página «Mods» del menú
-  del juego avisa que no está disponible y el modo Validación tampoco admite mods.
-- Las versiones de 2 jugadores solo tienen los controles y las monedas de los jugadores 1 y 2.
-- Las partidas suspendidas son de una versión: si cambias de versión en el launcher, «Jugar» empieza
-  una partida nueva.
-
-**Línea de comandos.** `simpsons-cli --set simpsons2pj` y `simpsons.exe --play` con `set=simpsons2pj` en
-`simpsons.ini` eligen la versión (si la guardada no está disponible se usa la principal o, si tampoco, la
-primera que haya). `simpsons-cli --list-sets` muestra qué ROMs hay y qué está recompilado. El antiguo
-`--set I=V` para los ajustes de la EEPROM ahora se llama `--setting I=V` (`--set I=V` se sigue aceptando).
+Sin Visual Studio se puede compilar con LLVM-MinGW y [`cmake/llvm-mingw-toolchain.cmake`](cmake/llvm-mingw-toolchain.cmake) (pon su carpeta en `LLVM_MINGW`). Ese camino no se volvió a probar desde que el juego entró al monorepo.
 
 ## Jugar
 
-Ejecuta `build/simpsons.exe`. El launcher te deja elegir:
-
-- la carpeta de ROMs;
-- la versión del juego (solo aparecen las jugables; se guarda como `set=` en `simpsons.ini`);
-- la escala, la pantalla completa y el suavizado;
-- la pantalla ancha 16:9 (ver más abajo);
-- el sonido y el volumen;
-- el modo de la CPU;
-- las teclas de los 4 jugadores;
-- la prueba de sonido: reproduce las 46 piezas de música y los efectos sin arrancar
-  el juego, solo con el Z80 y los chips de sonido;
-- los ajustes del juego (dificultad, jugadores, monedas…; ver más abajo).
-
-Los mandos XInput se asignan solos: el mando 1 es el jugador 1, y así sucesivamente.
-Con el mando, X o B ataca, A o Y salta, Start empieza y Back inserta moneda.
-
-| Tecla | Jugador 1 | Jugador 2 | Jugador 3 | Jugador 4 |
-|---|---|---|---|---|
-| Movimiento | Flechas | R F D G | I K J L | Num8 Num5 Num4 Num6 |
-| Ataque / salto | Z / X | A / S | N / M | Num1 / Num2 |
-| Start / moneda | 1 / 5 | 2 / 6 | 3 / 7 | 4 / 8 |
-
-En el juego:
-
-| Tecla | Acción |
-|---|---|
-| Esc (mando: LB+RB) | Abrir / cerrar el menú del juego (ver abajo); la partida queda en pausa mientras está abierto |
-| F5 | Guardar estado en la ranura actual |
-| F8 | Cargar el estado de la ranura actual |
-| F6 / Mayús+F6 | Siguiente / anterior ranura (0-9) |
-| P | Pausa |
-| F2 | Interruptor de prueba (menú de servicio) |
-| F3 | Reiniciar |
-| Retroceso (mantener) | Rebobinar: la partida va hacia atrás, a unas 2x, y sigue desde donde sueltes (guarda unos 30 s o más; sin sonido mientras rebobinas) |
-| Tab (mantener) | Avance rápido |
-| F11 o Alt+Enter | Pantalla completa |
-
-**Menú del juego** (Esc): Continuar, Guardar estado, Cargar estado, Reiniciar partida,
-Volumen, Pantalla completa, Volver al launcher (suspende la partida; «Continuar» en el
-launcher la retoma) y Salir del juego. Se navega con ↑/↓, Enter o Espacio acepta, ←/→
-cambian la ranura, el volumen o la pantalla completa, y Esc lo cierra. Con mando: cruceta,
-A acepta, B cierra, LB+RB abre y cierra (Start se queda para el juego). Mientras el menú
-está abierto el juego y el sonido se detienen. El menú usa la tipografía del propio
-juego, que se lee en tiempo de ejecución de la ROM de tiles que ya tienes (no se incluye
-ninguna fuente en el programa); si no hay ROM, cae en una fuente de 8x8 incorporada.
-
-Los estados se guardan en `states/simpsons_N.sst`, junto al ejecutable, y no
-dependen del modo de CPU: puedes guardar en modo Recompilado y cargar en Intérprete,
-o al revés. Si cambia la versión del programa, los estados viejos se rechazan en vez
-de cargarse mal. La máquina no tiene DIP switches: la dificultad, los jugadores y las
-monedas viven en la EEPROM (ver «Ajustes del juego»). Los estados incluyen la EEPROM,
-así que cargar uno también restaura los ajustes que tenía al guardarse.
-
-**Ajustes del juego** (los del modo de prueba del arcade: dificultad, número de jugadores,
-monedas por crédito, moneda extra para iniciar, sonido en la atracción, pantalla volteada,
-salida mono/estéreo y botones Start). Hay dos formas de cambiarlos:
-
-- En el launcher, «Ajustes del juego…» abre una ventana con un desplegable por ajuste,
-  «Restablecer valores de fábrica», «Aceptar» y «Cancelar». Edita `nvram/<set>.nv`
-  de la versión elegida (lo crea con los valores de fábrica de esa versión si no existe) y se usan en la próxima partida
-  nueva. Si hay una partida suspendida y cambias algo, esa partida se descarta (el
-  botón pasa a «Jugar»): su EEPROM vieja no se mezcla con los ajustes nuevos ni
-  sobrescribe tu edición al terminar.
-- En el juego, Esc > «Ajustes del juego»: ←/→ cambian cada valor, «Guardar y reiniciar»
-  escribe la EEPROM (con su suma de verificación), guarda el archivo, reinicia la máquina
-  y borra el historial de rebobinado, porque el juego solo lee los ajustes al arrancar;
-  «Volver» (o Esc) descarta los cambios.
-
-El diseño de la EEPROM está documentado en `src/machine/settings.c`. Entrar al modo de
-prueba del propio juego (F2) también funciona, pero su pantalla de opciones usa código
-que quizá no esté recompilado (hace falta el modo Descubrimiento).
-
-`simpsons.exe --play` salta el launcher. La configuración se guarda en
-`simpsons.ini` y la EEPROM en `nvram/<set>.nv` (`nvram/simpsons.nv` para el principal), ambas junto al ejecutable.
-
-## Cómo funciona
-
-1. `src/cpu/konami_isa.c` describe cada opcode del 053248 con una plantilla de
-   C. Esa tabla es la única fuente de la semántica: de ella salen tanto el
-   intérprete como el código recompilado.
-2. `tools/recomp/recomp.cpp` recorre el código desde los vectores de reset e
-   interrupción y desde los puntos de `coverage/simpsons_cov.txt` (o `coverage/<set>_cov.txt`). Sigue los
-   cambios de banco (`SETLN`) y genera una función C por bloque básico.
-3. `src/cpu/kruntime.c` despacha los bloques por (banco, PC) y tiene cuatro modos:
-   - **Recompilado**: solo código nativo. Si falta un bloque, se detiene.
-   - **Descubrimiento**: interpreta lo que falte y lo anota en el archivo de cobertura.
-   - **Intérprete**: referencia.
-   - **Validación**: cada bloque se ejecuta recompilado y luego en el
-     intérprete, con los mismos accesos a memoria. Se comparan registros y ciclos.
-4. El Z80 de sonido no se recompila: corre interpretado con el núcleo común de
-   [arcade-recomp](https://github.com/Xalcker/arcade-recomp) (`src/nucleos/z80`, una copia sin cambios del Z80 de
-   retrorecomp, MIT; ver su `PROCEDENCIA.md`). La placa (`src/machine/simpsons.c`) le pone el bus, el reloj, la
-   INT que pide la CPU principal al leer `0x1FC4` y el NMI del K053260. Hasta el 20 de diciembre de 2026 el Z80
-   también se recompilaba (`tools/recomp/zrecomp.cpp`, `src/cpu/zruntime.c`) y llevaba su propio intérprete; el
-   cambio quitó eso, y con él las entradas `Z:PPPP` de los archivos de cobertura. Los cuatro modos de arriba son
-   de la CPU principal.
-5. El resto de la placa está en C:
-   - tilemaps K052109;
-   - sprites K053246/K053247 y mezclador K053251;
-   - EEPROM ER5911;
-   - YM2151 (síntesis en `src/sound/opm.c`, port de ymfm, BSD-3-Clause) y K053260 (voces en `src/nucleos/k053260`, el núcleo
-     común de arcade-recomp, port de MAME con licencia BSD-3-Clause; los puertos con la CPU principal, en `src/sound/k053260.c`).
-
-### Completar la cobertura
-
-Los saltos indirectos solo se resuelven en ejecución. Para que el modo
-Recompilado no encuentre código faltante, juega en modo Descubrimiento y vuelve
-a compilar. Para automatizarlo con partidas simuladas de 1 a 4 jugadores y con el
-modo de prueba (`--service-at N --test-walk SEMILLA`: enciende el interruptor de
-prueba y recorre sus menús al azar), usa este script:
-
 ```powershell
-bash tools/discover.sh build
+.\build\simpsons\simpsons.exe C:\ruta\roms\simpsons
 ```
 
-Itera hasta que no aparezca código nuevo. Cada versión tiene su cobertura en `coverage/<set>_cov.txt`
-(la del principal es `simpsons_cov.txt`). Para descubrir otras versiones:
+`simpsons` usa la ventana común a todos los juegos: sus opciones, teclas, mandos, ranuras de estado, rebobinado y avance rápido están en [`frontal/README.md`](../../frontal/README.md). El botón 1 ataca y el 2 salta. La EEPROM (récords y ajustes) y los estados van a `arcade_datos/simpsons/`. Si jugabas con la ventana anterior, ese documento dice cómo traer tus récords y estados.
 
-```powershell
-bash tools/discover.sh --set simpsons2pj,simpsons4pa build
-bash tools/discover.sh --set all build
-```
+Lo propio de este juego está en el menú (Esc):
 
-Los escenarios de cada versión (los de 2 jugadores omiten los de 3 y 4) corren en paralelo, con
-cobertura temporal que se anexa al archivo de la versión. Para una versión nueva conviene sembrar su
-cobertura desde la del principal: `simpsons-recomp --rom-dir simpsons --seed simpsons <set> --cov coverage/simpsons_cov.txt --seed-out coverage/<set>_cov.txt`
-copia solo las entradas donde el código es idéntico en las dos ROMs.
+| Fila | Qué hace | Para `--opcion` |
+|---|---|---|
+| Panorámico | Pantalla ancha 16:9, al momento | `panoramico` |
+| Ajustes del juego | Dificultad, jugadores, monedas, inicio premium, sonido en la atracción, pantalla volteada, salida de sonido y botones Start; se aplican con «Guardar y reiniciar» | `dificultad`, `jugadores`, `monedas`, `inicio_premium`, `sonido_atraccion`, `pantalla_volteada`, `salida_sonido`, `boton_start` |
+| Mods | Vidas infinitas, invencibilidad y empezar en un nivel; al momento | `vidas`, `invencible`, `nivel` |
 
-### Herramienta de línea de comandos
+`--opcion` acepta el valor como sale en el menú o su posición desde 0: `--opcion dificultad=Difícil`, `--opcion dificultad=2`, `--opcion vidas=1`.
 
-`simpsons-cli` ejecuta el juego sin ventana:
+El interruptor de prueba del arcade es F2. Su pantalla de opciones usa código que quizá no esté recompilado; si la placa se detiene por eso, el programa lo dice y puedes arrancar con `--interprete`.
 
-```powershell
-build/simpsons-cli.exe --mode validate --frames 3000 --autoplay --shot captura.png --wav audio.wav
-```
+### Versiones del juego
 
-Para medir cada comando de sonido (inicio, fin y volumen máximo) entre dos códigos
-hexadecimales, durante N cuadros:
+| Set de MAME | Versión | Jugadores |
+|---|---|---|
+| `simpsons` (principal) | Mundo, versión 1 | 4 |
+| `simpsons4pe` | Mundo, versión 2 | 4 |
+| `simpsons4pe2` | Mundo, versión 3 | 4 |
+| `simpsons4pa` | Asia | 4 |
+| `simpsons2p` | Mundo, versión 1 | 2 |
+| `simpsons2p2` | Mundo, versión 2 | 2 |
+| `simpsons2p3` | Mundo, versión 3 | 2 |
+| `simpsons2pa` | Asia | 2 |
+| `simpsons2pj` | Japón | 2 |
 
-```powershell
-build/simpsons-cli.exe --sound-scan 00 EF 900
-```
+Se elige con `--set`, por ejemplo `--set simpsons2pj`. La lista, con los nombres y CRC de MAME, está en [`src/machine/romsets.def`](src/machine/romsets.def).
 
-### Comparar con MAME
-
-`--dump-frames` del recompilador y `tools/mame_frames.lua` (MAME 0.289, set `simpsons`) escriben el **formato v1 del
-oráculo**, que se define en `docs/ORACULO.md` del repo `arcade-recomp` y es el mismo que usa Sunset Riders. Es un archivo
-de texto, una línea por evento (LF en todas las plataformas):
-
-- `H cuadro ram zram ram_sin_pila`: hash FNV-1a de 32 bits de la RAM de trabajo (`0x4000`–`0x5FFF`), de la RAM del Z80
-  (`0xF000`–`0xF7FF`) y de la RAM de trabajo sin la cima de la pila (`0x4000`–`0x5DAF`), al entrar en la IRQ.
-- `W cuadro main dir valor`: escritura de la CPU principal en `0x1FC6` o `0x1FC7` (comandos del K053260).
-- `R cuadro main 1fc4 valor`: lectura de `0x1FC4`, que pide la IRQ al Z80.
-- `R cuadro main 1f81 valor` y `R cuadro main 1fca valor`: las primeras 128 lecturas de cada una (estado inicial: EEPROM
-  y vigilancia).
-- `W cuadro audio dir valor`: solo con `--dump-chips` (o `SIMPSONS_CHIPS=1` en MAME), escrituras del Z80 al YM2151
-  (`F800`–`F801`) y al K053260 (`FC00`–`FC2F`).
-
-El «cuadro» no es un cuadro de vídeo: cuenta las entradas a la IRQ de la CPU principal. El volcado del recompilador se
-corta al llegar a `--dump-samples` entradas. `--dump-reads N` cambia cuántas lecturas de `1F81` y `1FCA` se anotan.
-
-Genera el del recompilador desde la raíz del repo:
-
-```powershell
-build\simpsons-cli.exe --rom-dir simpsons --dump-frames build\recomp_frames.txt --dump-samples 3600 --frames 100000
-```
-
-Para MAME necesitas MAME 0.289 y el set `simpsons` en la carpeta `simpsons\`. Antes, crea las carpetas de
-configuración (fuera del código fuente):
-
-```powershell
-New-Item -ItemType Directory -Force build\mame\cfg, build\mame\nvram | Out-Null
-```
-
-Luego ejecuta MAME desde la raíz del repo, sustituyendo la ruta de `mame.exe`:
-
-```powershell
-$env:SIMPSONS_DUMP = "build\mame_frames.txt"; $env:SIMPSONS_FRAMES = "3600"; & "C:\ruta\a\mame0289\mame.exe" simpsons -rompath "$PWD" -video none -sound none -nothrottle -str 120 -keyboardprovider none -mouseprovider none -joystickprovider none -lightgunprovider none -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script tools\mame_frames.lua
-```
-
-Compara los dos archivos con el comparador único de `arcade-recomp` (solo Python 3, sin dependencias; dice el primer
-cuadro y la primera región que difieren):
-
-```powershell
-python ..\arcade-recomp\tools\oraculo\oraculo.py comparar build\mame_frames.txt build\recomp_frames.txt
-```
-
-Los volcados anteriores (`# simpsons…`, líneas `H`, `W` e `I` sin `main`) se pasan con `oraculo.py importar`, y
-`oraculo.py legado --crlf` reproduce el formato anterior byte a byte: el volcado de referencia de 3600 entradas del
-recompilador tenía SHA-256 `6b70328efff88c78be25aa94f60139da0c1903fc4020b277e4b8676c80407ff7` en ese formato con CRLF
-(el modo texto de Windows), y el de MAME `6d736d971f5cb23d9fb19a75e653211c4cd1eaa2fd9397c3a420f90c66c81606`.
-
-Los dos volcados son deterministas (dos corridas dan el mismo archivo), pero **todavía no coinciden**. En
-3600 entradas, las líneas de sonido (`W` e `R 1fc4`) difieren en 3 de 135 y ningún hash de `ram` ni de `zram` es igual;
-las lecturas de `1F81` y `1FCA` (estado inicial) sí coinciden, y `ram_sin_pila` difiere solo en 38 cuadros (el primero,
-el 6). La explicación completa, con las mediciones, está en `docs/SIMPSONS-DIVERGENCIA.md` del repo `arcade-recomp`:
-`TST` con direccionamiento extendido cuesta un ciclo más en MAME que en `k_cycles` (issue 2) y la IRQ entra en otro punto
-del bucle principal, lo que cambia la cima de la pila (issues 1 y 3). Los issues:
-
-- [La RAM no coincide con MAME desde el primer cuadro](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)
-- [El recompilador entra en la primera IRQ antes que MAME](https://github.com/Xalcker/simpsons-arcade-recomp/issues/2)
-- [Interp y recomp terminan con huellas de estado distintas](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3)
-- [Verificar que MAME y el recompilador arrancan con el mismo estado](https://github.com/Xalcker/simpsons-arcade-recomp/issues/4)
-- [Ampliar el volcado por cuadro para localizar divergencias](https://github.com/Xalcker/simpsons-arcade-recomp/issues/5)
+- Cada versión tiene su código recompilado, porque el programa de la CPU cambia; los bloques idénticos se comparten. Una que no se recompiló corre con el intérprete.
+- La EEPROM y los estados son de una versión: cargar un estado de otra se rechaza con un mensaje.
+- Los mods solo existen para el set principal, porque sus ganchos son direcciones de ese programa.
+- Las de 2 jugadores solo tienen los controles y las monedas de los jugadores 1 y 2.
 
 ### Pantalla ancha 16:9
 
-La casilla «Pantalla ancha 16:9» del launcher (`wide=1` en `simpsons.ini`) muestra 48
-columnas más a cada lado: 384x224, que se ve a 16:9 (la imagen original, 288x224, se ve a
-4:3 con píxeles no cuadrados). Los márgenes salen de lo que ya está en la memoria de video:
-las capas de fondo del K052109 miden 512 píxeles de ancho y los sprites se dibujan también
-fuera del área original. La capa fija (marcador y textos) solo se dibuja sobre las 288
-columnas originales, porque fuera de ellas tiene basura.
+Muestra 48 columnas más a cada lado: 384x224, que se ve a 16:9 (la imagen original, 288x224, se ve a 4:3). Los márgenes salen de lo que ya está en la memoria de vídeo: las capas de fondo del K052109 miden 512 píxeles de ancho y los sprites se dibujan también fuera del área original. La capa fija (marcador y textos) solo se dibuja sobre las 288 columnas originales.
 
-Es solo presentación: el juego no cambia. El cuadro original (las columnas centrales) es
-idéntico bit a bit con la opción encendida o apagada, así que los estados, el rebobinado y la
-validación no se ven afectados. Lo que se puede ver en los márgenes:
+Es solo presentación: el juego no cambia y las columnas centrales son idénticas con la opción puesta o quitada. Lo que se puede ver en los márgenes:
 
-- al empezar algunos niveles (Krustyland, Springfield Butte, Channel 6) el juego todavía no
-  escribió las columnas de los márgenes y ahí quedan tiles de la escena anterior. Para taparlos,
-  el renderizador anota qué tiles de las capas de fondo se escribieron desde que empezó la escena
-  (una escena nueva empieza cuando el juego reescribe por completo una capa en un cuadro) y en los
-  márgenes no dibuja los demás, así que se ven vacíos (negro o el color de fondo) hasta que el
-  juego escribe esas columnas. Esa anotación es solo de presentación y no se guarda en los estados:
-  al cargar un estado o rebobinar se da todo por válido, y los restos pueden volver a verse hasta
-  la siguiente escena;
+- al empezar algunos niveles (Krustyland, Springfield Butte, Channel 6) el juego todavía no escribió esas columnas; en vez de los restos de la escena anterior se ven vacías hasta que las escribe. Al cargar un estado o rebobinar, los restos pueden volver a verse hasta la siguiente escena;
 - en el nivel 4 (el del elevador), márgenes negros;
-- posiblemente, personajes que el juego ya colocó fuera del área original, o que desaparecen
-  al salir de ella.
+- posiblemente, personajes que el juego ya colocó fuera del área original, o que desaparecen al salir de ella.
 
 Con la pantalla volteada (ajuste de la EEPROM) se muestra la imagen original con bordes negros.
-En `simpsons-cli`, `--wide 48` hace que `--shot` guarde el cuadro ancho.
 
 ### Mods
 
-Tres mods de juego, apagados de forma predeterminada:
-
-| Mod | `--mod` / `simpsons.ini` | Qué hace |
+| Mod | `--mod` de `simpsons-cli` | Qué hace |
 |---|---|---|
 | Vidas infinitas | `vidas` | Los jugadores nunca pierden una vida (se omite el `DECW [$1848]` de la rutina de muerte, banco 1C:705E). |
-| Invencibilidad | `invencible` | Los golpes y el daño por tiempo ya no restan energía a los jugadores (se omiten los `STA 27,X/U` que guardan la energía en FF:C27D, FF:C2B3, FF:C2E9, FF:C317, 1C:6E8D y 1C:76AC); el golpe, la animación y el empuje siguen igual, así que no hay bloqueos. |
+| Invencibilidad | `invencible` | Los golpes y el daño por tiempo ya no restan energía (se omiten los `STA 27,X/U` que la guardan); el golpe, la animación y el empuje siguen igual. |
 | Empezar en un nivel | `nivel=N` (1 a 8) | Al empezar la partida se salta al nivel elegido, con los jugadores ya iniciados. |
 
-En el juego se cambian con Esc > «Mods» (actúan desde el siguiente cuadro; el nivel inicial cuenta
-al empezar una partida nueva) y en el launcher con el botón «Mods…». La barra de título muestra
-«— mods» mientras haya alguno encendido. En `simpsons-cli` se activan con
-`--mod vidas,invencible,nivel=3`, y en el archivo de configuración con la línea
-`mods=vidas,invencible,nivel=3` de `simpsons.ini`. Son un ajuste del usuario: no se guardan en los
-estados ni en el rebobinado, y se pueden encender o apagar en cualquier momento sin corromper nada.
-Los estados guardados y el rebobinado funcionan igual con y sin mods.
+Son un ajuste tuyo: no se guardan en los estados ni en el rebobinado y se pueden cambiar en cualquier momento. Cada gancho es una dirección (`banco:PC`) de [`src/mods/hooks.txt`](src/mods/hooks.txt); el recompilador emite antes de esa instrucción una sola comprobación `if (g_mods & MASCARA)`, así que con los mods apagados no cambia ningún registro, ciclo ni cuenta de instrucciones. `-DSIMPSONS_WITH_MODS=OFF` genera el código sin ganchos.
 
-#### Garantía: con los mods apagados el juego es idéntico al original
+## Cómo funciona
 
-Cada gancho es una dirección (`banco:PC`) de `src/mods/hooks.txt`. El recompilador (`--hooks`) emite
-antes de esa instrucción una sola comprobación `if (g_mods & MASCARA)`; con `g_mods == 0` no se
-llama a nada ni cambia ningún registro, ciclo ni cuenta de instrucciones. El intérprete usa la misma
-tabla y solo la consulta cuando `g_mods != 0`. Los parches de RAM por cuadro (`mods_frame`) tampoco
-se ejecutan con `g_mods == 0`. `-DSIMPSONS_WITH_MODS=OFF` genera el código sin ganchos.
-La validación (`--mode validate`) solo se admite con los mods apagados.
+1. `src/cpu/konami_isa.c` describe cada opcode del 053248 con una plantilla de C. Esa tabla es la única fuente de la semántica: de ella salen el intérprete y el código recompilado.
+2. `tools/recomp/recomp.cpp` recorre el código desde los vectores de reinicio e interrupción y desde los puntos de `coverage/<set>_cov.txt`, sigue los cambios de banco (`SETLN`) y genera una función C por bloque básico.
+3. `src/cpu/kruntime.c` despacha los bloques por (banco, PC) y tiene cuatro modos: **recompilado** (solo código nativo; si falta un bloque, se detiene), **descubrimiento** (interpreta lo que falte y lo anota), **intérprete** (referencia) y **validación** (cada bloque se ejecuta recompilado y después en el intérprete, con los mismos accesos, y se comparan registros y ciclos).
+4. El Z80 de sonido no se recompila: corre interpretado con [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md). La placa (`src/machine/simpsons.c`) le pone el bus, el reloj, la INT que pide la CPU principal al leer `0x1FC4` y el NMI del K053260.
+5. El resto de la placa está en C: tilemaps K052109, sprites K053246/K053247 y mezclador K053251 (`src/video/`), EEPROM ER5911 (`src/machine/eeprom.c`) y los adaptadores del YM2151 y del K053260 (`src/sound/`).
+6. [`driver.c`](driver.c) es lo que el juego le da a la ventana común: no abre ventanas, no define teclas ni guarda archivos.
 
-Cómo se comprueba: `--hash-frames` calcula por cada cuadro una huella del video, del audio y del
-estado completo de la máquina, y las encadena (`--hash-every N` imprime puntos de control,
-`--hash-log archivo` guarda una línea por cuadro). Se compara la compilación con ganchos
-contra una compilación sin ellos (`SIMPSONS_WITH_MODS=OFF`) y contra la huella del ejecutable
-anterior a los mods, durante 20000 cuadros o más con 2 y 4 jugadores. Para los mods activos,
-`--mod-stats` sigue las vidas y la energía de la RAM del juego durante una partida automática.
-`--mod-at N:ESPEC` cambia los mods en un cuadro dado (por ejemplo `--mod-at 5000:vidas --mod-at 9000:ninguno`).
+## Herramientas
+
+### Completar la cobertura
+
+Los saltos indirectos solo se resuelven en ejecución. Para que el modo recompilado no encuentre código faltante, este script juega en modo descubrimiento (partidas automáticas de 1 a 4 jugadores y recorridos al azar del modo de prueba), recompila y repite hasta que no aparezca código nuevo. Necesita un build con `-DSIMPSONS_ROMS`:
+
+```powershell
+bash juegos/simpsons/tools/discover.sh --rom-dir C:\ruta\roms\simpsons --set all build/simpsons
+```
+
+Cada versión tiene su cobertura en `coverage/`. Para una versión nueva conviene sembrarla desde la principal: `simpsons-recomp --rom-dir DIR --seed simpsons <set> --cov juegos/simpsons/coverage/simpsons_cov.txt --seed-out juegos/simpsons/coverage/<set>_cov.txt` copia solo las entradas donde el código es idéntico en las dos ROM.
+
+### Sin ventana: `simpsons-cli`
+
+```powershell
+.\build\simpsons\simpsons-cli.exe --rom-dir C:\ruta\roms\simpsons --mode validate --frames 3000 --autoplay --shot captura.png --wav audio.wav
+```
+
+`--list-sets` dice qué ROM hay y qué está recompilado; `--set ID` elige la versión, `--setting I=V` un ajuste de la EEPROM, `--mod vidas,invencible,nivel=3` los mods, `--wide 48` la captura ancha y `--sound-scan 00 EF 900` mide cada comando de sonido. Las capturas, los WAV y los estados llevan contenido del juego: no se versionan.
+
+### Comparar con MAME
+
+`--dump-frames` de `simpsons-cli` y [`mame/mame_frames.lua`](mame/mame_frames.lua) (MAME 0.289, set `simpsons`) escriben el formato v1 del oráculo ([docs/ORACULO.md](../../docs/ORACULO.md)). El «cuadro» cuenta las entradas a la IRQ de la CPU principal, no los fotogramas de vídeo; las regiones son las de la [ficha](ficha.md).
+
+```powershell
+.\build\simpsons\simpsons-cli.exe --rom-dir C:\ruta\roms\simpsons --dump-frames build\simpsons-recomp.txt --dump-samples 3000 --frames 100000
+```
+
+```powershell
+$env:SIMPSONS_DUMP = "build\simpsons-mame.txt"; $env:SIMPSONS_FRAMES = "3000"; & "C:\ruta\a\mame.exe" simpsons -rompath C:\ruta\roms -video none -sound none -nothrottle -str 120 -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script juegos\simpsons\mame\mame_frames.lua
+```
+
+```powershell
+python tools/oraculo/oraculo.py comparar build\simpsons-mame.txt build\simpsons-recomp.txt
+```
+
+Los dos volcados son deterministas, pero **no coinciden del todo**: la IRQ cae en otro punto del bucle principal y eso cambia la cima de la pila. La explicación, con las mediciones, está en [`docs/SIMPSONS-DIVERGENCIA.md`](../../docs/SIMPSONS-DIVERGENCIA.md), y las cifras medidas en este repo, en [ESTADO.md](ESTADO.md). Los issues abiertos siguen en el repo anterior: [1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1) y [3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3).
 
 ### Extractor de sprites
 
-`simpsons-sprites` saca los gráficos de la ROM para poder reemplazarlos por versiones en HD o
-redibujadas. Los archivos se generan a partir de tus ROMs; no los incluyas en el repositorio.
+`simpsons-sprites` saca los gráficos de tu ROM para poder reemplazarlos por versiones redibujadas. Lo que genera es arte del juego: no lo versiones (`sprites_out/` está en `.gitignore`).
 
 ```powershell
-cmake --build build --target simpsons-sprites
-build/simpsons-sprites.exe --rom-dir simpsons --out sprites_out --static --live --frames 6000 --players 4
+.\build\simpsons\simpsons-sprites.exe --rom-dir C:\ruta\roms\simpsons --out sprites_out --static --live --frames 6000 --players 4
 ```
 
 | Opción | Efecto |
@@ -413,64 +181,27 @@ build/simpsons-sprites.exe --rom-dir simpsons --out sprites_out --static --live 
 
 Salida:
 
-- `static/manifest_static.json` y `static/sprites_sheet_NN.png`, `static/bg_sheet_NN.png`: hojas
-  indexadas (plumas 0 a 15 en gris, la 0 transparente). La posición depende solo del código:
-  en sprites, hoja = código / 4096, x = (código % 64) * 16, y = ((código % 4096) / 64) * 16.
-  Los tiles vacíos y los repetidos se dejan en blanco; `duplicate_of` da pares `[código, primero]`.
-- `manifest.json` (captura en vivo) y las carpetas `sprites/rgba`, `sprites/indexed`, `bg/rgba`, `bg/indexed`.
+- `static/manifest_static.json` y las hojas `static/sprites_sheet_NN.png` y `static/bg_sheet_NN.png`, indexadas (plumas 0 a 15 en gris, la 0 transparente). La posición depende solo del código: en sprites, hoja = código / 4096, x = (código % 64) * 16, y = ((código % 4096) / 64) * 16. Los tiles vacíos y los repetidos se dejan en blanco; `duplicate_of` da pares `[código, primero]`.
+- `manifest.json` (captura en vivo) y las carpetas `sprites/rgba`, `sprites/indexed`, `bg/rgba` y `bg/indexed`.
 
-**Clave de un sprite**: `spr_<código en 4 hex>_<ancho>x<alto>`, con el ancho y el alto en tiles de 16x16
-(1, 2, 4 u 8). El código es la palabra 1 de la entrada de sprite del K053247, tal como la lee el
-hardware. Es la misma clave que ve el renderizador, así que un reemplazo se asocia con ella. Los tiles
-de fondo usan `bgt_<código en 4 hex>` (8x8, código ya con banco).
+La clave de un sprite es `spr_<código en 4 hex>_<ancho>x<alto>`, con el ancho y el alto en tiles de 16x16 (1, 2, 4 u 8); el código es la palabra 1 de la entrada de sprite del K053247, la misma que ve el dibujante. Los tiles de fondo usan `bgt_<código en 4 hex>`.
 
-Archivos por clave:
+- `sprites/indexed/<clave>.png`: números de pluma, sin voltear ni escalar; es la base para recolorear.
+- `sprites/rgba/<clave>.png`: color real con transparencia. Las demás paletas vistas son `<clave>_palNN.png` (índice en `palettes` del manifiesto; con más de 32 variantes, el resto se cuenta en `palettes_dropped`).
+- Si dos claves tienen los mismos píxeles, solo la primera tiene archivos y la otra indica `same_as`.
 
-- `sprites/indexed/<clave>.png`: números de pluma (0 a 15), sin voltear ni escalar. Es la base para
-  recolorear. Su paleta incrustada es la primera vista; la pluma 0 es transparente.
-- `sprites/rgba/<clave>.png`: color real con transparencia (pluma 0). Las demás paletas vistas son
-  `<clave>_palNN.png`; `NN` es el índice en la lista `palettes` del manifiesto. Si hay más de 32
-  variantes, el resto solo se cuenta en `palettes_dropped`.
-- Si dos claves tienen los mismos píxeles, solo la primera tiene archivos y la otra indica
-  `same_as`.
+Cada entrada de `manifest.json` lleva `code`, `tiles_w`, `tiles_h`, `tile_codes`, `first_frame`, `frames_seen`, `draws`, los volteos usados (`flip_x`, `flip_y`, `mirror_x`, `mirror_y`), el rango del zoom (`zoom_raw`, 64 = 100 %), `has_pen15`, `shadow_modes_seen` y `palettes` (con `color`, `shadow`, `draws`, `first_frame`, `file` y los 16 colores). La pluma 15 con sombra activa no es un color: el dibujante oscurece lo que hay debajo, y en el PNG se muestra como negro al 40 %.
 
-Cada entrada de `manifest.json` lleva: `code`, `tiles_w`, `tiles_h`, `tile_codes` (códigos de los tiles de
-ROM, fila por fila), `first_frame`, `frames_seen`, `draws`, los volteos usados (`flip_x`, `flip_y`,
-`mirror_x`, `mirror_y`), el rango del zoom crudo (`zoom_raw`, 64 = 100 %), `has_pen15`,
-`shadow_modes_seen` y `palettes`. Cada paleta trae `color` (índice de 16 colores, 0 a 127), `shadow`,
-`draws`, `first_frame`, `file` y los 16 colores `colors` en RGB hex.
+## Lo que la ventana anterior tenía y esta no
 
-Composición: el sprite se guarda en su orientación natural (sin volteo ni zoom); el hardware lo voltea y
-lo escala al dibujar. La pluma 15 con sombra activa (bits 10-11 del atributo) no es un color: el
-renderizador oscurece lo que hay debajo, y en el PNG RGBA se muestra como negro al 40 %. Un cargador de
-reemplazos puede buscar `hd/<clave>.png` (por ejemplo a 2x o 4x del tamaño de `px_w` x `px_h`) y usarlo en
-lugar del sprite de 16 colores respetando los volteos y el zoom del objeto.
-
-El gancho `g_video_hook` (`src/video/video.c`) permite a la herramienta ver el estado exacto de video
-de cada cuadro; vale NULL salvo mientras captura.
-
-## Portar a otro sistema
-
-Todo es C99 portable salvo dos archivos:
-
-- `src/platform/platform_win32.c`: video, audio, entrada y tiempo.
-- `src/app/launcher_win32.c`: el launcher.
-
-La interfaz que hay que implementar está en `src/platform/platform.h`.
+- La prueba de sonido y música (reproducía las 46 piezas y los efectos sin arrancar el juego).
+- El launcher: elegir la carpeta de ROMs, la versión, la escala, el modo de la CPU y «Volver al launcher». Hoy son opciones de la línea de órdenes; el resto lo hará `arcade`, que todavía no existe.
+- El menú con la tipografía del propio juego y el aviso «— mods» en la barra de título.
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE). La licencia cubre el código de este repo, no el juego.
+MIT, la del monorepo ([LICENSE](../../LICENSE)). La licencia cubre el código, no el juego.
 
-El YM2151 (`src/sound/opm.c` y `opm_tablas.h`) es un port de ymfm (Aaron Giles, BSD-3-Clause) y conserva su aviso
-en esos archivos.
+El YM2151 ([`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md), port de ymfm de Aaron Giles) y las voces del K053260 ([`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md), port de `k053260.cpp` de MAME 0.289, de Ernesto Corvi y Alex W. Jackson) son BSD-3-Clause y llevan su aviso completo. MAME en conjunto es GPL-2.0 y cada archivo indica su licencia en su encabezado; para el resto del código, MAME solo es referencia de datos y comportamiento.
 
-Las voces del K053260 (`src/nucleos/k053260/k260.c` y `k260.h`) son un port de `k053260.cpp` de MAME 0.289 (Ernesto Corvi
-y Alex W. Jackson, BSD-3-Clause), copiado sin cambios del núcleo común de [arcade-recomp](https://github.com/Xalcker/arcade-recomp);
-conserva su aviso en esos archivos y su procedencia está en `src/nucleos/k053260/PROCEDENCIA.md`.
-
-## Créditos
-
-El comportamiento del hardware se tomó como referencia del código de MAME y de su documentación. MAME en conjunto
-se distribuye con GPL-2.0 y cada archivo fuente indica su propia licencia en su encabezado (ymfm es BSD-3-Clause).
 *The Simpsons* es © Konami y © 20th Century Studios; este proyecto no incluye ROMs.

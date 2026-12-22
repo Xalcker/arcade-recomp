@@ -25,10 +25,39 @@ typedef struct {
     uint8_t monedas;            /* bit j: la moneda del jugador j está entrando */
 } ArcadeEntradas;
 
+/*
+ * Las opciones propias de un juego (ajustes de la placa, mods, pantalla ancha): cada una es una lista de valores y lo elegido es
+ * su posición. `frontal` las pone en el menú; el juego solo dice cuáles son, cuál está puesta y la cambia.
+ */
+typedef struct {
+    const char *clave;                  /* con la que se guarda y la que se pide con --opcion */
+    const char *nombre;                 /* el rótulo en el menú */
+    const char *const *valores;
+    int n;                              /* cuántos valores */
+    const char *aviso;                  /* se muestra al ponerle un valor que no sea el primero; puede ser NULL */
+} ArcadeOpcion;
+
+#define ARCADE_OPCIONES      9          /* las que caben en una página */
+#define ARCADE_PAGINAS       8
+#define ARCADE_FILAS_PROPIAS 3          /* filas que las páginas pueden añadir al menú principal, entre todas */
+
+/* Un grupo de opciones. Con título es una página aparte del menú; sin título, sus opciones son filas del menú principal */
+typedef struct {
+    const char *titulo;
+    const char *aviso;                  /* se muestra al entrar en la página; puede ser NULL */
+    const char *no_disponible;          /* si no es NULL, la página no se abre y se muestra esto */
+    /* 1: las opciones viven en la memoria no volátil y la placa las lee al arrancar: los cambios se aplican juntos con «Guardar
+     * y reiniciar» (la página necesita título). 0: se aplican al momento y `frontal` las guarda en opciones.ini, junto a la
+     * memoria no volátil */
+    int reinicia;
+    int n;
+    const ArcadeOpcion *opcion;
+} ArcadePagina;
+
 typedef struct ArcadeJuego {
     const char *id;             /* el de juegos/<id> */
     const char *set;            /* el set que se abre si no se pide otro: el preparado al compilar */
-    int ancho, alto;            /* píxeles de la imagen; se muestra en 4:3 */
+    int ancho, alto;            /* píxeles de la imagen; se muestra en 4:3 (ver ancho_actual) */
     double cuadros_por_segundo;
     int frecuencia_audio;       /* muestras por segundo de lo que entrega audio() */
 
@@ -50,6 +79,24 @@ typedef struct ArcadeJuego {
     int (*estado_cargar)(void *m, const uint8_t *src, size_t n, char *err, size_t errn);
     size_t (*nv)(const void *m, uint8_t *dst, size_t max);   /* la memoria no volátil actual; devuelve los bytes */
     void (*resumen)(const void *m, char *dst, size_t n);     /* una línea que se escribe al salir; puede ser NULL */
+
+    /* Lo que sigue es opcional (NULL si el juego no lo tiene). Los drivers inicializan en orden, así que lo nuevo va al final */
+
+    /* El ancho de imagen() ahora, si el juego sabe dibujar más a lo ancho que `ancho`: la ventana mantiene la altura y
+     * ensancha la proporción en la misma medida */
+    int (*ancho_actual)(const void *m);
+    /* Las páginas de opciones (a lo más ARCADE_PAGINAS): devuelve cuántas y deja en *p la primera. Se pide tras encender */
+    int (*paginas)(void *m, const ArcadePagina **p);
+    int (*opcion)(const void *m, int pagina, int i);          /* la posición del valor puesto */
+    void (*poner)(void *m, int pagina, int i, int valor);
+    int (*servicio)(void *m);                                 /* conmuta el interruptor de prueba de la placa y dice cómo queda */
+    /* Un fallo del que la placa no puede seguir (o NULL): `frontal` lo muestra y sale */
+    const char *(*error)(const void *m);
+    /* La instantánea del rebobinado, si conviene que no sea el estado completo: puede omitir lo que los cuadros siguientes
+     * vuelven a generar (la imagen), porque `frontal` siempre corre al menos un cuadro después de cargarla. n: estado_tam().
+     * Las dos o ninguna */
+    size_t (*instantanea_guardar)(void *m, uint8_t *dst, size_t n);
+    int (*instantanea_cargar)(void *m, const uint8_t *src, size_t n);    /* 0 si va bien */
 } ArcadeJuego;
 
 extern const ArcadeJuego arcade_juego;
