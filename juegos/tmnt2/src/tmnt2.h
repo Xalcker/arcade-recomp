@@ -110,6 +110,8 @@ typedef struct Tmnt2 {
     u64  zreloj;                /* tiempo del Z80 en ciclos del 68000 */
     u8   nmi_linea;             /* línea NMI vista desde el K053260: 1 hasta que el Z80 escriba 0xFC00 */
     u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
+    u8   z80_en_paso;           /* 1 mientras corre una instrucción del Z80 */
+    u8   nmi_rearme;            /* 1 si la instrucción escribió 0xFC00: se aplica al acabar, en el ciclo de la escritura */
     u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
     u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
     K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (núcleo común nucleos/k053260) */

@@ -26,6 +26,11 @@ void tmnt2_entrelazar(Tmnt2 *g, const u8 *a02, const u8 *a03, const u8 *a04, con
 int tmnt2_num_sets(void);
 const char *tmnt2_nombre_de_set(int i);
 
+/* Los controles del set según MAME (los puertos `ssridr4p`, `ssrid4ps` o `ssriders`): cuántos jugadores tiene cableados (2 o 4) y si
+ * cada uno trae además un botón Start (bit 7 de su puerto). Sin Start, la partida se arranca con el botón 1. En los sets de 2
+ * jugadores, P3 y P4 y las monedas 3 y 4 no hacen nada. Devuelve 0, o 1 si el set no existe. */
+int tmnt2_controles_de_set(const char *set, int *jugadores, int *start);
+
 /* Carga un set: el programa del 68000 (g->rom), el del Z80 (g->zrom), las muestras (g->kmuestras) y, si eeprom no es NULL,
  * la EEPROM de fábrica de MAME (el .nv del set). Todo se comprueba con tamaño, CRC-32 y SHA-1 de MAME. 0 si va bien; si
  * no, 1 y un mensaje en err (y lo que se hubiera cargado de ese archivo no se toca). */

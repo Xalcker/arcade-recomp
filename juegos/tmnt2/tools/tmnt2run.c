@@ -10,7 +10,11 @@
  * con --nvram). La entrada de prueba es la de la ficha (la misma de mame/volcado_cuadros.lua): una moneda en los fotogramas
  * 100-102 de cada 500, y P1 con un botón o dirección distinto cada 40 fotogramas (el botón 1 fijo en los fotogramas 800-809).
  * --seed S cambia la secuencia de botones de P1 (la de la ficha, la que se compara con MAME, es la semilla 1, la de por defecto);
- * --juego la cambia por una entrada al azar a partir del fotograma 810.
+ * --juego la cambia por una entrada al azar a partir del fotograma 810 y --avanzar por una que camina a la derecha atacando (con
+ * ella se recorre el primer nivel, G6). --jugadores N (con --juego o --avanzar) mete N jugadores, cada uno con su moneda; el número no
+ * puede pasar de los que tiene el set. En los sets con botón Start, las dos entradas lo usan. Todo está repetido en
+ * mame/volcado_cuadros.lua para comparar con MAME. --nvram-salida ARCHIVO guarda al final los 128 bytes de la EEPROM, y
+ * --ram-final ARCHIVO los 16 KB de la RAM de trabajo (en ella, 0x104095 es el número de nivel: 0 el primero, 1 el segundo).
  *
  *   --mode interp     el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para tmnt2recomp --trace
@@ -218,31 +222,59 @@ static void gancho_escritura(Tmnt2 *p, u32 a, u16 dato, u16 lanes)
 
 static int uso(void)
 {
-    fprintf(stderr, "uso: tmnt2run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--juego] "
-                    "[--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] [--sin-entrada] "
-                    "[--png CARPETA [--cada N] [--variantes]] [--wav ARCHIVO]\n");
+    fprintf(stderr, "uso: tmnt2run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--juego|--avanzar] "
+                    "[--jugadores N] [--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] "
+                    "[--nvram-salida ARCHIVO] [--ram-final ARCHIVO] [--sin-entrada] [--png CARPETA [--cada N] [--variantes]] [--wav ARCHIVO]\n");
     return 2;
 }
 
-/* La entrada que ve el fotograma k (la regla de mame/volcado_cuadros.lua: solo los seis bits que tiene el puerto P1 de MAME, y
- * todo suelto al empezar cada fotograma). La semilla 1 es la de la ficha */
-static void entrada(Tmnt2 *p, long k, unsigned seed, int juego)
+/* Entradas al azar y de avance (las dos se repiten en mame/volcado_cuadros.lua). n_jug jugadores y sus monedas; `start` dice si
+ * el set tiene botón Start (bit 7) */
+enum { ENTRADA_FICHA, ENTRADA_AZAR, ENTRADA_AVANZAR };
+
+/* --juego: el botón 1 (y Start, si lo hay) en los fotogramas 800-809 y, después, direcciones y botones al azar (un generador fijo
+ * por semilla y jugador, que cambia cada 12 fotogramas). Sirve para que el código recompilado vea más entradas que la regla de la ficha */
+static u8 entrada_azar(long k, unsigned seed, int j, int start)
 {
-    tmnt2_pulsar_monedas(p, 0x01, k % 500 >= 100 && k % 500 < 103);
-    if (juego) {
-        /* --juego: el botón 1 de P1 en los fotogramas 800-809 (este arcade no tiene Start: MAME solo da direcciones y dos
-         * botones en P1) y, después, direcciones y botones al azar (un generador fijo por semilla, que cambia cada 12
-         * fotogramas). No es la de MAME: sirve para que el código recompilado vea más entradas que la regla de la ficha */
-        tmnt2_pulsar(p, 0, 0xFF, 0);
-        if (k >= 800 && k < 810) tmnt2_pulsar(p, 0, 0x10, 1);
-        else if (k >= 810) {
-            u32 r = (u32)(k / 12) * 2654435761u + seed;
-            r ^= r >> 15; r *= 2246822519u; r ^= r >> 13;
-            u8 m = (u8)(1u << (r & 3));
-            if (r & 0x100) m |= (u8)(1u << ((r >> 4) & 3));
-            if (k % 6 < 3) m |= 0x10;
-            if ((r >> 9) & 1 && k % 24 < 10) m |= 0x20;
-            tmnt2_pulsar(p, 0, m, 1);
+    if (k >= 800 && k < 810) return (u8)(0x10 | (start ? 0x80 : 0));
+    if (k < 810) return 0;
+    u32 r = (u32)(k / 12) * 2654435761u + seed + (u32)j * 977u;
+    r ^= r >> 15; r *= 2246822519u; r ^= r >> 13;
+    u8 m = (u8)(1u << (r & 3));
+    if (r & 0x100) m |= (u8)(1u << ((r >> 4) & 3));
+    if (k % 6 < 3) m |= 0x10;
+    if ((r >> 9) & 1 && k % 24 < 10) m |= 0x20;
+    if (start && (r >> 12) & 1 && k % 300 < 5) m |= 0x80;
+    return m;
+}
+
+/* --avanzar: camina a la derecha atacando sin parar, salta de vez en cuando, sube y baja por el piso, se vuelve un momento hacia
+ * atrás y, con Start, lo pulsa a ratos (para continuar cuando se muere). Cada jugador va con su desfase. Es la entrada con que se
+ * recorre el primer nivel (G6) */
+static u8 entrada_avanzar(long k, unsigned seed, int j, int start)
+{
+    if (k >= 800 && k < 810) return (u8)(0x10 | (start ? 0x80 : 0));
+    if (k < 810) return 0;
+    long f = k + (long)j * 37 + ((long)seed - 1) * 11;
+    u8 m = (f % 240 >= 200 && f % 240 < 220) ? 0x01 : 0x02;
+    if (f % 8 < 4) m |= 0x10;
+    if (f % 90 < 6) m |= 0x20;
+    if (f / 45 % 4 == 1) m |= 0x04;
+    else if (f / 45 % 4 == 3) m |= 0x08;
+    if (start && f % 300 < 5) m |= 0x80;
+    return m;
+}
+
+/* La entrada que ve el fotograma k. La de la ficha (la regla de mame/volcado_cuadros.lua: solo los seis bits que tiene el puerto P1
+ * de MAME, y todo suelto al empezar cada fotograma; la semilla 1 es la de la ficha) es la de P1 sola */
+static void entrada(Tmnt2 *p, long k, unsigned seed, int modo, int n_jug, int start)
+{
+    /* una moneda por jugador (monedas 1-4: bits 0-3); en un set de 2 jugadores las monedas 3 y 4 no hacen nada */
+    tmnt2_pulsar_monedas(p, (u8)((1u << n_jug) - 1u), k % 500 >= 100 && k % 500 < 103);
+    if (modo != ENTRADA_FICHA) {
+        for (int j = 0; j < n_jug; j++) {
+            tmnt2_pulsar(p, j, 0xFF, 0);
+            tmnt2_pulsar(p, j, modo == ENTRADA_AZAR ? entrada_azar(k, seed, j, start) : entrada_avanzar(k, seed, j, start), 1);
         }
         return;
     }
@@ -347,13 +379,17 @@ static int escribir_traza(const char *ruta, const u32 *t)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *nvram = NULL, *binarios = NULL, *medir = NULL, *medir_irq = NULL;
-    const char *traza = NULL, *medir_esc = NULL;
+    const char *traza = NULL, *medir_esc = NULL, *nvram_salida = NULL, *ram_final = NULL;
     long frames = 1800, dump_cuadros = 0, forzar_wd = -1;
     unsigned seed = 1;
-    int sin_entrada = 0, modo = MODO_INTERP, juego = 0;
+    int sin_entrada = 0, modo = MODO_INTERP, juego = ENTRADA_FICHA, n_jug = 1;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--sin-entrada")) sin_entrada = 1;
-        else if (!strcmp(argv[i], "--juego")) juego = 1;
+        else if (!strcmp(argv[i], "--juego") && juego != ENTRADA_AVANZAR) juego = ENTRADA_AZAR;
+        else if (!strcmp(argv[i], "--avanzar") && juego != ENTRADA_AZAR) juego = ENTRADA_AVANZAR;
+        else if (!strcmp(argv[i], "--jugadores") && i + 1 < argc) n_jug = (int)strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--nvram-salida") && i + 1 < argc) nvram_salida = argv[++i];
+        else if (!strcmp(argv[i], "--ram-final") && i + 1 < argc) ram_final = argv[++i];
         else if (!strcmp(argv[i], "--set") && i + 1 < argc) set = argv[++i];
         else if (!strcmp(argv[i], "--mode") && i + 1 < argc) {
             const char *m = argv[++i];
@@ -387,6 +423,10 @@ int main(int argc, char **argv)
     if (wav_ruta && modo == MODO_VALIDATE) { fprintf(stderr, "--wav no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
     if (png_cada < 1 || (variantes && !png_dir)) return uso();
     if (!set) set = tmnt2_nombre_de_set(0);
+    int set_jugadores = 4, set_start = 0;
+    tmnt2_controles_de_set(set, &set_jugadores, &set_start);      /* un set desconocido lo rechaza cargar() */
+    if (n_jug < 1 || n_jug > set_jugadores) { fprintf(stderr, "--jugadores va de 1 a %d en %s\n", set_jugadores, set); return 2; }
+    if (n_jug > 1 && juego == ENTRADA_FICHA) { fprintf(stderr, "--jugadores necesita --juego o --avanzar (la entrada de la ficha es la de P1)\n"); return 2; }
 #ifndef TMNT2_CON_RECOMP
     if (modo != MODO_INTERP) {
         fprintf(stderr, "FALLA: este tmnt2run no trae el código recompilado (genéralo con tmnt2recomp y compila con -DTMNT2_CON_RECOMP)\n");
@@ -448,13 +488,13 @@ int main(int argc, char **argv)
             g2.wd_ultimo = g2.cyc - TMNT2_CICLOS_WATCHDOG;
 #endif
         }
-        if (!sin_entrada) entrada(&g, k, seed, juego);
+        if (!sin_entrada) entrada(&g, k, seed, juego, n_jug, set_start);
         forzar_variante(k);
         if (modo == MODO_INTERP) tmnt2_cuadro(&g);
 #ifdef TMNT2_CON_RECOMP
         else if (modo == MODO_RECOMP) tmnt2_cuadro_nativo(&g);
         else {
-            if (!sin_entrada) entrada(&g2, k, seed, juego);
+            if (!sin_entrada) entrada(&g2, k, seed, juego, n_jug, set_start);
             tmnt2_cuadro(&g);
             tmnt2_cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
@@ -471,6 +511,24 @@ int main(int argc, char **argv)
     }
     tmnt2_oraculo_cerrar();
     wav_cerrar();
+    if (nvram_salida) {
+        FILE *f = fopen(nvram_salida, "wb");
+        if (!f || fwrite(g.eeprom.datos, 1, ER5911_CELDAS, f) != ER5911_CELDAS) {
+            fprintf(stderr, "FALLA: no se pudo escribir %s\n", nvram_salida);
+            if (f) fclose(f);
+            return 1;
+        }
+        fclose(f);
+    }
+    if (ram_final) {
+        FILE *f = fopen(ram_final, "wb");
+        if (!f || fwrite(g.ram, 1, sizeof g.ram, f) != sizeof g.ram) {
+            fprintf(stderr, "FALLA: no se pudo escribir %s\n", ram_final);
+            if (f) fclose(f);
+            return 1;
+        }
+        fclose(f);
+    }
     if (medida) fclose(medida);
     if (medida_irq) fclose(medida_irq);
     if (medida_esc) fclose(medida_esc);
@@ -479,6 +537,8 @@ int main(int argc, char **argv)
            (unsigned long)g.est_irq_ack, (unsigned long)g.est_wd_toques, (unsigned long)g.est_wd_reset);
     printf("%s: accesos sin dispositivo: %lu (último %06X), detenido=%d, escrituras a la protección: %lu\n", set,
            (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo, g.cpu.halted, (unsigned long)g.est_prot_escrituras);
+    printf("%s: EEPROM: %lu lecturas, %lu escrituras, %lu borrados\n", set, (unsigned long)g.eeprom.n_op[0], (unsigned long)g.eeprom.n_op[1],
+           (unsigned long)g.eeprom.n_op[4]);
     for (int v = 0; v < VEC_COUNT; v++)
         if (g.exc_count[v]) printf("%s: excepciones vector %d: %lu\n", set, v, (unsigned long)g.exc_count[v]);
     printf("%s: sonido: NMI del K053260 %lu, kludge del 68000 %lu (IRQ del Z80 aceptadas %lu), lecturas de latch %lu, accesos al YM2151 %lu, "

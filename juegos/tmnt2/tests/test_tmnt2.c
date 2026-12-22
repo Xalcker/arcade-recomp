@@ -68,6 +68,15 @@ static void t_sets_y_errores(void)
     for (int i = 0; i < 7; i++)
         CHECK(tmnt2_nombre_de_set(i) && strcmp(tmnt2_nombre_de_set(i), esperados[i]) == 0, "el set %d es %s", i, esperados[i]);
     CHECK(tmnt2_nombre_de_set(-1) == NULL && tmnt2_nombre_de_set(7) == NULL, "fuera de rango: NULL");
+    /* Los controles de cada set (MAME: ssridr4p, ssrid4ps y ssriders): jugadores y si hay botón Start */
+    static const int controles[][2] = { { 4, 0 }, { 2, 1 }, { 4, 0 }, { 2, 1 }, { 4, 1 }, { 4, 1 }, { 4, 1 } };
+    for (int i = 0; i < 7; i++) {
+        int jug = 0, start = -1;
+        CHECK(tmnt2_controles_de_set(esperados[i], &jug, &start) == 0 && jug == controles[i][0] && start == controles[i][1],
+              "%s: %d jugadores y Start %d (salen %d y %d)", esperados[i], controles[i][0], controles[i][1], jug, start);
+    }
+    int jug = 7, start = 7;
+    CHECK(tmnt2_controles_de_set("ssriders", &jug, &start) == 1 && jug == 7 && start == 7, "un set desconocido no toca nada");
 
     char err[256] = "";
     CHECK(tmnt2_cargar_set(&g, ".", "ssriders", NULL, err, sizeof err) == 1 && strstr(err, "set desconocido: ssriders"),
@@ -639,6 +648,37 @@ static void t_sonido(void)
     z80_write(&g, 0xFC00, 0x00);
     tmnt2_sonido_hasta(&g, g.zreloj + 1000);
     CHECK(g.est_z80_nmi == 2, "con el aviso, el segundo");
+
+    /* La carrera con que se colgaba el programa del sonido (G6): libera la línea con LD (0xFC00),A y espera el NMI siguiente con HALT y
+     * las interrupciones apagadas. Una subida de SH1 en mitad de la instrucción, antes de su ciclo de escritura, encuentra la línea
+     * todavía activa y no es un flanco; si se tomara por posterior, el NMI entraría antes del HALT, nadie volvería a liberar la línea y
+     * el Z80 quedaría dormido para siempre. Aquí el LD empieza en el ciclo 340 y la segunda subida cae en el 357 */
+    sonido_preparar();
+    static const u8 carrera[] = { 0x31, 0x00, 0xF8 };             /* 0000 LD SP,0xF800  (10 T = 20 ciclos) */
+    memcpy(g.zrom, carrera, sizeof carrera);                      /* 40 NOP (8 ciclos cada uno) y, en el ciclo 340, LD (0xFC00),A */
+    g.zrom[0x2B] = 0x32; g.zrom[0x2C] = 0x00; g.zrom[0x2D] = 0xFC;
+    g.zrom[0x2E] = 0x76;                                          /* 002E HALT */
+    g.zrom[0x2F] = 0x18; g.zrom[0x30] = 0xFE;                     /* 002F JR $ */
+    static const u8 nmi[] = { 0x21, 0x00, 0xF0, 0x34, 0xED, 0x45 };   /* 0066 LD HL,0xF000; INC (HL); RETN */
+    memcpy(g.zrom + 0x66, nmi, sizeof nmi);
+    tmnt2_encender(&g, NULL);
+    tmnt2_sonido_hasta(&g, 339);
+    CHECK(g.z80.pc == 0x2B && g.zreloj == 340, "el LD (0xFC00),A empieza en el ciclo 340 (PC %04X, ciclo %llu)", g.z80.pc, (unsigned long long)g.zreloj);
+    tmnt2_sonido_hasta(&g, 3000);
+    CHECK(g.est_z80_nmi == 1 && g.zram[0] == 1 && !g.z80.halted && g.z80.pc >= 0x2F && g.z80.pc <= 0x30,
+          "la subida durante la instrucción no es un flanco: el NMI llega con el Z80 ya en HALT y lo despierta (NMI %u, RAM %02X, HALT %d, PC %04X)",
+          (unsigned)g.est_z80_nmi, g.zram[0], g.z80.halted, g.z80.pc);
+    /* Y el caso contrario: con la línea ya libre (tras una escritura a 0xFC00), una subida durante otro LD (0xFC00),A, antes de su
+     * ciclo de escritura, sí es un flanco y da el NMI. LD SP (ciclos 0-20), LD (0xFC00),A (20-46, libera la línea), tres NOP (hasta el
+     * 70) y el segundo LD (0xFC00),A (70-96): la subida del ciclo 71 cae dentro, antes de su escritura */
+    static const u8 libre[] = { 0x31, 0x00, 0xF8, 0x32, 0x00, 0xFC, 0x00, 0x00, 0x00, 0x32, 0x00, 0xFC, 0x76 };
+    sonido_preparar();
+    memcpy(g.zrom, libre, sizeof libre);
+    memcpy(g.zrom + 0x66, nmi, sizeof nmi);
+    tmnt2_encender(&g, NULL);
+    tmnt2_sonido_hasta(&g, 200);
+    CHECK(g.est_z80_nmi == 1 && g.zram[0] == 1, "con la línea libre, una subida de SH1 antes de la escritura da el NMI (NMI %u, RAM %02X)",
+          (unsigned)g.est_z80_nmi, g.zram[0]);
 
     /* Audio: una muestra cada 64 ciclos del reloj de los chips (3,579545 MHz): 55930 por segundo. Tonos del YM2151 y del K053260
      * contra una copia de cada chip con las mismas escrituras y la mezcla de MAME (YM2151 a 1,0 y K053260 a 0,75 por lado, hecha con

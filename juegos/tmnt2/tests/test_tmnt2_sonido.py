@@ -184,7 +184,7 @@ class ConMame(Sonido):
             self.assertEqual(nmi["distintos"], 0)
             self.assertEqual((ym["distintos"], k["distintos"]), (4, 4), "las que caen en otro cuadro (ver la ficha)")
             regiones = {x["region"]: x["distintos"] for x in j["regiones"]}
-            self.assertEqual(regiones["zram"], 16, "la RAM del Z80 difiere en 16 de 1500 cuadros, en un solo byte cada vez (ver la ficha)")
+            self.assertEqual(regiones["zram"], 14, "la RAM del Z80 difiere en 14 de 1500 cuadros, en un solo byte cada vez (ver la ficha)")
             for nombre in ("pal", "spr", "ram_baja_sin_pila", "ram_media_sin_pila", "ram_alta_sin_pila"):
                 self.assertEqual(regiones[nombre], 0, nombre)
             # Mismo orden y valor ignorando el cuadro

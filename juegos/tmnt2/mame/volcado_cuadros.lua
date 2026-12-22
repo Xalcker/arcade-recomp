@@ -14,6 +14,9 @@
 --   MAME_CADA      hash de la memoria en un cuadro de cada N (1; 0 = nunca)
 --   MAME_BINARIOS  1 = escribir también cuadro_NNNNN.bin con las memorias completas (0)
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (sin monedas ni botones) (0)
+--   MAME_ENTRADA   ficha (por defecto: la de la ficha, P1 sola), azar o avanzar: las mismas reglas que `tmnt2run --juego` y `--avanzar`
+--   MAME_JUGADORES N jugadores (con azar o avanzar), cada uno con su moneda (1; no puede pasar de los que tiene el set)
+--   MAME_SEMILLA   semilla de la entrada (1)
 --
 -- Salida (formato v1; regiones y observaciones en la cabecera del archivo):
 --   H cuadro ram spr pal zram baja media alta   Adler-32 de la RAM principal 0x104000-0x107FFF, la RAM de sprites 0x180000-0x183FFF,
@@ -44,15 +47,31 @@ local cada = tonumber(os.getenv("MAME_CADA") or "1")
 local binarios = (os.getenv("MAME_BINARIOS") or "0") == "1"
 local sin_entrada = (os.getenv("MAME_SIN_ENTRADA") or "0") == "1"
 
+local modo_entrada = os.getenv("MAME_ENTRADA") or "ficha"
+assert(modo_entrada == "ficha" or modo_entrada == "azar" or modo_entrada == "avanzar", "MAME_ENTRADA: ficha, azar o avanzar")
+local n_jug = tonumber(os.getenv("MAME_JUGADORES") or "1")
+local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
+
 local ports = manager.machine.ioport.ports
 local function campo(puerto, mascara)
   for _, f in pairs(ports[puerto].fields) do
     if f.mask == mascara then return f end
   end
 end
-local moneda = campo(":COINS", 0x01)
-local p1 = {}
-for b = 0, 5 do p1[b] = campo(":P1", 1 << b) end
+-- las monedas 1-4 (bits 0-3) y los puertos de P1-P4 (bits 0-7: direcciones, botones 1 y 2 y, si el set lo trae, Start). Los campos que
+-- el set no tiene quedan en nil
+local monedas, puertos = {}, {}
+for j = 0, 3 do
+  monedas[j] = campo(":COINS", 1 << j)
+  puertos[j] = {}
+  for b = 0, 7 do puertos[j][b] = campo(":P" .. (j + 1), 1 << b) end
+end
+local moneda = monedas[0]
+local p1 = puertos[0]
+local con_start = p1[7] ~= nil
+local set_jugadores = puertos[2][0] and 4 or 2
+assert(n_jug >= 1 and n_jug <= set_jugadores, "MAME_JUGADORES va de 1 a " .. set_jugadores .. " en este set")
+assert(n_jug == 1 or modo_entrada ~= "ficha", "MAME_JUGADORES necesita MAME_ENTRADA=azar o avanzar")
 
 local pantalla = manager.machine.screens[":screen"]
 local cpu_dev = manager.machine.devices[":maincpu"]
@@ -75,7 +94,9 @@ f:write("# region ram_baja_sin_pila main 104000 440\n# region ram_media_sin_pila
 f:write("# region ram_alta_sin_pila main 104b00 3500\n")
 f:write("# nota las pilas (USP 104900 y SSP 104b00, 200 bytes cada una) y los registros que guarda el manejador de la IRQ "
   .. "(104440-10447b) quedan fuera de las tres regiones *_sin_pila: dependen del punto exacto donde llega la IRQ\n")
-f:write("# entrada " .. (sin_entrada and "ninguna" or "moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha") .. "\n")
+local texto_entrada = "moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha"
+if modo_entrada ~= "ficha" then texto_entrada = string.format("%s, %d jugadores, semilla %d", modo_entrada, n_jug, semilla) end
+f:write("# entrada " .. (sin_entrada and "ninguna" or texto_entrada) .. "\n")
 f:write("# observa W main 5c0600 5c0605\n# observa W main 1c0200 1c0201\n# observa W main 1c0300 1c0301\n")
 f:write("# observa W audio f800 f801\n# observa W audio fa00 fa2f\n# observa W audio fc00 fc00\n")
 f:write("# observa R main 1c0100 1c0103 primeras 64\n")
@@ -194,16 +215,59 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
   end
 end))
 
+-- Las dos entradas de tmnt2run (entrada_azar y entrada_avanzar de tools/tmnt2run.c): k es el fotograma, j el jugador (0-3)
+local START = con_start and 0x80 or 0
+
+local function entrada_azar(k, j)
+  if k >= 800 and k < 810 then return 0x10 | START end
+  if k < 810 then return 0 end
+  local r = ((k // 12) * 2654435761 + semilla + j * 977) & 0xFFFFFFFF
+  r = r ~ (r >> 15)
+  r = (r * 2246822519) & 0xFFFFFFFF
+  r = r ~ (r >> 13)
+  local m = 1 << (r & 3)
+  if r & 0x100 ~= 0 then m = m | (1 << ((r >> 4) & 3)) end
+  if k % 6 < 3 then m = m | 0x10 end
+  if (r >> 9) & 1 ~= 0 and k % 24 < 10 then m = m | 0x20 end
+  if con_start and (r >> 12) & 1 ~= 0 and k % 300 < 5 then m = m | 0x80 end
+  return m
+end
+
+local function entrada_avanzar(k, j)
+  if k >= 800 and k < 810 then return 0x10 | START end
+  if k < 810 then return 0 end
+  local f = k + j * 37 + (semilla - 1) * 11
+  local m = (f % 240 >= 200 and f % 240 < 220) and 0x01 or 0x02
+  if f % 8 < 4 then m = m | 0x10 end
+  if f % 90 < 6 then m = m | 0x20 end
+  if (f // 45) % 4 == 1 then m = m | 0x04
+  elseif (f // 45) % 4 == 3 then m = m | 0x08 end
+  if con_start and f % 300 < 5 then m = m | 0x80 end
+  return m
+end
+
 local function paso()
   local k = pantalla:frame_number()
   vblanks = vblanks + 1
   if not sin_entrada then
-    -- entrada que verá el fotograma siguiente (la regla de ssrun y de captura.lua de Sunset)
-    moneda:set_value((k % 500 >= 100 and k % 500 < 103) and 1 or 0)
-    local m = 1 << (((k // 40) * 7 + 1) % 8)
-    local pulsado = (k % 40 < 8)
-    if k >= 800 and k < 810 then m = 0x10; pulsado = true end
-    for b = 0, 5 do p1[b]:set_value((pulsado and (m & (1 << b)) ~= 0) and 1 or 0) end
+    -- entrada que verá el fotograma siguiente (la regla de ssrun y de captura.lua de Sunset): una moneda por jugador en los
+    -- fotogramas 100-102 de cada 500
+    local hay_moneda = (k % 500 >= 100 and k % 500 < 103) and 1 or 0
+    for j = 0, n_jug - 1 do monedas[j]:set_value(hay_moneda) end
+    if modo_entrada == "ficha" then
+      local m = 1 << (((k // 40) * 7 + semilla) % 8)
+      local pulsado = (k % 40 < 8)
+      if k >= 800 and k < 810 then m = 0x10; pulsado = true end
+      for b = 0, 5 do p1[b]:set_value((pulsado and (m & (1 << b)) ~= 0) and 1 or 0) end
+    else
+      local regla = modo_entrada == "azar" and entrada_azar or entrada_avanzar
+      for j = 0, n_jug - 1 do
+        local m = regla(k, j)
+        for b = 0, 7 do
+          if puertos[j][b] then puertos[j][b]:set_value((m & (1 << b)) ~= 0 and 1 or 0) end
+        end
+      end
+    end
   end
   if hasta > 0 and k >= hasta then
     fin("fin")
