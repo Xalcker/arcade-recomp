@@ -808,12 +808,13 @@ static void emit_dispatch(const char *dir)
 static void uso(FILE *f)
 {
     fputs("uso: tmnt2recomp <carpeta del set padre tmnt2> -o <carpeta de salida> [--set NOMBRE] [--trace archivo]... [--no-tables] "
-          "[--no-spec] [-v]\n", f);
+          "[--no-spec] [-v]\n"
+          "     tmnt2recomp --imagen ARCHIVO -o <carpeta de salida> ...   (una imagen cruda del programa, sin ROM de ningún juego)\n", f);
 }
 
 int main(int argc, char **argv)
 {
-    const char *carpeta = NULL, *out = NULL, *set = NULL;
+    const char *carpeta = NULL, *out = NULL, *set = NULL, *imagen = NULL;
     const char *traces[64];
     int ntraces = 0;
     for (int i = 1; i < argc; i++) {
@@ -824,6 +825,7 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--no-spec")) { use_spec = 0; continue; }
         if (i + 1 < argc && !strcmp(a, "-o")) { out = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--set")) { set = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--imagen")) { imagen = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) {
             if (ntraces == 64) die("demasiadas trazas");
             traces[ntraces++] = argv[++i];
@@ -833,12 +835,13 @@ int main(int argc, char **argv)
         if (carpeta) { fprintf(stderr, "argumento de más: %s\n", a); return 2; }
         carpeta = a;
     }
-    if (!carpeta || !out) { uso(stderr); return 2; }
-    if (!set) set = tmnt2_nombre_de_set(0);
+    if ((!carpeta) == (!imagen) || !out) { uso(stderr); return 2; }
+    if (!set) set = imagen ? "imagen" : tmnt2_nombre_de_set(0);
 
     prog = calloc(1, sizeof *prog);
     char err[512];
-    if (!prog || tmnt2_cargar_set(prog, carpeta, set, NULL, err, sizeof err) != 0) {
+    if (!prog || (imagen ? tmnt2_cargar_imagen(prog, imagen, err, sizeof err)
+                         : tmnt2_cargar_set(prog, carpeta, set, NULL, err, sizeof err)) != 0) {
         fprintf(stderr, "tmnt2recomp: %s\n", prog ? err : "sin memoria");
         return 1;
     }
@@ -851,7 +854,8 @@ int main(int argc, char **argv)
     origin = calloc(words, 1);
     if (!is_ins || !ins_addr || !parent || !how_at || !origin) die("sin memoria");
     for (size_t i = 0; i < words; i++) parent[i] = NO_PARENT;
-    printf("%s: programa de %zu KB, carga verificada con CRC-32 y SHA-1\n", set, rom_size / 1024);
+    printf("%s: programa de %zu KB, %s\n", set, rom_size / 1024,
+           imagen ? "imagen sin verificar (--imagen)" : "carga verificada con CRC-32 y SHA-1");
 
     /* Primero sin traza, y después con las trazas que se le pasen */
     seed_vectors();

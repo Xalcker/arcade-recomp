@@ -157,8 +157,8 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **Lo que esta evidencia no cubre:** G3 anotó, sin haberlo mirado, que la entrada de la ficha quizá no salía de un tramo corto
   del juego (5 350 instrucciones de ROM ejecutadas en 3000 cuadros). Las capturas de G4 lo corrigen: esa entrada sí arranca la
   partida (el noticiero, «SCENE 1» y el nivel 1), y esas instrucciones incluyen su comienzo. Lo que sigue sin ejercitarse es lo que
-  el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitan la
-  ROM: una imagen sintética para correrlas sin ROM (la integración continua de G7 no tiene ninguna) queda pendiente.
+  el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitaban la
+  ROM; la imagen sintética para correrlas sin ella llegó en G7.
 - **El botón Start depende del set, no del juego** (medido en G6): `tmnt2` y `tmht24pe` no lo tienen (la partida se arranca con el
   botón 1) y los otros cinco sets sí. Antes de dar una entrada por buena, lee los puertos de cada set en MAME, no solo los del padre.
 
@@ -249,6 +249,25 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
 - **Corridas largas en MAME:** `-seconds_to_run` de más de 120 se cuelga, así que no lo pongas y deja que el Lua salga con `MAME_IRQS`;
   30 000 cuadros tardan unos 9 minutos, y con `-wavwrite` graban el audio de la partida entera.
+
+### G7 en la práctica (lo que salió con TMNT2)
+
+- **El estado es la estructura de la placa:** si todo lo que cambia vive en una sola estructura sin punteros (salvo los del programa
+  que la usa), guardarlo es copiarla sin las ROM y comprimir las rachas de ceros (de 20 a 60 KB en TMNT2). Antes, comprueba que no
+  quede estado en variables de archivo de los núcleos o del juego. La cabecera lleva versión, tamaño, CRC del programa y CRC del
+  contenido, y una carga que falla no toca la placa.
+- **La prueba de «cargar da lo mismo que seguir»** no es comparar imágenes: se corre N cuadros de corrido y, aparte, hasta M, guardar,
+  cargar y seguir hasta N, y se comparan byte a byte el estado final, la RAM y el audio (el de antes más el de después tiene que ser
+  **justo** el entero; con «termina igual» se cuela audio atrasado). El estado se guarda sin `--wav` en esa prueba, para que traiga
+  audio sin leer.
+- **Sin ROM, la integración continua necesita un programa propio:** una imagen sintética del 68000 escrita a mano (`--imagen`) con su
+  IRQ, su watchdog y una tabla de saltos prueba el generador, el intérprete, el volcado y el estado sin ningún archivo del juego.
+  Lo que no cubre (chips de vídeo y sonido con datos reales) se sigue probando en local con las ROM.
+- **La ventana se prueba sin tocar el teclado:** `tmnt2play --guion` sustituye las teclas por líneas «desde hasta tecla» y
+  `--cuadros N` sale solo; así se comprueban F5, F7 y una partida sin mandar teclas al escritorio. Sin declarar que respeta los DPI,
+  Windows estira la ventana y el pixel art sale borroso.
+- **Un juego sin launcher:** con la decisión de la fase 5 pendiente, la G7 de TMNT2 quedó con su propia ventana y **acotada** en ese
+  punto.
 
 ### G2.1: mismo estado inicial (antes de comparar nada)
 

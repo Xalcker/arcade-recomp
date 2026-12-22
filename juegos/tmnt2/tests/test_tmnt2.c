@@ -1,21 +1,25 @@
 /*
- * Pruebas de G1, G2 y G4 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de sets, los
- * errores del cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S
- * (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que
- * arma sprites, el búfer de sprites del K053245 y el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el NMI
- * del Z80 y la mezcla del audio). Las pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el
- * audio) están en test_tmnt2.py y test_tmnt2_sonido.py.
+ * Pruebas de G1, G2, G4, G5 y G7 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de
+ * sets, los errores del cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y
+ * la E/S (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990
+ * que arma sprites, el búfer de sprites del K053245, el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el
+ * NMI del Z80 y la mezcla del audio), el guardado de estado, el teclado y el remuestreo del programa de juego (G7). Las pruebas con
+ * tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py y
+ * test_tmnt2_sonido.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/er5911 \
  *         -I ../../../nucleos/z80 -I ../../../nucleos/k053260 -I ../../../nucleos/ym2151 \
  *         -o test_tmnt2 test_tmnt2.c ../src/tmnt2_load.c ../src/tmnt2_bus.c ../src/tmnt2_io.c ../src/tmnt2_placa.c \
- *         ../src/tmnt2_oraculo.c ../src/tmnt2_prot.c ../src/tmnt2_video.c ../src/tmnt2_sonido.c ../../../nucleos/m68k/m68k.c \
+ *         ../src/tmnt2_oraculo.c ../src/tmnt2_prot.c ../src/tmnt2_video.c ../src/tmnt2_sonido.c ../src/tmnt2_estado.c \
+ *         ../src/tmnt2_frontal.c ../../../nucleos/m68k/m68k.c \
  *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/z80/z80.c \
  *         ../../../nucleos/k053260/k260.c ../../../nucleos/ym2151/opm.c -lm && ./test_tmnt2
  */
 #include <stdio.h>
 #include <string.h>
 
+#include "tmnt2_estado.h"
+#include "tmnt2_frontal.h"
 #include "tmnt2_io.h"
 #include "tmnt2_load.h"
 #include "tmnt2_oraculo.h"
@@ -835,6 +839,225 @@ static void t_oraculo(void)
     remove(ruta);
 }
 
+/* --- G7: el guardado de estado --- */
+
+static size_t leer_archivo(const char *ruta, u8 *buf, size_t max)
+{
+    FILE *f = fopen(ruta, "rb");
+    if (!f) return 0;
+    size_t n = fread(buf, 1, max, f);
+    fclose(f);
+    return n;
+}
+
+static void escribir_archivo(const char *ruta, const u8 *buf, size_t n)
+{
+    FILE *f = fopen(ruta, "wb");
+    if (!f) return;
+    fwrite(buf, 1, n, f);
+    fclose(f);
+}
+
+static void le32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+/* Cargar `n` bytes de `buf` como archivo de estado tiene que fallar con ese texto en el mensaje y dejar la placa como estaba */
+static void estado_rechazado(const u8 *buf, size_t n, const char *texto, const char *caso)
+{
+    static Tmnt2 antes;
+    char ruta[600], err[256] = "";
+    snprintf(ruta, sizeof ruta, "%s/tmnt2_test_estado_malo.sav", carpeta_tmp);
+    escribir_archivo(ruta, buf, n);
+    memcpy(&antes, &g, sizeof g);
+    CHECK(tmnt2_estado_cargar(&g, ruta, err, sizeof err) == 1 && strstr(err, texto), "%s: se rechaza (%s)", caso, err);
+    CHECK(memcmp(&antes, &g, sizeof g) == 0, "%s: la placa queda como estaba", caso);
+    remove(ruta);
+}
+
+static void t_estado(void)
+{
+    static Tmnt2 guardado, seguido;
+    static u8 archivo[1u << 20], malo[1u << 20];
+    char ruta[600], err[256] = "";
+    snprintf(ruta, sizeof ruta, "%s/tmnt2_test_estado.sav", carpeta_tmp);
+
+    /* El 68000 suma en la RAM en un bucle (ADDQ.W #1,$104000 / BRA.S) y el Z80 suma en la suya (LD HL,$F000 / INC (HL) / JR) */
+    memset(&g, 0, sizeof g);
+    w32(0, 0x00104B00u);
+    w32(4, 0x00001000u);
+    w16(0x1000, 0x5279); w32(0x1002, 0x00104000u); w16(0x1006, 0x60F8);
+    static const u8 z80[] = { 0x21, 0x00, 0xF0, 0x34, 0x18, 0xFD };
+    memcpy(g.zrom, z80, sizeof z80);
+    g.kmuestras[5] = 0x5A;
+    tmnt2_encender(&g, NULL);
+    for (int i = 0; i < 3; i++) tmnt2_cuadro(&g);
+
+    CHECK(tmnt2_estado_guardar(&g, ruta, err, sizeof err) == 0, "guarda el estado: %s", err);
+    memcpy(&guardado, &g, sizeof g);
+    for (int i = 0; i < 4; i++) tmnt2_cuadro(&g);
+    memcpy(&seguido, &g, sizeof g);
+    CHECK(seguido.cuadros == 7 && memcmp(seguido.ram, guardado.ram, sizeof g.ram) != 0, "entre los 3 y los 7 cuadros la RAM cambia");
+
+    size_t n = leer_archivo(ruta, archivo, sizeof archivo);
+    CHECK(n > 24 && n < 100000, "el estado comprimido es chico (%lu bytes de %lu)", (unsigned long)n, (unsigned long)sizeof g);
+
+    /* Cargar sobre una placa que cambió: vuelve lo guardado; las ROM y los punteros son los que tenía */
+    u32 marca = 0;
+    memset(g.ram, 0xAA, sizeof g.ram);
+    g.cyc = 5;
+    g.trace = &marca;
+    g.video = (struct Tmnt2Video *)&marca;
+    CHECK(tmnt2_estado_cargar(&g, ruta, err, sizeof err) == 0, "carga el estado: %s", err);
+    CHECK(g.trace == &marca && (void *)g.video == (void *)&marca, "los punteros de la placa no se cargan");
+    CHECK(g.rom[0x1006] == 0x60 && g.zrom[3] == 0x34 && g.kmuestras[5] == 0x5A, "ni las ROM");
+    g.trace = NULL;
+    g.video = NULL;
+    CHECK(memcmp(&g, &guardado, sizeof g) == 0, "lo cargado es lo que se guardó");
+    for (int i = 0; i < 4; i++) tmnt2_cuadro(&g);
+    CHECK(memcmp(&g, &seguido, sizeof g) == 0, "seguir después de cargar da lo mismo que no haber cortado");
+
+    /* Los rechazos */
+    g.rom[0x2000] ^= 1;
+    estado_rechazado(archivo, n, "otro set", "otro programa");
+    g.rom[0x2000] ^= 1;
+    memcpy(malo, archivo, n); malo[0] ^= 1;
+    estado_rechazado(malo, n, "no es un estado", "magia cambiada");
+    memcpy(malo, archivo, n); malo[4] += 1;
+    estado_rechazado(malo, n, "otra versión", "otra versión del formato");
+    memcpy(malo, archivo, n); malo[8] += 1;
+    estado_rechazado(malo, n, "otra versión", "otro tamaño de la estructura");
+    memcpy(malo, archivo, n); malo[n - 1] ^= 1;
+    estado_rechazado(malo, n, "dañado", "un byte cambiado");
+    size_t p = 24;                                 /* el primer tramo con bytes: ahí un cambio no descuadra las tandas */
+    while (p + 8 < n && !(archivo[p] | archivo[p + 1] | archivo[p + 2] | archivo[p + 3])) p += 8;
+    memcpy(malo, archivo, n); malo[p + 4] ^= 1;
+    estado_rechazado(malo, n, "dañado", "un byte cambiado dentro de un tramo");
+    estado_rechazado(archivo, n - 1, "truncado", "un byte menos");
+    estado_rechazado(archivo, 23, "no es un estado", "más corto que la cabecera");
+
+    /* Con la comprobación del contenido bien pero las tandas mal: ni se sale de la estructura ni se da por bueno */
+    static const u32 tandas[][3] = { { 0xFFFFFFFFu, 0, 0 }, { 0, 0xFFFFFFFFu, 0 }, { 0, 16, 0 }, { 4, 0, 0 } };
+    for (int i = 0; i < 4; i++) {
+        memcpy(malo, archivo, 24);
+        for (int j = 0; j < 3; j++) le32(malo + 24 + 4 * j, tandas[i][j]);
+        le32(malo + 16, tmnt2_crc32(malo + 24, 12));
+        le32(malo + 20, 12);
+        estado_rechazado(malo, 36, "dañado", "tandas que no cuadran");
+    }
+    memcpy(malo, archivo, n);
+    le32(malo + n, 0);                             /* sobran 4 bytes después de la última tanda */
+    le32(malo + 16, tmnt2_crc32(malo + 24, n + 4 - 24));
+    le32(malo + 20, (u32)(n + 4 - 24));
+    estado_rechazado(malo, n + 4, "dañado", "bytes de más");
+
+    CHECK(tmnt2_estado_cargar(&g, "no/existe.sav", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"), "un archivo que no está: %s", err);
+    CHECK(tmnt2_estado_guardar(&g, "no/existe/x.sav", err, sizeof err) == 1 && strstr(err, "no se pudo crear"), "no se puede crear: %s", err);
+    remove(ruta);
+}
+
+/* --- G7: el teclado y el remuestreo del programa de juego --- */
+
+static int pulsada_de_prueba(void *ctx, int vk) { return ((const u8 *)ctx)[vk]; }
+
+static void t_teclado(void)
+{
+    /* Ninguna tecla hace dos cosas; cada jugador tiene sus siete controles y hay cuatro monedas */
+    int veces[256] = { 0 }, repetidas = 0;
+    u8 puertos[4] = { 0, 0, 0, 0 }, monedas = 0;
+    for (const Tmnt2Tecla *t = tmnt2_teclas; t->vk; t++) {
+        veces[t->vk]++;
+        if (t->jugador < 0) monedas |= t->bit; else puertos[t->jugador] |= t->bit;
+    }
+    for (int i = 0; i < T2_ORDENES; i++) veces[tmnt2_orden_tecla[i]]++;
+    for (int i = 0; i < 256; i++) repetidas += veces[i] > 1;
+    CHECK(repetidas == 0, "%d teclas hacen más de una cosa", repetidas);
+    CHECK(monedas == 0x0F && puertos[0] == 0xBF && puertos[1] == 0xBF && puertos[2] == 0xBF && puertos[3] == 0xBF, "faltan controles");
+
+    u8 k[256];
+    memset(k, 0, sizeof k);
+    memset(&g, 0, sizeof g);
+    k[T2_VK_IZQ] = k['Z'] = k['1'] = 1;           /* jugador 1 */
+    k['M'] = 1;                                   /* jugador 2 */
+    k[T2_VK_NUM0] = 1;                            /* jugador 3 */
+    k['B'] = 1;                                   /* jugador 4 */
+    k['5'] = k['8'] = 1;                          /* monedas 1 y 4 */
+    g.monedas = 0x20;                             /* un botón de servicio pulsado por otro lado: no es del teclado */
+    tmnt2_teclado_aplicar(&g, 4, 1, pulsada_de_prueba, k);
+    CHECK(g.pulsado[0] == 0x91 && g.pulsado[1] == 0x20 && g.pulsado[2] == 0x10 && g.pulsado[3] == 0x20, "cuatro jugadores: %02x %02x %02x %02x",
+          g.pulsado[0], g.pulsado[1], g.pulsado[2], g.pulsado[3]);
+    CHECK(g.monedas == 0x29, "monedas 1 y 4 sin tocar el servicio: %02x", g.monedas);
+    tmnt2_teclado_aplicar(&g, 2, 0, pulsada_de_prueba, k);
+    CHECK(g.pulsado[0] == 0x11 && g.pulsado[1] == 0x20 && g.pulsado[2] == 0 && g.pulsado[3] == 0, "dos jugadores sin Start: %02x %02x %02x %02x",
+          g.pulsado[0], g.pulsado[1], g.pulsado[2], g.pulsado[3]);
+    CHECK(g.monedas == 0x21, "sin la moneda 4: %02x", g.monedas);
+    memset(k, 0, sizeof k);
+    tmnt2_teclado_aplicar(&g, 4, 1, pulsada_de_prueba, k);
+    CHECK(g.pulsado[0] == 0 && g.pulsado[1] == 0 && g.monedas == 0x20, "al soltar las teclas se sueltan los botones");
+
+    /* Las órdenes solo cuando la tecla pasa de suelta a pulsada */
+    u8 antes[T2_ORDENES] = { 0 };
+    k[T2_VK_F5] = 1;
+    CHECK(tmnt2_teclado_ordenes(antes, pulsada_de_prueba, k) == 1u << T2_GUARDAR, "F5 guarda");
+    CHECK(tmnt2_teclado_ordenes(antes, pulsada_de_prueba, k) == 0, "sostenida no repite");
+    k[T2_VK_F5] = 0;
+    CHECK(tmnt2_teclado_ordenes(antes, pulsada_de_prueba, k) == 0, "soltar no es orden");
+    k[T2_VK_F5] = k[T2_VK_F7] = k[T2_VK_ESC] = 1;
+    CHECK(tmnt2_teclado_ordenes(antes, pulsada_de_prueba, k) == ((1u << T2_GUARDAR) | (1u << T2_CARGAR) | (1u << T2_SALIR)), "varias a la vez");
+}
+
+static void t_remuestreo(void)
+{
+    enum { N = 55930, TROZO = 945 };
+    static int16_t entrada[2 * N], de_una[2 * 50000], a_trozos[2 * 50000];
+    static Tmnt2Remuestreo r;
+    for (int i = 0; i < N; i++) {                 /* izquierda: un diente de sierra; derecha: constante */
+        entrada[2 * i] = (int16_t)(i % 200 * 100 - 10000);
+        entrada[2 * i + 1] = 1234;
+    }
+
+    /* Un segundo de la placa son un segundo de la tarjeta */
+    tmnt2_remuestreo_iniciar(&r, TMNT2_AUD_FRECUENCIA, 48000);
+    size_t total_sal = 0;
+    for (int i = 0; i < N; i += 16000) {
+        tmnt2_remuestreo_meter(&r, entrada + 2 * i, (size_t)(N - i < 16000 ? N - i : 16000));
+        total_sal += tmnt2_remuestreo_sacar(&r, de_una + 2 * total_sal, 50000 - total_sal);
+    }
+    CHECK(total_sal >= 47998 && total_sal <= 48000, "un segundo: %lu muestras", (unsigned long)total_sal);
+    CHECK(de_una[1] == 1234 && de_una[2 * 30000 + 1] == 1234 && de_una[2 * (total_sal - 1) + 1] == 1234, "una constante sale igual");
+
+    /* En trozos de un cuadro, y sacando de a poco, sale lo mismo que antes */
+    tmnt2_remuestreo_iniciar(&r, TMNT2_AUD_FRECUENCIA, 48000);
+    size_t t = 0;
+    for (int i = 0; i < N; i += TROZO) {
+        tmnt2_remuestreo_meter(&r, entrada + 2 * i, (size_t)(N - i < TROZO ? N - i : TROZO));
+        size_t k;
+        while ((k = tmnt2_remuestreo_sacar(&r, a_trozos + 2 * t, 100)) > 0) t += k;
+    }
+    CHECK(t == total_sal, "a trozos salen %lu muestras y de una %lu", (unsigned long)t, (unsigned long)total_sal);
+    int lejos = 0;
+    for (size_t i = 0; i < t && i < total_sal; i++) {
+        int d = a_trozos[2 * i] - de_una[2 * i];
+        if (d < -1 || d > 1) lejos++;             /* 1 de margen: el redondeo de la posición */
+    }
+    CHECK(lejos == 0, "%d muestras distintas según cómo se trocee", lejos);
+
+    /* La interpolación: con la razón 2 salen las muestras pares; con 1/2, también las medias */
+    static const int16_t rampa[] = { 0, 0, 100, 0, 200, 0, 300, 0, 400, 0 };
+    int16_t sal[40];
+    tmnt2_remuestreo_iniciar(&r, 96000, 48000);
+    tmnt2_remuestreo_meter(&r, rampa, 5);
+    CHECK(tmnt2_remuestreo_sacar(&r, sal, 20) == 2 && sal[0] == 0 && sal[2] == 200, "a la mitad de frecuencia");
+    tmnt2_remuestreo_iniciar(&r, 24000, 48000);
+    tmnt2_remuestreo_meter(&r, rampa, 5);
+    CHECK(tmnt2_remuestreo_sacar(&r, sal, 20) == 8 && sal[0] == 0 && sal[2] == 50 && sal[14] == 350, "al doble de frecuencia");
+
+    /* Meter más de lo que cabe no se sale: se queda con lo último */
+    static int16_t mucho[2 * (T2_REM_CAP + 100)];
+    mucho[2 * (T2_REM_CAP + 99)] = 777;
+    tmnt2_remuestreo_iniciar(&r, 48000, 48000);
+    tmnt2_remuestreo_meter(&r, mucho, T2_REM_CAP + 100);
+    CHECK(r.n == T2_REM_CAP && r.cola[2 * (T2_REM_CAP - 1)] == 777, "se queda con las últimas %u", T2_REM_CAP);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) carpeta_tmp = argv[1];
@@ -850,6 +1073,9 @@ int main(int argc, char **argv)
     t_k53245();
     t_sonido();
     t_oraculo();
+    t_estado();
+    t_teclado();
+    t_remuestreo();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }
