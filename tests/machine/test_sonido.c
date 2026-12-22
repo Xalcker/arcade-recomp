@@ -122,6 +122,44 @@ static void prueba_nmi_con_acuse(void)
     CHECK((u8)(g.est_z80_nmi - g.zram[0]) <= 1);
 }
 
+/* La carrera del NMI: la escritura a 0xFC00 es el último ciclo de la instrucción, no su principio. Un programa que libera
+ * la línea con LD (0xFC00),A y espera el NMI siguiente con HALT y las interrupciones apagadas se quedaba dormido para
+ * siempre si una subida de SH1 caía a media instrucción y se tomaba por posterior a la escritura: el NMI entraba antes del
+ * HALT y nadie volvía a liberar la línea. Las subidas de SH1 que llegan al Z80 caen en los ciclos 71, 357, 643... */
+static void prueba_nmi_carrera(void)
+{
+    static const u8 nmi[] = { 0x21, 0x00, 0xF0,  0x34,  0xED, 0x45 };    /* 0066 LD HL,0xF000; INC (HL); RETN */
+
+    /* Línea todavía activa: LD SP (ciclos 0-20), 40 NOP (20-340), LD (0xFC00),A (340-366), HALT y JR $. La subida del
+     * ciclo 357 cae dentro del LD, antes de su escritura: no es un flanco. El NMI llega en la siguiente (643), con el Z80
+     * ya en HALT, y lo despierta */
+    static const u8 sp[] = { 0x31, 0x00, 0xF8 };
+    static const u8 espera[] = { 0x32, 0x00, 0xFC,  0x76,  0x18, 0xFE };   /* 002B */
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, sp, sizeof sp);
+    z_poner(0x002B, espera, sizeof espera);
+    z_poner(0x0066, nmi, sizeof nmi);
+    encender();
+    ss_sonido_hasta(&g, 339);
+    CHECK(g.z80.pc == 0x2B && g.zreloj == 340);  /* el LD (0xFC00),A empieza en el ciclo 340 */
+    ss_sonido_hasta(&g, 3000);
+    CHECK(g.est_z80_nmi == 1);
+    CHECK(g.zram[0] == 1);
+    CHECK(!g.z80.halted);
+    CHECK(g.z80.pc >= 0x2F && g.z80.pc <= 0x30);
+
+    /* Línea ya libre: LD SP (0-20), LD (0xFC00),A (20-46, la libera), tres NOP (46-70), otro LD (0xFC00),A (70-96) y HALT.
+     * La subida del ciclo 71 cae dentro del segundo LD, antes de su escritura: sí es un flanco y da el NMI */
+    static const u8 libre[] = { 0x31, 0x00, 0xF8,  0x32, 0x00, 0xFC,  0x00, 0x00, 0x00,  0x32, 0x00, 0xFC,  0x76 };
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, libre, sizeof libre);
+    z_poner(0x0066, nmi, sizeof nmi);
+    encender();
+    ss_sonido_hasta(&g, 200);
+    CHECK(g.est_z80_nmi == 1);
+    CHECK(g.zram[0] == 1);
+}
+
 static void prueba_reinicio(void)
 {
     memset(&g, 0, sizeof g);
@@ -245,6 +283,7 @@ int main(void)
     prueba_sin_dispositivo();
     prueba_irq();
     prueba_nmi_con_acuse();
+    prueba_nmi_carrera();
     prueba_reinicio();
     prueba_ym_timer_b();
     prueba_ym_ocupado();

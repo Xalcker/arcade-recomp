@@ -145,6 +145,10 @@ energía: lo atribuyo al remuestreo propio de MAME, que no he medido por separad
 Correcciones que salieron de comparar con MAME: la línea NMI del Z80 empieza alta (ver F2) y el YM2151 queda ocupado 64
 ciclos de su reloj tras cada escritura (bit 7 del estado; lo lee el Z80). El timer B descuenta (muestras & 15) × 64 relojes
 en la carga, como ymfm, y el modo CSM toca los ocho canales al desbordar el timer A.
+Carrera del NMI (corregida después, con pruebas en `test_sonido`): la escritura del Z80 a 0xFC00 se fechaba con el principio
+de la instrucción; ahora se aplica al acabarla, después de las subidas de SH1 anteriores. Salió en tmnt2, cuyo programa de
+sonido hace `HALT` tras esa escritura y se quedaba dormido. El de ssriders no lo hace: en 30 minutos de partida
+(108000 cuadros con la entrada de `ssrun --juego`), ni MAME ni este emulador lo vieron escribir 0xFC00 ni recibir un NMI.
 Sin verificar: el K053260 (voces, ADPCM, bucles, pan) solo se comparó de forma indirecta por el audio global, no contra un
 volcado propio; el Z80 sigue en el intérprete; no hay salida a un dispositivo de audio (solo WAV); la sincronía exacta con
 el cuadro de vídeo y las cuentas del YM2164/otros sets no se probaron.
