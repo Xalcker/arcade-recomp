@@ -16,6 +16,13 @@
 
 #include "tmnt2.h"
 
+/* Lo mismo que se escribe en el archivo, en memoria. tmnt2_estado_tam: lo máximo que puede ocupar. tmnt2_estado_escribir
+ * devuelve los bytes escritos en buf, o 0 si no cabe o falta memoria (cabe tiene que ser al menos tmnt2_estado_tam).
+ * tmnt2_estado_leer sigue las reglas de tmnt2_estado_cargar. */
+size_t tmnt2_estado_tam(void);
+size_t tmnt2_estado_escribir(const Tmnt2 *g, u8 *buf, size_t cabe);
+int tmnt2_estado_leer(Tmnt2 *g, const u8 *buf, size_t tam, char *err, size_t errn);
+
 /* Guarda el estado en `ruta`. 0 si va bien; si no, 1 y un mensaje en err. */
 int tmnt2_estado_guardar(const Tmnt2 *g, const char *ruta, char *err, size_t errn);
 
