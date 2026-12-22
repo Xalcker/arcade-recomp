@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   pruebas:
+    # Mientras el repo sea privado no corre (no gasta minutos): se prueba en local con `python tools/pruebas.py`.
+    # Si el repo pasa a público, vuelve a correr sin tocar nada.
+    if: ${{ !github.event.repository.private }}
     strategy:
       fail-fast: false
       matrix:

@@ -94,9 +94,17 @@ python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
 Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_sintetico.py`; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
 
-## Integración continua
+## Pruebas en local
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada PR y en `main`, en Linux y Windows con clang: todas las pruebas que no necesitan ROM (ni MAME ni SingleStepTests) y la compilación de TMNT2 y de Sunset Riders con CMake (en Sunset, también sus pruebas en C con `ctest`).
+Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusionar un PR:
+
+```powershell
+python tools/pruebas.py
+```
+
+Corre las pruebas de Python de `tools/`, `nucleos/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan.
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 
 [`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
 
