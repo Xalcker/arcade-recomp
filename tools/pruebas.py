@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Corre en local lo mismo que el CI: las pruebas de Python y la compilación de cada juego con CMake (y su ctest).
+
+    python tools/pruebas.py
+
+Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS, MAME_EXE o SST_M68K se
+activan además las pruebas que las usan (ver el README de cada juego). Compila en build/pruebas/<juego>, aparte de tus otros
+builds. Sale con 0 si todo pasa y con 1 si algo falla.
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Los juegos cuyo CMakeLists.txt acepta la carpeta de ROMs con una variable del mismo nombre que la de entorno
+ROMS = {"ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS"}
+
+
+def correr(comando, entorno):
+    return subprocess.run(comando, cwd=RAIZ, env=entorno).returncode == 0
+
+
+def en_raiz(*patron):
+    """Rutas relativas a la raíz, con «/», que cumplen el patrón."""
+    return sorted(os.path.relpath(r, RAIZ).replace(os.sep, "/") for r in glob.glob(os.path.join(RAIZ, *patron)))
+
+
+def pruebas_de_python(entorno, fallos):
+    carpetas = ["tools/alta", "tools/oraculo", "tools/inventario"]
+    carpetas += [c for c in en_raiz("nucleos", "*") if os.path.isdir(os.path.join(RAIZ, c))]
+    carpetas += en_raiz("juegos", "*", "tests")
+    for carpeta in carpetas:
+        print("\n== pruebas de %s" % carpeta, flush=True)
+        if not correr([sys.executable, "-m", "unittest", "discover", "-s", carpeta], entorno):
+            fallos.append("pruebas de %s" % carpeta)
+
+
+def compilaciones(entorno, fallos):
+    faltan = [h for h in ("cmake", "ninja", "clang") if not shutil.which(h)]
+    if faltan:
+        fallos.append("no se compiló nada: falta %s en el PATH" % ", ".join(faltan))
+        return
+    for lista in en_raiz("juegos", "*", "CMakeLists.txt"):
+        fuente = os.path.dirname(lista).replace(os.sep, "/")
+        juego = os.path.basename(fuente)
+        build = "build/pruebas/%s" % juego
+        configurar = ["cmake", "-S", fuente, "-B", build, "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_BUILD_TYPE=Release"]
+        if juego in ROMS:
+            # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
+            roms = entorno.get(ROMS[juego], "")
+            configurar.append("-D%s=%s" % (ROMS[juego], os.path.abspath(roms).replace(os.sep, "/") if roms else ""))
+        print("\n== compilación de %s" % juego, flush=True)
+        pasos = (configurar, ["cmake", "--build", build], ["ctest", "--test-dir", build, "--output-on-failure"])
+        if not all(correr(paso, entorno) for paso in pasos):
+            fallos.append("compilación o ctest de %s" % juego)
+
+
+def main():
+    if len(sys.argv) > 1:
+        print(__doc__)
+        return 2
+    entorno = dict(os.environ, PYTHONUTF8="1")
+    fallos = []
+    pruebas_de_python(entorno, fallos)
+    compilaciones(entorno, fallos)
+    print()
+    for f in fallos:
+        print("FALLÓ: %s" % f)
+    print("%d fallos" % len(fallos) if fallos else "Todo pasó.")
+    return 1 if fallos else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

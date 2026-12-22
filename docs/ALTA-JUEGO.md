@@ -90,7 +90,7 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 | **G4 Vídeo** | Chips de vídeo, paleta, sombras | Capturas de MAME contra las propias, píxel a píxel (en Sunset: `tools/mame/captura.lua` y `comparar.py`) | Los cuadros de referencia son idénticos o la diferencia está acotada y anotada |
 | **G5 Sonido** | CPU de sonido y chips | Escrituras a chips: `comparar`. Audio: `oraculo.py audio` | Mismas escrituras en orden y valor; audio con correlación y niveles dentro de lo medido en Sunset (mediana 0,96; nivel 1,01) |
 | **G6 Partida** | Todos los sets, jugadores, récords | Corrida larga con entrada de prueba sin reinicios del watchdog | Cada set arranca con su EEPROM y el primer nivel se puede jugar |
-| **G7 Cierre** | Guardado de estado, entrada en el launcher, CI, README | CI verde en Linux y Windows; prueba de guardar y cargar | La carga de un estado da lo mismo que seguir sin cargar; el juego aparece en el launcher |
+| **G7 Cierre** | Guardado de estado, entrada en el launcher, pruebas, README | `python tools/pruebas.py` sin fallos (con el repo público, además el CI verde en Linux y Windows); prueba de guardar y cargar | La carga de un estado da lo mismo que seguir sin cargar; el juego aparece en el launcher |
 
 ### G1 en la práctica (lo que salió con TMNT2)
 
