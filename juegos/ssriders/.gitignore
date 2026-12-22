@@ -1,0 +1,40 @@
+# Archivos del juego: nunca se versionan
+/ssriders/
+/roms/
+*.zip
+*.7z
+*.nv
+*.wav
+
+# Arte (capturas, sprites, fondos): nunca se versionan
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+
+# Código generado a partir del juego (CMake lo deja en build*/generated)
+/generated/
+
+# Builds y caché
+/build*/
+/.cache/
+*.exe
+*.obj
+*.o
+*.pdb
+
+# Configuración local: usuario, editor, asistente y sistema operativo
+/sunsetriders.ini
+/.claude/settings.local.json
+/.vs/
+/.vscode/
+/.idea/
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Datos de ssplay: EEPROM y estados guardados
+/ssplay_datos/
+*.sav

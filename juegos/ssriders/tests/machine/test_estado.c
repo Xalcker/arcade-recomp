@@ -1,0 +1,98 @@
+/*
+ * Guardado de estado. Con la carpeta del set como argumento: corre 400 cuadros, guarda, corre otros 300 y anota el
+ * resultado; carga el estado y vuelve a correr 300: tiene que dar exactamente lo mismo (RAM, registros, ciclos y
+ * audio). También comprueba que un estado de otro set, uno dañado y uno truncado se rechazan sin tocar la placa.
+ * Sin argumentos solo prueba el rechazo de archivos que no son estados.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ss.h"
+#include "ss_estado.h"
+#include "ss_io.h"
+#include "ss_load.h"
+#include "ss_placa.h"
+
+static int fallos = 0;
+
+#define CHECK(c) do { \
+        if (!(c)) { fprintf(stderr, "FALLA %s:%d: %s\n", __FILE__, __LINE__, #c); fallos++; } \
+    } while (0)
+
+static Ss g, copia;
+
+static void correr(Ss *p, long desde, long hasta)
+{
+    for (long k = desde; k < hasta; k++) {
+        ss_pulsar_monedas(p, 0x01, k % 500 >= 100 && k % 500 < 103);
+        ss_pulsar(p, 0, (u8)(1u << ((k / 40) % 8)), k % 40 < 8);
+        ss_cuadro(p);
+    }
+}
+
+static int mismo(const Ss *a, const Ss *b)
+{
+    return a->cyc == b->cyc && a->cpu.pc == b->cpu.pc && !memcmp(a->ram, b->ram, sizeof a->ram) &&
+           !memcmp(a->cpu.d, b->cpu.d, sizeof a->cpu.d) && !memcmp(a->pal, b->pal, sizeof a->pal) &&
+           !memcmp(a->zram, b->zram, sizeof a->zram) && a->aud_n == b->aud_n &&
+           !memcmp(a->aud_anillo, b->aud_anillo, sizeof a->aud_anillo) &&
+           !memcmp(&a->eeprom, &b->eeprom, sizeof a->eeprom) && !memcmp(&a->opm, &b->opm, sizeof a->opm) &&
+           !memcmp(&a->k260, &b->k260, sizeof a->k260);
+}
+
+int main(int argc, char **argv)
+{
+    char err[256];
+    CHECK(ss_estado_cargar(&g, "no_existe.sav", err, sizeof err) == 1);
+    FILE *f = fopen("basura.sav", "wb");
+    if (f) { fputs("no soy un estado guardado de nada, solo texto", f); fclose(f); }
+    CHECK(ss_estado_cargar(&g, "basura.sav", err, sizeof err) == 1);
+    remove("basura.sav");
+    if (argc < 2) {
+        if (fallos) { fprintf(stderr, "test_estado: %d fallos\n", fallos); return 1; }
+        puts("test_estado: PASS (sin ROMs)");
+        return 0;
+    }
+
+    u8 eeprom[128];
+    CHECK(ss_cargar_set(&g, argv[1], "ssriders", eeprom, err, sizeof err) == 0);
+    ss_encender(&g, eeprom);
+    correr(&g, 0, 400);
+    CHECK(ss_estado_guardar(&g, "prueba_estado.sav", err, sizeof err) == 0);
+    correr(&g, 400, 700);
+    memcpy(&copia, &g, sizeof g);            /* lo que tiene que repetirse */
+
+    CHECK(ss_estado_cargar(&g, "prueba_estado.sav", err, sizeof err) == 0);
+    CHECK(g.cuadros == 400);
+    correr(&g, 400, 700);
+    CHECK(mismo(&g, &copia));
+
+    /* Otra placa distinta (otro set) rechaza el estado y queda intacta */
+    Ss *otra = &copia;
+    memset(otra, 0, sizeof *otra);
+    CHECK(ss_cargar_set(otra, argv[1], "ssridersebd", eeprom, err, sizeof err) == 0);
+    ss_encender(otra, eeprom);
+    u64 ciclos = otra->cyc;
+    CHECK(ss_estado_cargar(otra, "prueba_estado.sav", err, sizeof err) == 1);
+    CHECK(otra->cyc == ciclos);
+
+    /* Truncado y dañado */
+    FILE *in = fopen("prueba_estado.sav", "rb");
+    static u8 datos[1 << 22];
+    size_t n = in ? fread(datos, 1, sizeof datos, in) : 0;
+    if (in) fclose(in);
+    CHECK(n > 100);
+    f = fopen("corto.sav", "wb");
+    if (f) { fwrite(datos, 1, n / 2, f); fclose(f); }
+    CHECK(ss_estado_cargar(&g, "corto.sav", err, sizeof err) == 1);
+    datos[8] ^= 0xFF;                         /* el tamaño de Ss */
+    f = fopen("malo.sav", "wb");
+    if (f) { fwrite(datos, 1, n, f); fclose(f); }
+    CHECK(ss_estado_cargar(&g, "malo.sav", err, sizeof err) == 1);
+    remove("corto.sav"); remove("malo.sav"); remove("prueba_estado.sav");
+
+    if (fallos) { fprintf(stderr, "test_estado: %d fallos\n", fallos); return 1; }
+    puts("test_estado: PASS");
+    return 0;
+}
