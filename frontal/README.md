@@ -45,6 +45,11 @@ Las teclas son las de The Simpsons, iguales en todos los juegos y por posición 
 
 Todavía no están el menú del juego, el remapeo, las ranuras de estado, el rebobinado ni el avance rápido.
 
+## Si jugabas con las ventanas anteriores
+
+`ssplay` y `tmnt2play` ya no están. Sus archivos sirven aquí: copia `<set>.nv` (récords y opciones) y `<set>.sav` (estado) de
+`ssplay_datos/` a `arcade_datos/ssriders/`, y los de `tmnt2play_datos/` a `arcade_datos/tmnt2/`.
+
 ## Probar
 
 `python -m unittest discover -s frontal/tests` compila un juego de mentira (`tests/juego_prueba.c`) y lo corre con los

@@ -36,22 +36,6 @@ No todos los sets tienen lo mismo. En `tmnt2` y `tmht24pe` no hay Start: se mete
 
 El estado guardado sirve para la misma versión del programa y el mismo set; si cambia cualquiera de los dos, se rechaza.
 
-## La ventana anterior (`tmnt2play`, solo Windows, sin SDL)
-
-Se sigue compilando en Windows hasta que Sunset Riders pase también a la ventana común; después se quita. Se usa igual
-(`.\build\tmnt2\tmnt2play.exe C:\ruta\a\roms\tmnt2`, con `--set`, `--escala`, `--datos`, `--interprete` y `--sin-sonido`), guarda
-en `tmnt2play_datos/` y tiene otras teclas:
-
-| | Jugador 1 | Jugador 2 | Jugador 3 (teclado numérico) | Jugador 4 |
-|---|---|---|---|---|
-| Moverse | flechas | I J K L | 8 4 5 6 | T F G H |
-| Atacar | Z | N | 0 | V |
-| Saltar | X | M | . | B |
-| Start | 1 | 2 | * | 4 |
-| Moneda | 5 | 6 | 7 | 8 |
-
-**F5** guarda el estado, **F7** lo carga, **F3** reinicia la placa, **P** pausa, **F8** silencia y **Esc** sale.
-
 ## Sin ventana: `tmnt2run`
 
 Corre el juego sin ventana (en Windows y Linux; en macOS no se ha probado) y es lo que usan las comprobaciones contra MAME. Entre

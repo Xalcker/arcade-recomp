@@ -90,13 +90,13 @@ python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
 **G6 de TMNT2 (partida):** `tmnt2run --avanzar --jugadores N` juega solo (camina a la derecha atacando) y con `MAME_ENTRADA=avanzar` MAME juega igual. Con tus ROM y MAME 0.289: **los 7 sets terminan el nivel 1**, con uno y con todos sus jugadores; en 6000 cuadros de cada set, y en 30 000 de `tmnt2` (nivel 1 con su jefe y principio del 2), la RAM de sprites, la paleta, la RAM sin las pilas y todo lo que el 68000 escribe son **idénticos** a MAME, sin reinicios del watchdog; el audio de 510 s sale a 1,009 veces el nivel de MAME con correlación 0,998. El código recompilado de los 7 sets, con las tablas del despachador y la traza de una partida, no deja **ninguna instrucción al intérprete** y coincide con él cuadro a cuadro. Jugar mucho rato destapó un fallo: a los 80 s el audio moría porque el Z80 se quedaba dormido esperando un NMI; está corregido (Sunset Riders tiene el mismo código). El juego solo lee su EEPROM: no hay récords que guardar.
 
-**G7 de TMNT2 (cierre):** [`juegos/tmnt2/README.md`](juegos/tmnt2/README.md) explica cómo compilarlo y jugarlo. `tmnt2play` es la ventana para Windows (vídeo, audio y teclado para 4 jugadores, sin dependencias); `tmnt2_estado.c` guarda y carga el estado completo de la placa (F5 y F7, o `tmnt2run --estado-guardar` y `--estado-cargar`), y con tus ROM cargar un estado da lo mismo que no haber cortado. **No está en un launcher:** se diseña en la fase 5.
+**G7 de TMNT2 (cierre):** [`juegos/tmnt2/README.md`](juegos/tmnt2/README.md) explica cómo compilarlo y jugarlo. `tmnt2` lo abre en la ventana común (ver abajo); `tmnt2_estado.c` guarda y carga el estado completo de la placa (F5 y F8, o `tmnt2run --estado-guardar` y `--estado-cargar`), y con tus ROM cargar un estado da lo mismo que no haber cortado. **No está en un launcher:** se diseña en la fase 5.
 
 Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_sintetico.py`; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado, mandos y estado guardado); cada juego pone solo su `driver.c`. La tiene TMNT2; Sunset Riders sigue con la suya (`ssplay`) y Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado, mandos y estado guardado); cada juego pone solo su `driver.c`. La usan TMNT2 y Sunset Riders; Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 

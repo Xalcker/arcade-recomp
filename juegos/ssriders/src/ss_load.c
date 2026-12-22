@@ -275,6 +275,31 @@ int ss_cargar_programa(Ss *g, const char *carpeta, char *err, size_t errn)
     return programa_de(g, carpeta, 0, err, errn);
 }
 
+int ss_cargar_programa_de(Ss *g, const char *carpeta, const char *set, char *err, size_t errn)
+{
+    int idx = indice_set(set);
+    if (idx < 0) { snprintf(err, errn, "set desconocido: %s", set); return 1; }
+    return programa_de(g, carpeta, idx, err, errn);
+}
+
+int ss_controles_de_set(const char *set, int *jugadores, int *start)
+{
+    /* Los campos de los puertos P1-P4 de cada set en MAME 0.289: con Start, el bit 7 */
+    static const struct { const char *set; int jugadores, start; } controles[SS_NUM_SETS] = {
+        { "ssriders", 4, 0 },    { "ssriderseaa", 4, 0 }, { "ssridersebd", 2, 1 }, { "ssridersebc", 2, 1 },
+        { "ssridersuda", 4, 1 }, { "ssridersuac", 4, 0 }, { "ssridersuab", 4, 0 }, { "ssridersubc", 2, 1 },
+        { "ssridersadd", 4, 1 }, { "ssridersabd", 2, 1 }, { "ssridersjad", 4, 0 }, { "ssridersjac", 4, 0 },
+        { "ssridersjbd", 2, 1 },
+    };
+    for (int i = 0; i < SS_NUM_SETS; i++)
+        if (strcmp(controles[i].set, set) == 0) {
+            *jugadores = controles[i].jugadores;
+            *start = controles[i].start;
+            return 0;
+        }
+    return 1;
+}
+
 /* El programa del Z80 y las muestras del K053260 de ssriders */
 int ss_cargar_sonido(Ss *g, const char *carpeta, char *err, size_t errn)
 {

@@ -18,4 +18,10 @@ int ss_estado_guardar(const Ss *g, const char *ruta, char *err, size_t errn);
  * traza, registro de sonido). Si falla, g queda como estaba. 0 si va bien; si no, 1 y un mensaje en err. */
 int ss_estado_cargar(Ss *g, const char *ruta, char *err, size_t errn);
 
+/* Lo mismo en memoria, con el mismo formato. ss_estado_tam: lo máximo que puede ocupar. ss_estado_escribir: los bytes
+ * escritos, o 0 si no caben o no hay memoria. ss_estado_leer: como ss_estado_cargar */
+size_t ss_estado_tam(void);
+size_t ss_estado_escribir(const Ss *g, u8 *buf, size_t cabe);
+int ss_estado_leer(Ss *g, const u8 *buf, size_t largo, char *err, size_t errn);
+
 #endif

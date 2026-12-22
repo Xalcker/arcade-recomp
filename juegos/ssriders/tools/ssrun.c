@@ -29,11 +29,15 @@
 #include "metrica.h"
 #include "ss_video.h"
 
-static Ss interprete, recompilado;   /* ~1 MB cada uno: static para no llenar la pila */
+#ifndef SS_SET_RECOMP
+#define SS_SET_RECOMP "ssriders"    /* el set del que se generó el código recompilado */
+#endif
+
+static Ss interprete, recompilado;  /* ~1 MB cada uno: static para no llenar la pila */
 static long forzar_wd = -1;          /* cuadro en que caduca el watchdog (prueba del reinicio) */
 static unsigned cred_max, cred_min = 255;
 static int n_jug = 1;               /* --jugadores N (1-4): N monedas y N jugadores que arrancan y juegan con --juego */
-static const char *set_nombre = "ssriders"; /* --set: uno de los 13 sets de MAME */
+static const char *set_nombre = SS_SET_RECOMP; /* --set: uno de los 13 sets de MAME */
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
 static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
@@ -314,6 +318,10 @@ int main(int argc, char **argv)
         carpeta = a;
     }
     if (!carpeta) { uso(stderr); return 2; }
+    if ((recomp || diff) && strcmp(set_nombre, SS_SET_RECOMP)) {
+        fprintf(stderr, "el código recompilado es del set %s: con %s solo corre el intérprete\n", SS_SET_RECOMP, set_nombre);
+        return 2;
+    }
 
     if (diff) {
         if (cargar(&interprete, carpeta) || cargar(&recompilado, carpeta)) return 1;

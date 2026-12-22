@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F3 (recompilación) cumplida, F4 (vídeo) idéntico a MAME en las capturas comparadas y F5 (sonido) generado y comparado con MAME por nivel y espectro.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Se juega en Windows con `ssplay` (F7). Hay 13 sets (F6): `ssrun <carpeta> --set ssridersuda --juego3 --jugadores 4`. Hay sonido (F5): `ssrun --wav` guarda el audio de la partida de prueba. Las compuertas del monorepo están en [ESTADO.md](ESTADO.md), la ficha en [ficha.md](ficha.md) y la historia por fases en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: F3 (recompilación) cumplida, F4 (vídeo) idéntico a MAME en las capturas comparadas y F5 (sonido) generado y comparado con MAME por nivel y espectro.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Se juega con `ssriders`, en la ventana común a todos los juegos (F7). Hay 13 sets (F6): `ssrun <carpeta> --set ssridersuda --juego3 --jugadores 4`. Hay sonido (F5): `ssrun --wav` guarda el audio de la partida de prueba. Las compuertas del monorepo están en [ESTADO.md](ESTADO.md), la ficha en [ficha.md](ficha.md) y la historia por fases en [docs/PLAN.md](docs/PLAN.md).
 
 Este juego tenía su propio repo (`sunsetriders-arcade-recomp`) y entró al monorepo el 21 de diciembre de 2026, con su historial. Los núcleos (68000, Z80, YM2151, K053260, EEPROM y SHA-1) son los de [`nucleos/`](../../nucleos); aquí queda solo lo de la placa. Todos los comandos de este documento se corren desde la raíz del monorepo.
 
@@ -18,6 +18,12 @@ La carpeta puede estar donde quieras. Si la pones dentro del monorepo, usa `roms
 
 ## Compilar y probar
 
+Hacen falta CMake 3.20 o más reciente, Ninja y clang (LLVM) y, para jugar, SDL 3 (ver [`frontal/README.md`](../../frontal/README.md)):
+
+```powershell
+$env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
+```
+
 ```powershell
 cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSS_ROMS=C:\ruta\roms\ssriders
 ```
@@ -30,7 +36,11 @@ cmake --build build/ssriders
 ctest --test-dir build/ssriders
 ```
 
-Con `SS_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y un `ssplay` con ese código. Sin `SS_ROMS` compila igual, con el intérprete, y corre las pruebas que no necesitan ROM; no arma `ssrun`. Las pruebas en Python (la tabla del cargador contra `ficha.md`) son:
+Con `SS_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y un `ssriders` con ese código. Sin `SS_ROMS` compila igual, con el intérprete, y corre las pruebas que no necesitan ROM; no arma `ssrun`. Sin SDL3 no se arma `ssriders`.
+
+El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DSS_SET=ssridersuda` (cada set en su carpeta de build). `ssrun --recomp` y `--diff` solo valen para ese set.
+
+Las pruebas en Python (la tabla del cargador contra `ficha.md`) son:
 
 ```powershell
 python -m unittest discover -s juegos/ssriders/tests -p "test_*.py"
@@ -58,13 +68,23 @@ Las SingleStepTests del 68000 se corren contra el núcleo común con la cabecera
 python tools/inventario/m68k_sst.py --sst C:\ruta\680x0\68000\v1 --nucleo nucleos/m68k --host juegos/ssriders/src --incluir nucleos/er5911 --incluir nucleos/z80 --incluir nucleos/k053260 --incluir nucleos/ym2151
 ```
 
-## Jugar (Windows)
+## Jugar
 
 ```powershell
-.\build\ssriders\ssplay.exe C:\ruta\roms\ssriders --set ssridersuda
+.\build\ssriders\ssriders.exe C:\ruta\roms\ssriders
 ```
 
-Abre una ventana (`--escala N` la agranda), con audio y teclado. Para el set `ssriders` corre el código recompilado; los demás sets (y `--interprete`) usan el intérprete. Teclas: jugador 1 flechas, Z X C y 1 (inicio); jugador 2 I J K L, N M «,» y 2; jugador 3 teclado numérico (8 4 5 6, 0, «.», «+» y «*»); monedas 5 6 7 8; F5 guarda el estado, F7 lo carga, F3 reinicia la placa, P pausa, M silencia, Esc sale. La EEPROM (récords y opciones) y los estados guardados van a `ssplay_datos\<set>.nv` y `<set>.sav`, en la carpeta desde la que lo abras; el estado solo sirve con la misma versión del programa y el mismo set.
+`ssriders` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en [`frontal/README.md`](../../frontal/README.md). Para el set que se preparó al compilar corre el código recompilado; los demás (`--set NOMBRE`) y `--interprete` usan el intérprete. La EEPROM (récords y opciones) y el estado guardado van a `arcade_datos/ssriders/`; el estado solo sirve con la misma versión del programa y el mismo set.
+
+No todos los sets tienen lo mismo (medido en MAME 0.289):
+
+| Sets | Jugadores | Start |
+|---|---|---|
+| `ssriders`, `ssriderseaa`, `ssridersuac`, `ssridersuab`, `ssridersjad`, `ssridersjac` | 4 | No: se mete moneda y se arranca con un botón |
+| `ssridersuda`, `ssridersadd` | 4 | Sí |
+| `ssridersebd`, `ssridersebc`, `ssridersubc`, `ssridersabd`, `ssridersjbd` | 2 | Sí |
+
+Todos usan dos botones. Lo que el set no tiene no hace nada.
 
 ## Comparar con MAME
 

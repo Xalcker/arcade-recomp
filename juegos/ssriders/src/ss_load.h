@@ -34,6 +34,13 @@ const char *ss_nombre_de_set(int i);
  * carpeta/<set>/ y, si no están, en carpeta/. Todo se comprueba con CRC-32 y SHA-1 de MAME. 0 si va bien. */
 int ss_cargar_set(Ss *g, const char *carpeta, const char *set, u8 eeprom[128], char *err, size_t errn);
 
+/* Solo el programa del 68000 de un set (lo que necesita el recompilador). Los mismos archivos que ss_cargar_set */
+int ss_cargar_programa_de(Ss *g, const char *carpeta, const char *set, char *err, size_t errn);
+
+/* Lo que el set tiene cableado (medido en MAME 0.289): 2 o 4 jugadores, cada uno con dos botones, y si hay Start. Sin Start
+ * se mete moneda y se arranca con un botón. 0 si el set existe; 1 si no */
+int ss_controles_de_set(const char *set, int *jugadores, int *start);
+
 /* Imagen de fábrica de la EEPROM (128 bytes), calculada desde la ROM ya cargada: la tabla de valores por
  * defecto que lleva el programa, la firma que el juego comprueba y el checksum. Devuelve 0 si la ROM tiene
  * la firma esperada; si no, 1 (otra revisión del programa: no se inventa la imagen). */
