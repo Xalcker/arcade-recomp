@@ -316,6 +316,37 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 5. Copiar código de MAME «por comodidad». El port de `k053260.cpp` de Sunset es una excepción aceptada y anotada en el plan (BSD-3-Clause con su aviso), no un precedente.
 6. Cambiar el modelo de ciclos sin volver a fijar las huellas de referencia: se hace en un PR aparte y se anota.
 
+## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
+
+Un juego que ya corre en su propio repo no se da de alta desde cero: se muda, y lo que hay que demostrar es que **no cambió**.
+El criterio son las mismas salidas, byte a byte, antes y después, con las mismas ROMs.
+
+1. **Antes de mover nada, compila el repo viejo y guarda sus salidas** fuera de los dos repos: los volcados del intérprete y del
+   recompilado, el audio en WAV y las capturas. Compáralas también contra MAME, para saber qué diferencias ya existían: no son
+   de la mudanza y no se arreglan en ella.
+2. **Trae el repo con su historial** (`git subtree add --prefix=juegos/<id> <ruta del clon> main`), en un commit sin cambios. Ese
+   PR se fusiona con **commit de fusión, nunca con squash**, o el historial se pierde.
+3. **Los cambios de carpetas van en un commit aparte, solo con rutas.** `git blame` sigue cada línea hasta su commit original;
+   `git log --follow` se detiene en la fusión del subtree, así que para ver la historia de un archivo usa
+   `git log --full-history -- <ruta vieja> <ruta nueva>`.
+4. **La carpeta queda como la de cualquier juego** (`src/`, `tools/`, `tests/`, `mame/`), con `ficha.md` y `ESTADO.md`. La ficha se
+   genera con la herramienta y se valida con las ROMs y con MAME.
+5. **El juego compila `nucleos/` y sus copias se borran.** Antes de borrar cada una, comprueba que es idéntica
+   (`git hash-object`); si no lo es, la diferencia se decide antes, en su propio cambio. Tampoco se conservan el arnés de pruebas
+   duplicado, la `LICENSE` repetida ni los `.gitignore`, `.gitattributes`, `.editorconfig` y `.github/` del juego: valen los de la
+   raíz. Revisa que el `.gitignore` de la raíz cubra lo que ignoraba el del juego (en Sunset, `ssplay_datos/`).
+6. **La ruta por omisión de las ROMs no puede quedar dentro del repo:** si el `CMakeLists.txt` apuntaba a una carpeta junto al
+   código, déjala vacía y pásala con la opción. La mudanza no copia las ROMs: si estaban en el clon viejo, ahí siguen, así que no
+   lo borres sin moverlas.
+7. **El CI compila el juego sin ROMs, y `juegos/<id>/tests/` necesita al menos una prueba en Python:** el CI corre
+   `unittest discover` en cada carpeta de pruebas, y desde Python 3.12 una carpeta sin ninguna prueba hace fallar el paso. La
+   natural compara la tabla del cargador con `ficha.md`.
+8. **Las compuertas no se heredan:** se cierran con lo que se vuelve a medir aquí. Lo que solo está anotado en el repo viejo se
+   cita como tal y no cuenta como evidencia. Si una no se puede cerrar, las que dependen de ella quedan abiertas aunque ya tengan
+   medidas.
+9. **Al final, repite las salidas del punto 1 con el código movido y compáralas**, y corrige lo que decía que el juego vivía fuera
+   (`README.md`, `docs/PLAN.md` y los `PROCEDENCIA.md` de `nucleos/`). El repo viejo se queda como está; archivarlo lo decides tú.
+
 ## ESTADO.md (plantilla)
 
 Un archivo por juego, `juegos/<id>/ESTADO.md`. Una fila por compuerta.
@@ -331,11 +362,11 @@ Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está e
 
 ## Lo que este flujo todavía no tiene
 
-- `nucleos/` existe desde el 20 de diciembre de 2026 (K053260, Z80 y 68000) y `juegos/` también, con la ficha de `tmnt2`
-  como única entrada; la forma exacta de la carpeta de un juego (junto con el descriptor) se decide en las fases 3 a 5 del plan.
+- `nucleos/` existe desde el 20 de diciembre de 2026 (K053260, Z80 y 68000) y `juegos/` también, con `tmnt2` y, desde el 21,
+  `ssriders`; la forma exacta de la carpeta de un juego (junto con el descriptor) se decide en las fases 3 a 5 del plan.
 - Las herramientas de `tools/alta/` se probaron con un juego inventado, con las fichas de Simpsons y Sunset (generadas y
   comprobadas contra MAME 0.289 y las ROMs locales) y, en G0 y G1, con la de `tmnt2` (7 sets, 91 ROMs), que es la primera
-  que vive en `juegos/`. Simpsons y Sunset todavía no tienen la suya allí.
+  que vive en `juegos/`. Sunset ya tiene la suya allí (ver «Mudar un juego que ya funciona»); Simpsons todavía no.
 - El validador no comprueba la evidencia de cada compuerta (no ejecuta los comandos que se anotan en `ESTADO.md`); solo
   que esté escrita y que las fechas, el PR y el orden sean coherentes.
 - Una prueba real con un juego de otra familia de hardware.
