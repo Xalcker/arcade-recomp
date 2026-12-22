@@ -16,6 +16,8 @@ nuevo, y mejor si ese juego es de otra familia de hardware (TMNT es de la misma 
 6. **Si una compuerta no se cumple, se acota y se explica** (qué difiere, desde cuándo, por qué) y se anota. Se sigue solo
    con una explicación escrita, como se hizo con los issues 1 a 4 de Simpsons.
 7. **No se descarga nada** (herramientas, ROMs, pruebas) sin pedir permiso con nombre, origen y tamaño.
+8. **Antes de escribir un núcleo o un recompilador, se busca si ya hay uno con licencia MIT** que podamos usar. La búsqueda
+   se hace al empezar cada alta o mudanza, sin esperar a que se pida, y se anota qué se encontró y con qué licencia.
 
 ## Qué necesita el flujo de ti
 
