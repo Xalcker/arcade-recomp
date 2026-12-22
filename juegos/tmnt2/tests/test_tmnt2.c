@@ -44,6 +44,17 @@ static void t_crc32(void)
     CHECK(tmnt2_crc32("", 0) == 0, "CRC-32 del vacío");
     unsigned char ceros[4] = { 0, 0, 0, 0 };
     CHECK(tmnt2_crc32(ceros, 4) == 0x2144DF1Cu, "CRC-32 de cuatro ceros: %08x", (unsigned)tmnt2_crc32(ceros, 4));
+    /* contra la definición bit a bit, con todos los restos de la división entre ocho */
+    static unsigned char datos[4096];
+    for (size_t i = 0; i < sizeof datos; i++) datos[i] = (unsigned char)(i * 31 + (i >> 7));
+    for (size_t n = 4080; n <= sizeof datos; n++) {
+        uint32_t c = 0xFFFFFFFFu;
+        for (size_t i = 0; i < n; i++) {
+            c ^= datos[i];
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+        }
+        CHECK(tmnt2_crc32(datos, n) == (uint32_t)~c, "CRC-32 de %u bytes", (unsigned)n);
+    }
 }
 
 static u8 mitad[4][0x20000];

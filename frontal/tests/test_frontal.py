@@ -21,16 +21,26 @@ def correr(comando, **mas):
 
 @unittest.skipUnless(shutil.which("clang"), "hace falta clang")
 class Logica(unittest.TestCase):
-    def test_logica(self):
+    def sin_sdl(self, prueba, *fuentes):
+        """Compila y corre una prueba en C de lo que no depende de SDL."""
         with tempfile.TemporaryDirectory() as d:
-            exe = os.path.join(d, "test_logica.exe")
+            exe = os.path.join(d, prueba + ".exe")
             r = correr(["clang", "-std=c99", "-Wall", "-Wextra", "-Werror", "-D_CRT_SECURE_NO_WARNINGS", "-I", FRONTAL,
-                        "-I", os.path.join(FRONTAL, "src"), "-o", exe, os.path.join(AQUI, "test_logica.c"),
-                        os.path.join(FRONTAL, "src", "logica.c")])
+                        "-I", os.path.join(FRONTAL, "src"), "-o", exe, os.path.join(AQUI, prueba + ".c")]
+                       + [os.path.join(FRONTAL, "src", f) for f in fuentes])
             self.assertEqual(r.returncode, 0, r.stderr)
             r = correr([exe, d])
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn(" 0 fallos", r.stdout)
+
+    def test_logica(self):
+        self.sin_sdl("test_logica", "logica.c")
+
+    def test_menu(self):
+        self.sin_sdl("test_menu", "menu.c")
+
+    def test_rebobinado(self):
+        self.sin_sdl("test_rebobinado", "rebobinado.c")
 
 
 class Ventana(unittest.TestCase):
@@ -121,6 +131,119 @@ class Ventana(unittest.TestCase):
     def test_con_audio_y_ritmo_termina(self):
         r, c = self.jugar("", 30, ritmo=True, sonido=True)
         self.assertEqual((r.returncode, c["contador"]), (0, 30), r.stderr)
+
+    def test_ranuras(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        r, c = self.jugar("5 6 ranura_sig\n10 11 guardar\n20 21 ranura_ant\n25 26 cargar\n30 31 ranura_sig\n35 36 cargar\n",
+                          40, datos=d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no se cargó", r.stderr)                 # la ranura 0 está vacía
+        self.assertEqual(c["contador"], 15, r.stdout)
+        self.assertEqual(sorted(a for a in os.listdir(d) if a.endswith(".sav")), ["prueba.1.sav"])
+        self.jugar("0 1 ranura_ant\n2 3 guardar\n", 5, datos=d)
+        self.assertTrue(os.path.isfile(os.path.join(d, "prueba.9.sav")))
+
+    def test_rebobinar(self):
+        # 20 cuadros con el botón, dos pasos atrás (hasta el 12) y 16 más sin él: las entradas repetidas son las de entonces
+        _, c = self.jugar("0 20 j1_b1\n20 24 rebobinar\n", 40)
+        self.assertEqual((c["contador"], c["b1_j1"]), (28, 12))
+        # más allá de la historia se queda en la instantánea más vieja que puede reconstruir (cuadro 8)
+        _, c = self.jugar("20 60 rebobinar\n", 70)
+        self.assertEqual(c["contador"], 18)
+        # tras cargar un estado no hay historia que deshacer
+        _, c = self.jugar("10 11 guardar\n20 21 cargar\n21 30 rebobinar\n", 30)
+        self.assertEqual(c["contador"], 11)
+
+    def test_avance_rapido(self):
+        _, c = self.jugar("10 15 avance\n", 20)
+        self.assertEqual(c["contador"], 10 + 5 * 4 + 5)
+
+    def test_menu_guardar_y_cargar(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        guion = ("5 6 menu\n7 8 m_aba\n9 10 m_aceptar\n11 12 m_atras\n"                      # guarda en el cuadro 5
+                 "20 21 menu\n22 23 m_aba\n24 25 m_aba\n26 27 m_aceptar\n")                    # y lo carga
+        r, c = self.jugar(guion, 40, datos=d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(c["contador"], 5 + 14, r.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(d, "prueba.sav")))
+
+    def test_menu_reiniciar_y_salir(self):
+        _, c = self.jugar("5 6 menu\n7 8 m_aba\n9 10 m_aba\n11 12 m_aba\n13 14 m_aceptar\n", 20)
+        self.assertEqual((c["contador"], c["reinicios"]), (7, 1))
+        _, c = self.jugar("5 6 menu\n7 8 m_arr\n9 10 m_aceptar\n", 100)
+        self.assertEqual(c["contador"], 5)
+
+    def test_lo_pulsado_al_cerrar_el_menu_no_llega_al_juego(self):
+        _, c = self.jugar("0 30 j1_b1\n5 6 menu\n8 9 m_atras\n35 37 j1_b1\n", 40)
+        self.assertEqual(c["b1_j1"], 5 + 2)
+
+    @staticmethod
+    def elegir_control(desde, abajo):
+        """Guion: abre el menú, entra en Controles, baja `abajo` filas y pide tecla. Ocupa los cuadros desde .. desde + 30."""
+        acciones = ["menu", "m_arr", "m_arr", "m_aceptar"] + ["m_aba"] * abajo + ["m_aceptar"]
+        return "".join("%d %d %s\n" % (desde + 2 * i, desde + 2 * i + 1, a) for i, a in enumerate(acciones))
+
+    def test_asignar_teclas(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        config = os.path.join(d, "arcade.ini")
+        # Botón 1 del jugador 1 (quinta fila tras «Jugador») pasa a la Q
+        guion = self.elegir_control(0, 5) + "30 31 t:Q\n32 33 m_atras\n34 35 m_atras\n40 43 t:Q\n50 55 t:Z\n"
+        r, c = self.jugar(guion, 60, datos=d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(c["b1_j1"], 3, r.stdout)
+        with open(config, encoding="utf-8") as f:
+            self.assertIn("j1_b1=Q\n", f.read())
+        # queda para la siguiente vez; la X (botón 2) se intercambia con la Q y las teclas del programa no se dan
+        guion = ("0 3 t:Q\n" + self.elegir_control(10, 5) + "40 41 t:X\n42 43 m_aceptar\n44 45 t:F5\n"
+                 "46 47 m_atras\n48 49 m_atras\n60 62 t:X\n70 75 t:Q\n")
+        r, c = self.jugar(guion, 80, datos=d)
+        self.assertEqual(c["b1_j1"], 3 + 2, r.stdout + r.stderr)
+        with open(config, encoding="utf-8") as f:
+            texto = f.read()
+        self.assertIn("j1_b1=X\n", texto)
+        self.assertIn("j1_b2=Q\n", texto)
+        self.assertFalse(os.path.exists(os.path.join(d, "prueba.sav")))     # la F5 no guardó nada
+
+    def test_teclas_de_fabrica_y_archivo_con_errores(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        config = os.path.join(d, "arcade.ini")
+        with open(config, "w", encoding="utf-8", newline="\n") as f:
+            f.write("j1_b1=Q\nnada\nj1_b2=Tecla que no existe\nj2_b3=C\n")
+        r, c = self.jugar("0 4 t:Q\n10 12 t:X\n", 20, datos=d)
+        self.assertEqual(c["b1_j1"], 4, r.stderr)
+        self.assertIn("línea 2", r.stderr)
+        self.assertIn("línea 3", r.stderr)
+        # «Teclas de fábrica» es la penúltima fila de Controles
+        acciones = ["menu", "m_arr", "m_arr", "m_aceptar", "m_arr", "m_arr", "m_aceptar", "m_atras", "m_atras"]
+        guion = "".join("%d %d %s\n" % (2 * i, 2 * i + 1, a) for i, a in enumerate(acciones)) + "30 33 t:Z\n40 45 t:Q\n"
+        _, c = self.jugar(guion, 50, datos=d)
+        self.assertEqual(c["b1_j1"], 3)
+        with open(config, encoding="utf-8") as f:
+            texto = f.read()
+        self.assertIn("j1_b1=Z\n", texto)
+        self.assertNotIn("j2_b3", texto)       # las de fábrica no tienen botón 3
+        # pero una puesta a mano se conserva al volver a escribir el archivo
+        with open(config, "w", encoding="utf-8", newline="\n") as f:
+            f.write("j2_b3=C\n")
+        self.jugar("".join("%d %d %s\n" % (2 * i, 2 * i + 1, a)
+                           for i, a in enumerate(["menu"] + ["m_aba"] * 4 + ["m_izq"])), 20, datos=d)
+        with open(config, encoding="utf-8") as f:
+            self.assertIn("j2_b3=C\n", f.read())
+
+    def test_volumen_y_menu_en_pantalla(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        foto = os.path.join(d, "foto.ppm")
+        guion = "".join("%d %d %s\n" % (2 * i + 2, 2 * i + 3, a)       # tras jugar dos cuadros
+                        for i, a in enumerate(["menu"] + ["m_aba"] * 4 + ["m_izq", "m_izq"]))
+        r, _ = self.jugar(guion, 20, "--foto", foto, datos=d, sonido=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(d, "arcade.ini"), encoding="utf-8") as f:
+            self.assertIn("volumen=90\n", f.read())
+        with open(foto, "rb") as f:
+            _, medidas, _, pixeles = f.read().split(b"\n", 3)
+        w = int(medidas.split()[0])
+        rojo, verde, azul = pixeles[3 * (2 * w + 2):3 * (2 * w + 2) + 3]     # fuera del panel: el juego atenuado
+        self.assertTrue(60 < rojo < 140 and verde == 0 and azul == 0, (rojo, verde, azul))
 
     def test_errores(self):
         r, _ = self.jugar("1 2 nada\n", 5)
