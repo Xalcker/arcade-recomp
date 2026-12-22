@@ -15,7 +15,7 @@ enum { AC_IZQ, AC_DER, AC_ARR, AC_ABA, AC_B1, AC_B2, AC_B3, AC_B4, AC_START, AC_
  * Las AC_M_* mueven el menú y van en el mismo orden que los bits MI_* */
 enum {
     AC_SALIR = ARCADE_JUGADORES * AC_POR_JUGADOR, AC_GUARDAR, AC_CARGAR, AC_REINICIAR, AC_PAUSA, AC_SILENCIO, AC_PANTALLA,
-    AC_MENU, AC_RANURA_SIG, AC_RANURA_ANT, AC_REBOBINAR, AC_AVANCE,
+    AC_MENU, AC_RANURA_SIG, AC_RANURA_ANT, AC_REBOBINAR, AC_AVANCE, AC_SERVICIO,
     AC_M_ARR, AC_M_ABA, AC_M_IZQ, AC_M_DER, AC_M_ACEPTAR, AC_M_ATRAS,
     AC_TOTAL
 };
@@ -25,7 +25,7 @@ enum {
 enum { MI_ARR = 1, MI_ABA = 2, MI_IZQ = 4, MI_DER = 8, MI_ACEPTAR = 16, MI_ATRAS = 32 };
 
 /* "j1_izq" ... "j4_moneda"; "salir", "guardar", "cargar", "reiniciar", "pausa", "silencio", "pantalla", "menu", "ranura_sig",
- * "ranura_ant", "rebobinar", "avance", "m_arr", "m_aba", "m_izq", "m_der", "m_aceptar", "m_atras". -1 si no existe */
+ * "ranura_ant", "rebobinar", "avance", "servicio", "m_arr", "m_aba", "m_izq", "m_der", "m_aceptar", "m_atras". -1 si no existe */
 int arcade_accion_de_nombre(const char *nombre);
 
 /* Las entradas de la placa según las acciones pulsadas */
@@ -63,5 +63,7 @@ void arcade_guion_aplicar(const ArcadeGuion *g, long cuadro, uint8_t pulsada[AC_
 
 /* El rectángulo 4:3 más grande que cabe centrado en una ventana de w x h */
 void arcade_encajar(int w, int h, int *x, int *y, int *ancho, int *alto);
+/* Lo mismo con la proporción num:den */
+void arcade_encajar_en(int w, int h, int num, int den, int *x, int *y, int *ancho, int *alto);
 
 #endif

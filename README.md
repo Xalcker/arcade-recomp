@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (21 de diciembre de 2026):** en este repo viven dos juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). Los dos compilan los núcleos de `nucleos/`, sin copias. El código de Simpsons sigue en su repo, con una copia del K053260 ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14)) y del Z80 ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) comunes. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (22 de diciembre de 2026):** en este repo viven tres juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Los tres compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -96,7 +96,7 @@ Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_si
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan TMNT2 y Sunset Riders; Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los tres juegos. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 
@@ -106,7 +106,7 @@ Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusi
 python tools/pruebas.py
 ```
 
-Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
+Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 
@@ -124,7 +124,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## Decisiones
 
-- **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons sigue en `simpsons-arcade-recomp` y es el siguiente.
+- **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons entró el 22 (`juegos/simpsons/`, con su historial); `simpsons-arcade-recomp` también queda como estaba.
 - **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause), el port del K053260 de MAME (BSD-3-Clause, ya en `nucleos/k053260/`) y Musashi (MIT).
 - **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y solo sirve como referencia de datos y comportamiento; no se copia su código.
 - **K053260:** la copia de Sunset (port de `k053260.cpp` de MAME, BSD-3-Clause), decidido el 20 de diciembre de 2026 al compararla con el código de MAME 0.289. La de Simpsons se aparta en el pan, el ADPCM, apagar la tecla y el reinicio; está corregida en [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12) y el audio contra MAME apenas cambia (ver `docs/INVENTARIO.md`).

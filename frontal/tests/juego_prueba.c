@@ -1,6 +1,8 @@
 /*
  * Un juego de mentira para probar `frontal` sin ROM: la «placa» es un contador de cuadros y unos acumuladores de lo pulsado, la
- * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó.
+ * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó. Tiene una
+ * opción al momento (imagen ancha, con un margen verde a cada lado), otra que se aplica al reiniciar (el nivel, guardado en la
+ * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 1.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +12,7 @@
 
 #define ANCHO 64
 #define ALTO  48
+#define MARGEN 8
 
 typedef struct {
     long contador;                  /* cuadros desde el último reinicio */
@@ -19,8 +22,9 @@ typedef struct {
 typedef struct {
     Estado e;
     uint8_t nv[4];                  /* nv[0]: encendidos */
-    uint32_t pixeles[ANCHO * ALTO];
+    uint32_t pixeles[(ANCHO + 2 * MARGEN) * ALTO];
     size_t muestras;                /* audio pendiente */
+    int ancha, prueba, rota;
 } Maquina;
 
 static void *abrir(const char *roms, const char *set, int interprete, char *err, size_t errn)
@@ -52,6 +56,7 @@ static void cuadro(void *p, const ArcadeEntradas *e)
 {
     Maquina *m = p;
     m->e.contador++;
+    if (e->jugador[0] & ARCADE_B4) m->rota = 1;
     if (e->jugador[0] & ARCADE_B1) m->e.b1_j1++;
     if (e->jugador[1] & ARCADE_IZQ) m->e.izq_j2++;
     if (e->monedas & 1) m->e.moneda_j1++;
@@ -63,7 +68,11 @@ static void cuadro(void *p, const ArcadeEntradas *e)
 static const uint32_t *imagen(void *p)
 {
     Maquina *m = p;
-    for (int i = 0; i < ANCHO * ALTO; i++) m->pixeles[i] = i % ANCHO < ANCHO / 2 ? 0xFF0000u : 0x0000FFu;
+    int margen = m->ancha ? MARGEN : 0, w = ANCHO + 2 * margen;
+    for (int i = 0; i < w * ALTO; i++) {
+        int x = i % w - margen;
+        m->pixeles[i] = x < 0 || x >= ANCHO ? 0x00FF00u : x < ANCHO / 2 ? 0xFF0000u : 0x0000FFu;
+    }
     return m->pixeles;
 }
 
@@ -105,12 +114,53 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 static void resumen(const void *p, char *dst, size_t n)
 {
     const Maquina *m = p;
-    snprintf(dst, n, "contador=%ld b1_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u", m->e.contador, m->e.b1_j1,
-             m->e.izq_j2, m->e.moneda_j1, m->e.reinicios, m->nv[0]);
+    snprintf(dst, n, "contador=%ld b1_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u ancha=%d nivel=%u prueba=%d",
+             m->e.contador, m->e.b1_j1, m->e.izq_j2, m->e.moneda_j1, m->e.reinicios, m->nv[0], m->ancha, m->nv[2], m->prueba);
 }
+
+static int ancho_actual(const void *p) { return ANCHO + (((const Maquina *)p)->ancha ? 2 * MARGEN : 0); }
+
+static int paginas(void *m, const ArcadePagina **p)
+{
+    static const char *const no_si[] = { "No", "Sí" }, *const niveles[] = { "1", "2", "3" };
+    static const ArcadeOpcion suelta[] = { { "ancho", "Panorámico", no_si, 2, NULL } };
+    static const ArcadeOpcion ajustes[] = { { "nivel", "Nivel", niveles, 3, NULL } };
+    static const ArcadePagina todas[] = {
+        { NULL, NULL, NULL, 0, 1, suelta },
+        { "Ajustes", "Se aplican al reiniciar", NULL, 1, 1, ajustes },
+    };
+    (void)m;
+    *p = todas;
+    return 2;
+}
+
+static int opcion(const void *p, int pagina, int i)
+{
+    const Maquina *m = p;
+    (void)i;
+    return pagina ? m->nv[2] : m->ancha;
+}
+
+static void poner(void *p, int pagina, int i, int valor)
+{
+    Maquina *m = p;
+    (void)i;
+    if (pagina) m->nv[2] = (uint8_t)valor;
+    else m->ancha = valor;
+}
+
+static int servicio(void *p)
+{
+    Maquina *m = p;
+    m->prueba = !m->prueba;
+    return m->prueba;
+}
+
+static const char *error(const void *p) { return ((const Maquina *)p)->rota ? "fallo de prueba" : NULL; }
 
 const ArcadeJuego arcade_juego = {
     "juego_prueba", "prueba", ANCHO, ALTO, 60.0, 48000,
     abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
-    estado_tam, estado_guardar, estado_cargar, nv, resumen
+    estado_tam, estado_guardar, estado_cargar, nv, resumen,
+    ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL
 };

@@ -19,10 +19,15 @@ Sin SDL3 los juegos compilan sus demás programas y la ventana no se construye.
 
 ```
 <juego> CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete] [--sin-sonido]
+        [--opcion clave=valor]...
 ```
 
-La imagen se muestra en 4:3. La memoria no volátil y los estados guardados van a `arcade_datos/<juego>/` (en la carpeta desde la
-que lo ejecutes), un archivo por set.
+La imagen se muestra en 4:3 (si el juego dibuja más a lo ancho, como la pantalla ancha de Simpsons, la ventana se ensancha en la
+misma medida). La memoria no volátil, los estados guardados y las opciones van a `arcade_datos/<juego>/` (en la carpeta desde la
+que lo ejecutes); la memoria y los estados, un archivo por set.
+
+`--opcion` pone una de las [opciones propias del juego](#opciones-propias-de-un-juego) al arrancar, con su valor como sale en el
+menú o por su posición desde 0: `--opcion invencible=1`. Las de la memoria no volátil reinician la placa antes de empezar.
 
 ### Teclas
 
@@ -47,18 +52,28 @@ Las del programa son fijas y no se le pueden dar a un jugador:
 | F3 | Reiniciar |
 | F9 | Silencio |
 | F11 o Alt+Enter | Pantalla completa |
+| F2 | Interruptor de prueba (el menú de servicio del arcade), en los juegos que lo ofrecen |
 
 ### Menú
 
 Pausa el juego y sirve para continuar, guardar y cargar en las diez ranuras, reiniciar, subir o bajar el volumen, poner pantalla
-completa, cambiar las teclas y salir. Se mueve con las flechas (izquierda y derecha cambian la ranura, el volumen y el jugador),
+completa, las opciones propias del juego, cambiar las teclas y salir. Se mueve con las flechas (izquierda y derecha cambian la ranura, el volumen y el jugador),
 Enter o Espacio aceptan y Esc vuelve.
 
 Para cambiar una tecla: **Controles**, elige el jugador y el control, Enter, y pulsa la tecla nueva. Si otro control ya la usaba,
 se intercambian.
 
 Las teclas, el volumen y la pantalla completa se guardan en `arcade_datos/arcade.ini`, común a todos los juegos (con
-`--datos carpeta`, en esa carpeta).
+`--datos carpeta`, en esa carpeta). Ahí mismo, `filtro_suave=1` suaviza la imagen al escalarla (de fábrica se ven los píxeles
+nítidos).
+
+### Opciones propias de un juego
+
+El juego las declara y el menú común las muestra; hoy solo Simpsons tiene. Las hay de dos clases:
+
+- Las que se aplican al momento (la pantalla ancha, los mods) se guardan en `arcade_datos/<juego>/opciones.ini`.
+- Las que la placa lee al arrancar (los ajustes del juego, que viven en su EEPROM) se cambian en su página y se aplican juntas con
+  **Guardar y reiniciar**, que reinicia la partida y borra la historia del rebobinado. **Volver** las descarta.
 
 ### Mandos
 
@@ -70,10 +85,19 @@ y cierra el menú; en él, A acepta y B vuelve. Los botones de los mandos todav�
 `ssplay` y `tmnt2play` ya no están. Sus archivos sirven aquí: copia `<set>.nv` (récords y opciones) y `<set>.sav` (estado, que
 queda en la ranura 0) de `ssplay_datos/` a `arcade_datos/ssriders/`, y los de `tmnt2play_datos/` a `arcade_datos/tmnt2/`.
 
+La ventana anterior de Simpsons guardaba junto al ejecutable. Copia a `arcade_datos/simpsons/`:
+
+- `nvram/<set>.nv`, con el mismo nombre (récords y ajustes).
+- `states/simpsons_N.sst`: la ranura 0 como `<set>.sav` y las demás como `<set>.N.sav`, con el set del que se guardó (el formato
+  del estado no cambió).
+
+`simpsons.ini` (teclas, volumen, escala, mods) no se lee: las teclas de fábrica son las mismas y lo demás se vuelve a elegir.
+
 ## Cómo funciona el rebobinado
 
-Cada cuatro cuadros se guarda el estado completo en memoria (hasta 64 MB; al llenarse se olvida lo más viejo) junto con las
-entradas jugadas. Para retroceder se carga la instantánea anterior y se repiten esas entradas, así se llega al mismo estado ya
+Cada cuatro cuadros se guarda una instantánea en memoria (hasta 64 MB; al llenarse se olvida lo más viejo) junto con las
+entradas jugadas: el estado completo, o la versión corta que dé el driver (la de Simpsons omite la imagen, que se vuelve a
+dibujar). Para retroceder se carga la instantánea anterior y se repiten esas entradas, así se llega al mismo estado ya
 con su imagen ([`src/rebobinado.h`](src/rebobinado.h)). Reiniciar o cargar un estado borra la historia.
 
 ## Probar

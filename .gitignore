@@ -11,6 +11,10 @@ arcade_datos/
 tmnt2play_datos/
 ssplay_datos/
 *.sav
+# ...y lo que dejan las herramientas de Simpsons: estados de simpsons-cli, sprites y muestras sacados de las ROM
+*.sst
+sprites_out/
+muestras/
 
 # Arte (sprites, fondos, capturas y reemplazos): nunca se versionan
 *.png

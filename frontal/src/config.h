@@ -1,5 +1,6 @@
 /*
- * La configuración común a todos los juegos (teclas de los jugadores, volumen y pantalla completa) y las teclas fijas del programa.
+ * La configuración común a todos los juegos (teclas de los jugadores, volumen, pantalla completa y suavizado de la imagen) y las
+ * teclas fijas del programa.
  * Las teclas son por posición física (scancodes de SDL), no por la letra que traiga el teclado.
  */
 #ifndef ARCADE_CONFIG_H
@@ -13,6 +14,7 @@ typedef struct {
     int tecla[AC_TOTAL];          /* la de cada control de jugador (0 = ninguna); las órdenes no se asignan */
     int volumen;                  /* 0 a 100 */
     int completa;
+    int suave;                    /* 1: imagen interpolada al escalar (se cambia en arcade.ini: filtro_suave) */
 } Config;
 
 void config_fabrica(Config *c);

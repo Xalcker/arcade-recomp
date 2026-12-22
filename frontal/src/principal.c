@@ -3,10 +3,11 @@
  * volátil, iguales para todos. El juego pone `arcade_juego` (arcade_juego.h).
  *
  *   <juego> CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete] [--sin-sonido]
- *           [--cuadros N] [--guion ARCHIVO] [--sin-ritmo] [--foto ARCHIVO.ppm]
+ *           [--opcion clave=valor]... [--cuadros N] [--guion ARCHIVO] [--sin-ritmo] [--foto ARCHIVO.ppm]
  *
  * La memoria no volátil y los estados van a la carpeta de datos (arcade_datos/<juego> por omisión), un archivo por set: <set>.nv,
- * <set>.sav (la ranura 0) y <set>.1.sav a <set>.9.sav. La configuración común (teclas, volumen y pantalla completa) va en
+ * <set>.sav (la ranura 0) y <set>.1.sav a <set>.9.sav. Las opciones del juego que no viven en la memoria no volátil van en
+ * opciones.ini, en la misma carpeta. La configuración común (teclas, volumen, pantalla completa y filtro) va en
  * arcade_datos/arcade.ini; con --datos, en esa carpeta. El audio marca el ritmo: la emulación espera cuando hay cuatro cuadros de
  * audio sin reproducir; sin audio, al rebobinar y en el avance rápido se usa el reloj.
  *
@@ -43,6 +44,7 @@
 #define VUELTAS_POR_PASO 2                 /* vueltas por instantánea que se retrocede: al doble de la velocidad del juego */
 #define AVANCE_CUADROS   4                 /* cuadros por vuelta en el avance rápido */
 #define NOTA_MS          2000
+#define PEDIDAS          16                /* cuántos --opcion se admiten */
 
 static struct {
     const ArcadeJuego *j;
@@ -66,6 +68,10 @@ static struct {
     Rebobinado *rebobinado;
     uint8_t *instantanea;
     size_t instantanea_max;
+    const ArcadePagina *paginas;    /* las opciones propias del juego */
+    int n_paginas;
+    int ancho;                  /* el de la textura: el de la imagen del juego ahora */
+    int prueba;                 /* el interruptor de prueba de la placa */
 } p;
 static uint8_t nv_guardada[NV_MAX], nv_actual[NV_MAX];
 static uint32_t capa_pixeles[MENU_ANCHO * MENU_ALTO];
@@ -151,6 +157,107 @@ static void encender(void)
     p.j->encender(p.m, nv, n);
     free(nv);
     p.nv_n = p.j->nv(p.m, nv_guardada, NV_MAX);       /* solo se escribe si el juego la cambia */
+}
+
+/* ---------- opciones del juego ---------- */
+static void opciones_pedir(void)
+{
+    p.n_paginas = p.j->paginas ? p.j->paginas(p.m, &p.paginas) : 0;
+    if (p.n_paginas > ARCADE_PAGINAS) p.n_paginas = ARCADE_PAGINAS;
+}
+
+/* 0 si hay una opción con esa clave */
+static int opcion_buscar(const char *clave, int *pag, int *op)
+{
+    for (*pag = 0; *pag < p.n_paginas; ++*pag)
+        for (*op = 0; *op < p.paginas[*pag].n; ++*op)
+            if (!strcmp(p.paginas[*pag].opcion[*op].clave, clave)) return 0;
+    return 1;
+}
+
+/* En Windows los argumentos llegan en la página de códigos del sistema y no en UTF-8: las letras acentuadas del español van en
+ * un byte, como en Latin-1. 1 si `latin1` es el texto `utf8` escrito así */
+static int igual_en_latin1(const char *utf8, const char *latin1)
+{
+    const unsigned char *u = (const unsigned char *)utf8, *l = (const unsigned char *)latin1;
+    while (*u && *l) {
+        unsigned c = *u++;
+        if ((c == 0xC2 || c == 0xC3) && (*u & 0xC0) == 0x80) c = (c & 3) << 6 | (*u++ & 0x3F);
+        if (c != *l++) return 0;
+    }
+    return !*u && !*l;
+}
+
+/* El valor escrito como en el menú o, si no es ninguno, por su posición desde 0. -1 si no vale */
+static int opcion_valor(const ArcadeOpcion *o, const char *texto)
+{
+    for (int i = 0; i < o->n; i++)
+        if (!strcmp(o->valores[i], texto) || igual_en_latin1(o->valores[i], texto)) return i;
+    char *fin;
+    long v = strtol(texto, &fin, 10);
+    return *texto && !*fin && v >= 0 && v < o->n ? (int)v : -1;
+}
+
+/* opciones.ini: «clave=posición», solo de las que se aplican al momento (las otras están en la memoria no volátil) */
+static void opciones_leer(void)
+{
+    char ruta[600], linea[128];
+    snprintf(ruta, sizeof ruta, "%s/opciones.ini", p.datos);
+    FILE *f = fopen(ruta, "r");
+    if (!f) return;
+    int numero = 0;
+    while (fgets(linea, sizeof linea, f)) {
+        numero++;
+        linea[strcspn(linea, "\r\n")] = 0;
+        if (!linea[0] || linea[0] == '#') continue;
+        char *valor = strchr(linea, '='), *fin;
+        int pag, op, bien = 0;
+        if (valor) {
+            *valor++ = 0;
+            long v = strtol(valor, &fin, 10);
+            if (*valor && !*fin && !opcion_buscar(linea, &pag, &op) && !p.paginas[pag].reinicia &&
+                v >= 0 && v < p.paginas[pag].opcion[op].n) {
+                p.j->poner(p.m, pag, op, (int)v);
+                bien = 1;
+            }
+        }
+        if (!bien) fprintf(stderr, "%s: no se entiende la línea %d\n", ruta, numero);
+    }
+    fclose(f);
+}
+
+static void opciones_guardar(void)
+{
+    char ruta[600], texto[2048];
+    size_t n = (size_t)snprintf(texto, sizeof texto, "# Opciones de %s: clave=posición del valor en el menú, desde 0\n", p.j->id);
+    for (int pag = 0; pag < p.n_paginas; pag++)
+        for (int op = 0; !p.paginas[pag].reinicia && op < p.paginas[pag].n; op++)
+            if (n < sizeof texto)
+                n += (size_t)snprintf(texto + n, sizeof texto - n, "%s=%d\n", p.paginas[pag].opcion[op].clave,
+                                      p.j->opcion(p.m, pag, op));
+    if (n >= sizeof texto) n = sizeof texto - 1;
+    snprintf(ruta, sizeof ruta, "%s/opciones.ini", p.datos);
+    if (escribir_archivo(ruta, (const uint8_t *)texto, n)) fprintf(stderr, "no se pudo guardar %s\n", ruta);
+}
+
+/* Los --opcion clave=valor de la línea de órdenes. 0 si todos valen */
+static int opciones_pedidas(const char *const *pedidas, int n)
+{
+    int reiniciar_luego = 0;
+    for (int i = 0; i < n; i++) {
+        char clave[64];
+        const char *valor = strchr(pedidas[i], '=');
+        int pag, op, v = -1;
+        if (valor) {
+            snprintf(clave, sizeof clave, "%.*s", (int)(valor - pedidas[i]), pedidas[i]);
+            if (!opcion_buscar(clave, &pag, &op)) v = opcion_valor(&p.paginas[pag].opcion[op], valor + 1);
+        }
+        if (v < 0) { fprintf(stderr, "opción no válida: %s\n", pedidas[i]); return 1; }
+        p.j->poner(p.m, pag, op, v);
+        reiniciar_luego |= p.paginas[pag].reinicia;
+    }
+    if (reiniciar_luego) p.j->reiniciar(p.m);       /* la placa las lee al arrancar */
+    return 0;
 }
 
 static unsigned ranuras_ocupadas(void)
@@ -319,6 +426,10 @@ static void abrir_menu(void)
 {
     menu_abrir(&p.menu, p.ranura, p.cfg.volumen, (SDL_GetWindowFlags(p.ventana) & SDL_WINDOW_FULLSCREEN) != 0,
                ranuras_ocupadas());
+    menu_opciones(&p.menu, p.paginas, p.n_paginas);
+    for (int pag = 0; pag < p.n_paginas; pag++)
+        for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++)
+            p.menu.valor[pag][op] = p.j->opcion(p.m, pag, op);
     p.en_menu = 1;
     p.nota_hasta = 0;
 }
@@ -337,6 +448,32 @@ static void asignar(SDL_Scancode s)
         guardar_config();
 }
 
+static void refrescar_imagen(void);
+
+/* Una opción que se aplica al momento: la historia del rebobinado se jugó con la de antes */
+static void cambiar_opcion(void)
+{
+    int pag = p.menu.pag, op = p.menu.op;
+    p.j->poner(p.m, pag, op, p.menu.valor[pag][op]);
+    p.menu.valor[pag][op] = p.j->opcion(p.m, pag, op);
+    opciones_guardar();
+    if (p.rebobinado) rebobinado_olvidar(p.rebobinado);
+    refrescar_imagen();
+}
+
+/* «Guardar y reiniciar»: las opciones de la memoria no volátil */
+static void aplicar_pagina(void)
+{
+    int pag = p.menu.pag;
+    for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++) p.j->poner(p.m, pag, op, p.menu.valor[pag][op]);
+    p.j->reiniciar(p.m);
+    guardar_nv();
+    if (p.audio) SDL_ClearAudioStream(p.audio);
+    if (p.rebobinado) rebobinado_olvidar(p.rebobinado);
+    p.en_menu = 0;
+    nota("Ajustes guardados, partida reiniciada");
+}
+
 /* Devuelve 1 si hay que salir */
 static int orden_del_menu(MenuOrden orden)
 {
@@ -353,6 +490,8 @@ static int orden_del_menu(MenuOrden orden)
         guardar_config();
         menu_mensaje(&p.menu, "Teclas de fábrica");
         break;
+    case MENU_OPCION: cambiar_opcion(); break;
+    case MENU_APLICAR: aplicar_pagina(); break;
     case MENU_SALIR: return 1;
     default: break;
     }
@@ -418,11 +557,23 @@ static void dibujar(void)
 {
     int w = 0, h = 0, x, y, dw, dh;
     SDL_GetCurrentRenderOutputSize(p.render, &w, &h);
-    arcade_encajar(w, h, &x, &y, &dw, &dh);
-    SDL_FRect destino = { (float)x, (float)y, (float)dw, (float)dh };
+    arcade_encajar_en(w, h, 4 * p.ancho, 3 * p.j->ancho, &x, &y, &dw, &dh);
+    SDL_FRect imagen = { (float)x, (float)y, (float)dw, (float)dh };
     SDL_SetRenderDrawColor(p.render, 0, 0, 0, 255);
     SDL_RenderClear(p.render);
-    SDL_RenderTexture(p.render, p.textura, NULL, &destino);
+    SDL_RenderTexture(p.render, p.textura, NULL, &imagen);
+
+    arcade_encajar(w, h, &x, &y, &dw, &dh);           /* el menú y los avisos van siempre en 4:3 */
+    SDL_FRect destino = { (float)x, (float)y, (float)dw, (float)dh };
+    if (p.en_menu && imagen.w > destino.w) {          /* con la imagen ancha, atenúa también lo que sobra a los lados */
+        SDL_FRect lados[2] = {
+            { imagen.x, imagen.y, destino.x - imagen.x, imagen.h },
+            { destino.x + destino.w, imagen.y, imagen.x + imagen.w - destino.x - destino.w, imagen.h },
+        };
+        SDL_SetRenderDrawBlendMode(p.render, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(p.render, 0, 0, 0, 0x99);
+        SDL_RenderFillRects(p.render, lados, 2);
+    }
 
     if (p.en_menu) {
         for (int i = 0; i < MENU_CONTROLES; i++)
@@ -443,9 +594,29 @@ static void presentar(void)
     SDL_RenderPresent(p.render);
 }
 
+static int ancho_de_imagen(void) { return p.j->ancho_actual ? p.j->ancho_actual(p.m) : p.j->ancho; }
+
+/* La textura con el ancho que tiene ahora la imagen. 0 si va bien */
+static int crear_textura(void)
+{
+    SDL_DestroyTexture(p.textura);
+    p.ancho = ancho_de_imagen();
+    p.textura = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, p.ancho, p.j->alto);
+    if (!p.textura) return 1;
+    SDL_SetTextureScaleMode(p.textura, p.cfg.suave ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+    return 0;
+}
+
 static void refrescar_imagen(void)
 {
-    SDL_UpdateTexture(p.textura, NULL, p.j->imagen(p.m), p.j->ancho * 4);
+    if (ancho_de_imagen() != p.ancho) {               /* cambió la opción de la imagen ancha */
+        if (crear_textura()) { fprintf(stderr, "%s\n", SDL_GetError()); return; }
+        int w = 0, h = 0;
+        if (!(SDL_GetWindowFlags(p.ventana) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) &&
+            SDL_GetWindowSize(p.ventana, &w, &h))
+            SDL_SetWindowSize(p.ventana, h * 4 * p.ancho / (3 * p.j->ancho), h);
+    }
+    SDL_UpdateTexture(p.textura, NULL, p.j->imagen(p.m), p.ancho * 4);
 }
 
 static int foto(const char *ruta)
@@ -472,7 +643,9 @@ static void jugar_un_cuadro(const ArcadeEntradas *e, int tirar_audio)
     p.j->cuadro(p.m, e);
     sacar_audio(tirar_audio);
     if (p.rebobinado && rebobinado_cuadro(p.rebobinado, e))
-        rebobinado_guardar(p.rebobinado, p.instantanea, p.j->estado_guardar(p.m, p.instantanea, p.instantanea_max));
+        rebobinado_guardar(p.rebobinado, p.instantanea,
+                           p.j->instantanea_guardar ? p.j->instantanea_guardar(p.m, p.instantanea, p.instantanea_max)
+                                                    : p.j->estado_guardar(p.m, p.instantanea, p.instantanea_max));
 }
 
 static void paso_atras(void)
@@ -483,7 +656,8 @@ static void paso_atras(void)
     int cuantas;
     char err[200] = "";
     if (!rebobinado_atras(p.rebobinado, &estado, &n, &entradas, &cuantas)) return;
-    if (p.j->estado_cargar(p.m, estado, n, err, sizeof err)) {
+    if (p.j->instantanea_cargar ? p.j->instantanea_cargar(p.m, estado, n)
+                                : p.j->estado_cargar(p.m, estado, n, err, sizeof err)) {
         fprintf(stderr, "no se pudo rebobinar: %s\n", err);
         rebobinado_olvidar(p.rebobinado);
         return;
@@ -495,12 +669,40 @@ static void paso_atras(void)
     refrescar_imagen();
 }
 
+/* La placa no puede seguir: se dice por qué y se sale */
+static int averiada(void)
+{
+    const char *e = p.j->error ? p.j->error(p.m) : NULL;
+    if (e) fallo(e);
+    return e != NULL;
+}
+
+static void poner_titulo(void)
+{
+    char titulo[200];
+    snprintf(titulo, sizeof titulo, "%s (%s) - %s%s", p.j->id, p.set, p.j->recompilado(p.m) ? "recompilado" : "intérprete",
+             p.prueba ? " - modo de prueba" : "");
+    SDL_SetWindowTitle(p.ventana, titulo);
+}
+
+/* F2, como el interruptor del gabinete */
+static void modo_de_prueba(void)
+{
+    if (!p.j->servicio) return;
+    p.prueba = p.j->servicio(p.m);
+    if (p.rebobinado) rebobinado_olvidar(p.rebobinado);
+    poner_titulo();
+    nota(p.prueba ? "Modo de prueba: activado" : "Modo de prueba: desactivado");
+}
+
 /* ---------- programa ---------- */
 int main(int argc, char **argv)
 {
     const char *roms = NULL, *datos = NULL, *ruta_guion = NULL, *ruta_foto = NULL;
     int escala = 3, interprete = 0, sin_sonido = 0, sin_ritmo = 0, completa = 0, mal_uso = 0;
     long cuadros_max = 0;
+    const char *pedidas[PEDIDAS];
+    int n_pedidas = 0;
     p.j = &arcade_juego;
     p.set = p.j->set;
     for (int i = 1; i < argc; i++) {
@@ -511,6 +713,7 @@ int main(int argc, char **argv)
         else if (con_valor && !strcmp(argv[i], "--cuadros")) cuadros_max = strtol(argv[++i], NULL, 10);
         else if (con_valor && !strcmp(argv[i], "--guion")) ruta_guion = argv[++i];
         else if (con_valor && !strcmp(argv[i], "--foto")) ruta_foto = argv[++i];
+        else if (con_valor && !strcmp(argv[i], "--opcion") && n_pedidas < PEDIDAS) pedidas[n_pedidas++] = argv[++i];
         else if (!strcmp(argv[i], "--interprete")) interprete = 1;
         else if (!strcmp(argv[i], "--sin-sonido")) sin_sonido = 1;
         else if (!strcmp(argv[i], "--sin-ritmo")) sin_ritmo = 1;
@@ -521,7 +724,8 @@ int main(int argc, char **argv)
     if (mal_uso || !roms) {
         fprintf(stderr,
                 "uso: %s CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete]\n"
-                "     [--sin-sonido] [--cuadros N] [--guion ARCHIVO] [--sin-ritmo] [--foto ARCHIVO.ppm]\n", p.j->id);
+                "     [--sin-sonido] [--opcion clave=valor] [--cuadros N] [--guion ARCHIVO] [--sin-ritmo]\n"
+                "     [--foto ARCHIVO.ppm]\n", p.j->id);
         return 2;
     }
     p.desatendido = cuadros_max > 0 || ruta_guion != NULL;
@@ -544,25 +748,27 @@ int main(int argc, char **argv)
     }
     CREAR_CARPETA(p.datos);
     encender();
+    opciones_pedir();
+    opciones_leer();
+    if (opciones_pedidas(pedidas, n_pedidas)) { p.j->cerrar(p.m); return 2; }
 
     SDL_SetMainReady();
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) { fallo(SDL_GetError()); p.j->cerrar(p.m); return 1; }
     config_fabrica(&p.cfg);
     config_leer(&p.cfg, p.ruta_config);
-    char titulo[160];
-    snprintf(titulo, sizeof titulo, "%s (%s) - %s", p.j->id, p.set, p.j->recompilado(p.m) ? "recompilado" : "intérprete");
     int alto = p.j->alto * escala;
     completa = completa || p.cfg.completa;
     SDL_WindowFlags marcas = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (completa ? SDL_WINDOW_FULLSCREEN : 0);
-    if (!SDL_CreateWindowAndRenderer(titulo, alto * 4 / 3, alto, marcas, &p.ventana, &p.render) ||
-        !(p.textura = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, p.j->ancho, p.j->alto)) ||
+    if (!SDL_CreateWindowAndRenderer(p.j->id, alto * 4 * ancho_de_imagen() / (3 * p.j->ancho), alto, marcas, &p.ventana,
+                                     &p.render) ||
+        crear_textura() ||
         !(p.capa = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MENU_ANCHO, MENU_ALTO))) {
         fallo(SDL_GetError());
         SDL_Quit();
         p.j->cerrar(p.m);
         return 1;
     }
-    SDL_SetTextureScaleMode(p.textura, SDL_SCALEMODE_NEAREST);
+    poner_titulo();
     SDL_SetTextureScaleMode(p.capa, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(p.capa, SDL_BLENDMODE_BLEND);
     if (completa) SDL_HideCursor();
@@ -581,8 +787,9 @@ int main(int argc, char **argv)
 
     static uint8_t antes[AC_TOTAL];
     ArcadeRepeticion repeticion = { { 0 }, { 0 } };
-    int salir = 0, pausa = 0, soltar = 0, vueltas_atras = 0;
-    Uint64 inicio = SDL_GetTicksNS();
+    int salir = 0, pausa = 0, soltar = 0, vueltas_atras = 0, salida = 0;
+    Uint64 inicio = SDL_GetTicksNS(), parado = 0;     /* lo pasado en el menú y en pausa no cuenta como juego */
+    long paradas = 0;                                 /* las vueltas de `p.cuadro` que se fueron en eso (con guion) */
     while (!salir && (cuadros_max <= 0 || p.cuadro < cuadros_max)) {
         SDL_Event ev;
         SDL_Scancode nueva = SDL_SCANCODE_UNKNOWN;     /* la tecla que se acaba de pulsar, para asignarla */
@@ -625,21 +832,25 @@ int main(int argc, char **argv)
                 if (ordenes & AC_ORDEN(AC_RANURA_SIG)) cambiar_ranura(1);
                 if (ordenes & AC_ORDEN(AC_RANURA_ANT)) cambiar_ranura(-1);
                 if (ordenes & AC_ORDEN(AC_PAUSA)) pausa = !pausa;
+                if (ordenes & AC_ORDEN(AC_SERVICIO)) modo_de_prueba();
             }
         }
 
         if (p.en_menu || pausa) {
+            Uint64 desde = SDL_GetTicksNS();
             if (p.en_menu) soltar = 1;    /* al cerrar, lo que siga pulsado no llega al juego */
             presentar();
             SDL_Delay(10);
             p.proximo = 0;
-            if (ruta_guion) p.cuadro++;       /* con guion el tiempo sigue: si no, la pausa no acabaría */
+            if (ruta_guion) { p.cuadro++; paradas++; }    /* con guion el tiempo sigue: si no, la pausa no acabaría */
+            parado += SDL_GetTicksNS() - desde;
             continue;
         }
 
         if (pulsada[AC_REBOBINAR] && p.rebobinado) {
             if (!vueltas_atras && p.audio) SDL_ClearAudioStream(p.audio);
             if (vueltas_atras++ % VUELTAS_POR_PASO == 0) paso_atras();
+            if (averiada()) { salida = 1; break; }
             if (!sin_ritmo) esperar_reloj();
             presentar();
             p.cuadro++;
@@ -657,20 +868,21 @@ int main(int argc, char **argv)
             else soltar = 0;
         }
         for (int i = 0; i < (avance ? AVANCE_CUADROS : 1); i++) jugar_un_cuadro(&entradas, avance);
+        if (averiada()) { salida = 1; break; }
         refrescar_imagen();
         presentar();
         if (++p.cuadro % 600 == 0) guardar_nv();
     }
 
-    double s = (double)(SDL_GetTicksNS() - inicio) / 1e9;
-    printf("%s: %ld cuadros en %.2f s (%.2f cuadros/s), %s, audio %s\n", p.j->id, p.cuadro, s,
-           s > 0 ? (double)p.cuadro / s : 0.0, p.j->recompilado(p.m) ? "recompilado" : "intérprete", con_audio ? "sí" : "no");
+    double s = (double)(SDL_GetTicksNS() - inicio - parado) / 1e9;
+    long jugadas = p.cuadro - paradas;
+    printf("%s: %ld cuadros en %.2f s (%.2f cuadros/s), %s, audio %s\n", p.j->id, jugadas, s,
+           s > 0 ? (double)jugadas / s : 0.0, p.j->recompilado(p.m) ? "recompilado" : "intérprete", con_audio ? "sí" : "no");
     if (p.j->resumen) {
         char linea[256];
         p.j->resumen(p.m, linea, sizeof linea);
         printf("%s\n", linea);
     }
-    int salida = 0;
     if (ruta_foto && foto(ruta_foto)) { fprintf(stderr, "no se pudo guardar %s\n", ruta_foto); salida = 1; }
     guardar_nv();
     rebobinado_libre(p.rebobinado);

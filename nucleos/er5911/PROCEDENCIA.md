@@ -27,7 +27,7 @@ La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de
 ## Quién lo usa
 
 - **TMNT2** (`juegos/tmnt2/`, G2): desde el 20 de diciembre de 2026.
-- **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró. **Simpsons** tiene otra EEPROM (`src/machine/eeprom.c`, en su repo), que no se comparó con esta.
+- **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró. **Simpsons** (`juegos/simpsons/`) tiene otra EEPROM (`src/machine/eeprom.c`), que no se comparó con esta y no se cambió al entrar al repo.
 
 ## Pruebas
 

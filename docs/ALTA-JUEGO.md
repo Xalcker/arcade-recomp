@@ -366,7 +366,7 @@ Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está e
   `ssriders`; la forma exacta de la carpeta de un juego (junto con el descriptor) se decide en las fases 3 a 5 del plan.
 - Las herramientas de `tools/alta/` se probaron con un juego inventado, con las fichas de Simpsons y Sunset (generadas y
   comprobadas contra MAME 0.289 y las ROMs locales) y, en G0 y G1, con la de `tmnt2` (7 sets, 91 ROMs), que es la primera
-  que vive en `juegos/`. Sunset ya tiene la suya allí (ver «Mudar un juego que ya funciona»); Simpsons todavía no.
+  que vive en `juegos/`. Sunset y Simpsons ya tienen la suya allí (ver «Mudar un juego que ya funciona»).
 - El validador no comprueba la evidencia de cada compuerta (no ejecuta los comandos que se anotan en `ESTADO.md`); solo
   que esté escrita y que las fechas, el PR y el orden sean coherentes.
 - Una prueba real con un juego de otra familia de hardware.

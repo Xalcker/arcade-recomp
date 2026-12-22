@@ -13,7 +13,7 @@ int arcade_accion_de_nombre(const char *nombre)
     };
     static const char *const ordenes[AC_TOTAL - AC_SALIR] = {
         "salir", "guardar", "cargar", "reiniciar", "pausa", "silencio", "pantalla",
-        "menu", "ranura_sig", "ranura_ant", "rebobinar", "avance",
+        "menu", "ranura_sig", "ranura_ant", "rebobinar", "avance", "servicio",
         "m_arr", "m_aba", "m_izq", "m_der", "m_aceptar", "m_atras"
     };
     if (nombre[0] == 'j' && nombre[1] >= '1' && nombre[1] < '1' + ARCADE_JUGADORES && nombre[2] == '_') {
@@ -132,8 +132,13 @@ void arcade_guion_aplicar(const ArcadeGuion *g, long cuadro, uint8_t pulsada[AC_
 
 void arcade_encajar(int w, int h, int *x, int *y, int *ancho, int *alto)
 {
-    int dw = w, dh = w * 3 / 4;
-    if (dh > h) { dh = h; dw = h * 4 / 3; }
+    arcade_encajar_en(w, h, 4, 3, x, y, ancho, alto);
+}
+
+void arcade_encajar_en(int w, int h, int num, int den, int *x, int *y, int *ancho, int *alto)
+{
+    int dw = w, dh = (int)((long long)w * den / num);
+    if (dh > h) { dh = h; dw = (int)((long long)h * num / den); }
     *x = (w - dw) / 2;
     *y = (h - dh) / 2;
     *ancho = dw;

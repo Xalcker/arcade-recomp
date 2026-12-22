@@ -3,20 +3,21 @@
 
     python tools/pruebas.py
 
-Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS, MAME_EXE o SST_M68K se
-activan además las pruebas que las usan (ver el README de cada juego). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
+Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS,
+SIMPSONS_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan (ver el README de cada juego). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
 """
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Los juegos cuyo CMakeLists.txt acepta la carpeta de ROMs con una variable del mismo nombre que la de entorno
-ROMS = {"ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS"}
+ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS"}
 
 
 def correr(comando, entorno):
@@ -49,6 +50,10 @@ def compilaciones(entorno, fallos):
         juego = os.path.basename(fuente)
         build = "build/pruebas/%s" % juego
         configurar = ["cmake", "-S", fuente, "-B", build, "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_BUILD_TYPE=Release"]
+        with open(os.path.join(RAIZ, lista), encoding="utf-8") as f:
+            if re.search(r"^project\([^)]*\bCXX\b", f.read(), re.MULTILINE):
+                # El C y el C++ con el mismo compilador, o los objetos pueden no enlazar entre sí
+                configurar.append("-DCMAKE_CXX_COMPILER=clang++")
         if juego in ROMS:
             # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
             roms = entorno.get(ROMS[juego], "")
