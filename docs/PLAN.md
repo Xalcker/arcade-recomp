@@ -177,7 +177,7 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 
 - **Repos, licencia y MAME:** aceptadas el 13 de diciembre de 2026 (ver «Decisiones»).
 - **K053260:** decidida el 20 de diciembre de 2026: la copia de Sunset, que coincide con `k053260.cpp` de MAME 0.289.
-- **Launcher:** propuesta sin decidir. Basarlo en la GUI web de retrorecomp con un descriptor por juego, en vez de ampliar el Win32 de Simpsons. Se decide en la fase 5. TMNT2 cerró su G7 (21 de diciembre de 2026) con una ventana propia (`tmnt2play`, solo Windows) y sin launcher.
+- **Launcher:** decidido el 21 de diciembre de 2026: un ejecutable por juego, todos con la misma ventana (SDL), y un programa `arcade` común que los lista, los recompila y los lanza, **antes de seguir con Simpsons**. El estándar está en [`ESTANDAR.md`](ESTANDAR.md) y sustituye a la idea anterior de partir de la GUI web de retrorecomp. TMNT2 cerró su G7 (21 de diciembre de 2026) con una ventana propia (`tmnt2play`, solo Windows) y sin launcher.
 
 ## Pendientes fuera del plan
 

@@ -1,0 +1,147 @@
+# Estándar de juegos
+
+> La forma (un ejecutable por juego y un programa `arcade` común) la decidiste el 21 de diciembre de 2026. Nada de esto está
+> programado todavía. Sale de tu pedido: «que este repo sea como el MAME de los arcades, pero recompilados».
+
+## La meta
+
+Abres un solo programa, `arcade`; cada juego es su propio ejecutable:
+
+```
+arcade           lista los juegos, revisa las ROMs, recompila lo que falte y lanza
+ ├─ simpsons     ventana común + su placa + su código recompilado
+ ├─ ssriders     ventana común + su placa + su código recompilado
+ └─ tmnt2        ventana común + su placa + su código recompilado
+```
+
+`arcade` sin nada muestra la lista; `arcade ssriders` abre ese set directamente.
+
+La misma ventana, el mismo menú, las mismas teclas y mandos y los mismos estados guardados en todos. Lo que los iguala es que ese
+código es uno solo. Agregar un juego es agregar una carpeta que cumple este documento; quitarlo es borrarla.
+
+## La comparación con MAME
+
+| En MAME | Aquí |
+|---|---|
+| `GAME(año, set, padre, …, fabricante, título, marcas)` | El `juego.json` del juego (datos) y su `driver.c` (funciones) |
+| `ROM_START` con CRC y SHA-1 | La tabla de sets de `ficha.md`, que sigue siendo la fuente única; de ella sale `juego.json` |
+| Configuración de la máquina (CPU, chips, pantalla, sonido) | La placa en `juegos/<id>/src/`, sobre `nucleos/` |
+| `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
+| Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
+| Un ejecutable y un `rompath` | `arcade` y una carpeta de ROMs |
+
+## Quién hace qué
+
+| Parte | Hace |
+|---|---|
+| `frontal/`, la biblioteca común | La ventana con SDL3 (escala, 4:3, pantalla completa); el audio y su remuestreo; teclado y mandos, con remapeo; el menú del juego; estados por ranura y rebobinado; pausa y avance rápido; dónde se guardan EEPROM, estados y configuración; la línea de comandos y el modo sin ventana para el oráculo. Pone el `main` de cada juego |
+| `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
+| `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
+
+La placa y el driver de un juego **no** abren ventanas, no llaman a SDL ni al sistema operativo, no definen teclas ni guardan
+archivos.
+
+## El driver
+
+Es un boceto: los nombres se fijan al escribir el primero.
+
+```c
+typedef struct ArcadeJuego {
+    const char *id;                     /* el de juegos/<id> y juego.json */
+    int ancho, alto;                    /* píxeles visibles; se muestran en 4:3 */
+    double cuadros_por_segundo;
+    int frecuencia_audio;               /* la de la placa; lo común remuestrea */
+
+    void  *(*abrir)(const char *roms, const char *set, char *error, size_t n);
+    void   (*cerrar)(void *m);
+    void   (*reiniciar)(void *m);
+    void   (*cuadro)(void *m, const ArcadeEntradas *e);
+    const uint32_t *(*imagen)(void *m); /* XRGB8888 */
+    size_t (*audio)(void *m, int16_t *estereo, size_t max);
+    size_t (*estado_tam)(const void *m);
+    int    (*estado_guardar)(const void *m, void *buf, size_t n);
+    int    (*estado_cargar)(void *m, const void *buf, size_t n);
+    size_t (*eeprom_leer)(const void *m, uint8_t *buf, size_t max);
+    int    (*eeprom_poner)(void *m, const uint8_t *buf, size_t n);
+    void   (*volcar)(const void *m, FILE *f);  /* oráculo, formato v1 */
+} ArcadeJuego;
+
+extern const ArcadeJuego arcade_juego;  /* cada juego define el suyo */
+```
+
+El título, el fabricante, el año, los sets, los jugadores y las ROM van en `juego.json`, no en la estructura: `arcade` tiene que
+leerlos antes de que el juego exista compilado.
+
+Lo que solo tiene un juego (los mods y los ajustes de la EEPROM de Simpsons) se declara como **opciones del driver**, y el menú común
+las muestra.
+
+## Preparar y jugar
+
+1. `arcade` lee los `juegos/*/juego.json`.
+2. Busca las ROM del set y comprueba nombre, tamaño y CRC.
+3. Corre CMake y Ninja en `build/<id>/<set>/`. Si nada cambió desde la última vez, no recompila; si cambió lo común, recompila eso y
+   vuelve a enlazar.
+4. Lanza el ejecutable y, cuando se cierra, vuelve a la lista.
+
+- **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. TMNT2 ya permite elegir el
+  set (`TMNT2_SET`) y Simpsons también (`SIMPSONS_SETS`); a Sunset hay que darle esa opción.
+- «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga.
+- `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
+- El código generado y los ejecutables nunca se versionan.
+- Sin ROM un juego compila igual, con el intérprete, para que las pruebas corran en cualquier equipo.
+- Como cada juego es su propio programa, no chocan los nombres de función que hoy repiten TMNT2 y Sunset (los de los núcleos y los
+  `f_001234` del código recompilado).
+
+## Las carpetas
+
+```
+nucleos/          CPU y chips
+frontal/          lo común a todos los juegos
+arcade/           el programa que lista, recompila y lanza
+juegos/<id>/
+  ficha.md  ESTADO.md  README.md  CMakeLists.txt
+  juego.json      lo que `arcade` necesita saber antes de compilar
+  driver.c        el contrato con `frontal`
+  src/            la placa
+  tools/          el recompilador y diagnósticos propios
+  tests/  mame/
+```
+
+## Las ROMs
+
+Una sola carpeta, como el `rompath` de MAME: `<roms>/<set>/`; lo que no esté ahí se busca en la del padre. También se aceptan los
+clones en `<padre>/<clon>/`, como están hoy.
+
+## Lo que cambia en las compuertas
+
+- **G1** incluye `juego.json` y el driver.
+- **G7** pasa de «entrada en el launcher» a «aparece en `arcade`, se prepara y se abre con la ventana común».
+
+## Orden de trabajo
+
+Cada paso en su PR. El criterio es el de la mudanza de Sunset: con las mismas ROMs, volcados, audio y capturas idénticos antes y
+después.
+
+1. **`frontal`** y el contrato, con TMNT2 como primer juego. Parte de lo que ya tiene Simpsons: su `platform.h` separa ventana,
+   audio, teclado y mandos del juego, y ahora detrás va SDL3; se traen también su menú, remapeo, estados y rebobinado.
+2. **Sunset** con el estándar. Se borran `ssplay.c` y `tmnt2play.c`.
+3. **Simpsons** entra ya con el estándar. Se retiran `launcher_win32.c` y `platform_win32.c`.
+4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Hasta entonces cada juego se compila con CMake y se abre directo.
+
+Los programas sin ventana (`ssrun`, `tmnt2run`) se quedan hasta que el ejecutable de cada juego dé sus mismos volcados.
+
+## Dependencia: SDL3
+
+SDL 3.4.22 (licencia zlib). En Windows, `SDL3-devel-3.4.22-VC.zip` (17 MB), de las releases de `libsdl-org/SDL` en GitHub, guardado
+fuera del repo; el build copia `SDL3.dll` junto a cada ejecutable. En macOS, `brew install sdl3`. El build no descarga nada solo: se
+le dice dónde está con `SDL3_DIR`. Sin SDL3 se compila todo lo demás y las pruebas corren.
+
+## Decisiones
+
+| Decisión | Estado |
+|---|---|
+| Un ejecutable por juego y un `arcade` común que recompila y lanza | Decidida el 2026-12-21 |
+| La ventana es común a todos y usa SDL | La pediste tú |
+| La versión es SDL3, no SDL2 | Propuesta |
+| Las funciones de la ventana de Simpsons pasan a ser de todos | Propuesta |
+| Se prepara por set, cada uno en su carpeta | Propuesta |
