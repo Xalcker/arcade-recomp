@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           estado=0
-          for d in tools/alta tools/oraculo tools/inventario nucleos/*/ juegos/*/tests; do
+          for d in tools/alta tools/oraculo tools/inventario nucleos/*/ frontal/tests juegos/*/tests; do
             echo "::group::$d"
             python -m unittest discover -s "$d" -v || estado=1
             echo "::endgroup::"

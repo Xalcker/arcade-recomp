@@ -1,7 +1,7 @@
 # Estándar de juegos
 
-> La forma (un ejecutable por juego y un programa `arcade` común) la decidiste el 21 de diciembre de 2026. Nada de esto está
-> programado todavía. Sale de tu pedido: «que este repo sea como el MAME de los arcades, pero recompilados».
+> La forma (un ejecutable por juego y un programa `arcade` común) la decidiste el 21 de diciembre de 2026. Sale de tu pedido: «que
+> este repo sea como el MAME de los arcades, pero recompilados». Lo que ya está programado se ve en «Orden de trabajo».
 
 ## La meta
 
@@ -43,37 +43,17 @@ archivos.
 
 ## El driver
 
-Es un boceto: los nombres se fijan al escribir el primero.
+El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada juego define una estructura `arcade_juego` con:
 
-```c
-typedef struct ArcadeJuego {
-    const char *id;                     /* el de juegos/<id> y juego.json */
-    int ancho, alto;                    /* píxeles visibles; se muestran en 4:3 */
-    double cuadros_por_segundo;
-    int frecuencia_audio;               /* la de la placa; lo común remuestrea */
+- su id, el set preparado, el tamaño de la imagen, los cuadros por segundo y la frecuencia del audio;
+- funciones para abrir las ROM, encender, reiniciar, correr un cuadro, entregar imagen y audio, guardar y cargar el estado en
+  memoria y dar la memoria no volátil.
 
-    void  *(*abrir)(const char *roms, const char *set, char *error, size_t n);
-    void   (*cerrar)(void *m);
-    void   (*reiniciar)(void *m);
-    void   (*cuadro)(void *m, const ArcadeEntradas *e);
-    const uint32_t *(*imagen)(void *m); /* XRGB8888 */
-    size_t (*audio)(void *m, int16_t *estereo, size_t max);
-    size_t (*estado_tam)(const void *m);
-    int    (*estado_guardar)(const void *m, void *buf, size_t n);
-    int    (*estado_cargar)(void *m, const void *buf, size_t n);
-    size_t (*eeprom_leer)(const void *m, uint8_t *buf, size_t max);
-    int    (*eeprom_poner)(void *m, const uint8_t *buf, size_t n);
-    void   (*volcar)(const void *m, FILE *f);  /* oráculo, formato v1 */
-} ArcadeJuego;
+`frontal` pone el `main`, escribe los archivos y remuestrea el audio. El título, el fabricante, el año, los sets, los jugadores y
+las ROM irán en `juego.json`, no en la estructura: `arcade` tiene que leerlos antes de que el juego exista compilado.
 
-extern const ArcadeJuego arcade_juego;  /* cada juego define el suyo */
-```
-
-El título, el fabricante, el año, los sets, los jugadores y las ROM van en `juego.json`, no en la estructura: `arcade` tiene que
-leerlos antes de que el juego exista compilado.
-
-Lo que solo tiene un juego (los mods y los ajustes de la EEPROM de Simpsons) se declara como **opciones del driver**, y el menú común
-las muestra.
+Dos cosas faltan en el contrato y se agregan cuando haga falta: las **opciones propias de un juego** (los mods y los ajustes de la
+EEPROM de Simpsons), que mostrará el menú común, y el **volcado del oráculo** sin ventana.
 
 ## Preparar y jugar
 
@@ -122,8 +102,11 @@ clones en `<padre>/<clon>/`, como están hoy.
 Cada paso en su PR. El criterio es el de la mudanza de Sunset: con las mismas ROMs, volcados, audio y capturas idénticos antes y
 después.
 
-1. **`frontal`** y el contrato, con TMNT2 como primer juego. Parte de lo que ya tiene Simpsons: su `platform.h` separa ventana,
-   audio, teclado y mandos del juego, y ahora detrás va SDL3; se traen también su menú, remapeo, estados y rebobinado.
+1. **`frontal`** y el contrato, con TMNT2 como primer juego. Parte de lo que ya tiene Simpsons (teclas y mandos), con SDL3
+   detrás.
+   - *Hecho (21 de diciembre de 2026):* ventana, audio, teclado, mandos, un estado guardado, memoria no volátil y pantalla
+     completa; TMNT2 abre con `tmnt2`, y con las mismas entradas guarda el mismo estado que `tmnt2play`.
+   - *Falta:* el menú del juego, el remapeo, las ranuras de estado, el rebobinado y el avance rápido.
 2. **Sunset** con el estándar. Se borran `ssplay.c` y `tmnt2play.c`.
 3. **Simpsons** entra ya con el estándar. Se retiran `launcher_win32.c` y `platform_win32.c`.
 4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Hasta entonces cada juego se compila con CMake y se abre directo.
@@ -145,3 +128,4 @@ le dice dónde está con `SDL3_DIR`. Sin SDL3 se compila todo lo demás y las pr
 | La versión es SDL3, no SDL2 | Propuesta |
 | Las funciones de la ventana de Simpsons pasan a ser de todos | Propuesta |
 | Se prepara por set, cada uno en su carpeta | Propuesta |
+| Las teclas de Simpsons para todos ([`frontal/README.md`](../frontal/README.md)) | Propuesta |

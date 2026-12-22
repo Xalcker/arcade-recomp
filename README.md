@@ -94,6 +94,10 @@ python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
 
 Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_sintetico.py`; el resto se activan con `TMNT2_ROMS` (la carpeta del set `tmnt2`, con los clones en subcarpetas), `MAME_EXE` y `SST_M68K`.
 
+## La ventana común
+
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado, mandos y estado guardado); cada juego pone solo su `driver.c`. La tiene TMNT2; Sunset Riders sigue con la suya (`ssplay`) y Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+
 ## Pruebas en local
 
 Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusionar un PR:
@@ -102,7 +106,7 @@ Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusi
 python tools/pruebas.py
 ```
 
-Corre las pruebas de Python de `tools/`, `nucleos/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan.
+Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 

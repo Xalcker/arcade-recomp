@@ -3,9 +3,10 @@
 #   cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DTMNT2_ROMS=RUTA/roms/tmnt2
 #   cmake --build build/tmnt2
 #
-# Sin TMNT2_ROMS se compilan tmnt2check, tmnt2run y (en Windows) tmnt2play con el intérprete. Con TMNT2_ROMS (la carpeta del set
-# padre), tmnt2recomp genera el C del 68000 de tu set durante el build y tmnt2run y tmnt2play lo usan. El código generado no se
-# versiona y queda en la carpeta del build.
+# Sin TMNT2_ROMS se compilan tmnt2check, tmnt2run y los dos programas para jugar con el intérprete: tmnt2 (la ventana común a
+# todos los juegos, si se encuentra SDL3; SDL3_DIR dice dónde) y, en Windows, tmnt2play (la ventana anterior). Con TMNT2_ROMS (la
+# carpeta del set padre), tmnt2recomp genera el C del 68000 de tu set durante el build y esos programas lo usan. El código
+# generado no se versiona y queda en la carpeta del build.
 cmake_minimum_required(VERSION 3.20)
 project(tmnt2 C)
 
@@ -63,7 +64,15 @@ add_executable(tmnt2run tools/tmnt2run.c)
 target_link_libraries(tmnt2run PRIVATE tmnt2_core)
 set(PROGRAMAS tmnt2run)
 
-# La ventana para jugar (vídeo, audio y teclado): solo Windows
+# El juego con la ventana común (frontal, sobre SDL3): driver.c es lo único que TMNT2 pone
+include("${RAIZ}/frontal/frontal.cmake")
+if(TARGET arcade_frontal)
+  arcade_juego(tmnt2 driver.c)
+  target_link_libraries(tmnt2 PRIVATE tmnt2_core)
+  list(APPEND PROGRAMAS tmnt2)
+endif()
+
+# La ventana anterior, solo Windows: se quita cuando Sunset Riders pase también a la común
 if(WIN32)
   add_executable(tmnt2play tools/tmnt2play.c)
   target_link_libraries(tmnt2play PRIVATE tmnt2_core gdi32 user32 winmm)
