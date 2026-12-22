@@ -13,21 +13,29 @@ enum { F_SEGUIR, F_GUARDAR, F_CARGAR, F_REINICIAR, F_VOLUMEN, F_PANTALLA, F_CONT
 /* Página de controles: el jugador, sus controles, las teclas de fábrica y volver */
 #define C_JUGADOR 0
 #define C_PRIMERO 1
-#define C_FABRICA (C_PRIMERO + MENU_CONTROLES)
-#define C_VOLVER  (C_FABRICA + 1)
-#define C_TOTAL   (C_VOLVER + 1)
+#define C_FABRICA(m) (C_PRIMERO + menu_controles(m))
+#define C_VOLVER(m)  (C_FABRICA(m) + 1)
+#define C_TOTAL(m)   (C_VOLVER(m) + 1)
 #define PASO_VOLUMEN 5
 
 static const char *const rotulos[F_TOTAL] = {
     "Continuar", "Guardar estado", "Cargar estado", "Reiniciar", "Volumen", "Pantalla completa", "Controles",
     "Salir del juego"
 };
+/* Todos los controles que puede listar la página; los botones que el juego no tiene se saltan (control_de) */
 static const char *const controles[MENU_CONTROLES] = {
-    "Arriba", "Abajo", "Izquierda", "Derecha", "Botón 1", "Botón 2", "Start", "Moneda"
+    "Arriba", "Abajo", "Izquierda", "Derecha",
+    "Botón 1", "Botón 2", "Botón 3", "Botón 4", "Botón 5", "Botón 6",
+    "Start", "Moneda"
 };
 static const int accion_de_control[MENU_CONTROLES] = {
-    AC_ARR, AC_ABA, AC_IZQ, AC_DER, AC_B1, AC_B2, AC_START, AC_MONEDA
+    AC_ARR, AC_ABA, AC_IZQ, AC_DER, AC_B1, AC_B2, AC_B3, AC_B4, AC_B5, AC_B6, AC_START, AC_MONEDA
 };
+
+int menu_controles(const Menu *m) { return 4 + m->botones + 2; }
+
+/* El control de las tablas que va en la fila `i` de los que se listan */
+static int control_de(const Menu *m, int i) { return i < 4 + m->botones ? i : i + ARCADE_BOTONES - m->botones; }
 
 /* ---------- las filas del juego ---------- */
 /* La fila propia número k de la principal: una opción suelta (*op >= 0) o la entrada a una página (*op = -1). 0 si no hay */
@@ -75,7 +83,10 @@ void menu_abrir(Menu *m, int ranura, int volumen, int completa, unsigned ocupada
     m->volumen = volumen;
     m->completa = completa;
     m->ocupadas = ocupadas;
+    m->botones = 2;
 }
+
+void menu_botones(Menu *m, int botones) { m->botones = botones <= 0 ? 2 : botones > ARCADE_BOTONES ? ARCADE_BOTONES : botones; }
 
 void menu_opciones(Menu *m, const ArcadePagina *paginas, int n)
 {
@@ -85,7 +96,7 @@ void menu_opciones(Menu *m, const ArcadePagina *paginas, int n)
 
 void menu_mensaje(Menu *m, const char *texto) { snprintf(m->mensaje, sizeof m->mensaje, "%s", texto); }
 
-int menu_control(const Menu *m, int fila) { return AC_DE(m->jugador, accion_de_control[fila]); }
+int menu_control(const Menu *m, int fila) { return AC_DE(m->jugador, accion_de_control[control_de(m, fila)]); }
 
 int menu_control_elegido(const Menu *m) { return menu_control(m, m->fila_ctl - C_PRIMERO); }
 
@@ -101,15 +112,15 @@ static MenuOrden entrada_controles(Menu *m, unsigned teclas)
     int dir = ((teclas & MI_DER) ? 1 : 0) - ((teclas & MI_IZQ) ? 1 : 0);
     if (teclas & MI_ATRAS) { m->pagina = 0; m->mensaje[0] = 0; return MENU_NADA; }
     if (teclas & (MI_ARR | MI_ABA)) m->mensaje[0] = 0;
-    m->fila_ctl = mover(m->fila_ctl, teclas, C_TOTAL);
+    m->fila_ctl = mover(m->fila_ctl, teclas, C_TOTAL(m));
     if (m->fila_ctl == C_JUGADOR) {
         if (teclas & MI_ACEPTAR) dir = 1;
         if (dir) m->jugador = (m->jugador + dir + ARCADE_JUGADORES) % ARCADE_JUGADORES;
         return MENU_NADA;
     }
     if (!(teclas & MI_ACEPTAR)) return MENU_NADA;
-    if (m->fila_ctl == C_VOLVER) { m->pagina = 0; m->mensaje[0] = 0; return MENU_NADA; }
-    if (m->fila_ctl == C_FABRICA) return MENU_FABRICA;
+    if (m->fila_ctl == C_VOLVER(m)) { m->pagina = 0; m->mensaje[0] = 0; return MENU_NADA; }
+    if (m->fila_ctl == C_FABRICA(m)) return MENU_FABRICA;
     m->esperando = 1;
     menu_mensaje(m, "Pulsa la tecla (Esc cancela)");
     return MENU_ASIGNAR;
@@ -301,6 +312,7 @@ static void texto(uint32_t *capa, int x, int y, const char *s, uint32_t color)
 /* ---------- dibujo ---------- */
 #define PANEL_W 272
 #define PANEL_H 216
+#define PANEL_ALTO_MAX 232
 #define FILA_H  13
 
 #define COL_VELO   0x99000000u
@@ -330,10 +342,10 @@ static const char *fila_de(const Menu *m, int i, char *v, size_t n)
     v[0] = 0;
     if (m->pagina == 1) {
         if (i == C_JUGADOR) { snprintf(v, n, "< %d >", m->jugador + 1); return "Jugador"; }
-        if (i == C_FABRICA) return "Teclas de fábrica";
-        if (i == C_VOLVER) return "Volver";
+        if (i == C_FABRICA(m)) return "Teclas de fábrica";
+        if (i == C_VOLVER(m)) return "Volver";
         snprintf(v, n, "%s", m->esperando && i == m->fila_ctl ? "..." : m->teclas[i - C_PRIMERO]);
-        return controles[i - C_PRIMERO];
+        return controles[control_de(m, i - C_PRIMERO)];
     }
     if (m->pagina == 2) {
         const ArcadePagina *p = &m->paginas[m->pag];
@@ -376,32 +388,35 @@ static void mensaje(uint32_t *capa, int y, const char *s, uint32_t color)
 void menu_dibujar(const Menu *m, uint32_t *capa)
 {
     for (int i = 0; i < MENU_ANCHO * MENU_ALTO; i++) capa[i] = COL_VELO;
-    int x = (MENU_ANCHO - PANEL_W) / 2, y = (MENU_ALTO - PANEL_H) / 2;
-    rectangulo(capa, x, y, PANEL_W, PANEL_H, COL_PANEL);
+    int filas = m->pagina == 2 ? filas_de_pagina(m) : m->pagina ? C_TOTAL(m) : F_TOTAL + propias(m);
+    /* Con muchos controles el panel crece y, si aun así no caben, las filas se juntan (64: lo que no son filas) */
+    int alto = m->pagina == 1 && menu_controles(m) > 8 ? PANEL_ALTO_MAX : PANEL_H;
+    int fila_h = filas * FILA_H <= alto - 64 ? FILA_H : (alto - 64) / filas;
+    int x = (MENU_ANCHO - PANEL_W) / 2, y = (MENU_ALTO - alto) / 2;
+    rectangulo(capa, x, y, PANEL_W, alto, COL_PANEL);
     rectangulo(capa, x, y, PANEL_W, 1, COL_BORDE);
-    rectangulo(capa, x, y + PANEL_H - 1, PANEL_W, 1, COL_BORDE);
-    rectangulo(capa, x, y, 1, PANEL_H, COL_BORDE);
-    rectangulo(capa, x + PANEL_W - 1, y, 1, PANEL_H, COL_BORDE);
+    rectangulo(capa, x, y + alto - 1, PANEL_W, 1, COL_BORDE);
+    rectangulo(capa, x, y, 1, alto, COL_BORDE);
+    rectangulo(capa, x + PANEL_W - 1, y, 1, alto, COL_BORDE);
     const char *titulo = m->pagina == 2 ? m->paginas[m->pag].titulo : m->pagina ? "Controles" : "Menú del juego";
     centrado(capa, y + 8, titulo, COL_BORDE);
     rectangulo(capa, x + 8, y + 19, PANEL_W - 16, 1, COL_ELEGIDA);
 
-    int filas = m->pagina == 2 ? filas_de_pagina(m) : m->pagina ? C_TOTAL : F_TOTAL + propias(m);
     int elegida = m->pagina == 2 ? m->fila_op : m->pagina ? m->fila_ctl : m->fila, y0 = y + 26;
     for (int i = 0; i < filas; i++) {
-        int yf = y0 + i * FILA_H, sel = i == elegida;
+        int yf = y0 + i * fila_h, sel = i == elegida;
         char v[48];
         const char *rotulo = fila_de(m, i, v, sizeof v);
         if (sel) {
-            rectangulo(capa, x + 6, yf - 2, PANEL_W - 12, FILA_H - 1, COL_ELEGIDA);
+            rectangulo(capa, x + 6, yf - 2, PANEL_W - 12, fila_h < FILA_H ? fila_h : FILA_H - 1, COL_ELEGIDA);
             texto(capa, x + 10, yf + 1, ">", 0xFFFFFFFFu);
         }
         texto(capa, x + 22, yf + 1, rotulo, sel ? 0xFFFFFFFFu : COL_TEXTO);
         if (v[0]) texto(capa, x + PANEL_W - 12 - largo(v), yf + 1, v, sel ? 0xFFFFFFFFu : COL_VALOR);
     }
-    if (m->mensaje[0]) mensaje(capa, y + PANEL_H - 34, m->mensaje, COL_MENSAJE);
-    if (!m->pagina && !m->mensaje[0]) centrado(capa, y + PANEL_H - 34, "Retroceso rebobina  Tab acelera", COL_PISTA);
-    centrado(capa, y + PANEL_H - 14, m->pagina ? "Enter cambia   Esc vuelve" : "Enter acepta   Esc cierra", COL_PISTA);
+    if (m->mensaje[0]) mensaje(capa, y + alto - 34, m->mensaje, COL_MENSAJE);
+    if (!m->pagina && !m->mensaje[0]) centrado(capa, y + alto - 34, "Retroceso rebobina  Tab acelera", COL_PISTA);
+    centrado(capa, y + alto - 14, m->pagina ? "Enter cambia   Esc vuelve" : "Enter acepta   Esc cierra", COL_PISTA);
 }
 
 void menu_dibujar_aviso(const char *s, uint32_t *capa)

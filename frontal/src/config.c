@@ -4,11 +4,13 @@
 
 #include "config.h"
 
-/* Las de fábrica son las de The Simpsons */
+/* Las de fábrica son las de The Simpsons. Los botones 3 a 6 solo las tiene el jugador 1: a los demás se les asignan en el menú */
 static const struct { int accion; SDL_Scancode tecla; } fabrica[] = {
     { AC_DE(0, AC_ARR), SDL_SCANCODE_UP },   { AC_DE(0, AC_ABA), SDL_SCANCODE_DOWN },
     { AC_DE(0, AC_IZQ), SDL_SCANCODE_LEFT }, { AC_DE(0, AC_DER), SDL_SCANCODE_RIGHT },
     { AC_DE(0, AC_B1), SDL_SCANCODE_Z },     { AC_DE(0, AC_B2), SDL_SCANCODE_X },
+    { AC_DE(0, AC_B3), SDL_SCANCODE_C },     { AC_DE(0, AC_B4), SDL_SCANCODE_Q },
+    { AC_DE(0, AC_B5), SDL_SCANCODE_W },     { AC_DE(0, AC_B6), SDL_SCANCODE_E },
     { AC_DE(0, AC_START), SDL_SCANCODE_1 },  { AC_DE(0, AC_MONEDA), SDL_SCANCODE_5 },
 
     { AC_DE(1, AC_ARR), SDL_SCANCODE_R },    { AC_DE(1, AC_ABA), SDL_SCANCODE_F },
@@ -64,7 +66,7 @@ void config_fabrica(Config *c)
 static void nombre_de(int accion, char *dst, size_t n)
 {
     static const char *const de_jugador[AC_POR_JUGADOR] = {
-        "izq", "der", "arr", "aba", "b1", "b2", "b3", "b4", "start", "moneda"
+        "izq", "der", "arr", "aba", "b1", "b2", "b3", "b4", "start", "b5", "b6", "moneda"
     };
     snprintf(dst, n, "j%d_%s", accion / AC_POR_JUGADOR + 1, de_jugador[accion % AC_POR_JUGADOR]);
 }
@@ -75,6 +77,7 @@ void config_leer(Config *c, const char *ruta)
     if (!f) return;
     char linea[128];
     int numero = 0;
+    uint8_t dicho[AC_SALIR] = { 0 };    /* las acciones que el archivo menciona */
     while (fgets(linea, sizeof linea, f)) {
         numero++;
         linea[strcspn(linea, "\r\n")] = 0;
@@ -98,6 +101,7 @@ void config_leer(Config *c, const char *ruta)
                 SDL_Scancode s = *valor ? SDL_GetScancodeFromName(valor) : SDL_SCANCODE_UNKNOWN;
                 if (a >= 0 && a < AC_SALIR && (s != SDL_SCANCODE_UNKNOWN || !*valor)) {
                     c->tecla[a] = s;
+                    dicho[a] = 1;
                     bien = 1;
                 }
             }
@@ -105,6 +109,18 @@ void config_leer(Config *c, const char *ruta)
         if (!bien) fprintf(stderr, "%s: no se entiende la línea %d\n", ruta, numero);
     }
     fclose(f);
+    /* Un archivo de antes no menciona los botones 3 a 6: si su tecla de fábrica ya la usa otro control del archivo, se quedan sin
+     * tecla, para que una sola no pulse dos */
+    for (int a = 0; a < AC_SALIR; a++) {
+        int en_jugador = a % AC_POR_JUGADOR;
+        int nuevo = en_jugador == AC_B3 || en_jugador == AC_B4 || en_jugador == AC_B5 || en_jugador == AC_B6;
+        if (!nuevo || dicho[a] || !c->tecla[a]) continue;
+        for (int b = 0; b < AC_SALIR; b++)
+            if (dicho[b] && c->tecla[b] == c->tecla[a]) {
+                c->tecla[a] = 0;
+                break;
+            }
+    }
 }
 
 int config_guardar(const Config *c, const char *ruta)

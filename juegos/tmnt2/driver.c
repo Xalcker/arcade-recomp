@@ -143,5 +143,5 @@ const ArcadeJuego arcade_juego = {
     "tmnt2", TMNT2_SET_RECOMP, TMNT2_ANCHO, TMNT2_ALTO, (double)TMNT2_RELOJ_68000 / TMNT2_CICLOS_CUADRO, TMNT2_AUD_FRECUENCIA,
     abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .ancho_actual = NULL            /* de lo opcional no usa nada: queda en NULL */
+    .botones = 2                    /* de lo demás opcional no usa nada: queda en NULL */
 };

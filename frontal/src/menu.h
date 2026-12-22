@@ -10,7 +10,7 @@
 #define MENU_ANCHO    320
 #define MENU_ALTO     240
 #define MENU_RANURAS  10
-#define MENU_CONTROLES 8          /* arriba, abajo, izquierda, derecha, botón 1, botón 2, start, moneda */
+#define MENU_CONTROLES (4 + ARCADE_BOTONES + 2)   /* a lo más: las cuatro direcciones, los botones, start y moneda */
 
 typedef enum {
     MENU_NADA,
@@ -38,6 +38,7 @@ typedef struct {
     int antes[ARCADE_OPCIONES];   /* los de la página con «Guardar y reiniciar», al entrar */
     int pag, op;                  /* la página abierta y la opción que cambió */
     int jugador;                  /* en la de controles */
+    int botones;                  /* los del juego, para la de controles: los pone menu_botones() */
     int esperando;                /* 1: esperando la tecla nueva */
     int ranura, volumen, completa;
     unsigned ocupadas;            /* bit n: la ranura n tiene un estado guardado */
@@ -48,6 +49,10 @@ typedef struct {
 void menu_abrir(Menu *m, int ranura, int volumen, int completa, unsigned ocupadas);
 /* Las opciones propias del juego, tras menu_abrir(). El menú principal admite ARCADE_FILAS_PROPIAS filas de ellas */
 void menu_opciones(Menu *m, const ArcadePagina *paginas, int n);
+/* Los botones que tiene el juego, tras menu_abrir(), que deja 2 */
+void menu_botones(Menu *m, int botones);
+/* Cuántos controles lista la página de controles */
+int menu_controles(const Menu *m);
 MenuOrden menu_entrada(Menu *m, unsigned teclas);
 /* La acción (AC_DE) del control número `fila` del jugador elegido, y la del que se está asignando */
 int menu_control(const Menu *m, int fila);

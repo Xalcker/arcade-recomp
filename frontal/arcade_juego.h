@@ -12,12 +12,15 @@
 #include <stdint.h>
 
 #define ARCADE_JUGADORES 4
+#define ARCADE_BOTONES   6          /* los botones de juego de cada jugador, a lo más */
 
-/* Los controles de un jugador, un bit cada uno. El driver ignora los que su placa o su set no tengan */
+/* Los controles de un jugador, un bit cada uno. El driver ignora los que su placa o su set no tengan. Los botones van en el orden
+ * de MAME; B5 y B6 van después de Start para no mover los bits que ya había */
 enum {
     ARCADE_IZQ = 1, ARCADE_DER = 2, ARCADE_ARR = 4, ARCADE_ABA = 8,
     ARCADE_B1 = 16, ARCADE_B2 = 32, ARCADE_B3 = 64, ARCADE_B4 = 128,
-    ARCADE_START = 256
+    ARCADE_START = 256,
+    ARCADE_B5 = 512, ARCADE_B6 = 1024
 };
 
 typedef struct {
@@ -97,6 +100,9 @@ typedef struct ArcadeJuego {
      * Las dos o ninguna */
     size_t (*instantanea_guardar)(void *m, uint8_t *dst, size_t n);
     int (*instantanea_cargar)(void *m, const uint8_t *src, size_t n);    /* 0 si va bien */
+    /* Cuántos botones de juego tiene cada jugador (1 a ARCADE_BOTONES): el menú muestra solo esos y de ahí sale cómo se reparten
+     * en un mando. 0 son 2 */
+    int botones;
 } ArcadeJuego;
 
 extern const ArcadeJuego arcade_juego;

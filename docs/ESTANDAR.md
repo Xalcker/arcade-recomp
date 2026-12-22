@@ -53,7 +53,8 @@ El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada
 las ROM irán en `juego.json`, no en la estructura: `arcade` tiene que leerlos antes de que el juego exista compilado.
 
 Las **opciones propias de un juego** (los mods, los ajustes de la EEPROM y la pantalla ancha de Simpsons) se declaran en el contrato
-como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. También son optativos la imagen de ancho
+como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. Cada juego dice **cuántos botones** tiene
+(de uno a seis, en el orden de MAME): el menú lista esos y de ahí sale cómo se reparten en un mando. También son optativos la imagen de ancho
 variable, el interruptor de prueba, el aviso de un fallo de la placa y una instantánea más corta que el estado para el rebobinado.
 Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando haga falta.
 
@@ -111,6 +112,8 @@ después.
    - *Hecho (22 de diciembre de 2026):* el menú del juego, el remapeo de teclas, diez ranuras de estado, el rebobinado y el
      avance rápido. El contrato no cambió; en TMNT2 y en Sunset, rebobinar y volver a jugar lo mismo deja el mismo estado y la
      misma imagen que no rebobinar. El remapeo de los botones de los mandos queda pendiente.
+   - *Hecho (22 de diciembre de 2026):* hasta seis botones por jugador en el contrato, el teclado, los mandos y el menú. Los tres
+     juegos declaran dos y sus controles no cambian.
 2. **Sunset** con el estándar. Se borran `ssplay.c` y `tmnt2play.c`.
    - *Hecho (21 de diciembre de 2026):* Sunset abre con `ssriders`, preparado por set (`SS_SET`); con las mismas entradas guarda
      el mismo estado que `ssplay`. Las dos ventanas anteriores ya no están.

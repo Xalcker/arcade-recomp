@@ -63,6 +63,33 @@ int main(void)
     menu_entrada(&m, MI_ACEPTAR);
     CHECK(m.pagina == 1 && menu_entrada(&m, MI_ATRAS) == MENU_NADA && m.pagina == 0, "atrás vuelve sin cerrar");
 
+    /* con seis botones la página de controles lista doce, y «Start» y «Moneda» bajan cuatro filas */
+    menu_abrir(&m, 0, 80, 0, 0);
+    CHECK(menu_controles(&m) == 8, "sin decir nada son dos botones");
+    menu_botones(&m, 6);
+    CHECK(menu_controles(&m) == 12, "seis botones");
+    bajar(6);
+    menu_entrada(&m, MI_ACEPTAR);
+    bajar(10);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_ASIGNAR && menu_control_elegido(&m) == AC_DE(0, AC_B6), "el botón 6");
+    m.esperando = 0;
+    bajar(1);
+    CHECK(menu_control_elegido(&m) == AC_DE(0, AC_START), "start va tras los botones");
+    bajar(2);
+    CHECK(menu_entrada(&m, MI_ACEPTAR) == MENU_FABRICA, "teclas de fábrica, con seis");
+    {
+        static uint32_t grande[MENU_ANCHO * MENU_ALTO + 2];
+        grande[0] = grande[MENU_ANCHO * MENU_ALTO + 1] = 0x12345678u;
+        menu_dibujar(&m, grande + 1);
+        CHECK(grande[0] == 0x12345678u && grande[MENU_ANCHO * MENU_ALTO + 1] == 0x12345678u, "con seis, nada fuera de la capa");
+        CHECK(grande[1 + 3 * MENU_ANCHO + 24] == 0x99000000u && grande[1 + 4 * MENU_ANCHO + 24] == 0xFF6F8CFFu,
+              "el panel crece: su borde está en la fila 4");
+    }
+    menu_botones(&m, 0);
+    CHECK(menu_controles(&m) == 8, "0 son dos");
+    menu_botones(&m, 9);
+    CHECK(menu_controles(&m) == 12, "nunca más de seis");
+
     /* las opciones del juego: una suelta, una página al momento, otra que reinicia y una no disponible */
     static const char *const no_si[] = { "No", "Sí" }, *const tres[] = { "uno", "dos", "tres" };
     static const ArcadeOpcion suelta[] = { { "a", "Suelta", no_si, 2, NULL } };

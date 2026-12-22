@@ -7,9 +7,20 @@
 
 #include "arcade_juego.h"
 
-/* Lo de cada jugador va seguido y en este orden: los nueve primeros son los bits de ARCADE_IZQ a ARCADE_START */
-enum { AC_IZQ, AC_DER, AC_ARR, AC_ABA, AC_B1, AC_B2, AC_B3, AC_B4, AC_START, AC_MONEDA, AC_POR_JUGADOR };
+/* Lo de cada jugador va seguido y en este orden: los once primeros son los bits de ARCADE_IZQ a ARCADE_B6 */
+enum { AC_IZQ, AC_DER, AC_ARR, AC_ABA, AC_B1, AC_B2, AC_B3, AC_B4, AC_START, AC_B5, AC_B6, AC_MONEDA, AC_POR_JUGADOR };
 #define AC_DE(jugador, accion) ((jugador) * AC_POR_JUGADOR + (accion))
+/* La acción del botón de juego k, contando desde 0 */
+#define AC_BOTON(k) ((k) < 4 ? AC_B1 + (k) : AC_B5 + (k) - 4)
+
+/* Los botones de un mando que sirven de botones de juego, por su posición */
+enum { MANDO_OESTE = 1, MANDO_SUR = 2, MANDO_ESTE = 4, MANDO_NORTE = 8, MANDO_DERECHO = 16, MANDO_GATILLO = 32 };
+
+/* Cuántos botones de juego se usan si el juego declara `declarados`: de 1 a ARCADE_BOTONES, y 2 si no dice */
+int arcade_botones(int declarados);
+/* Qué botones del juego (bit k: el botón k + 1) pulsan los del mando (bits MANDO_*). Con uno o dos, cada uno se repite (oeste o
+ * este; sur o norte); con más, van en dos filas: oeste, norte y el superior derecho; sur, este y el gatillo derecho */
+unsigned arcade_mando_botones(int botones, unsigned mando);
 
 /* Las órdenes del programa y las teclas del menú. AC_REBOBINAR y AC_AVANCE valen mientras están pulsadas; las demás, al pulsar.
  * Las AC_M_* mueven el menú y van en el mismo orden que los bits MI_* */

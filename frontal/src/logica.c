@@ -9,7 +9,7 @@
 int arcade_accion_de_nombre(const char *nombre)
 {
     static const char *const de_jugador[AC_POR_JUGADOR] = {
-        "izq", "der", "arr", "aba", "b1", "b2", "b3", "b4", "start", "moneda"
+        "izq", "der", "arr", "aba", "b1", "b2", "b3", "b4", "start", "b5", "b6", "moneda"
     };
     static const char *const ordenes[AC_TOTAL - AC_SALIR] = {
         "salir", "guardar", "cargar", "reiniciar", "pausa", "silencio", "pantalla",
@@ -30,10 +30,29 @@ void arcade_entradas_de(const uint8_t pulsada[AC_TOTAL], ArcadeEntradas *e)
 {
     memset(e, 0, sizeof *e);
     for (int j = 0; j < ARCADE_JUGADORES; j++) {
-        for (int a = AC_IZQ; a <= AC_START; a++)
+        for (int a = AC_IZQ; a <= AC_B6; a++)
             if (pulsada[AC_DE(j, a)]) e->jugador[j] |= (uint16_t)(1u << a);
         if (pulsada[AC_DE(j, AC_MONEDA)]) e->monedas |= (uint8_t)(1u << j);
     }
+}
+
+int arcade_botones(int declarados)
+{
+    return declarados <= 0 ? 2 : declarados > ARCADE_BOTONES ? ARCADE_BOTONES : declarados;
+}
+
+unsigned arcade_mando_botones(int botones, unsigned mando)
+{
+    static const unsigned pocos[2] = { MANDO_OESTE | MANDO_ESTE, MANDO_SUR | MANDO_NORTE };
+    static const unsigned muchos[ARCADE_BOTONES] = {
+        MANDO_OESTE, MANDO_NORTE, MANDO_DERECHO, MANDO_SUR, MANDO_ESTE, MANDO_GATILLO
+    };
+    int n = arcade_botones(botones);
+    const unsigned *de = n <= 2 ? pocos : muchos;
+    unsigned salen = 0;
+    for (int k = 0; k < n; k++)
+        if (mando & de[k]) salen |= 1u << k;
+    return salen;
 }
 
 unsigned arcade_ordenes(uint8_t antes[AC_TOTAL], const uint8_t pulsada[AC_TOTAL])
