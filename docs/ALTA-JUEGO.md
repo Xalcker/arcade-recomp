@@ -338,9 +338,9 @@ El criterio son las mismas salidas, byte a byte, antes y después, con las misma
 6. **La ruta por omisión de las ROMs no puede quedar dentro del repo:** si el `CMakeLists.txt` apuntaba a una carpeta junto al
    código, déjala vacía y pásala con la opción. La mudanza no copia las ROMs: si estaban en el clon viejo, ahí siguen, así que no
    lo borres sin moverlas.
-7. **El CI compila el juego sin ROMs, y `juegos/<id>/tests/` necesita al menos una prueba en Python:** el CI corre
-   `unittest discover` en cada carpeta de pruebas, y desde Python 3.12 una carpeta sin ninguna prueba hace fallar el paso. La
-   natural compara la tabla del cargador con `ficha.md`.
+7. **El juego compila sin ROMs, y `juegos/<id>/tests/` necesita al menos una prueba en Python:** las pruebas del repo corren
+   `unittest discover` en cada carpeta, y desde Python 3.12 una carpeta sin ninguna prueba hace fallar el paso. La natural compara
+   la tabla del cargador con `ficha.md`.
 8. **Las compuertas no se heredan:** se cierran con lo que se vuelve a medir aquí. Lo que solo está anotado en el repo viejo se
    cita como tal y no cuenta como evidencia. Si una no se puede cerrar, las que dependen de ella quedan abiertas aunque ya tengan
    medidas.
