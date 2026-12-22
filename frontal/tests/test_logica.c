@@ -1,0 +1,69 @@
+/* Pruebas de la parte de `frontal` que no depende de SDL (../src/logica.c). Sale con 1 si algo falla */
+#include <stdio.h>
+#include <string.h>
+
+#include "logica.h"
+
+static int fallos, total;
+#define CHECK(cond, que) do { total++; if (!(cond)) { fallos++; printf("FALLA (línea %d): %s\n", __LINE__, que); } } while (0)
+
+int main(int argc, char **argv)
+{
+    CHECK(arcade_accion_de_nombre("j1_izq") == AC_DE(0, AC_IZQ), "j1_izq");
+    CHECK(arcade_accion_de_nombre("j4_moneda") == AC_DE(3, AC_MONEDA), "j4_moneda");
+    CHECK(arcade_accion_de_nombre("salir") == AC_SALIR && arcade_accion_de_nombre("pantalla") == AC_PANTALLA, "órdenes");
+    CHECK(arcade_accion_de_nombre("j5_izq") == -1 && arcade_accion_de_nombre("j1_") == -1 &&
+          arcade_accion_de_nombre("izq") == -1 && arcade_accion_de_nombre("") == -1, "nombres que no existen");
+
+    uint8_t pulsada[AC_TOTAL] = { 0 }, antes[AC_TOTAL] = { 0 };
+    ArcadeEntradas e;
+    pulsada[AC_DE(0, AC_IZQ)] = pulsada[AC_DE(0, AC_B1)] = pulsada[AC_DE(0, AC_START)] = 1;
+    pulsada[AC_DE(2, AC_ABA)] = pulsada[AC_DE(3, AC_MONEDA)] = pulsada[AC_DE(1, AC_MONEDA)] = 1;
+    arcade_entradas_de(pulsada, &e);
+    CHECK(e.jugador[0] == (ARCADE_IZQ | ARCADE_B1 | ARCADE_START), "los bits del jugador 1");
+    CHECK(e.jugador[1] == 0 && e.jugador[2] == ARCADE_ABA && e.jugador[3] == 0, "cada jugador aparte");
+    CHECK(e.monedas == (1u << 1 | 1u << 3), "las monedas van aparte de los controles");
+
+    CHECK(arcade_ordenes(antes, pulsada) == 0, "los controles no son órdenes");
+    pulsada[AC_GUARDAR] = 1;
+    CHECK(arcade_ordenes(antes, pulsada) == AC_ORDEN(AC_GUARDAR), "guardar");
+    CHECK(arcade_ordenes(antes, pulsada) == 0, "sostenida no repite");
+    pulsada[AC_GUARDAR] = 0;
+    CHECK(arcade_ordenes(antes, pulsada) == 0, "soltar no es orden");
+    pulsada[AC_GUARDAR] = pulsada[AC_SALIR] = 1;
+    CHECK(arcade_ordenes(antes, pulsada) == (AC_ORDEN(AC_GUARDAR) | AC_ORDEN(AC_SALIR)), "dos a la vez");
+
+    /* el guion: argv[1] es una carpeta donde escribir */
+    static ArcadeGuion g;
+    char ruta[600], err[200];
+    snprintf(ruta, sizeof ruta, "%s/guion.txt", argc > 1 ? argv[1] : ".");
+    FILE *f = fopen(ruta, "w");
+    CHECK(f != NULL, "se puede escribir el guion");
+    if (!f) return 1;
+    fputs("# comentario\n\n5 8 j1_b1\n7 9 guardar\n", f);
+    fclose(f);
+    CHECK(arcade_guion_leer(&g, ruta, err, sizeof err) == 0 && g.n == 2, "lee dos líneas");
+    for (long c = 4; c <= 9; c++) {
+        uint8_t p[AC_TOTAL] = { 0 };
+        arcade_guion_aplicar(&g, c, p);
+        CHECK(p[AC_DE(0, AC_B1)] == (c >= 5 && c < 8), "j1_b1 en los cuadros [5, 8)");
+        CHECK(p[AC_GUARDAR] == (c >= 7 && c < 9), "guardar en los cuadros [7, 9)");
+    }
+    f = fopen(ruta, "w");
+    if (!f) return 1;
+    fputs("1 2 j1_b1\n3 4 nada\n", f);
+    fclose(f);
+    CHECK(arcade_guion_leer(&g, ruta, err, sizeof err) == 1 && strstr(err, "línea 2"), "dice qué línea no vale");
+    CHECK(arcade_guion_leer(&g, "no/existe.txt", err, sizeof err) == 1, "un guion que no está");
+
+    int x, y, w, h;
+    arcade_encajar(896, 672, &x, &y, &w, &h);
+    CHECK(x == 0 && y == 0 && w == 896 && h == 672, "4:3 llena la ventana");
+    arcade_encajar(1920, 1080, &x, &y, &w, &h);
+    CHECK(x == 240 && y == 0 && w == 1440 && h == 1080, "bandas a los lados");
+    arcade_encajar(600, 800, &x, &y, &w, &h);
+    CHECK(x == 0 && y == 175 && w == 600 && h == 450, "bandas arriba y abajo");
+
+    printf("test_logica: %d comprobaciones, %d fallos\n", total, fallos);
+    return fallos != 0;
+}

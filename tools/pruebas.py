@@ -4,8 +4,9 @@
     python tools/pruebas.py
 
 Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS, MAME_EXE o SST_M68K se
-activan además las pruebas que las usan (ver el README de cada juego). Compila en build/pruebas/<juego>, aparte de tus otros
-builds. Sale con 0 si todo pasa y con 1 si algo falla.
+activan además las pruebas que las usan (ver el README de cada juego). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
+compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
+Sale con 0 si todo pasa y con 1 si algo falla.
 """
 import glob
 import os
@@ -30,6 +31,7 @@ def en_raiz(*patron):
 def pruebas_de_python(entorno, fallos):
     carpetas = ["tools/alta", "tools/oraculo", "tools/inventario"]
     carpetas += [c for c in en_raiz("nucleos", "*") if os.path.isdir(os.path.join(RAIZ, c))]
+    carpetas += ["frontal/tests"]
     carpetas += en_raiz("juegos", "*", "tests")
     for carpeta in carpetas:
         print("\n== pruebas de %s" % carpeta, flush=True)
