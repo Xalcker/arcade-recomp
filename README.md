@@ -122,6 +122,24 @@ python -m unittest discover -s nucleos/er5911 -p "test_*.py"
 python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 ```
 
+## CPS1 (sf2, sf2ce, sf2hf, sfzch)
+
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Están en **G1** (CPU y ROM); todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME 0.289, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+
+```powershell
+cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+```
+
+```powershell
+cmake --build build/sf2
+```
+
+```powershell
+build/sf2/sf2check RUTA/roms/sf2 --todos
+```
+
+[`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (TMNT2 y Sunset todavía usan el suyo).
+
 ## Decisiones
 
 - **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons entró el 22 (`juegos/simpsons/`, con su historial); `simpsons-arcade-recomp` también queda como estaba.
