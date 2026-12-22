@@ -6,8 +6,9 @@
 *.7z
 *.nv
 *.wav
-# Lo que guarda tmnt2play: la EEPROM y los estados (llevan RAM del juego)
+# Lo que guardan tmnt2play y ssplay: la EEPROM y los estados (llevan RAM del juego)
 tmnt2play_datos/
+ssplay_datos/
 *.sav
 
 # Arte (sprites, fondos, capturas y reemplazos): nunca se versionan

@@ -1,5 +1,6 @@
 # Integración continua sin las ROM de ningún juego: el repo no las trae. Corre las pruebas que no las necesitan (las que sí, las de
-# MAME y las de SingleStepTests se saltan solas si faltan TMNT2_ROMS, MAME_EXE o SST_*) y compila los programas de TMNT2 con CMake.
+# MAME y las de SingleStepTests se saltan solas si faltan TMNT2_ROMS, MAME_EXE o SST_*) y compila los programas de cada juego con
+# CMake; en Sunset Riders corre además sus pruebas en C con ctest.
 name: ci
 
 on:
@@ -44,3 +45,9 @@ jobs:
         run: |
           cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
           cmake --build build/tmnt2
+      - name: Compilar y probar Sunset Riders (sin ROM, con el intérprete)
+        shell: bash
+        run: |
+          cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ssriders
+          ctest --test-dir build/ssriders --output-on-failure

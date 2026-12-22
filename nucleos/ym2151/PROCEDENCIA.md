@@ -33,7 +33,8 @@ Los temporizadores A y B, los indicadores de estado (bits 0 y 1) y el bit de ocu
 ## Quién lo usa
 
 - **TMNT2** (`juegos/tmnt2/src/tmnt2_sonido.c`), desde G5.
-- Sunset y Simpsons todavía llevan su propia copia; pasarlos a esta es un trabajo aparte en sus repos.
+- **Sunset Riders** (`juegos/ssriders/src/ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
+- Simpsons todavía lleva su propia copia en su repo (`src/sound/opm.c`, idéntica a esta).
 
 ## Pruebas
 

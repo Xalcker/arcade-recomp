@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (21 de diciembre de 2026):** el primer juego que vive en este repo, [TMNT2](juegos/tmnt2/README.md), ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada con el K053260 común, el Z80 común y el 68000 común, y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El código de Simpsons y de Sunset Riders sigue en sus repos; Sunset y Simpsons usan los dos primeros núcleos comunes (K053260: [Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7) y [Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14); Z80: [Sunset #8](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/8) y [Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)), cada uno con una copia en su repo; el 68000 común lo usa Sunset ([Sunset #9](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/9)), también con una copia en su repo. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
+**Estado (21 de diciembre de 2026):** en este repo viven dos juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). Los dos compilan los núcleos de `nucleos/`, sin copias. El código de Simpsons sigue en su repo, con una copia del K053260 ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14)) y del Z80 ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) comunes. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Oráculo (fase 1)
 
@@ -74,7 +74,7 @@ python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mam
 
 La carpeta `juegos/` existe desde el 20 de diciembre de 2026 con la ficha de TMNT2 ([`juegos/tmnt2/`](juegos/tmnt2/ficha.md)): su G0 (el padre y los 6 clones, con las 91 ROM comprobadas contra MAME) es la primera prueba del flujo con un juego nuevo. TMNT2 es de la misma familia que Sunset, así que prueba poco; el estado de cada compuerta está en [`juegos/tmnt2/ESTADO.md`](juegos/tmnt2/ESTADO.md).
 
-**G1 de TMNT2 (CPU y ROM):** [`juegos/tmnt2/src/`](juegos/tmnt2/src/) trae la placa (`tmnt2.h`), su bus (ROM de 1 MB y RAM de 16 KB; lo demás, sin dispositivo hasta G2), el cargador de los 7 sets (tamaño, CRC-32 y SHA-1 de los 13 archivos de cada uno) y `tools/tmnt2check.c`. A diferencia de Sunset y Simpsons, que viven en otro repo y llevan una copia de cada núcleo, TMNT2 vive aquí y usa `nucleos/m68k` y `nucleos/sha1` directamente, sin copiarlos. Con tus ROM, MAME y las SingleStepTests: los 7 sets coinciden, el 68000 arranca en 0x001000 con la pila en 0x104B00 y corre 200 000 instrucciones sin excepciones, su ROM es byte a byte la que ve MAME 0.289 y pasa 1 000 058 de 1 000 058 SingleStepTests con la cabecera de su placa.
+**G1 de TMNT2 (CPU y ROM):** [`juegos/tmnt2/src/`](juegos/tmnt2/src/) trae la placa (`tmnt2.h`), su bus (ROM de 1 MB y RAM de 16 KB; lo demás, sin dispositivo hasta G2), el cargador de los 7 sets (tamaño, CRC-32 y SHA-1 de los 13 archivos de cada uno) y `tools/tmnt2check.c`. Como vive en este repo, usa `nucleos/m68k` y `nucleos/sha1` directamente, sin copiarlos. Con tus ROM, MAME y las SingleStepTests: los 7 sets coinciden, el 68000 arranca en 0x001000 con la pila en 0x104B00 y corre 200 000 instrucciones sin excepciones, su ROM es byte a byte la que ve MAME 0.289 y pasa 1 000 058 de 1 000 058 SingleStepTests con la cabecera de su placa.
 
 ```powershell
 python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"
@@ -96,7 +96,7 @@ Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_si
 
 ## Integración continua
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada PR y en `main`, en Linux y Windows con clang: todas las pruebas que no necesitan ROM (ni MAME ni SingleStepTests) y la compilación de TMNT2 con CMake.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada PR y en `main`, en Linux y Windows con clang: todas las pruebas que no necesitan ROM (ni MAME ni SingleStepTests) y la compilación de TMNT2 y de Sunset Riders con CMake (en Sunset, también sus pruebas en C con `ctest`).
 
 [`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
 
@@ -112,7 +112,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## Decisiones
 
-- **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset Riders siguen en sus repos (`simpsons-arcade-recomp` y `sunsetriders-arcade-recomp`) hasta que adopten el núcleo compartido (fase 3).
+- **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons sigue en `simpsons-arcade-recomp` y es el siguiente.
 - **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause), el port del K053260 de MAME (BSD-3-Clause, ya en `nucleos/k053260/`) y Musashi (MIT).
 - **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y solo sirve como referencia de datos y comportamiento; no se copia su código.
 - **K053260:** la copia de Sunset (port de `k053260.cpp` de MAME, BSD-3-Clause), decidido el 20 de diciembre de 2026 al compararla con el código de MAME 0.289. La de Simpsons se aparta en el pan, el ADPCM, apagar la tecla y el reinicio; está corregida en [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12) y el audio contra MAME apenas cambia (ver `docs/INVENTARIO.md`).
