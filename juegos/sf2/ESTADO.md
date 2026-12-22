@@ -2,7 +2,7 @@
 
 | Compuerta | Estado | Evidencia (comando y resultado) | Fecha | PR | Pendiente o acotado |
 |---|---|---|---|---|---|
-| G0 Ficha | en curso | `python tools/alta/validar_juego.py juegos/sf2 --roms <roms>/sf2 --mame <mame 0.289>`: 0 errores; 36 sets, la ficha coincide con MAME y 1031 archivos coinciden en tamaño, CRC-32 y SHA-1 | 2026-12-22 | | Falta el PR. Hay 3 ROM sin buen volcado en MAME que no se comprueban. Los archivos que el set «merged» guarda con otro nombre se copiaron a la carpeta de su clon por SHA-1 |
+| G0 Ficha | hecha | `python tools/alta/validar_juego.py juegos/sf2 --roms <roms>/sf2 --mame <mame 0.289>`: 0 errores; 36 sets, la ficha coincide con MAME y 1031 archivos coinciden en tamaño, CRC-32 y SHA-1 | 2026-12-22 | [#42](https://github.com/Xalcker/arcade-recomp/pull/42) | Hay 3 ROM sin buen volcado en MAME que no se comprueban. Los archivos que el set «merged» guarda con otro nombre se copiaron a la carpeta de su clon por SHA-1 |
 | G1 CPU y ROM | pendiente | | | | |
 | G2 Arranque | pendiente | | | | |
 | G3 Recompilación | pendiente | | | | |

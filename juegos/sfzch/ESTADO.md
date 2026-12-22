@@ -2,7 +2,7 @@
 
 | Compuerta | Estado | Evidencia (comando y resultado) | Fecha | PR | Pendiente o acotado |
 |---|---|---|---|---|---|
-| G0 Ficha | en curso | `python tools/alta/validar_juego.py juegos/sfzch --roms <roms>/sfzch --mame <mame 0.289>`: 0 errores; 3 sets, la ficha coincide con MAME y 72 archivos coinciden en tamaño, CRC-32 y SHA-1 | 2026-12-22 | | Falta el PR |
+| G0 Ficha | hecha | `python tools/alta/validar_juego.py juegos/sfzch --roms <roms>/sfzch --mame <mame 0.289>`: 0 errores; 3 sets, la ficha coincide con MAME y 72 archivos coinciden en tamaño, CRC-32 y SHA-1 | 2026-12-22 | [#42](https://github.com/Xalcker/arcade-recomp/pull/42) | |
 | G1 CPU y ROM | pendiente | | | | |
 | G2 Arranque | pendiente | | | | |
 | G3 Recompilación | pendiente | | | | |
