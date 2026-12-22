@@ -96,7 +96,7 @@ Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_si
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado, mandos y estado guardado); cada juego pone solo su `driver.c`. La usan TMNT2 y Sunset Riders; Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan TMNT2 y Sunset Riders; Simpsons todavía no está en este repo. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 

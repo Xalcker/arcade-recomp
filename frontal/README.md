@@ -21,10 +21,12 @@ Sin SDL3 los juegos compilan sus demás programas y la ventana no se construye.
 <juego> CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete] [--sin-sonido]
 ```
 
-La imagen se muestra en 4:3. La memoria no volátil y el estado guardado van a `arcade_datos/<juego>/` (en la carpeta desde la que
-lo ejecutes), un archivo por set.
+La imagen se muestra en 4:3. La memoria no volátil y los estados guardados van a `arcade_datos/<juego>/` (en la carpeta desde la
+que lo ejecutes), un archivo por set.
 
-Las teclas son las de The Simpsons, iguales en todos los juegos y por posición física:
+### Teclas
+
+Las de fábrica son las de The Simpsons, iguales en todos los juegos y por posición física. Se cambian en el menú (**Controles**).
 
 | | Jugador 1 | Jugador 2 | Jugador 3 | Jugador 4 |
 |---|---|---|---|---|
@@ -32,29 +34,55 @@ Las teclas son las de The Simpsons, iguales en todos los juegos y por posición 
 | Botón 1 / botón 2 | Z / X | A / S | N / M | Num1 / Num2 |
 | Start / moneda | 1 / 5 | 2 / 6 | 3 / 7 | 4 / 8 |
 
+Las del programa son fijas y no se le pueden dar a un jugador:
+
 | Tecla | Acción |
 |---|---|
-| F5 / F8 | Guardar / cargar el estado |
+| Esc | Abrir o cerrar el menú (se sale desde él, o cerrando la ventana) |
+| F5 / F8 | Guardar / cargar el estado de la ranura elegida |
+| F6 / Mayús+F6 | Ranura siguiente / anterior (hay diez, de la 0 a la 9) |
+| Retroceso (mantener) | Rebobinar, al doble de la velocidad; alrededor de un minuto de historia |
+| Tab (mantener) | Avance rápido, hasta cuatro veces la velocidad, sin sonido |
 | P | Pausa |
 | F3 | Reiniciar |
 | F9 | Silencio |
 | F11 o Alt+Enter | Pantalla completa |
-| Esc | Salir |
 
-**Mandos:** el primero es el jugador 1, y así. Cruceta o palanca izquierda; X o B, botón 1; A o Y, botón 2; Start y Back (moneda).
+### Menú
 
-Todavía no están el menú del juego, el remapeo, las ranuras de estado, el rebobinado ni el avance rápido.
+Pausa el juego y sirve para continuar, guardar y cargar en las diez ranuras, reiniciar, subir o bajar el volumen, poner pantalla
+completa, cambiar las teclas y salir. Se mueve con las flechas (izquierda y derecha cambian la ranura, el volumen y el jugador),
+Enter o Espacio aceptan y Esc vuelve.
+
+Para cambiar una tecla: **Controles**, elige el jugador y el control, Enter, y pulsa la tecla nueva. Si otro control ya la usaba,
+se intercambian.
+
+Las teclas, el volumen y la pantalla completa se guardan en `arcade_datos/arcade.ini`, común a todos los juegos (con
+`--datos carpeta`, en esa carpeta).
+
+### Mandos
+
+El primero es el jugador 1, y así. Cruceta o palanca izquierda; X o B, botón 1; A o Y, botón 2; Start y Back (moneda). LB+RB abre
+y cierra el menú; en él, A acepta y B vuelve. Los botones de los mandos todavía no se pueden cambiar.
 
 ## Si jugabas con las ventanas anteriores
 
-`ssplay` y `tmnt2play` ya no están. Sus archivos sirven aquí: copia `<set>.nv` (récords y opciones) y `<set>.sav` (estado) de
-`ssplay_datos/` a `arcade_datos/ssriders/`, y los de `tmnt2play_datos/` a `arcade_datos/tmnt2/`.
+`ssplay` y `tmnt2play` ya no están. Sus archivos sirven aquí: copia `<set>.nv` (récords y opciones) y `<set>.sav` (estado, que
+queda en la ranura 0) de `ssplay_datos/` a `arcade_datos/ssriders/`, y los de `tmnt2play_datos/` a `arcade_datos/tmnt2/`.
+
+## Cómo funciona el rebobinado
+
+Cada cuatro cuadros se guarda el estado completo en memoria (hasta 64 MB; al llenarse se olvida lo más viejo) junto con las
+entradas jugadas. Para retroceder se carga la instantánea anterior y se repiten esas entradas, así se llega al mismo estado ya
+con su imagen ([`src/rebobinado.h`](src/rebobinado.h)). Reiniciar o cargar un estado borra la historia.
 
 ## Probar
 
 `python -m unittest discover -s frontal/tests` compila un juego de mentira (`tests/juego_prueba.c`) y lo corre con los
-controladores «dummy» de SDL, sin ventana a la vista y sin ROM. Sin `SDL3_DIR` solo corre la parte que no depende de SDL.
+controladores «dummy» de SDL, sin ventana a la vista y sin ROM. Sin `SDL3_DIR` solo corre la parte que no depende de SDL (la
+lógica, el menú y el rebobinado).
 
-Para probar un juego sin tocar nada: `--cuadros N` sale tras N cuadros, `--guion ARCHIVO` sustituye los controles por líneas
-«desde hasta acción» (`5 8 j1_b1`, `30 31 guardar`; ver [`src/logica.h`](src/logica.h)), `--sin-ritmo` corre sin esperar y
-`--foto ARCHIVO.ppm` guarda lo que se ve al salir. La foto lleva arte del juego: no se versiona.
+Para probar un juego sin tocar nada: `--cuadros N` sale tras N vueltas (una vuelta es un cuadro, salvo en el menú, la pausa, el
+rebobinado y el avance rápido), `--guion ARCHIVO` sustituye los controles por líneas «desde hasta acción» (`5 8 j1_b1`,
+`30 31 guardar`, `40 41 menu`, `50 51 t:Z` para una tecla física; ver [`src/logica.h`](src/logica.h)), `--sin-ritmo` corre sin
+esperar y `--foto ARCHIVO.ppm` guarda lo que se ve al salir. La foto lleva arte del juego: no se versiona.

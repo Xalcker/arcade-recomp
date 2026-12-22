@@ -8,7 +8,11 @@ if(NOT SDL3_FOUND)
 endif()
 
 set(ARCADE_FRONTAL_DIR "${CMAKE_CURRENT_LIST_DIR}")
-add_library(arcade_frontal STATIC "${ARCADE_FRONTAL_DIR}/src/logica.c")
+add_library(arcade_frontal STATIC
+  "${ARCADE_FRONTAL_DIR}/src/config.c"
+  "${ARCADE_FRONTAL_DIR}/src/logica.c"
+  "${ARCADE_FRONTAL_DIR}/src/menu.c"
+  "${ARCADE_FRONTAL_DIR}/src/rebobinado.c")
 target_include_directories(arcade_frontal PUBLIC "${ARCADE_FRONTAL_DIR}" "${ARCADE_FRONTAL_DIR}/src")
 target_link_libraries(arcade_frontal PUBLIC SDL3::SDL3)
 

@@ -33,6 +33,35 @@ int main(int argc, char **argv)
     pulsada[AC_GUARDAR] = pulsada[AC_SALIR] = 1;
     CHECK(arcade_ordenes(antes, pulsada) == (AC_ORDEN(AC_GUARDAR) | AC_ORDEN(AC_SALIR)), "dos a la vez");
 
+    CHECK(arcade_accion_de_nombre("menu") == AC_MENU && arcade_accion_de_nombre("rebobinar") == AC_REBOBINAR &&
+          arcade_accion_de_nombre("ranura_ant") == AC_RANURA_ANT && arcade_accion_de_nombre("m_atras") == AC_M_ATRAS,
+          "órdenes del menú");
+
+    /* las teclas del menú: al pulsar y, las direcciones, repitiendo */
+    uint8_t m[AC_TOTAL] = { 0 };
+    ArcadeRepeticion rep;
+    arcade_menu_reiniciar(&rep, m, 0.0);
+    m[AC_M_ABA] = m[AC_M_ACEPTAR] = 1;
+    CHECK(arcade_menu_teclas(&rep, m, 1.0) == (MI_ABA | MI_ACEPTAR), "al pulsar");
+    CHECK(arcade_menu_teclas(&rep, m, 1.2) == 0, "todavía no repite");
+    CHECK(arcade_menu_teclas(&rep, m, 1.41) == MI_ABA, "repite la dirección, no aceptar");
+    CHECK(arcade_menu_teclas(&rep, m, 1.44) == 0 && arcade_menu_teclas(&rep, m, 1.49) == MI_ABA, "cada 0,07 s");
+    memset(m, 0, sizeof m);
+    CHECK(arcade_menu_teclas(&rep, m, 2.0) == 0, "soltar no hace nada");
+    m[AC_M_ATRAS] = 1;
+    arcade_menu_reiniciar(&rep, m, 3.0);
+    CHECK(arcade_menu_teclas(&rep, m, 3.1) == 0, "lo que ya estaba pulsado al abrir no cuenta");
+
+    /* asignar teclas: se intercambian y las del programa no se dan */
+    int codigo[AC_TOTAL] = { 0 };
+    static const int reservadas[] = { 99, 100 };
+    codigo[AC_DE(0, AC_B1)] = 10;
+    codigo[AC_DE(1, AC_B2)] = 20;
+    CHECK(arcade_asignar(codigo, AC_DE(0, AC_B1), 20, reservadas, 2) == 0, "asigna");
+    CHECK(codigo[AC_DE(0, AC_B1)] == 20 && codigo[AC_DE(1, AC_B2)] == 10, "quien la tenía se queda con la otra");
+    CHECK(arcade_asignar(codigo, AC_DE(0, AC_B1), 100, reservadas, 2) == -1 && codigo[AC_DE(0, AC_B1)] == 20, "reservada");
+    CHECK(arcade_asignar(codigo, AC_DE(0, AC_B1), 20, reservadas, 2) == 0 && codigo[AC_DE(1, AC_B2)] == 10, "la que ya tenía");
+
     /* el guion: argv[1] es una carpeta donde escribir */
     static ArcadeGuion g;
     char ruta[600], err[200];
@@ -51,9 +80,23 @@ int main(int argc, char **argv)
     }
     f = fopen(ruta, "w");
     if (!f) return 1;
+    fputs("1 2 t:Keypad 8  \n3 4 t:Z\n", f);
+    fclose(f);
+    CHECK(arcade_guion_leer(&g, ruta, err, sizeof err) == 0 && g.n == 2 && g.linea[0].accion == -1 &&
+          !strcmp(g.linea[0].tecla, "Keypad 8") && !strcmp(g.linea[1].tecla, "Z"), "líneas de teclas, con espacios");
+    uint8_t q[AC_TOTAL] = { 0 }, nada[AC_TOTAL] = { 0 };
+    arcade_guion_aplicar(&g, 1, q);
+    CHECK(!memcmp(q, nada, sizeof q), "las teclas no son acciones");
+    f = fopen(ruta, "w");
+    if (!f) return 1;
     fputs("1 2 j1_b1\n3 4 nada\n", f);
     fclose(f);
     CHECK(arcade_guion_leer(&g, ruta, err, sizeof err) == 1 && strstr(err, "línea 2"), "dice qué línea no vale");
+    f = fopen(ruta, "w");
+    if (!f) return 1;
+    fputs("1 2 t:\n", f);
+    fclose(f);
+    CHECK(arcade_guion_leer(&g, ruta, err, sizeof err) == 1, "una tecla sin nombre");
     CHECK(arcade_guion_leer(&g, "no/existe.txt", err, sizeof err) == 1, "un guion que no está");
 
     int x, y, w, h;

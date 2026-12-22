@@ -132,14 +132,28 @@ static const SetRom sets[SS_NUM_SETS] = {
 static const Archivo audio_comun = { "064e01.2f", 0x10000u, 0x44b9bc52u, "4654d6e14c6956c40a19cb41155accb63f0da338" };
 static const Archivo audio_eaa = { "064eaa01.2f", 0x10000u, 0xbce45d82u, "7f6d17fad0b556243c59d25a94925d259d98d81a" };
 
+/* De ocho en ocho bytes con tablas: los estados guardados lo calculan sobre todo el programa, y el rebobinado los guarda
+ * varias veces por segundo */
 uint32_t ss_crc32(const void *datos, size_t n)
 {
+    static uint32_t t[8][256];
+    if (!t[0][1]) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+            t[0][i] = c;
+        }
+        for (int k = 1; k < 8; k++)
+            for (int i = 0; i < 256; i++) t[k][i] = (t[k - 1][i] >> 8) ^ t[0][t[k - 1][i] & 0xFF];
+    }
     const u8 *p = datos;
     uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; i++) {
-        c ^= p[i];
-        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    for (; n >= 8; n -= 8, p += 8) {
+        c ^= (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+        c = t[7][c & 0xFF] ^ t[6][(c >> 8) & 0xFF] ^ t[5][(c >> 16) & 0xFF] ^ t[4][c >> 24] ^
+            t[3][p[4]] ^ t[2][p[5]] ^ t[1][p[6]] ^ t[0][p[7]];
     }
+    while (n--) c = (c >> 8) ^ t[0][(c ^ *p++) & 0xFF];
     return ~c;
 }
 

@@ -18,6 +18,17 @@ int main(void)
 {
     /* CRC-32 estándar: "123456789" da 0xCBF43926 */
     CHECK(ss_crc32("123456789", 9) == 0xCBF43926u);
+    /* contra la definición bit a bit, con todos los restos de la división entre ocho */
+    static unsigned char datos[4096];
+    for (size_t i = 0; i < sizeof datos; i++) datos[i] = (unsigned char)(i * 31 + (i >> 7));
+    for (size_t n = 4080; n <= sizeof datos; n++) {
+        uint32_t c = 0xFFFFFFFFu;
+        for (size_t i = 0; i < n; i++) {
+            c ^= datos[i];
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+        }
+        CHECK(ss_crc32(datos, n) == (uint32_t)~c);
+    }
 
     u8 *ac02 = malloc(0x40000), *ac03 = malloc(0x40000);
     u8 *ab04 = malloc(0x20000), *ab05 = malloc(0x20000);

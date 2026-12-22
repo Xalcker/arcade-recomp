@@ -1,0 +1,273 @@
+/*
+ * El menú del juego (menu.h). El texto es UTF-8 y se dibuja con la fuente de 8x8 de fuente8x8.h; las letras con acento se componen
+ * sobre la letra sin él. Parte del menú de simpsons-arcade-recomp (`src/app/menu.c`, del mismo titular).
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "fuente8x8.h"
+#include "menu.h"
+
+enum { F_SEGUIR, F_GUARDAR, F_CARGAR, F_REINICIAR, F_VOLUMEN, F_PANTALLA, F_CONTROLES, F_SALIR, F_TOTAL };
+/* Página de controles: el jugador, sus controles, las teclas de fábrica y volver */
+#define C_JUGADOR 0
+#define C_PRIMERO 1
+#define C_FABRICA (C_PRIMERO + MENU_CONTROLES)
+#define C_VOLVER  (C_FABRICA + 1)
+#define C_TOTAL   (C_VOLVER + 1)
+#define PASO_VOLUMEN 5
+
+static const char *const rotulos[F_TOTAL] = {
+    "Continuar", "Guardar estado", "Cargar estado", "Reiniciar", "Volumen", "Pantalla completa", "Controles",
+    "Salir del juego"
+};
+static const char *const controles[MENU_CONTROLES] = {
+    "Arriba", "Abajo", "Izquierda", "Derecha", "Botón 1", "Botón 2", "Start", "Moneda"
+};
+static const int accion_de_control[MENU_CONTROLES] = {
+    AC_ARR, AC_ABA, AC_IZQ, AC_DER, AC_B1, AC_B2, AC_START, AC_MONEDA
+};
+
+/* ---------- lógica ---------- */
+void menu_abrir(Menu *m, int ranura, int volumen, int completa, unsigned ocupadas)
+{
+    memset(m, 0, sizeof *m);
+    m->ranura = ranura;
+    m->volumen = volumen;
+    m->completa = completa;
+    m->ocupadas = ocupadas;
+}
+
+void menu_mensaje(Menu *m, const char *texto) { snprintf(m->mensaje, sizeof m->mensaje, "%s", texto); }
+
+int menu_control(const Menu *m, int fila) { return AC_DE(m->jugador, accion_de_control[fila]); }
+
+int menu_control_elegido(const Menu *m) { return menu_control(m, m->fila_ctl - C_PRIMERO); }
+
+static int mover(int fila, unsigned teclas, int total)
+{
+    if (teclas & MI_ARR) fila = (fila + total - 1) % total;
+    if (teclas & MI_ABA) fila = (fila + 1) % total;
+    return fila;
+}
+
+static MenuOrden entrada_controles(Menu *m, unsigned teclas)
+{
+    int dir = ((teclas & MI_DER) ? 1 : 0) - ((teclas & MI_IZQ) ? 1 : 0);
+    if (teclas & MI_ATRAS) { m->pagina = 0; m->mensaje[0] = 0; return MENU_NADA; }
+    if (teclas & (MI_ARR | MI_ABA)) m->mensaje[0] = 0;
+    m->fila_ctl = mover(m->fila_ctl, teclas, C_TOTAL);
+    if (m->fila_ctl == C_JUGADOR) {
+        if (teclas & MI_ACEPTAR) dir = 1;
+        if (dir) m->jugador = (m->jugador + dir + ARCADE_JUGADORES) % ARCADE_JUGADORES;
+        return MENU_NADA;
+    }
+    if (!(teclas & MI_ACEPTAR)) return MENU_NADA;
+    if (m->fila_ctl == C_VOLVER) { m->pagina = 0; m->mensaje[0] = 0; return MENU_NADA; }
+    if (m->fila_ctl == C_FABRICA) return MENU_FABRICA;
+    m->esperando = 1;
+    menu_mensaje(m, "Pulsa la tecla (Esc cancela)");
+    return MENU_ASIGNAR;
+}
+
+MenuOrden menu_entrada(Menu *m, unsigned teclas)
+{
+    if (m->esperando) return MENU_NADA;      /* la tecla la recoge quien conoce el teclado */
+    if (m->pagina == 1) return entrada_controles(m, teclas);
+    if (teclas & MI_ATRAS) return MENU_CERRAR;
+    if (teclas & (MI_ARR | MI_ABA)) m->mensaje[0] = 0;
+    m->fila = mover(m->fila, teclas, F_TOTAL);
+    int dir = ((teclas & MI_DER) ? 1 : 0) - ((teclas & MI_IZQ) ? 1 : 0);
+    if (dir) {
+        if (m->fila == F_GUARDAR || m->fila == F_CARGAR) {
+            m->ranura = (m->ranura + dir + MENU_RANURAS) % MENU_RANURAS;
+            m->mensaje[0] = 0;
+            return MENU_RANURA;
+        }
+        if (m->fila == F_VOLUMEN) {
+            int v = m->volumen + dir * PASO_VOLUMEN;
+            v = v < 0 ? 0 : v > 100 ? 100 : v;
+            if (v == m->volumen) return MENU_NADA;
+            m->volumen = v;
+            return MENU_VOLUMEN;
+        }
+        if (m->fila == F_PANTALLA) return MENU_PANTALLA;
+    }
+    if (!(teclas & MI_ACEPTAR)) return MENU_NADA;
+    switch (m->fila) {
+    case F_SEGUIR: return MENU_CERRAR;
+    case F_GUARDAR: return MENU_GUARDAR;
+    case F_CARGAR: return MENU_CARGAR;
+    case F_REINICIAR: return MENU_REINICIAR;
+    case F_PANTALLA: return MENU_PANTALLA;
+    case F_CONTROLES:
+        m->pagina = 1;
+        m->fila_ctl = C_JUGADOR;
+        m->mensaje[0] = 0;
+        return MENU_NADA;
+    case F_SALIR: return MENU_SALIR;
+    default: return MENU_NADA;
+    }
+}
+
+/* ---------- texto ---------- */
+static int utf8(const char *s, uint32_t *salida, int max)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    int n = 0;
+    while (*p && n < max) {
+        uint32_t c = *p++;
+        if (c >= 0xC0 && c < 0xE0 && (*p & 0xC0) == 0x80) c = (c & 0x1Fu) << 6 | (*p++ & 0x3Fu);
+        else if (c >= 0x80) c = '?';
+        salida[n++] = c;
+    }
+    return n;
+}
+
+/* Las diez filas de un carácter: las dos primeras son para el acento */
+static void glifo(uint32_t c, uint8_t filas[10])
+{
+    static const uint8_t lo0[4] = { 0, 0x18, 0x26, 0x12 }, lo1[4] = { 0, 0x0C, 0x18, 0x00 };   /* agudo, tilde, diéresis */
+    static const uint8_t alto[4] = { 0, 0x0C, 0x2E, 0x12 };
+    uint32_t base = c;
+    int acento = 0, mayuscula = 0;
+    memset(filas, 0, 10);
+    switch (c) {
+    case 0xE1: base = 'a'; acento = 1; break;
+    case 0xE9: base = 'e'; acento = 1; break;
+    case 0xED: base = 'i'; acento = 1; break;
+    case 0xF3: base = 'o'; acento = 1; break;
+    case 0xFA: base = 'u'; acento = 1; break;
+    case 0xF1: base = 'n'; acento = 2; break;
+    case 0xFC: base = 'u'; acento = 3; break;
+    case 0xC1: base = 'A'; acento = 1; mayuscula = 1; break;
+    case 0xC9: base = 'E'; acento = 1; mayuscula = 1; break;
+    case 0xCD: base = 'I'; acento = 1; mayuscula = 1; break;
+    case 0xD3: base = 'O'; acento = 1; mayuscula = 1; break;
+    case 0xDA: base = 'U'; acento = 1; mayuscula = 1; break;
+    case 0xD1: base = 'N'; acento = 2; mayuscula = 1; break;
+    case 0xBF: memcpy(filas + 2, font8x8_inv_question, 8); return;
+    case 0xA1: memcpy(filas + 2, font8x8_inv_exclaim, 8); return;
+    default: break;
+    }
+    if (base < FONT_FIRST || base > FONT_LAST) base = '?';
+    memcpy(filas + 2, font8x8_basic[base - FONT_FIRST], 8);
+    if (!acento) return;
+    uint8_t *g = filas + 2;
+    if (mayuscula) {
+        for (int r = 7; r > 0; r--) g[r] = g[r - 1];
+        g[0] = alto[acento];
+    } else {
+        if (base == 'i') g[0] = 0;                    /* el acento reemplaza al punto */
+        g[0] |= lo0[acento];
+        g[1] |= lo1[acento];
+    }
+}
+
+static void punto(uint32_t *capa, int x, int y, uint32_t color)
+{
+    if (x >= 0 && y >= 0 && x < MENU_ANCHO && y < MENU_ALTO) capa[y * MENU_ANCHO + x] = color;
+}
+
+static void rectangulo(uint32_t *capa, int x, int y, int w, int h, uint32_t color)
+{
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) punto(capa, x + i, y + j, color);
+}
+
+static int largo(const char *s)
+{
+    uint32_t c[96];
+    return utf8(s, c, 96) * 8;
+}
+
+static void texto(uint32_t *capa, int x, int y, const char *s, uint32_t color)
+{
+    uint32_t c[96];
+    int n = utf8(s, c, 96);
+    for (int k = 0; k < n; k++, x += 8) {
+        uint8_t filas[10];
+        glifo(c[k], filas);
+        for (int sombra = 1; sombra >= 0; sombra--)
+            for (int r = 0; r < 10; r++)
+                for (int b = 0; b < 8; b++)
+                    if ((filas[r] >> b) & 1) punto(capa, x + b + sombra, y + r - 2 + sombra, sombra ? 0xFF000000u : color);
+    }
+}
+
+/* ---------- dibujo ---------- */
+#define PANEL_W 272
+#define PANEL_H 216
+#define FILA_H  13
+
+#define COL_VELO   0x99000000u
+#define COL_PANEL  0xF00E1430u
+#define COL_BORDE  0xFF6F8CFFu
+#define COL_TEXTO  0xFFE4E4E4u
+#define COL_ELEGIDA 0xFF2850B8u
+#define COL_VALOR  0xFF9CDCFFu
+#define COL_MENSAJE 0xFFA6FFA6u
+#define COL_PISTA  0xFF8C94B0u
+
+static void centrado(uint32_t *capa, int y, const char *s, uint32_t color)
+{
+    texto(capa, (MENU_ANCHO - largo(s)) / 2, y, s, color);
+}
+
+static void valor_de(const Menu *m, int fila, char *v, size_t n)
+{
+    v[0] = 0;
+    if (m->pagina == 1) {
+        if (fila == C_JUGADOR) snprintf(v, n, "< %d >", m->jugador + 1);
+        else if (fila < C_FABRICA)
+            snprintf(v, n, "%s", m->esperando && fila == m->fila_ctl ? "..." : m->teclas[fila - C_PRIMERO]);
+        return;
+    }
+    if (fila == F_GUARDAR || fila == F_CARGAR)
+        snprintf(v, n, "< %d %s >", m->ranura, (m->ocupadas >> m->ranura) & 1 ? "ocupada" : "vacía");
+    else if (fila == F_VOLUMEN) snprintf(v, n, "< %d%% >", m->volumen);
+    else if (fila == F_PANTALLA) snprintf(v, n, "< %s >", m->completa ? "Sí" : "No");
+}
+
+void menu_dibujar(const Menu *m, uint32_t *capa)
+{
+    for (int i = 0; i < MENU_ANCHO * MENU_ALTO; i++) capa[i] = COL_VELO;
+    int x = (MENU_ANCHO - PANEL_W) / 2, y = (MENU_ALTO - PANEL_H) / 2;
+    rectangulo(capa, x, y, PANEL_W, PANEL_H, COL_PANEL);
+    rectangulo(capa, x, y, PANEL_W, 1, COL_BORDE);
+    rectangulo(capa, x, y + PANEL_H - 1, PANEL_W, 1, COL_BORDE);
+    rectangulo(capa, x, y, 1, PANEL_H, COL_BORDE);
+    rectangulo(capa, x + PANEL_W - 1, y, 1, PANEL_H, COL_BORDE);
+    centrado(capa, y + 8, m->pagina ? "Controles" : "Menú del juego", COL_BORDE);
+    rectangulo(capa, x + 8, y + 19, PANEL_W - 16, 1, COL_ELEGIDA);
+
+    int filas = m->pagina ? C_TOTAL : F_TOTAL, elegida = m->pagina ? m->fila_ctl : m->fila, y0 = y + 26;
+    for (int i = 0; i < filas; i++) {
+        int yf = y0 + i * FILA_H, sel = i == elegida;
+        const char *rotulo;
+        if (!m->pagina) rotulo = rotulos[i];
+        else if (i == C_JUGADOR) rotulo = "Jugador";
+        else if (i == C_FABRICA) rotulo = "Teclas de fábrica";
+        else if (i == C_VOLVER) rotulo = "Volver";
+        else rotulo = controles[i - C_PRIMERO];
+        if (sel) {
+            rectangulo(capa, x + 6, yf - 2, PANEL_W - 12, FILA_H - 1, COL_ELEGIDA);
+            texto(capa, x + 10, yf + 1, ">", 0xFFFFFFFFu);
+        }
+        texto(capa, x + 22, yf + 1, rotulo, sel ? 0xFFFFFFFFu : COL_TEXTO);
+        char v[48];
+        valor_de(m, i, v, sizeof v);
+        if (v[0]) texto(capa, x + PANEL_W - 12 - largo(v), yf + 1, v, sel ? 0xFFFFFFFFu : COL_VALOR);
+    }
+    if (m->mensaje[0]) centrado(capa, y + PANEL_H - 34, m->mensaje, COL_MENSAJE);
+    if (!m->pagina && !m->mensaje[0]) centrado(capa, y + PANEL_H - 34, "Retroceso rebobina  Tab acelera", COL_PISTA);
+    centrado(capa, y + PANEL_H - 14, m->pagina ? "Enter cambia   Esc vuelve" : "Enter acepta   Esc cierra", COL_PISTA);
+}
+
+void menu_dibujar_aviso(const char *s, uint32_t *capa)
+{
+    memset(capa, 0, (size_t)MENU_ANCHO * MENU_ALTO * sizeof *capa);
+    int w = largo(s) + 12;
+    rectangulo(capa, (MENU_ANCHO - w) / 2, MENU_ALTO - 26, w, 16, 0xD00E1430u);
+    centrado(capa, MENU_ALTO - 22, s, COL_TEXTO);
+}

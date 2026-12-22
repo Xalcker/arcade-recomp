@@ -106,7 +106,9 @@ después.
    detrás.
    - *Hecho (21 de diciembre de 2026):* ventana, audio, teclado, mandos, un estado guardado, memoria no volátil y pantalla
      completa; TMNT2 abre con `tmnt2`, y con las mismas entradas guarda el mismo estado que `tmnt2play`.
-   - *Falta:* el menú del juego, el remapeo, las ranuras de estado, el rebobinado y el avance rápido.
+   - *Hecho (22 de diciembre de 2026):* el menú del juego, el remapeo de teclas, diez ranuras de estado, el rebobinado y el
+     avance rápido. El contrato no cambió; en TMNT2 y en Sunset, rebobinar y volver a jugar lo mismo deja el mismo estado y la
+     misma imagen que no rebobinar. El remapeo de los botones de los mandos queda pendiente.
 2. **Sunset** con el estándar. Se borran `ssplay.c` y `tmnt2play.c`.
    - *Hecho (21 de diciembre de 2026):* Sunset abre con `ssriders`, preparado por set (`SS_SET`); con las mismas entradas guarda
      el mismo estado que `ssplay`. Las dos ventanas anteriores ya no están.

@@ -3,13 +3,18 @@
 
 #include "logica.h"
 
+#define REPITE_A_LOS 0.4
+#define REPITE_CADA  0.07
+
 int arcade_accion_de_nombre(const char *nombre)
 {
     static const char *const de_jugador[AC_POR_JUGADOR] = {
         "izq", "der", "arr", "aba", "b1", "b2", "b3", "b4", "start", "moneda"
     };
     static const char *const ordenes[AC_TOTAL - AC_SALIR] = {
-        "salir", "guardar", "cargar", "reiniciar", "pausa", "silencio", "pantalla"
+        "salir", "guardar", "cargar", "reiniciar", "pausa", "silencio", "pantalla",
+        "menu", "ranura_sig", "ranura_ant", "rebobinar", "avance",
+        "m_arr", "m_aba", "m_izq", "m_der", "m_aceptar", "m_atras"
     };
     if (nombre[0] == 'j' && nombre[1] >= '1' && nombre[1] < '1' + ARCADE_JUGADORES && nombre[2] == '_') {
         for (int a = 0; a < AC_POR_JUGADOR; a++)
@@ -41,6 +46,41 @@ unsigned arcade_ordenes(uint8_t antes[AC_TOTAL], const uint8_t pulsada[AC_TOTAL]
     return nuevas;
 }
 
+void arcade_menu_reiniciar(ArcadeRepeticion *r, const uint8_t pulsada[AC_TOTAL], double ahora)
+{
+    for (int i = 0; i < 6; i++) {
+        r->antes[i] = pulsada[AC_M_ARR + i];
+        r->cuando[i] = ahora + REPITE_A_LOS;
+    }
+}
+
+unsigned arcade_menu_teclas(ArcadeRepeticion *r, const uint8_t pulsada[AC_TOTAL], double ahora)
+{
+    unsigned salen = 0;
+    for (int i = 0; i < 6; i++) {
+        uint8_t abajo = pulsada[AC_M_ARR + i];
+        if (abajo && !r->antes[i]) {
+            salen |= 1u << i;
+            r->cuando[i] = ahora + REPITE_A_LOS;
+        } else if (abajo && (1u << i) <= MI_DER && ahora >= r->cuando[i]) {   /* solo las direcciones repiten */
+            salen |= 1u << i;
+            r->cuando[i] = ahora + REPITE_CADA;
+        }
+        r->antes[i] = abajo;
+    }
+    return salen;
+}
+
+int arcade_asignar(int codigo[AC_TOTAL], int accion, int nueva, const int *reservadas, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (reservadas[i] == nueva) return -1;
+    for (int a = 0; a < AC_SALIR; a++)
+        if (a != accion && codigo[a] == nueva) codigo[a] = codigo[accion];
+    codigo[accion] = nueva;
+    return 0;
+}
+
 int arcade_guion_leer(ArcadeGuion *g, const char *ruta, char *err, size_t errn)
 {
     FILE *f = fopen(ruta, "r");
@@ -50,17 +90,32 @@ int arcade_guion_leer(ArcadeGuion *g, const char *ruta, char *err, size_t errn)
     g->n = 0;
     while (!mal && fgets(linea, sizeof linea, f)) {
         long desde, hasta;
-        char nombre[24];
+        int resto = 0;
         numero++;
         if (linea[0] == '#' || linea[0] == '\n' || linea[0] == '\r') continue;
-        int accion = sscanf(linea, "%ld %ld %23s", &desde, &hasta, nombre) == 3 ? arcade_accion_de_nombre(nombre) : -1;
-        if (accion < 0 || g->n >= ARCADE_GUION_MAX) {
+        size_t largo = strlen(linea);
+        while (largo && (linea[largo - 1] == '\n' || linea[largo - 1] == '\r' || linea[largo - 1] == ' ')) linea[--largo] = 0;
+        int accion = -1, vale = 0;
+        const char *nombre = "";
+        if (sscanf(linea, "%ld %ld %n", &desde, &hasta, &resto) == 2 && resto) {
+            nombre = linea + resto;
+            if (!strncmp(nombre, "t:", 2)) {
+                nombre += 2;
+                vale = *nombre != 0 && strlen(nombre) < sizeof g->linea[0].tecla;
+            } else {
+                accion = arcade_accion_de_nombre(nombre);
+                vale = accion >= 0;
+                nombre = "";
+            }
+        }
+        if (!vale || g->n >= ARCADE_GUION_MAX) {
             snprintf(err, errn, "guion %s: la línea %d no vale", ruta, numero);
             mal = 1;
         } else {
             g->linea[g->n].desde = desde;
             g->linea[g->n].hasta = hasta;
             g->linea[g->n].accion = accion;
+            snprintf(g->linea[g->n].tecla, sizeof g->linea[0].tecla, "%s", nombre);
             g->n++;
         }
     }
@@ -71,7 +126,8 @@ int arcade_guion_leer(ArcadeGuion *g, const char *ruta, char *err, size_t errn)
 void arcade_guion_aplicar(const ArcadeGuion *g, long cuadro, uint8_t pulsada[AC_TOTAL])
 {
     for (int i = 0; i < g->n; i++)
-        if (cuadro >= g->linea[i].desde && cuadro < g->linea[i].hasta) pulsada[g->linea[i].accion] = 1;
+        if (g->linea[i].accion >= 0 && cuadro >= g->linea[i].desde && cuadro < g->linea[i].hasta)
+            pulsada[g->linea[i].accion] = 1;
 }
 
 void arcade_encajar(int w, int h, int *x, int *y, int *ancho, int *alto)
