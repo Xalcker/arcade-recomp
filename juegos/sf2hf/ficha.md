@@ -1,0 +1,191 @@
+# Ficha: sf2hf
+
+Datos de MAME 0.289 (mame0289) (`mame -listxml`), generados con `tools/alta/ficha_desde_mame.py`. Lo marcado con POR COMPLETAR se rellena a mano; `tools/alta/validar_juego.py` dice qué falta.
+
+## id
+
+sf2hf
+
+## Sets
+
+Padre: sf2hf — Street Fighter II': Hyper Fighting (World 921209) (1992, Capcom).
+Driver en MAME: `capcom/cps1.cpp` (estado `good`).
+
+### sf2hf (padre)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| s2te_23.8f | 524288 | 2dd72514 | 4411353c389669299c27ac183c7e1caa3d4cec90 | maincpu | 0 | good | - |
+| s2te_22.7f | 524288 | aea6e035 | ce5fe961b2c1c95d231d1235bfc03b47de489f2a | maincpu | 80000 | good | - |
+| s2te_21.6f | 524288 | fd200288 | 3817b67ab77c7b3d4a573a63f18671bea6905e26 | maincpu | 100000 | good | - |
+| s92-1m.3a | 524288 | 03b0d852 | f370f25c96ad2b94f8c53d6b7139100285a25bef | gfx | 0 | good | - |
+| s92-3m.5a | 524288 | 840289ec | 2fb42a242f60ba7e74009b5a90eb26e035ba1e82 | gfx | 2 | good | - |
+| s92-2m.4a | 524288 | cdb5f027 | 4c7d944fef200fdfcaf57758b901b5511188ed2e | gfx | 4 | good | - |
+| s92-4m.6a | 524288 | e2799472 | 27d3796429338d82a8de246a0ea06dd487a87768 | gfx | 6 | good | - |
+| s92-5m.7a | 524288 | ba8a2761 | 4b696d66c51611e43522bed752654314e76d33b6 | gfx | 200000 | good | - |
+| s92-7m.9a | 524288 | e584bfb5 | ebdf1f5e2638eed3a65dda82b1ed9151a355f4c9 | gfx | 200002 | good | - |
+| s92-6m.8a | 524288 | 21e3f87d | 4a4961bb68c3a1ce15f9d393d9c03ecb2466cc29 | gfx | 200004 | good | - |
+| s92-8m.10a | 524288 | befc47df | 520390420da3a0271ba90b0a933e65143265e5cf | gfx | 200006 | good | - |
+| s92-10m.3c | 524288 | 960687d5 | 2868c31121b1c7564e9767b9a19cdbf655c7ed1d | gfx | 400000 | good | - |
+| s92-12m.5c | 524288 | 978ecd18 | 648a59706b93c84b4206a968ecbdc3e834c476f6 | gfx | 400002 | good | - |
+| s92-11m.4c | 524288 | d6ec9a0a | ed6143f8737013b6ef1684e37c05e037e7a80dae | gfx | 400004 | good | - |
+| s92-13m.6c | 524288 | ed2c67f6 | 0083c0ffaf6fe7659ff0cf822be4346cd6e61329 | gfx | 400006 | good | - |
+| s92_09.11a | 65536 | 08f6b60e | 8258fcaca4ac419312531eec67079b97f471179c | audiocpu | 0 | good | - |
+| s92_18.11c | 131072 | 7f162009 | 346bf42992b4c36c593e21901e22c87ae4a7d86d | oki | 0 | good | - |
+| s92_19.12c | 131072 | beade53f | 277c397dc12752719ec6b47d2224750bd1c07f79 | oki | 20000 | good | - |
+| buf1 | 279 | eb122de7 | b26b5bfe258e3e184f069719f9fd008d6b8f6b9b | aboardplds | 0 | good | - |
+| ioa1 | 279 | 59c7ee3b | fbb887c5b4f5cb8df77cec710eaac2985bc482a6 | aboardplds | 0 | good | - |
+| prg1 | 279 | f1129744 | a5300f301c1a08a7da768f0773fa0fe3f683b237 | aboardplds | 0 | good | - |
+| rom1 | 279 | 41dc73b9 | 7d4c9f1693c821fbf84e32dd6ef62ddf14967845 | aboardplds | 0 | good | - |
+| sou1 | 279 | 84f4b2fe | dcc9e86cc36316fe42eace02d6df75d08bc8bb6d | aboardplds | 0 | good | - |
+| s9263b.1a | 279 | 0a7ecfe0 | f75e7eed4604fcf68273197fe3dd7f0d7a313ada | bboardplds | 0 | good | - |
+| iob1.12d | 279 | 3abc0700 | 973043aa46ec6d5d1db20dc9d5937005a0f9f6ae | bboardplds | 0 | good | - |
+| bprg1.11d | 279 | 31793da7 | 400fa7ac517421c978c1ee7773c30b9ed0c5d3f3 | bboardplds | 0 | good | - |
+| ioc1.ic7 | 260 | a399772d | 55471189db573dd61e3087d12c55564291672c77 | cboardplds | 0 | good | - |
+| c632.ic1 | 279 | 0fbd9270 | d7e737b20c44d41e29ca94be56114b31934dde81 | cboardplds | 0 | good | - |
+
+### sf2hfj (clon de sf2hf)
+
+Street Fighter II' Turbo: Hyper Fighting (Japan 921209)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| s2tj_23.8f | 524288 | ea73b4dc | efbc73277d00bac86505755db35225e14ea25a36 | maincpu | 0 | good | - |
+| s2tj_22.7f | 524288 | aea6e035 | ce5fe961b2c1c95d231d1235bfc03b47de489f2a | maincpu | 80000 | good | s2te_22.7f |
+| s2tj_21.6f | 524288 | fd200288 | 3817b67ab77c7b3d4a573a63f18671bea6905e26 | maincpu | 100000 | good | s2te_21.6f |
+| s92_01.3a | 524288 | 03b0d852 | f370f25c96ad2b94f8c53d6b7139100285a25bef | gfx | 0 | good | s92-1m.3a |
+| s92_02.4a | 524288 | 840289ec | 2fb42a242f60ba7e74009b5a90eb26e035ba1e82 | gfx | 2 | good | s92-3m.5a |
+| s92_03.5a | 524288 | cdb5f027 | 4c7d944fef200fdfcaf57758b901b5511188ed2e | gfx | 4 | good | s92-2m.4a |
+| s92_04.6a | 524288 | e2799472 | 27d3796429338d82a8de246a0ea06dd487a87768 | gfx | 6 | good | s92-4m.6a |
+| s92_05.7a | 524288 | ba8a2761 | 4b696d66c51611e43522bed752654314e76d33b6 | gfx | 200000 | good | s92-5m.7a |
+| s92_06.8a | 524288 | e584bfb5 | ebdf1f5e2638eed3a65dda82b1ed9151a355f4c9 | gfx | 200002 | good | s92-7m.9a |
+| s92_07.9a | 524288 | 21e3f87d | 4a4961bb68c3a1ce15f9d393d9c03ecb2466cc29 | gfx | 200004 | good | s92-6m.8a |
+| s92_08.10a | 524288 | befc47df | 520390420da3a0271ba90b0a933e65143265e5cf | gfx | 200006 | good | s92-8m.10a |
+| s2t_10.3c | 524288 | 3c042686 | 307e1ca8ad0b11f3265b7e5467ba4c90f90ec97f | gfx | 400000 | good | - |
+| s2t_11.4c | 524288 | 8b7e7183 | c8eaedfbddbf0b83311d2dbb9e19a1efef0dffa9 | gfx | 400002 | good | - |
+| s2t_12.5c | 524288 | 293c888c | 5992ea9aa90fdd8b9dacca9d2a1fdaf25ac2cb65 | gfx | 400004 | good | - |
+| s2t_13.6c | 524288 | 842b35a4 | 35864a140a0c8d76501e69b2e01bc4ad76f27909 | gfx | 400006 | good | - |
+| s92_09.12a | 65536 | 08f6b60e | 8258fcaca4ac419312531eec67079b97f471179c | audiocpu | 0 | good | s92_09.11a |
+| s92_18.11c | 131072 | 7f162009 | 346bf42992b4c36c593e21901e22c87ae4a7d86d | oki | 0 | good | s92_18.11c |
+| s92_19.12c | 131072 | beade53f | 277c397dc12752719ec6b47d2224750bd1c07f79 | oki | 20000 | good | s92_19.12c |
+| buf1 | 279 | eb122de7 | b26b5bfe258e3e184f069719f9fd008d6b8f6b9b | aboardplds | 0 | good | buf1 |
+| ioa1 | 279 | 59c7ee3b | fbb887c5b4f5cb8df77cec710eaac2985bc482a6 | aboardplds | 0 | good | ioa1 |
+| prg1 | 279 | f1129744 | a5300f301c1a08a7da768f0773fa0fe3f683b237 | aboardplds | 0 | good | prg1 |
+| rom1 | 279 | 41dc73b9 | 7d4c9f1693c821fbf84e32dd6ef62ddf14967845 | aboardplds | 0 | good | rom1 |
+| sou1 | 279 | 84f4b2fe | dcc9e86cc36316fe42eace02d6df75d08bc8bb6d | aboardplds | 0 | good | sou1 |
+| s9263b.1a | 279 | 0a7ecfe0 | f75e7eed4604fcf68273197fe3dd7f0d7a313ada | bboardplds | 0 | good | s9263b.1a |
+| iob1.12d | 279 | 3abc0700 | 973043aa46ec6d5d1db20dc9d5937005a0f9f6ae | bboardplds | 0 | good | iob1.12d |
+| bprg1.11d | 279 | 31793da7 | 400fa7ac517421c978c1ee7773c30b9ed0c5d3f3 | bboardplds | 0 | good | bprg1.11d |
+| ioc1.ic7 | 260 | a399772d | 55471189db573dd61e3087d12c55564291672c77 | cboardplds | 0 | good | ioc1.ic7 |
+| c632.ic1 | 279 | 0fbd9270 | d7e737b20c44d41e29ca94be56114b31934dde81 | cboardplds | 0 | good | c632.ic1 |
+
+### sf2hfu (clon de sf2hf)
+
+Street Fighter II': Hyper Fighting (USA 921209)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| s2tu_23.8f | 524288 | 89a1fc38 | aafb40fc311e318250973be8c6aa0d3f7902cb3c | maincpu | 0 | good | - |
+| s2tu_22.7f | 524288 | aea6e035 | ce5fe961b2c1c95d231d1235bfc03b47de489f2a | maincpu | 80000 | good | s2te_22.7f |
+| s2tu_21.6f | 524288 | fd200288 | 3817b67ab77c7b3d4a573a63f18671bea6905e26 | maincpu | 100000 | good | s2te_21.6f |
+| s92-1m.3a | 524288 | 03b0d852 | f370f25c96ad2b94f8c53d6b7139100285a25bef | gfx | 0 | good | s92-1m.3a |
+| s92-3m.5a | 524288 | 840289ec | 2fb42a242f60ba7e74009b5a90eb26e035ba1e82 | gfx | 2 | good | s92-3m.5a |
+| s92-2m.4a | 524288 | cdb5f027 | 4c7d944fef200fdfcaf57758b901b5511188ed2e | gfx | 4 | good | s92-2m.4a |
+| s92-4m.6a | 524288 | e2799472 | 27d3796429338d82a8de246a0ea06dd487a87768 | gfx | 6 | good | s92-4m.6a |
+| s92-5m.7a | 524288 | ba8a2761 | 4b696d66c51611e43522bed752654314e76d33b6 | gfx | 200000 | good | s92-5m.7a |
+| s92-7m.9a | 524288 | e584bfb5 | ebdf1f5e2638eed3a65dda82b1ed9151a355f4c9 | gfx | 200002 | good | s92-7m.9a |
+| s92-6m.8a | 524288 | 21e3f87d | 4a4961bb68c3a1ce15f9d393d9c03ecb2466cc29 | gfx | 200004 | good | s92-6m.8a |
+| s92-8m.10a | 524288 | befc47df | 520390420da3a0271ba90b0a933e65143265e5cf | gfx | 200006 | good | s92-8m.10a |
+| s92-10m.3c | 524288 | 960687d5 | 2868c31121b1c7564e9767b9a19cdbf655c7ed1d | gfx | 400000 | good | s92-10m.3c |
+| s92-12m.5c | 524288 | 978ecd18 | 648a59706b93c84b4206a968ecbdc3e834c476f6 | gfx | 400002 | good | s92-12m.5c |
+| s92-11m.4c | 524288 | d6ec9a0a | ed6143f8737013b6ef1684e37c05e037e7a80dae | gfx | 400004 | good | s92-11m.4c |
+| s92-13m.6c | 524288 | ed2c67f6 | 0083c0ffaf6fe7659ff0cf822be4346cd6e61329 | gfx | 400006 | good | s92-13m.6c |
+| s92_09.11a | 65536 | 08f6b60e | 8258fcaca4ac419312531eec67079b97f471179c | audiocpu | 0 | good | s92_09.11a |
+| s92_18.11c | 131072 | 7f162009 | 346bf42992b4c36c593e21901e22c87ae4a7d86d | oki | 0 | good | s92_18.11c |
+| s92_19.12c | 131072 | beade53f | 277c397dc12752719ec6b47d2224750bd1c07f79 | oki | 20000 | good | s92_19.12c |
+| buf1 | 279 | eb122de7 | b26b5bfe258e3e184f069719f9fd008d6b8f6b9b | aboardplds | 0 | good | buf1 |
+| ioa1 | 279 | 59c7ee3b | fbb887c5b4f5cb8df77cec710eaac2985bc482a6 | aboardplds | 0 | good | ioa1 |
+| prg1 | 279 | f1129744 | a5300f301c1a08a7da768f0773fa0fe3f683b237 | aboardplds | 0 | good | prg1 |
+| rom1 | 279 | 41dc73b9 | 7d4c9f1693c821fbf84e32dd6ef62ddf14967845 | aboardplds | 0 | good | rom1 |
+| sou1 | 279 | 84f4b2fe | dcc9e86cc36316fe42eace02d6df75d08bc8bb6d | aboardplds | 0 | good | sou1 |
+| s9263b.1a | 279 | 0a7ecfe0 | f75e7eed4604fcf68273197fe3dd7f0d7a313ada | bboardplds | 0 | good | s9263b.1a |
+| iob1.12d | 279 | 3abc0700 | 973043aa46ec6d5d1db20dc9d5937005a0f9f6ae | bboardplds | 0 | good | iob1.12d |
+| bprg1.11d | 279 | 31793da7 | 400fa7ac517421c978c1ee7773c30b9ed0c5d3f3 | bboardplds | 0 | good | bprg1.11d |
+| ioc1.ic7 | 260 | a399772d | 55471189db573dd61e3087d12c55564291672c77 | cboardplds | 0 | good | ioc1.ic7 |
+| c632.ic1 | 279 | 0fbd9270 | d7e737b20c44d41e29ca94be56114b31934dde81 | cboardplds | 0 | good | c632.ic1 |
+
+## CPU principal
+
+- Modelo según MAME: Motorola MC68000 (`maincpu`).
+- Reloj del dispositivo en MAME: 12000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
+- Reloj efectivo del bus: POR COMPLETAR.
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
+- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+
+## CPU de sonido y chips
+
+- Zilog Z80 (`audiocpu`, cpu): 3579545 Hz.
+- YM2151 OPM (`2151`, audio): 3579545 Hz.
+- OKI MSM6295 ADPCM (`oki`, audio): 1000000 Hz.
+- Dispositivos según MAME: `m68000`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `okim6295`.
+- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+
+## Vídeo
+
+- Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
+- Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
+- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+
+## Almacenamiento
+
+- Sin EEPROM ni NVRAM según MAME.
+- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Interruptores DIP:
+  - Coin A (por omisión: 1 Coin/1 Credit)
+  - Coin B (por omisión: 1 Coin/1 Credit)
+  - 2 Coins to Start, 1 to Continue (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Difficulty (por omisión: 3 (Normal))
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Unused (por omisión: Off)
+  - Free Play (por omisión: Off)
+  - Freeze (por omisión: Off)
+  - Flip Screen (por omisión: Off)
+  - Demo Sounds (por omisión: On)
+  - Allow Continue (por omisión: Yes)
+  - Game Mode (por omisión: Game)
+
+## Entradas
+
+- Jugadores: 2; monedas: 2; servicio: sí.
+- Control `joy`, 8 vías, 6 botones: jugadores 1, 2.
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+
+## Cuadro del oráculo
+
+- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+
+## Regiones del oráculo
+
+Una línea por región, con el formato de `# region` del volcado: `- nombre fuente dirección tamaño` (hexadecimal).
+Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
+Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
+
+- POR COMPLETAR
+
+## Procedencia
+
+| Componente | Origen | Licencia | Versión fijada |
+|---|---|---|---|
+| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| OKI MSM6295 ADPCM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |

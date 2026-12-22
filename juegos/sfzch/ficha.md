@@ -1,0 +1,164 @@
+# Ficha: sfzch
+
+Datos de MAME 0.289 (mame0289) (`mame -listxml`), generados con `tools/alta/ficha_desde_mame.py`. Lo marcado con POR COMPLETAR se rellena a mano; `tools/alta/validar_juego.py` dice qué falta.
+
+## id
+
+sfzch
+
+## Sets
+
+Padre: sfzch — Street Fighter Zero (CPS Changer, Japan 951020) (1995, Capcom).
+Driver en MAME: `capcom/cps1.cpp` (estado `good`).
+
+### sfzch (padre)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| sfzch23 | 524288 | 1140743f | 10bcedb5cca266f2aa3ed99ede6f9a64fc877539 | maincpu | 0 | good | - |
+| sfza22 | 524288 | 8d9b2480 | 405305c1572908d00eab735f28676fbbadb4fac6 | maincpu | 80000 | good | - |
+| sfzch21 | 524288 | 5435225d | 6b1156fd82d0710e244ede39faaae0847c598376 | maincpu | 100000 | good | - |
+| sfza20 | 524288 | 806e8f38 | b6d6912aa8f2f590335d7ff9a8214648e7131ebb | maincpu | 180000 | good | - |
+| sfz_01.3a | 524288 | 0dd53e62 | 5f3bcf5ca0fd564d115fe5075a4163d3ee3226df | gfx | 0 | good | - |
+| sfz_02.4a | 524288 | 94c31e3f | 2187b3d4977514f2ae486eb33ed76c86121d5745 | gfx | 2 | good | - |
+| sfz_03.5a | 524288 | 9584ac85 | bbd62d66b0f6909630e801ce5d6331d43f44d741 | gfx | 4 | good | - |
+| sfz_04.6a | 524288 | b983624c | 841106bb9453e3dfb7869c4b0e9149cc610d515a | gfx | 6 | good | - |
+| sfz_05.7a | 524288 | 2b47b645 | bc6426eff5df9417f32666586744626fa544f7b5 | gfx | 200000 | good | - |
+| sfz_06.8a | 524288 | 74fd9fb1 | 7945472591f3c06970e96611a0363ed8f3d52c36 | gfx | 200002 | good | - |
+| sfz_07.9a | 524288 | bb2c734d | 97a06935f86f31755d2ffdc5b56bef53944bdecd | gfx | 200004 | good | - |
+| sfz_08.10a | 524288 | 454f7868 | eecccba7542d893bc41676246a20aa4914b79bbc | gfx | 200006 | good | - |
+| sfz_10.3c | 524288 | 2a7d675e | 0144ba34a29fb08b41c780ce65bb06d25724e88f | gfx | 400000 | good | - |
+| sfz_11.4c | 524288 | e35546c8 | 7b08aa3413494d12c5c550263a5f00b64b98e6ab | gfx | 400002 | good | - |
+| sfz_12.5c | 524288 | f122693a | 71ce901d8d30207e506b6a8d6a4e0fcf3a1b0eac | gfx | 400004 | good | - |
+| sfz_13.6c | 524288 | 7cf942c8 | a7109facb97a8a11ddf1b4e07de6ff3164d713a1 | gfx | 400006 | good | - |
+| sfz_14.7c | 524288 | 09038c81 | 3461d70902fbfb92ce40f804be6388276a01d153 | gfx | 600000 | good | - |
+| sfz_15.8c | 524288 | 1aa17391 | b4d0f760a430b7fc4443b6c94da2659315c5b926 | gfx | 600002 | good | - |
+| sfz_16.9c | 524288 | 19a5abd6 | 73ba1de15c883fdc69fd7dccdb58d00ca512d4ea | gfx | 600004 | good | - |
+| sfz_17.10c | 524288 | 248b3b73 | 95810a17b1caf6372b33ed3e4ee8a7e51482c70d | gfx | 600006 | good | - |
+| sfz_09.12a | 65536 | c772628b | ebc5b7c173caf1e151f733f23c1b20abec24e16d | audiocpu | 0 | good | - |
+| sfz_18.11c | 131072 | 61022b2d | 6369d0c1d08a30ee19b94e52ab1463a7784b9de5 | oki | 0 | good | - |
+| sfz_19.12c | 131072 | 3b5886d5 | 7e1b7d40ef77b5df628dd663d45a9a13c742cf58 | oki | 20000 | good | - |
+| sfz63b.1a | 260 | f5a351da | a867947d784167b5284efb76a8634ca5713dafdb | bboardplds | 0 | good | - |
+
+### sfach (clon de sfzch)
+
+Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| sfach23 | 524288 | 02a1a853 | d92b9e774844fdcc9d9946b3e892b021e672d876 | maincpu | 0 | good | - |
+| sfza22 | 524288 | 8d9b2480 | 405305c1572908d00eab735f28676fbbadb4fac6 | maincpu | 80000 | good | sfza22 |
+| sfzch21 | 524288 | 5435225d | 6b1156fd82d0710e244ede39faaae0847c598376 | maincpu | 100000 | good | sfzch21 |
+| sfza20 | 524288 | 806e8f38 | b6d6912aa8f2f590335d7ff9a8214648e7131ebb | maincpu | 180000 | good | sfza20 |
+| sfz01 | 524288 | 0dd53e62 | 5f3bcf5ca0fd564d115fe5075a4163d3ee3226df | gfx | 0 | good | sfz_01.3a |
+| sfz02 | 524288 | 94c31e3f | 2187b3d4977514f2ae486eb33ed76c86121d5745 | gfx | 2 | good | sfz_02.4a |
+| sfz03 | 524288 | 9584ac85 | bbd62d66b0f6909630e801ce5d6331d43f44d741 | gfx | 4 | good | sfz_03.5a |
+| sfz04 | 524288 | b983624c | 841106bb9453e3dfb7869c4b0e9149cc610d515a | gfx | 6 | good | sfz_04.6a |
+| sfz05 | 524288 | 2b47b645 | bc6426eff5df9417f32666586744626fa544f7b5 | gfx | 200000 | good | sfz_05.7a |
+| sfz06 | 524288 | 74fd9fb1 | 7945472591f3c06970e96611a0363ed8f3d52c36 | gfx | 200002 | good | sfz_06.8a |
+| sfz07 | 524288 | bb2c734d | 97a06935f86f31755d2ffdc5b56bef53944bdecd | gfx | 200004 | good | sfz_07.9a |
+| sfz08 | 524288 | 454f7868 | eecccba7542d893bc41676246a20aa4914b79bbc | gfx | 200006 | good | sfz_08.10a |
+| sfz10 | 524288 | 2a7d675e | 0144ba34a29fb08b41c780ce65bb06d25724e88f | gfx | 400000 | good | sfz_10.3c |
+| sfz11 | 524288 | e35546c8 | 7b08aa3413494d12c5c550263a5f00b64b98e6ab | gfx | 400002 | good | sfz_11.4c |
+| sfz12 | 524288 | f122693a | 71ce901d8d30207e506b6a8d6a4e0fcf3a1b0eac | gfx | 400004 | good | sfz_12.5c |
+| sfz13 | 524288 | 7cf942c8 | a7109facb97a8a11ddf1b4e07de6ff3164d713a1 | gfx | 400006 | good | sfz_13.6c |
+| sfz14 | 524288 | 09038c81 | 3461d70902fbfb92ce40f804be6388276a01d153 | gfx | 600000 | good | sfz_14.7c |
+| sfz15 | 524288 | 1aa17391 | b4d0f760a430b7fc4443b6c94da2659315c5b926 | gfx | 600002 | good | sfz_15.8c |
+| sfz16 | 524288 | 19a5abd6 | 73ba1de15c883fdc69fd7dccdb58d00ca512d4ea | gfx | 600004 | good | sfz_16.9c |
+| sfz17 | 524288 | 248b3b73 | 95810a17b1caf6372b33ed3e4ee8a7e51482c70d | gfx | 600006 | good | sfz_17.10c |
+| sfz09 | 65536 | c772628b | ebc5b7c173caf1e151f733f23c1b20abec24e16d | audiocpu | 0 | good | sfz_09.12a |
+| sfz18 | 131072 | 61022b2d | 6369d0c1d08a30ee19b94e52ab1463a7784b9de5 | oki | 0 | good | sfz_18.11c |
+| sfz19 | 131072 | 3b5886d5 | 7e1b7d40ef77b5df628dd663d45a9a13c742cf58 | oki | 20000 | good | sfz_19.12c |
+| sfz63b.1a | 260 | f5a351da | a867947d784167b5284efb76a8634ca5713dafdb | bboardplds | 0 | good | sfz63b.1a |
+
+### sfzbch (clon de sfzch)
+
+Street Fighter Zero (CPS Changer, Brazil 950727)
+
+| Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
+|---|---|---|---|---|---|---|---|
+| sfzbch23 | 524288 | 53699f68 | d7f132faf8c31b5e79c32e6b0cce45377ec8d474 | maincpu | 0 | good | - |
+| sfza22 | 524288 | 8d9b2480 | 405305c1572908d00eab735f28676fbbadb4fac6 | maincpu | 80000 | good | sfza22 |
+| sfzch21 | 524288 | 5435225d | 6b1156fd82d0710e244ede39faaae0847c598376 | maincpu | 100000 | good | sfzch21 |
+| sfza20 | 524288 | 806e8f38 | b6d6912aa8f2f590335d7ff9a8214648e7131ebb | maincpu | 180000 | good | sfza20 |
+| sfz_01.3a | 524288 | 0dd53e62 | 5f3bcf5ca0fd564d115fe5075a4163d3ee3226df | gfx | 0 | good | sfz_01.3a |
+| sfz_02.4a | 524288 | 94c31e3f | 2187b3d4977514f2ae486eb33ed76c86121d5745 | gfx | 2 | good | sfz_02.4a |
+| sfz_03.5a | 524288 | 9584ac85 | bbd62d66b0f6909630e801ce5d6331d43f44d741 | gfx | 4 | good | sfz_03.5a |
+| sfz_04.6a | 524288 | b983624c | 841106bb9453e3dfb7869c4b0e9149cc610d515a | gfx | 6 | good | sfz_04.6a |
+| sfz_05.7a | 524288 | 2b47b645 | bc6426eff5df9417f32666586744626fa544f7b5 | gfx | 200000 | good | sfz_05.7a |
+| sfz_06.8a | 524288 | 74fd9fb1 | 7945472591f3c06970e96611a0363ed8f3d52c36 | gfx | 200002 | good | sfz_06.8a |
+| sfz_07.9a | 524288 | bb2c734d | 97a06935f86f31755d2ffdc5b56bef53944bdecd | gfx | 200004 | good | sfz_07.9a |
+| sfz_08.10a | 524288 | 454f7868 | eecccba7542d893bc41676246a20aa4914b79bbc | gfx | 200006 | good | sfz_08.10a |
+| sfz_10.3c | 524288 | 2a7d675e | 0144ba34a29fb08b41c780ce65bb06d25724e88f | gfx | 400000 | good | sfz_10.3c |
+| sfz_11.4c | 524288 | e35546c8 | 7b08aa3413494d12c5c550263a5f00b64b98e6ab | gfx | 400002 | good | sfz_11.4c |
+| sfz_12.5c | 524288 | f122693a | 71ce901d8d30207e506b6a8d6a4e0fcf3a1b0eac | gfx | 400004 | good | sfz_12.5c |
+| sfz_13.6c | 524288 | 7cf942c8 | a7109facb97a8a11ddf1b4e07de6ff3164d713a1 | gfx | 400006 | good | sfz_13.6c |
+| sfz_14.7c | 524288 | 09038c81 | 3461d70902fbfb92ce40f804be6388276a01d153 | gfx | 600000 | good | sfz_14.7c |
+| sfz_15.8c | 524288 | 1aa17391 | b4d0f760a430b7fc4443b6c94da2659315c5b926 | gfx | 600002 | good | sfz_15.8c |
+| sfz_16.9c | 524288 | 19a5abd6 | 73ba1de15c883fdc69fd7dccdb58d00ca512d4ea | gfx | 600004 | good | sfz_16.9c |
+| sfz_17.10c | 524288 | 248b3b73 | 95810a17b1caf6372b33ed3e4ee8a7e51482c70d | gfx | 600006 | good | sfz_17.10c |
+| sfz_09.12a | 65536 | c772628b | ebc5b7c173caf1e151f733f23c1b20abec24e16d | audiocpu | 0 | good | sfz_09.12a |
+| sfz_18.11c | 131072 | 61022b2d | 6369d0c1d08a30ee19b94e52ab1463a7784b9de5 | oki | 0 | good | sfz_18.11c |
+| sfz_19.12c | 131072 | 3b5886d5 | 7e1b7d40ef77b5df628dd663d45a9a13c742cf58 | oki | 20000 | good | sfz_19.12c |
+| sfz63b.1a | 260 | f5a351da | a867947d784167b5284efb76a8634ca5713dafdb | bboardplds | 0 | good | sfz63b.1a |
+
+## CPU principal
+
+- Modelo según MAME: Motorola MC68000 (`maincpu`).
+- Reloj del dispositivo en MAME: 12000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
+- Reloj efectivo del bus: POR COMPLETAR.
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
+- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+
+## CPU de sonido y chips
+
+- Zilog Z80 (`audiocpu`, cpu): 3579545 Hz.
+- YM2151 OPM (`2151`, audio): 3579545 Hz.
+- OKI MSM6295 ADPCM (`oki`, audio): 1000000 Hz.
+- Dispositivos según MAME: `m68000`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `okim6295`.
+- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+
+## Vídeo
+
+- Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
+- Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
+- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+
+## Almacenamiento
+
+- Sin EEPROM ni NVRAM según MAME.
+- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Interruptores DIP:
+  - Unknown (por omisión: Off)
+  - Unknown (por omisión: Off)
+  - Unknown (por omisión: Off)
+
+## Entradas
+
+- Jugadores: 2; monedas: ?; servicio: no.
+- Control `joy`, 8 vías, 6 botones: jugadores 1, 2.
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+
+## Cuadro del oráculo
+
+- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+
+## Regiones del oráculo
+
+Una línea por región, con el formato de `# region` del volcado: `- nombre fuente dirección tamaño` (hexadecimal).
+Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
+Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
+
+- POR COMPLETAR
+
+## Procedencia
+
+| Componente | Origen | Licencia | Versión fijada |
+|---|---|---|---|
+| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| OKI MSM6295 ADPCM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
