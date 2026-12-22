@@ -36,6 +36,11 @@ int tmnt2_controles_de_set(const char *set, int *jugadores, int *start);
  * no, 1 y un mensaje en err (y lo que se hubiera cargado de ese archivo no se toca). */
 int tmnt2_cargar_set(Tmnt2 *g, const char *carpeta, const char *set, u8 eeprom[128], char *err, size_t errn);
 
+/* Carga una imagen cruda del programa del 68000 (en el orden del bus, de 8 bytes a TMNT2_ROM_DATOS) en g->rom, sin comprobar
+ * nada más, y deja en cero el programa del Z80 y las muestras. Es para probar el emulador y el recompilador sin las ROM de ningún
+ * juego (la integración continua). 0 si va bien; si no, 1 y un mensaje en err. */
+int tmnt2_cargar_imagen(Tmnt2 *g, const char *ruta, char *err, size_t errn);
+
 /* Comprueba (tamaño, CRC-32 y SHA-1) los seis archivos de gráficos del set, sin guardarlos: los chips de vídeo los cargarán
  * en G4. 0 si todo coincide. */
 int tmnt2_verificar_graficos(const char *carpeta, const char *set, char *err, size_t errn);

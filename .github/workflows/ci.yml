@@ -1,0 +1,46 @@
+# Integración continua sin las ROM de ningún juego: el repo no las trae. Corre las pruebas que no las necesitan (las que sí, las de
+# MAME y las de SingleStepTests se saltan solas si faltan TMNT2_ROMS, MAME_EXE o SST_*) y compila los programas de TMNT2 con CMake.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Herramientas
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ninja-build clang; fi
+          clang --version
+          cmake --version
+          python --version
+      - name: Pruebas sin ROM
+        shell: bash
+        run: |
+          estado=0
+          for d in tools/alta tools/oraculo tools/inventario nucleos/*/ juegos/*/tests; do
+            echo "::group::$d"
+            python -m unittest discover -s "$d" -v || estado=1
+            echo "::endgroup::"
+          done
+          exit $estado
+      - name: Compilar TMNT2 (sin ROM, con el intérprete)
+        shell: bash
+        run: |
+          cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/tmnt2

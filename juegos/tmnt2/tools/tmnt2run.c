@@ -16,7 +16,12 @@
  * mame/volcado_cuadros.lua para comparar con MAME. --nvram-salida ARCHIVO guarda al final los 128 bytes de la EEPROM, y
  * --ram-final ARCHIVO los 16 KB de la RAM de trabajo (en ella, 0x104095 es el número de nivel: 0 el primero, 1 el segundo).
  *
- *   --mode interp     el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
+ * --estado-guardar ARCHIVO guarda el estado completo de la placa al terminar (tmnt2_estado.h), y --estado-cargar ARCHIVO lo carga
+ * antes de empezar: la corrida sigue en el fotograma en que se guardó, hasta el fotograma N de --frames (que es un número de
+ * fotograma, no cuántos más), con las mismas entradas que habría tenido sin cortar. --imagen ARCHIVO corre una imagen cruda del
+ * programa del 68000 en vez de un set (sin Z80, muestras ni gráficos): es para probar sin las ROM de ningún juego.
+ *
+ *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para tmnt2recomp --trace
  *   --mode recomp     el código generado por tmnt2recomp; da la métrica y el criterio de G3 (0 instrucciones interpretadas).
  *                     Solo está en un tmnt2run compilado con -DTMNT2_CON_RECOMP y con el código generado de ese set
@@ -36,6 +41,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "tmnt2_estado.h"
 #include "tmnt2_io.h"
 #include "tmnt2_load.h"
 #include "tmnt2_oraculo.h"
@@ -224,7 +230,9 @@ static int uso(void)
 {
     fprintf(stderr, "uso: tmnt2run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--juego|--avanzar] "
                     "[--jugadores N] [--forzar-wd K] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--nvram ARCHIVO] "
-                    "[--nvram-salida ARCHIVO] [--ram-final ARCHIVO] [--sin-entrada] [--png CARPETA [--cada N] [--variantes]] [--wav ARCHIVO]\n");
+                    "[--nvram-salida ARCHIVO] [--ram-final ARCHIVO] [--sin-entrada] [--png CARPETA [--cada N] [--variantes]] [--wav ARCHIVO] "
+                    "[--estado-cargar ARCHIVO] [--estado-guardar ARCHIVO]\n"
+                    "     tmnt2run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA; sin --png)\n");
     return 2;
 }
 
@@ -338,11 +346,12 @@ static int criterio_g3(const Tmnt2 *p)
 }
 #endif
 
-/* La EEPROM de fábrica del set, o la de --nvram. 0 si va bien */
-static int cargar(Tmnt2 *p, const char *carpeta, const char *set, const char *nvram, u8 eeprom[128])
+/* La EEPROM de fábrica del set, o la de --nvram (con --imagen no hay EEPROM de fábrica: entra borrada). 0 si va bien */
+static int cargar(Tmnt2 *p, const char *carpeta, const char *set, const char *imagen, const char *nvram, u8 eeprom[128])
 {
     char err[512] = "";
-    if (tmnt2_cargar_set(p, carpeta, set, eeprom, err, sizeof err)) {
+    if (imagen) memset(eeprom, 0xFF, 128);
+    if (imagen ? tmnt2_cargar_imagen(p, imagen, err, sizeof err) : tmnt2_cargar_set(p, carpeta, set, eeprom, err, sizeof err)) {
         fprintf(stderr, "FALLA: %s\n", err);
         return 1;
     }
@@ -380,6 +389,7 @@ int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *nvram = NULL, *binarios = NULL, *medir = NULL, *medir_irq = NULL;
     const char *traza = NULL, *medir_esc = NULL, *nvram_salida = NULL, *ram_final = NULL;
+    const char *imagen = NULL, *estado_cargar = NULL, *estado_guardar = NULL;
     long frames = 1800, dump_cuadros = 0, forzar_wd = -1;
     unsigned seed = 1;
     int sin_entrada = 0, modo = MODO_INTERP, juego = ENTRADA_FICHA, n_jug = 1;
@@ -390,6 +400,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--jugadores") && i + 1 < argc) n_jug = (int)strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--nvram-salida") && i + 1 < argc) nvram_salida = argv[++i];
         else if (!strcmp(argv[i], "--ram-final") && i + 1 < argc) ram_final = argv[++i];
+        else if (!strcmp(argv[i], "--imagen") && i + 1 < argc) imagen = argv[++i];
+        else if (!strcmp(argv[i], "--estado-cargar") && i + 1 < argc) estado_cargar = argv[++i];
+        else if (!strcmp(argv[i], "--estado-guardar") && i + 1 < argc) estado_guardar = argv[++i];
         else if (!strcmp(argv[i], "--set") && i + 1 < argc) set = argv[++i];
         else if (!strcmp(argv[i], "--mode") && i + 1 < argc) {
             const char *m = argv[++i];
@@ -416,13 +429,14 @@ int main(int argc, char **argv)
         else if (argv[i][0] != '-' && !carpeta) carpeta = argv[i];
         else return uso();
     }
-    if (!carpeta) return uso();
+    if ((!carpeta) == (!imagen)) return uso();
+    if (imagen && png_dir) { fprintf(stderr, "--png necesita los gráficos de un set: no va con --imagen\n"); return 2; }
     if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
     if (dump && modo == MODO_VALIDATE) { fprintf(stderr, "--dump-frames no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
     if ((png_dir || variantes) && modo == MODO_VALIDATE) { fprintf(stderr, "--png no va con --mode validate\n"); return 2; }
     if (wav_ruta && modo == MODO_VALIDATE) { fprintf(stderr, "--wav no va con --mode validate: usa interp y recomp por separado\n"); return 2; }
     if (png_cada < 1 || (variantes && !png_dir)) return uso();
-    if (!set) set = tmnt2_nombre_de_set(0);
+    if (!set) set = imagen ? "imagen" : tmnt2_nombre_de_set(0);
     int set_jugadores = 4, set_start = 0;
     tmnt2_controles_de_set(set, &set_jugadores, &set_start);      /* un set desconocido lo rechaza cargar() */
     if (n_jug < 1 || n_jug > set_jugadores) { fprintf(stderr, "--jugadores va de 1 a %d en %s\n", set_jugadores, set); return 2; }
@@ -435,10 +449,22 @@ int main(int argc, char **argv)
 #endif
 
     u8 eeprom[128];
-    if (cargar(&g, carpeta, set, nvram, eeprom)) return 1;
+    if (cargar(&g, carpeta, set, imagen, nvram, eeprom)) return 1;
 #ifdef TMNT2_CON_RECOMP
-    if (modo == MODO_VALIDATE && cargar(&g2, carpeta, set, nvram, eeprom)) return 1;
+    if (modo == MODO_VALIDATE && cargar(&g2, carpeta, set, imagen, nvram, eeprom)) return 1;
 #endif
+    if (estado_cargar) {
+        char err[512] = "";
+        if (tmnt2_estado_cargar(&g, estado_cargar, err, sizeof err)) { fprintf(stderr, "FALLA: %s\n", err); return 1; }
+        /* El WAV empieza en este punto: lo que el estado traiga sin leer (de una corrida sin --wav) no se escribe */
+        if (wav_ruta) g.aud_leidas = g.aud_n;
+#ifdef TMNT2_CON_RECOMP
+        if (modo == MODO_VALIDATE) {
+            if (tmnt2_estado_cargar(&g2, estado_cargar, err, sizeof err)) { fprintf(stderr, "FALLA: %s\n", err); return 1; }
+            g2.aud_leidas = g.aud_leidas;
+        }
+#endif
+    }
     if (png_dir) {
         char err[512] = "";
         vid = tmnt2_video_nuevo();
@@ -476,7 +502,10 @@ int main(int argc, char **argv)
         g.trace = t;
     }
 
-    long k = 0;
+    long k = (long)g.cuadros;       /* 0, o el fotograma en que se guardó el estado */
+#ifdef TMNT2_CON_RECOMP
+    long k_inicial = k;
+#endif
     int ok = 1;
 #ifdef TMNT2_CON_RECOMP
     if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
@@ -511,6 +540,10 @@ int main(int argc, char **argv)
     }
     tmnt2_oraculo_cerrar();
     wav_cerrar();
+    if (estado_guardar) {
+        char err[512] = "";
+        if (tmnt2_estado_guardar(&g, estado_guardar, err, sizeof err)) { fprintf(stderr, "FALLA: %s\n", err); return 1; }
+    }
     if (nvram_salida) {
         FILE *f = fopen(nvram_salida, "wb");
         if (!f || fwrite(g.eeprom.datos, 1, ER5911_CELDAS, f) != ER5911_CELDAS) {
@@ -552,7 +585,7 @@ int main(int argc, char **argv)
     free(t);
 #ifdef TMNT2_CON_RECOMP
     if (modo == MODO_VALIDATE) printf("%s: sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, "
-                                      "memorias, chips y ciclos iguales\n", set, k);
+                                      "memorias, chips y ciclos iguales\n", set, k - k_inicial);
     if (modo != MODO_INTERP) ok = criterio_g3(modo == MODO_VALIDATE ? &g2 : &g);
 #endif
     return ok ? 0 : 1;

@@ -244,6 +244,25 @@ int tmnt2_cargar_set(Tmnt2 *g, const char *carpeta, const char *set, u8 eeprom[1
     return 0;
 }
 
+int tmnt2_cargar_imagen(Tmnt2 *g, const char *ruta, char *err, size_t errn)
+{
+    u8 *buf = malloc(TMNT2_ROM_DATOS + 1);
+    if (!buf) { snprintf(err, errn, "sin memoria"); return 1; }
+    size_t n = leer(ruta, buf, TMNT2_ROM_DATOS);
+    if (n == (size_t)-1) { snprintf(err, errn, "no se pudo abrir %s", ruta); free(buf); return 1; }
+    if (n < 8 || n > TMNT2_ROM_DATOS) {
+        snprintf(err, errn, "%s: una imagen del programa mide de 8 a %u bytes, no %lu", ruta, (unsigned)TMNT2_ROM_DATOS, (unsigned long)n);
+        free(buf);
+        return 1;
+    }
+    memset(g->rom, 0, sizeof g->rom);
+    memcpy(g->rom, buf, n);
+    memset(g->zrom, 0, sizeof g->zrom);
+    memset(g->kmuestras, 0, sizeof g->kmuestras);
+    free(buf);
+    return 0;
+}
+
 /* ROM_LOAD32_WORD de MAME: el primer archivo da las palabras de las posiciones 0-1 de cada 4 bytes y el segundo (cargado 2 bytes
  * más allá) las de las posiciones 2-3. `tam` es el tamaño de cada archivo; en `dst` entran 2 * tam bytes. */
 static void entrelazar_32(u8 *dst, const u8 *a, const u8 *b, size_t tam)

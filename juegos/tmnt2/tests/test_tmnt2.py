@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c", "tmnt2_prot.c",
-                                                   "tmnt2_video.c", "tmnt2_sonido.c")] + [
+                                                   "tmnt2_video.c", "tmnt2_sonido.c", "tmnt2_estado.c", "tmnt2_frontal.c")] + [
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
     os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c"), os.path.join(RAIZ, "nucleos", "z80", "z80.c"),
     os.path.join(RAIZ, "nucleos", "k053260", "k260.c"), os.path.join(RAIZ, "nucleos", "ym2151", "opm.c")]
@@ -189,7 +189,8 @@ class Archivos(unittest.TestCase):
             if "__pycache__" in raiz:
                 continue
             for n in nombres:
-                self.assertIn(os.path.splitext(n)[1], textos | {""}, "archivo que no es de texto en juegos/tmnt2: %s" % n)
+                if n != "CMakeLists.txt":
+                    self.assertIn(os.path.splitext(n)[1], textos | {""}, "archivo que no es de texto en juegos/tmnt2: %s" % n)
                 with open(os.path.join(raiz, n), "rb") as f:
                     self.assertNotIn(b"\r", f.read(), os.path.join(raiz, n))
 
