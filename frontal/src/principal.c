@@ -351,20 +351,29 @@ static void mando_cerrar(SDL_JoystickID id)
         }
 }
 
-/* El mando i es el jugador i: cruceta o palanca izquierda; X o B, botón 1; A o Y, botón 2; Start y Back (moneda). Cualquiera abre
- * el menú con LB+RB y lo mueve: A acepta y B vuelve */
+/* El mando i es el jugador i: cruceta o palanca izquierda; Start y Back (moneda); los botones de juego según cuántos tenga
+ * (arcade_mando_botones). Cualquiera abre el menú con LB+RB y lo mueve: A acepta y B vuelve */
 static void leer_mando(int i, uint8_t pulsada[AC_TOTAL])
 {
-    static const struct { int accion; SDL_GamepadButton boton; } botones[] = {
+    static const struct { int accion; SDL_GamepadButton boton; } fijos[] = {
         { AC_ARR, SDL_GAMEPAD_BUTTON_DPAD_UP },     { AC_ABA, SDL_GAMEPAD_BUTTON_DPAD_DOWN },
         { AC_IZQ, SDL_GAMEPAD_BUTTON_DPAD_LEFT },   { AC_DER, SDL_GAMEPAD_BUTTON_DPAD_RIGHT },
-        { AC_B1, SDL_GAMEPAD_BUTTON_WEST },         { AC_B1, SDL_GAMEPAD_BUTTON_EAST },
-        { AC_B2, SDL_GAMEPAD_BUTTON_SOUTH },        { AC_B2, SDL_GAMEPAD_BUTTON_NORTH },
         { AC_START, SDL_GAMEPAD_BUTTON_START },     { AC_MONEDA, SDL_GAMEPAD_BUTTON_BACK },
     };
+    static const struct { unsigned bit; SDL_GamepadButton boton; } de_juego[] = {
+        { MANDO_OESTE, SDL_GAMEPAD_BUTTON_WEST },   { MANDO_SUR, SDL_GAMEPAD_BUTTON_SOUTH },
+        { MANDO_ESTE, SDL_GAMEPAD_BUTTON_EAST },    { MANDO_NORTE, SDL_GAMEPAD_BUTTON_NORTH },
+        { MANDO_DERECHO, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
+    };
     SDL_Gamepad *g = p.mando[i];
-    for (size_t b = 0; b < SDL_arraysize(botones); b++)
-        if (SDL_GetGamepadButton(g, botones[b].boton)) pulsada[AC_DE(i, botones[b].accion)] = 1;
+    for (size_t b = 0; b < SDL_arraysize(fijos); b++)
+        if (SDL_GetGamepadButton(g, fijos[b].boton)) pulsada[AC_DE(i, fijos[b].accion)] = 1;
+    unsigned mando = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > UMBRAL_EJE ? MANDO_GATILLO : 0;
+    for (size_t b = 0; b < SDL_arraysize(de_juego); b++)
+        if (SDL_GetGamepadButton(g, de_juego[b].boton)) mando |= de_juego[b].bit;
+    unsigned juego = arcade_mando_botones(p.j->botones, mando);
+    for (int k = 0; k < ARCADE_BOTONES; k++)
+        if (juego & (1u << k)) pulsada[AC_DE(i, AC_BOTON(k))] = 1;
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
     if (x < -UMBRAL_EJE) pulsada[AC_DE(i, AC_IZQ)] = 1;
     if (x > UMBRAL_EJE) pulsada[AC_DE(i, AC_DER)] = 1;
@@ -426,6 +435,7 @@ static void abrir_menu(void)
 {
     menu_abrir(&p.menu, p.ranura, p.cfg.volumen, (SDL_GetWindowFlags(p.ventana) & SDL_WINDOW_FULLSCREEN) != 0,
                ranuras_ocupadas());
+    menu_botones(&p.menu, p.j->botones);
     menu_opciones(&p.menu, p.paginas, p.n_paginas);
     for (int pag = 0; pag < p.n_paginas; pag++)
         for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++)
@@ -576,7 +586,7 @@ static void dibujar(void)
     }
 
     if (p.en_menu) {
-        for (int i = 0; i < MENU_CONTROLES; i++)
+        for (int i = 0; i < menu_controles(&p.menu); i++)
             nombre_de_tecla(p.cfg.tecla[menu_control(&p.menu, i)], p.menu.teclas[i], sizeof p.menu.teclas[i]);
         menu_dibujar(&p.menu, capa_pixeles);
     } else if (SDL_GetTicks() < p.nota_hasta) {

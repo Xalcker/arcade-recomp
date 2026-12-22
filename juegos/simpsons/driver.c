@@ -308,5 +308,6 @@ const ArcadeJuego arcade_juego = {
     "simpsons", "simpsons", SCREEN_W, SCREEN_H, FRAME_RATE, FRECUENCIA,
     abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, NULL,
-    ancho_actual, paginas, opcion, poner, servicio, error, instantanea_guardar, instantanea_cargar
+    ancho_actual, paginas, opcion, poner, servicio, error, instantanea_guardar, instantanea_cargar,
+    2                               /* botones */
 };

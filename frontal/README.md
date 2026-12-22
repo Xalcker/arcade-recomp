@@ -37,7 +37,11 @@ Las de fábrica son las de The Simpsons, iguales en todos los juegos y por posic
 |---|---|---|---|---|
 | Movimiento (arriba, abajo, izquierda, derecha) | Flechas | R F D G | I K J L | Num8 Num5 Num4 Num6 |
 | Botón 1 / botón 2 | Z / X | A / S | N / M | Num1 / Num2 |
+| Botones 3 / 4 / 5 / 6 | C / Q / W / E | sin tecla | sin tecla | sin tecla |
 | Start / moneda | 1 / 5 | 2 / 6 | 3 / 7 | 4 / 8 |
+
+Un juego tiene de uno a seis botones por jugador y el menú lista solo los suyos. Los que no traen tecla de fábrica se asignan
+en **Controles**.
 
 Las del programa son fijas y no se le pueden dar a un jugador:
 
@@ -77,8 +81,15 @@ El juego las declara y el menú común las muestra; hoy solo Simpsons tiene. Las
 
 ### Mandos
 
-El primero es el jugador 1, y así. Cruceta o palanca izquierda; X o B, botón 1; A o Y, botón 2; Start y Back (moneda). LB+RB abre
-y cierra el menú; en él, A acepta y B vuelve. Los botones de los mandos todavía no se pueden cambiar.
+El primero es el jugador 1, y así. Cruceta o palanca izquierda, Start y Back (moneda). Los botones de juego (con los nombres de
+un mando de Xbox) dependen de cuántos tenga el juego:
+
+| Botones del juego | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Uno o dos | X o B | A o Y | | | | |
+| Tres a seis | X | Y | RB | A | B | RT |
+
+LB+RB abre y cierra el menú; en él, A acepta y B vuelve. Los botones de los mandos todavía no se pueden cambiar.
 
 ## Si jugabas con las ventanas anteriores
 

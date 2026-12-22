@@ -181,7 +181,7 @@ class Ventana(unittest.TestCase):
         self.assertEqual(c["prueba"], 0)
 
     def test_fallo_de_la_placa(self):
-        r, c = self.jugar("5 6 j1_b4\n", 100)
+        r, c = self.jugar("5 6 j4_b4\n", 100)
         self.assertEqual((r.returncode, c["contador"]), (1, 6), r.stdout)
         self.assertIn("fallo de prueba", r.stderr)
 
@@ -260,6 +260,26 @@ class Ventana(unittest.TestCase):
         self.assertIn("j1_b1=X\n", texto)
         self.assertIn("j1_b2=Q\n", texto)
         self.assertFalse(os.path.exists(os.path.join(d, "prueba.sav")))     # la F5 no guardó nada
+
+    def test_seis_botones(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        config = os.path.join(d, "arcade.ini")
+        # de fábrica, el botón 6 del jugador 1 es la E
+        r, c = self.jugar("0 4 t:E\n", 10, datos=d)
+        self.assertEqual(c["b6_j1"], 4, r.stderr)
+        # y se asigna en el menú: es la décima fila tras «Jugador»
+        guion = self.elegir_control(0, 10) + "30 31 t:U\n32 33 m_atras\n34 35 m_atras\n40 43 t:U\n"
+        r, c = self.jugar(guion, 60, datos=d)
+        self.assertEqual(c["b6_j1"], 3, r.stdout + r.stderr)
+        with open(config, encoding="utf-8") as f:
+            self.assertIn("j1_b6=U\n", f.read())
+
+    def test_archivo_de_antes_no_dobla_teclas(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        with open(os.path.join(d, "arcade.ini"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("j1_b1=E\n")                            # la E es la de fábrica del botón 6
+        r, c = self.jugar("0 4 t:E\n", 10, datos=d)
+        self.assertEqual((c["b1_j1"], c["b6_j1"]), (4, 0), r.stderr)
 
     def test_teclas_de_fabrica_y_archivo_con_errores(self):
         d = tempfile.mkdtemp(dir=self.tmp.name)

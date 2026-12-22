@@ -24,6 +24,30 @@ int main(int argc, char **argv)
     CHECK(e.jugador[1] == 0 && e.jugador[2] == ARCADE_ABA && e.jugador[3] == 0, "cada jugador aparte");
     CHECK(e.monedas == (1u << 1 | 1u << 3), "las monedas van aparte de los controles");
 
+    /* los seis botones: B5 y B6 van en los bits que siguen a Start */
+    {
+        uint8_t seis[AC_TOTAL] = { 0 };
+        ArcadeEntradas f;
+        for (int k = 0; k < ARCADE_BOTONES; k++) seis[AC_DE(1, AC_BOTON(k))] = 1;
+        arcade_entradas_de(seis, &f);
+        CHECK(f.jugador[1] == (ARCADE_B1 | ARCADE_B2 | ARCADE_B3 | ARCADE_B4 | ARCADE_B5 | ARCADE_B6), "los seis botones");
+        CHECK(arcade_accion_de_nombre("j2_b5") == AC_DE(1, AC_B5) && arcade_accion_de_nombre("j2_b6") == AC_DE(1, AC_B6),
+              "j2_b5 y j2_b6");
+    }
+    CHECK(arcade_botones(0) == 2 && arcade_botones(1) == 1 && arcade_botones(6) == 6 && arcade_botones(9) == 6, "cuántos");
+    CHECK(arcade_mando_botones(2, MANDO_OESTE) == 1 && arcade_mando_botones(2, MANDO_ESTE) == 1 &&
+          arcade_mando_botones(2, MANDO_SUR) == 2 && arcade_mando_botones(2, MANDO_NORTE) == 2, "dos: repetidos");
+    CHECK(arcade_mando_botones(2, MANDO_DERECHO | MANDO_GATILLO) == 0, "dos: los superiores no hacen nada");
+    CHECK(arcade_mando_botones(1, MANDO_SUR) == 0, "uno: no hay botón 2");
+    {
+        static const unsigned orden[6] = {
+            MANDO_OESTE, MANDO_NORTE, MANDO_DERECHO, MANDO_SUR, MANDO_ESTE, MANDO_GATILLO
+        };
+        int bien = 1;
+        for (int k = 0; k < 6; k++) bien &= arcade_mando_botones(6, orden[k]) == 1u << k;
+        CHECK(bien, "seis: cada uno el suyo");
+    }
+
     CHECK(arcade_ordenes(antes, pulsada) == 0, "los controles no son órdenes");
     pulsada[AC_GUARDAR] = 1;
     CHECK(arcade_ordenes(antes, pulsada) == AC_ORDEN(AC_GUARDAR), "guardar");

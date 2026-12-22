@@ -2,7 +2,7 @@
  * Un juego de mentira para probar `frontal` sin ROM: la «placa» es un contador de cuadros y unos acumuladores de lo pulsado, la
  * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó. Tiene una
  * opción al momento (imagen ancha, con un margen verde a cada lado), otra que se aplica al reiniciar (el nivel, guardado en la
- * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 1.
+ * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Declara seis botones.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +17,7 @@
 typedef struct {
     long contador;                  /* cuadros desde el último reinicio */
     unsigned b1_j1, izq_j2, moneda_j1, reinicios;
+    unsigned b6_j1;
 } Estado;
 
 typedef struct {
@@ -56,8 +57,9 @@ static void cuadro(void *p, const ArcadeEntradas *e)
 {
     Maquina *m = p;
     m->e.contador++;
-    if (e->jugador[0] & ARCADE_B4) m->rota = 1;
+    if (e->jugador[3] & ARCADE_B4) m->rota = 1;
     if (e->jugador[0] & ARCADE_B1) m->e.b1_j1++;
+    if (e->jugador[0] & ARCADE_B6) m->e.b6_j1++;
     if (e->jugador[1] & ARCADE_IZQ) m->e.izq_j2++;
     if (e->monedas & 1) m->e.moneda_j1++;
     m->muestras += 800;
@@ -114,8 +116,10 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 static void resumen(const void *p, char *dst, size_t n)
 {
     const Maquina *m = p;
-    snprintf(dst, n, "contador=%ld b1_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u ancha=%d nivel=%u prueba=%d",
-             m->e.contador, m->e.b1_j1, m->e.izq_j2, m->e.moneda_j1, m->e.reinicios, m->nv[0], m->ancha, m->nv[2], m->prueba);
+    snprintf(dst, n,
+             "contador=%ld b1_j1=%u b6_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u ancha=%d nivel=%u prueba=%d",
+             m->e.contador, m->e.b1_j1, m->e.b6_j1, m->e.izq_j2, m->e.moneda_j1, m->e.reinicios, m->nv[0], m->ancha, m->nv[2],
+             m->prueba);
 }
 
 static int ancho_actual(const void *p) { return ANCHO + (((const Maquina *)p)->ancha ? 2 * MARGEN : 0); }
@@ -162,5 +166,6 @@ const ArcadeJuego arcade_juego = {
     "juego_prueba", "prueba", ANCHO, ALTO, 60.0, 48000,
     abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL
+    ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL,
+    6                               /* botones */
 };
