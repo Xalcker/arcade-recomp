@@ -159,7 +159,8 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   partida (el noticiero, «SCENE 1» y el nivel 1), y esas instrucciones incluyen su comienzo. Lo que sigue sin ejercitarse es lo que
   el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitan la
   ROM: una imagen sintética para correrlas sin ROM (la integración continua de G7 no tiene ninguna) queda pendiente.
-- **TMNT2 no tiene botón Start:** en MAME, `P1` tiene cuatro direcciones y dos botones; la partida se arranca con el botón 1.
+- **El botón Start depende del set, no del juego** (medido en G6): `tmnt2` y `tmht24pe` no lo tienen (la partida se arranca con el
+  botón 1) y los otros cinco sets sí. Antes de dar una entrada por buena, lee los puertos de cada set en MAME, no solo los del padre.
 
 ### G4 en la práctica (lo que salió con TMNT2)
 
@@ -195,7 +196,7 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   por todo el cuadro). En TMNT2 las tres dieron «igual», y la diferencia, de la que no se encontró la causa, queda anotada y acotada
   en la ficha y en una prueba que fija qué fotogramas difieren.
 - **Mirar antes de afirmar:** G3 dejó anotado, sin medirlo, que la entrada de prueba quizá no salía del modo de atracción. Las capturas
-  mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (TMNT2 no tiene Start), con el noticiero de April
+  mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (`tmnt2` no tiene Start), con el noticiero de April
   hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 
 ### G5 en la práctica (lo que salió con TMNT2)
@@ -227,6 +228,27 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   causa exige mirar el planificador de MAME, y se anota acotada en vez de ajustar una constante hasta que salga.
 - **Lo que este juego ejerce y Sunset no:** el ADPCM del K053260 (el registro 0x2A recibe 0x40, la voz 2 en ADPCM, 151 veces en 6000
   cuadros): el audio sale dentro de lo medido en Sunset con ese camino incluido, aunque no se separó cuánto aporta.
+
+### G6 en la práctica (lo que salió con TMNT2)
+
+- **Hay que jugar de verdad, no solo arrancar:** la entrada al azar se quedaba en la primera pantalla. Una que camina y ataca
+  (`tmnt2run --avanzar`, repetida en el Lua de MAME como `MAME_ENTRADA=avanzar`, con `--jugadores N`) recorre el nivel 1 con su jefe y
+  entra en el 2, y toda la partida se compara con MAME, región por región. Para afirmar «se pasa el nivel» sin mirar imágenes sirve una
+  variable de la RAM: se busca volcándola cada 250 cuadros (`MAME_BINARIOS=1` con `MAME_CADA=250`) y quedándose con los bytes constantes en
+  el nivel 1 y distintos en el 2 (en TMNT2, `0x104095`).
+- **El fallo que solo aparece jugando:** a los 80 s de partida el audio moría. El Z80 se quedaba en `HALT` para siempre por una carrera en
+  el NMI (ver «Corrección de G6» en la ficha). Las corridas de G5 eran de la demostración y escribían dos veces a 0xFC00: no lo podían ver.
+  Antes de dar el sonido por hecho, **juega mucho rato y cuenta lo que se pierde**: las IRQ que pide el 68000 contra las que acepta el Z80
+  (276 de 2090 aquí), y los accesos a los chips, que dejan de subir.
+- **Lo que el recompilado no había visto aparece jugando:** la cobertura de G3 (una traza corta) dejaba miles de instrucciones al
+  intérprete en el jefe y el nivel 2. La mayoría colgaban de un despachador que recibe la tabla de punteros en un registro
+  (`LEA tabla,a6` + `JMP`, más de 300 sitios): el generador aprendió a reconocer el patrón, sin direcciones fijas. El resto se cubre
+  trazando una partida (`--trace` con `--avanzar`) y validando **con otra semilla**, que es la prueba que vale: 0 instrucciones
+  interpretadas. Hay que hacerlo con los 7 sets, no solo con el padre (G3 solo había compilado dos).
+- **Los récords:** se comprueba si el juego escribe en la EEPROM, contando sus operaciones y comparando la que deja MAME al salir
+  (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
+- **Corridas largas en MAME:** `-seconds_to_run` de más de 120 se cuelga, así que no lo pongas y deja que el Lua salga con `MAME_IRQS`;
+  30 000 cuadros tardan unos 9 minutos, y con `-wavwrite` graban el audio de la partida entera.
 
 ### G2.1: mismo estado inicial (antes de comparar nada)
 

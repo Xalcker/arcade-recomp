@@ -347,6 +347,39 @@ class CodigoRecompilado(Recompilacion):
         self.assertIn("DIFERENCIA en el cuadro", r.stdout)
 
 
+class Partida(Recompilacion):
+    """G6: el criterio de 0 instrucciones interpretadas en una partida (el nivel 1 con su jefe y el 2), con otra semilla."""
+
+    def test_las_tablas_del_despachador_se_ven_sin_traza_de_partida(self):
+        # El despachador de 0x036392 recibe la tabla en a6 (LEA tabla,a6 / JMP): el análisis la siembra desde el sitio que la pasa
+        gen = os.path.join(self.dir.name, "solo-ficha")
+        r = self.generar("tmnt2", gen, "--trace", self.trazar("tmnt2", "ficha.trace"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        codigo = ""
+        for n in os.listdir(gen):
+            if re.fullmatch(r"code_\d\d\.c", n):
+                with open(os.path.join(gen, n), encoding="utf-8") as f:
+                    codigo += f.read()
+        for rutina in ("038834", "0388B2", "037E9C", "037EB8"):       # las de dos tablas de las que antes faltaba el código
+            self.assertIn("L_%s:" % rutina, codigo, rutina)
+
+    def test_la_partida_con_otra_semilla_no_deja_nada_al_interprete(self):
+        for s in SETS_COMPILADOS:
+            with self.subTest(set=s):
+                traza = os.path.join(self.dir.name, "%s-partida.trace" % s)
+                r = ejecutar(self.interprete, self.carpeta, "--set", s, "--frames", 30000, "--avanzar", "--jugadores", 4, "--trace", traza)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                gen = os.path.join(self.dir.name, "gen-partida-" + s)
+                r = self.generar(s, gen, "--trace", self.trazar(s, "ficha-%s.trace" % s), "--trace", traza)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                exe = os.path.join(self.dir.name, "tmnt2run_partida-%s%s" % (s, ".exe" if os.name == "nt" else ""))
+                compilar_generado(self.cc, gen, exe)
+                r = ejecutar(exe, self.carpeta, "--set", s, "--mode", "validate", "--frames", 30000, "--avanzar", "--seed", 2, "--jugadores", 4)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("sin diferencias en 30000 fotogramas", r.stdout)
+                self.assertIn("criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK", r.stdout)
+
+
 class RecompiladoContraMame(Recompilacion):
     def test_el_volcado_del_codigo_recompilado_es_el_de_mame(self):
         mame = os.environ.get("MAME_EXE")

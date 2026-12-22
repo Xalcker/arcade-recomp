@@ -349,6 +349,22 @@ static void analyze_indirect(u32 off, u32 addr, u16 op)
     }
 }
 
+/* Un despachador que recibe la tabla de punteros en un registro de direcciones (en TMNT2, el de 0x036392: move.b 5(a0),d0 / ext.w d0 /
+ * lsl.w #2,d0 / movea.l 0(a6,d0.w),a6 / jmp (a6), al que llaman más de 300 sitios con LEA tabla,a6). Se reconoce la forma
+ * movea.l 0(An,Dm.w),An / jmp (An) entre las primeras instrucciones del destino. Devuelve An, o -1 */
+static int dispatcher_areg(u32 off)
+{
+    for (int i = 0; i < 8 && off + 6 <= rom_size; i++) {
+        u16 op = romw(off), x = romw(off + 2);
+        int an = op & 7;
+        if ((op & 0xF1F8) == 0x2070 && (op >> 9 & 7) == an && (x & 0x88FF) == 0 && romw(off + 4) == (u16)(0x4ED0 | an)) return an;
+        int kind = m68k_decode(op);
+        if (kind == K_ILLEGAL || kind == K_JMP || kind == K_JSR || kind == K_RTS || kind == K_RTE || kind == K_BCC) return -1;
+        off += (u32)ins_len(off);
+    }
+    return -1;
+}
+
 /* MOVE.L #rutina,... / MOVEA.L #rutina,An / PEA rutina / LEA rutina,An: un puntero a código que se guarda */
 static void immediate_pointer(u32 off, u32 addr, u16 op)
 {
@@ -489,7 +505,13 @@ static void walk(Work wk)
         case K_JMP: case K_JSR: {
             long t = jump_target(off, addr, op);
             cur_how = kind == K_JMP ? HOW_JMP : HOW_JSR;
-            if (t >= 0) follow(off, addr, (u32)t);
+            if (t >= 0) {
+                follow(off, addr, (u32)t);
+                /* LEA tabla,An / JMP despachador: la tabla la usa el destino, así que se siembra desde el sitio que la pasa */
+                long to = use_tables && nhist > 1 ? target_offset(off, addr, (u32)t) : -1;
+                int an = to >= 0 ? dispatcher_areg((u32)to) : -1;
+                if (an >= 0 && romw(hist[nhist - 2]) == (u16)(0x41F9 | an << 9)) scan_ptr_table(off, addr, roml(hist[nhist - 2] + 2));
+            }
             else if (use_tables) analyze_indirect(off, addr, op);
             if (kind == K_JMP) { after_end(off, addr, len); return; }
             break; }

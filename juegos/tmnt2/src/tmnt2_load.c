@@ -134,6 +134,23 @@ static int indice_set(const char *set)
     return -1;
 }
 
+int tmnt2_controles_de_set(const char *set, int *jugadores, int *start)
+{
+    /* Medido en MAME 0.289 (los campos de los puertos de cada set): sin Start, `tmnt2` y `tmht24pe` (`ssridr4p`); con Start,
+     * `tmnt2a`, `tmnt2o` y `tmnt24pu` (`ssrid4ps`, 4 jugadores) y `tmht22pe` y `tmnt22pu` (`ssriders`, 2 jugadores) */
+    static const struct { const char *set; int jugadores, start; } controles[] = {
+        { "tmnt2", 4, 0 }, { "tmht22pe", 2, 1 }, { "tmht24pe", 4, 0 }, { "tmnt22pu", 2, 1 },
+        { "tmnt24pu", 4, 1 }, { "tmnt2a", 4, 1 }, { "tmnt2o", 4, 1 },
+    };
+    for (size_t i = 0; i < sizeof controles / sizeof controles[0]; i++)
+        if (strcmp(controles[i].set, set) == 0) {
+            *jugadores = controles[i].jugadores;
+            *start = controles[i].start;
+            return 0;
+        }
+    return 1;
+}
+
 /* Lee el archivo completo; devuelve el número de bytes leídos (puede ser mayor que tam si sobra) o -1 si no se abre */
 static size_t leer(const char *ruta, u8 *buf, size_t tam)
 {

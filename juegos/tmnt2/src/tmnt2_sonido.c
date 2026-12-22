@@ -213,6 +213,13 @@ uint8_t z80_read(Tmnt2 *g, uint16_t a)
     return 0xFF;
 }
 
+/* sound_arm_nmi_w (0xFC00): el Z80 atendió el NMI; la línea se libera y el K053260 espera 4 T desde `ciclo` */
+static void rearmar_nmi(Tmnt2 *g, u64 ciclo)
+{
+    g->nmi_linea = 0;
+    g->nmi_fin = ciclo + 2u * 4u;
+}
+
 void z80_write(Tmnt2 *g, uint16_t a, uint8_t v)
 {
     if (a < 0xF000u) return;                /* ROM */
@@ -221,9 +228,11 @@ void z80_write(Tmnt2 *g, uint16_t a, uint8_t v)
     if (a == 0xF800u) { g->est_z80_ym++; g->ym_dir = v; return; }
     if (a == 0xF801u) { ym_escribir_dato(g, v); return; }
     if (a >= 0xFA00u && a <= 0xFA2Fu) { k_z80_wr(g, (u16)(a - 0xFA00u), v); return; }
-    if (a == 0xFC00u) {                     /* sound_arm_nmi_w: el Z80 atendió el NMI; el K053260 espera 4 T */
-        g->nmi_linea = 0;
-        g->nmi_fin = g->zreloj + 2u * 4u;
+    if (a == 0xFC00u) {
+        /* La escritura es el último ciclo de la instrucción, no su principio: si la instrucción está corriendo, se aplica al acabar
+         * (tmnt2_sonido_hasta), después de las subidas de SH1 que hayan ocurrido antes. Una llamada suelta (las pruebas) la aplica ya */
+        if (g->z80_en_paso) g->nmi_rearme = 1;
+        else rearmar_nmi(g, g->zreloj);
         return;
     }
     sin_dispositivo(g, a);
@@ -287,6 +296,8 @@ void tmnt2_sonido_reiniciar(Tmnt2 *g)
      * que el K053260 no puede dar flanco hasta que el Z80 escriba 0xFC00 */
     g->nmi_linea = 1;
     g->nmi_fin = 0;
+    g->z80_en_paso = 0;
+    g->nmi_rearme = 0;
     /* como en MAME, el reinicio de la placa también reinicia el YM2151 (registros, operadores y timers) y las voces del K053260 */
     tmnt2_audio_hasta(g, g->cyc);
     opm_reiniciar(&g->opm);
@@ -332,7 +343,20 @@ void tmnt2_sonido_hasta(Tmnt2 *g, u64 limite)
             continue;
         }
         if (g->zreloj >= limite) break;
-        g->zreloj += 2u * (u64)z80_un_paso(g);
+        g->z80_en_paso = 1;
+        int pasos = z80_un_paso(g);
+        g->z80_en_paso = 0;
+        u64 fin = g->zreloj + 2u * (u64)pasos;
+        if (g->nmi_rearme) {
+            /* Sin esto, una subida de SH1 ocurrida antes de la escritura a 0xFC00 se tomaba como posterior: entraba el NMI antes del
+             * HALT con que el programa del sonido espera el siguiente, nadie volvía a liberar la línea y el Z80 se quedaba dormido
+             * para siempre (el audio moría a los 80 s de partida). Las subidas anteriores a la escritura se atienden primero, con la
+             * línea como estaba (activa: no dan flanco; libre: dan el NMI), y el bloqueo de 4 T cuenta desde el final */
+            g->nmi_rearme = 0;
+            while (g->k_proximo <= fin) disparo(g);
+            rearmar_nmi(g, fin);
+        }
+        g->zreloj = fin;
     }
 }
 
