@@ -72,16 +72,15 @@ static void encender(void *p, const uint8_t *nv, size_t n)
 
 static void reiniciar(void *p) { tmnt2_reset(&((Maquina *)p)->g); }
 
-static void cuadro(void *p, const ArcadeEntradas *e)
+/* Los puertos P1-P4 y el de monedas: solo los jugadores que tiene el set, y Start solo si lo tiene */
+static void controles(Maquina *m, const ArcadeEntradas *e)
 {
     static const struct { unsigned control; u8 puerto; } bits[] = {
         { ARCADE_IZQ, 0x01 }, { ARCADE_DER, 0x02 }, { ARCADE_ARR, 0x04 }, { ARCADE_ABA, 0x08 },
         { ARCADE_B1, 0x10 }, { ARCADE_B2, 0x20 }, { ARCADE_START, 0x80 },
     };
-    Maquina *m = p;
     for (int j = 0; j < 4; j++) {
         u8 puerto = 0;
-        /* solo los jugadores que tiene el set, y Start solo si lo tiene */
         for (size_t b = 0; b < sizeof bits / sizeof bits[0]; b++)
             if (j < m->jugadores && (e->jugador[j] & bits[b].control) && (m->start || bits[b].control != ARCADE_START))
                 puerto |= bits[b].puerto;
@@ -90,6 +89,12 @@ static void cuadro(void *p, const ArcadeEntradas *e)
     }
     tmnt2_pulsar_monedas(&m->g, 0x0F, 0);
     tmnt2_pulsar_monedas(&m->g, (u8)(e->monedas & ((1u << m->jugadores) - 1u)), 1);
+}
+
+static void cuadro(void *p, const ArcadeEntradas *e)
+{
+    Maquina *m = p;
+    controles(m, e);
 #ifdef TMNT2_CON_RECOMP
     if (m->usar_recomp) { tmnt2_cuadro_nativo(&m->g); return; }
 #endif

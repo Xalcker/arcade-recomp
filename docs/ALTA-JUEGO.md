@@ -263,11 +263,11 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **Sin ROM, la integración continua necesita un programa propio:** una imagen sintética del 68000 escrita a mano (`--imagen`) con su
   IRQ, su watchdog y una tabla de saltos prueba el generador, el intérprete, el volcado y el estado sin ningún archivo del juego.
   Lo que no cubre (chips de vídeo y sonido con datos reales) se sigue probando en local con las ROM.
-- **La ventana se prueba sin tocar el teclado:** `tmnt2play --guion` sustituye las teclas por líneas «desde hasta tecla» y
-  `--cuadros N` sale solo; así se comprueban F5, F7 y una partida sin mandar teclas al escritorio. Sin declarar que respeta los DPI,
-  Windows estira la ventana y el pixel art sale borroso.
+- **La ventana se prueba sin tocar el teclado:** la [ventana común](../frontal/README.md) acepta `--guion`, que sustituye los
+  controles por líneas «desde hasta acción», y `--cuadros N` sale sola; así se comprueban guardar, cargar y una partida sin mandar
+  teclas al escritorio. En una ventana propia de Windows, sin declarar que respeta los DPI, el pixel art sale borroso.
 - **Un juego sin launcher:** con la decisión de la fase 5 pendiente, la G7 de TMNT2 quedó con su propia ventana y **acotada** en ese
-  punto.
+  punto. Después pasó a la ventana común.
 
 ### G2.1: mismo estado inicial (antes de comparar nada)
 

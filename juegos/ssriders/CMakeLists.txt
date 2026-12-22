@@ -4,9 +4,10 @@
 #   cmake --build build/ssriders
 #   ctest --test-dir build/ssriders
 #
-# Sin SS_ROMS se compilan sscheck, ssrecomp, las pruebas sin ROM y (en Windows) ssplay con el intérprete. Con SS_ROMS (la carpeta
-# del set ssriders), ssrecomp genera el C del 68000 durante el build, y se compilan además ssrun y las pruebas que usan las ROM.
-# El código generado no se versiona y queda en la carpeta del build.
+# Sin SS_ROMS se compilan sscheck, ssrecomp, las pruebas sin ROM y ssriders (el juego con la ventana común, si se encuentra
+# SDL3; SDL3_DIR dice dónde) con el intérprete. Con SS_ROMS (la carpeta del set ssriders), ssrecomp genera el C del 68000 de
+# SS_SET durante el build, y se compilan además ssrun y las pruebas que usan las ROM. El código generado no se versiona y queda
+# en la carpeta del build.
 cmake_minimum_required(VERSION 3.20)
 project(sunsetriders C)
 
@@ -84,7 +85,20 @@ target_link_libraries(test_estado PRIVATE ss_core)
 # La conformidad del 68000 (SingleStepTests) y la del YM2151 se prueban en los núcleos comunes (nucleos/m68k y
 # nucleos/ym2151) y, con la cabecera de esta placa, con tools/inventario/m68k_sst.py --host juegos/ssriders/src
 
+# El driver para la ventana común, sin ROMs y sin SDL
+add_executable(test_driver tests/test_driver.c)
+target_include_directories(test_driver PRIVATE "${RAIZ}/frontal")
+target_link_libraries(test_driver PRIVATE ss_core)
+
+# El juego con la ventana común (frontal, sobre SDL3): driver.c es lo único que Sunset pone
+include("${RAIZ}/frontal/frontal.cmake")
+if(TARGET arcade_frontal)
+  arcade_juego(ssriders driver.c)
+  target_link_libraries(ssriders PRIVATE ss_core)
+endif()
+
 enable_testing()
+add_test(NAME driver COMMAND test_driver)
 add_test(NAME load COMMAND test_load)
 add_test(NAME eeprom COMMAND test_eeprom)
 add_test(NAME io COMMAND test_io)
@@ -94,6 +108,7 @@ add_test(NAME sets COMMAND test_sets)
 add_test(NAME video COMMAND test_video)
 
 set(SS_ROMS "" CACHE PATH "Carpeta del set ssriders, para generar el código recompilado")
+set(SS_SET "ssriders" CACHE STRING "Set del que se genera el código recompilado")
 set(SS_TRAZAS_DIR "${CMAKE_BINARY_DIR}/ssrecomp/trazas" CACHE PATH "Trazas (*.trace) que ssrecomp suma al descubrimiento")
 
 if(SS_ROMS)
@@ -118,9 +133,9 @@ if(SS_ROMS)
 
   add_custom_command(
     OUTPUT ${SSREC_OUT}
-    COMMAND ssrecomp "${SS_ROMS}" -o "${SSREC_DIR}" ${SSREC_TRAZAS_ARGS}
+    COMMAND ssrecomp "${SS_ROMS}" --set "${SS_SET}" -o "${SSREC_DIR}" ${SSREC_TRAZAS_ARGS}
     DEPENDS ssrecomp ${SSREC_TRAZAS}
-    COMMENT "ssrecomp: generando el código de Sunset Riders desde ${SS_ROMS}"
+    COMMENT "ssrecomp: generando el código de ${SS_SET} desde ${SS_ROMS}"
     VERBATIM)
 
   # El despachador y el código generado, más lo que llaman (src/ss_recomp.c)
@@ -134,13 +149,13 @@ if(SS_ROMS)
 
   # Corre el juego con el intérprete o con el código generado (métrica y criterio de F3)
   add_executable(ssrun tools/ssrun.c)
+  target_compile_definitions(ssrun PRIVATE SS_SET_RECOMP="${SS_SET}")
   target_link_libraries(ssrun PRIVATE ss_recomp_rt)
 
-  # El juego en una ventana de Windows (vídeo, audio y teclado), con el código recompilado para ssriders
-  if(WIN32)
-    add_executable(ssplay tools/ssplay.c)
-    target_compile_definitions(ssplay PRIVATE SS_CON_RECOMP)
-    target_link_libraries(ssplay PRIVATE ss_recomp_rt gdi32 user32 winmm)
+  # La ventana usa el código generado cuando abre SS_SET
+  if(TARGET ssriders)
+    target_compile_definitions(ssriders PRIVATE SS_CON_RECOMP SS_SET_RECOMP="${SS_SET}")
+    target_link_libraries(ssriders PRIVATE ss_recomp_rt)
   endif()
 
   # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
@@ -151,9 +166,5 @@ if(SS_ROMS)
   add_test(NAME sets_roms COMMAND test_sets "${SS_ROMS}")
   add_test(NAME estado_roms COMMAND test_estado "${SS_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 else()
-  if(WIN32)
-    add_executable(ssplay tools/ssplay.c)
-    target_link_libraries(ssplay PRIVATE ss_core gdi32 user32 winmm)
-  endif()
   message(STATUS "Sin SS_ROMS: no se genera el código recompilado (ssrun y las pruebas con ROM no se construyen)")
 endif()

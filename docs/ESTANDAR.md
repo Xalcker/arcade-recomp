@@ -63,8 +63,8 @@ EEPROM de Simpsons), que mostrará el menú común, y el **volcado del oráculo*
    vuelve a enlazar.
 4. Lanza el ejecutable y, cuando se cierra, vuelve a la lista.
 
-- **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. TMNT2 ya permite elegir el
-  set (`TMNT2_SET`) y Simpsons también (`SIMPSONS_SETS`); a Sunset hay que darle esa opción.
+- **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. TMNT2 (`TMNT2_SET`),
+  Sunset (`SS_SET`) y Simpsons (`SIMPSONS_SETS`) permiten elegir el set.
 - «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga.
 - `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
 - El código generado y los ejecutables nunca se versionan.
@@ -108,6 +108,8 @@ después.
      completa; TMNT2 abre con `tmnt2`, y con las mismas entradas guarda el mismo estado que `tmnt2play`.
    - *Falta:* el menú del juego, el remapeo, las ranuras de estado, el rebobinado y el avance rápido.
 2. **Sunset** con el estándar. Se borran `ssplay.c` y `tmnt2play.c`.
+   - *Hecho (21 de diciembre de 2026):* Sunset abre con `ssriders`, preparado por set (`SS_SET`); con las mismas entradas guarda
+     el mismo estado que `ssplay`. Las dos ventanas anteriores ya no están.
 3. **Simpsons** entra ya con el estándar. Se retiran `launcher_win32.c` y `platform_win32.c`.
 4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Hasta entonces cada juego se compila con CMake y se abre directo.
 

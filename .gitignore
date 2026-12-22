@@ -6,7 +6,7 @@
 *.7z
 *.nv
 *.wav
-# Lo que guardan la ventana común, tmnt2play y ssplay: la EEPROM y los estados (llevan RAM del juego)
+# Lo que guardan la ventana común y las anteriores (tmnt2play y ssplay): la EEPROM y los estados (llevan RAM del juego)
 arcade_datos/
 tmnt2play_datos/
 ssplay_datos/

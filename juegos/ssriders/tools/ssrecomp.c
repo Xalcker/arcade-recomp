@@ -4,7 +4,7 @@
  * bus) y escribe C99 con una función por tramo de código. Cada instrucción llama a su k_* de m68k_ops.h con el
  * opcode, las palabras de extensión y el PC constantes, así que el compilador pliega la instrucción sola.
  *
- *   ssrecomp <carpeta del set> -o <carpeta de salida> [--trace archivo]... [--no-tables] [--no-spec] [-v]
+ *   ssrecomp <carpeta ssriders> -o <carpeta de salida> [--set nombre] [--trace archivo]... [--no-tables] [--no-spec] [-v]
  *
  * Escribe en la carpeta de salida: ss_gen.h, dispatch.c y NCODE_FILES archivos code_NN.c (algunos pueden quedar
  * casi vacíos). Lo que el análisis no encuentra lo ejecuta el intérprete, y la métrica lo cuenta como «código que
@@ -783,13 +783,13 @@ static void emit_dispatch(const char *dir)
 
 static void uso(FILE *f)
 {
-    fputs("uso: ssrecomp <carpeta del set ssriders> -o <carpeta de salida> [--trace archivo]... [--no-tables] "
-          "[--no-spec] [-v]\n", f);
+    fputs("uso: ssrecomp <carpeta del set ssriders> -o <carpeta de salida> [--set nombre] [--trace archivo]... "
+          "[--no-tables] [--no-spec] [-v]\n", f);
 }
 
 int main(int argc, char **argv)
 {
-    const char *carpeta = NULL, *out = NULL;
+    const char *carpeta = NULL, *out = NULL, *set = "ssriders";
     const char *traces[64];
     int ntraces = 0;
     for (int i = 1; i < argc; i++) {
@@ -799,6 +799,7 @@ int main(int argc, char **argv)
         if (!strcmp(a, "--no-tables")) { use_tables = 0; continue; }
         if (!strcmp(a, "--no-spec")) { use_spec = 0; continue; }
         if (i + 1 < argc && !strcmp(a, "-o")) { out = argv[++i]; continue; }
+        if (i + 1 < argc && !strcmp(a, "--set")) { set = argv[++i]; continue; }
         if (i + 1 < argc && !strcmp(a, "--trace")) {
             if (ntraces == 64) die("demasiadas trazas");
             traces[ntraces++] = argv[++i];
@@ -812,7 +813,7 @@ int main(int argc, char **argv)
 
     prog = calloc(1, sizeof *prog);
     char err[256];
-    if (!prog || ss_cargar_programa(prog, carpeta, err, sizeof err) != 0) {
+    if (!prog || ss_cargar_programa_de(prog, carpeta, set, err, sizeof err) != 0) {
         fprintf(stderr, "ssrecomp: %s\n", prog ? err : "sin memoria");
         return 1;
     }
