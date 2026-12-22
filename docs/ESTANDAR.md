@@ -37,6 +37,10 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `frontal/`, la biblioteca común | La ventana con SDL3 (escala, 4:3, pantalla completa); el audio y su remuestreo; teclado y mandos, con remapeo; el menú del juego; estados por ranura y rebobinado; pausa y avance rápido; dónde se guardan EEPROM, estados y configuración; la línea de comandos y el modo sin ventana para el oráculo. Pone el `main` de cada juego |
 | `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
+| `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf y sfzch). Cada juego pone su tabla de sets y lo que le sea propio |
+
+No se repiten núcleos ni placas, como en MAME: una CPU o un chip tiene un solo núcleo en `nucleos/`, y lo que le falte se le
+agrega ahí.
 
 La placa y el driver de un juego **no** abren ventanas, no llaman a SDL ni al sistema operativo, no definen teclas ni guardan
 archivos.
@@ -79,6 +83,7 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
 
 ```
 nucleos/          CPU y chips
+placas/<placa>/   placas que comparten varios juegos (src/, tools/, tests/, mame/)
 frontal/          lo común a todos los juegos
 arcade/           el programa que lista, recompila y lanza
 juegos/<id>/
@@ -139,6 +144,8 @@ le dice dónde está con `SDL3_DIR`. Sin SDL3 se compila todo lo demás y las pr
 |---|---|
 | Un ejecutable por juego y un `arcade` común que recompila y lanza | Decidida el 2026-12-21 |
 | La ventana es común a todos y usa SDL | La pediste tú |
+| No se repiten núcleos: una CPU o un chip, un solo núcleo en `nucleos/` | La pediste tú (2026-12-22) |
+| La placa que comparten varios juegos va en `placas/<placa>/` | Propuesta |
 | La versión es SDL3, no SDL2 | Propuesta |
 | Las funciones de la ventana de Simpsons pasan a ser de todos | Propuesta |
 | Se prepara por set, cada uno en su carpeta | Propuesta |

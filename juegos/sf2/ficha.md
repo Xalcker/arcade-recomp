@@ -1295,13 +1295,29 @@ Street Fighter II: The World Warrior (USA 920312)
 | iob1.11d | 279 | 3abc0700 | 973043aa46ec6d5d1db20dc9d5937005a0f9f6ae | bboardplds | 0 | good | iob1.11d |
 | c632.ic1 | 279 | 0fbd9270 | d7e737b20c44d41e29ca94be56114b31934dde81 | cboardplds | 0 | good | c632.ic1 |
 
+**Cómo se arman los hackeos y las copias piratas.** El cargador arma los 36 sets como MAME 0.289. Algunos acomodan la ROM a su manera: parten un archivo en mitades, repiten trozos o ponen la segunda mitad de los gráficos en otro carril. Esas formas están en `placas/cps1/tools/sets_desde_ficha.py` y salen de comparar volcados de regiones, sin código de MAME. `sf2rk` tiene además cambiados los bits 0 y 7 en seis archivos de gráficos. `sf2stt` está incompleto: MAME no tiene volcada la primera mitad del programa (0x000000-0x07FFFF, con los vectores de reset) y lo marca como `preliminary`; ahí quedan ceros y no arranca.
+
 ## CPU principal
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 10000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+- Reloj efectivo del bus: 10 MHz, el del 68000 (`cps1_10MHz` en `cps1.cpp`). Cada acceso al bus cuenta 4 ciclos, y el mapa de MAME no declara estados de espera. Un cuadro son 167 680 ciclos (262 líneas de 512 píxeles a 8 MHz). Los ciclos contra MAME se miden en G2 (G2.2).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el `main_map` de `cps1.cpp` de MAME 0.289, leído como datos (no se copia código). Es el de la placa común `placas/cps1`. Las direcciones sin dispositivo se leen como 0 (medido en MAME en todos los sets que se cargan: 0x400000, 0x7FFFFE, 0x800200, 0x8FFFFE, 0x930000, 0xA00000, 0xF00000 y 0xFEFFFE, en palabra y en byte).
+
+  | Direcciones | Qué es (según MAME) | Compuerta |
+  |---|---|---|
+  | 0x000000-0x3FFFFF | ROM; lo que no tiene chip se lee como 0. La región que arma el cargador es, byte a byte, la de MAME | G1 (hecha) |
+  | 0x800000-0x800007 | Entradas de P1 y P2 (joystick y botones 1-3) | G2 |
+  | 0x800018-0x80001F | Monedas, servicio y Start; interruptores DIP A, B y C | G2 |
+  | 0x800030-0x800037 | Contadores y bloqueo de monedas | G2 |
+  | 0x800100-0x80013F | CPS-A (solo escritura) | G2 |
+  | 0x800140-0x80017F | CPS-B: identificación, multiplicador, botones 4-6 y prioridades; cambia según la placa | G2 |
+  | 0x800180-0x80018F | Latches de sonido 1 y 2 | G5 |
+  | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 (hecha) |
+  | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 (hecha) |
+
+  Con el bus de G1 (`placas/cps1/src/cps1_bus.c`) solo la ROM y las dos RAM tienen dispositivo: lo demás se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
+- Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x000AB8; SSP y PC de reset, 0x00000000 y 0x00040E. En qué línea se pide se mide en G2.
 
 ## CPU de sonido y chips
 
@@ -1309,7 +1325,19 @@ Street Fighter II: The World Warrior (USA 920312)
 - YM2151 OPM (`2151`, audio): 3579545 Hz.
 - OKI MSM6295 ADPCM (`oki`, audio): 1000000 Hz.
 - Dispositivos según MAME: `m68000`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `okim6295`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido y de los chips: el `sub_map` de `cps1.cpp` de MAME 0.289, leído como datos (se conecta en G5).
+
+  | Direcciones del Z80 | Qué es |
+  |---|---|
+  | 0x0000-0x7FFF | ROM (primeros 32 KiB del programa) |
+  | 0x8000-0xBFFF | Banco de ROM, dos bancos de 16 KiB |
+  | 0xD000-0xD7FF | RAM, 2 KiB |
+  | 0xF000-0xF001 | YM2151 |
+  | 0xF002 | OKI MSM6295 |
+  | 0xF004 | Selección de banco |
+  | 0xF006 | Pin 7 del OKI |
+  | 0xF008 | Latch 1 (comando del 68000) |
+  | 0xF00A | Latch 2 |
 
 ## Vídeo
 
@@ -1364,9 +1392,9 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| OKI MSM6295 ADPCM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| CPU principal (Motorola MC68000) | `nucleos/m68k` (copia del de `Xalcker/retrorecomp`; ver su `PROCEDENCIA.md`) | MIT | retrorecomp `5ba5ae2` |
+| Zilog Z80 | `nucleos/z80` (de `Xalcker/retrorecomp`); se conecta en G5 | MIT | la de su `PROCEDENCIA.md` |
+| YM2151 OPM | `nucleos/ym2151` (port a C de ymfm, de Aaron Giles); se conecta en G5 | BSD-3-Clause | la de su `PROCEDENCIA.md` |
+| OKI MSM6295 ADPCM | Falta en `nucleos/`. Candidato: `runtime/oki6295.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `okim6295.cpp` y `okiadpcm.cpp` de MAME | BSD-3-Clause (la de MAME) | se fija en G5 |
+| Chips de vídeo y de E/S | Falta. Candidato: `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `cps1_v.cpp` de MAME (Paul Leaman) | BSD-3-Clause (la de MAME) | se fija en G4 |
+| Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
