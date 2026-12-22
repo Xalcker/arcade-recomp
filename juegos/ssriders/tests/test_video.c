@@ -70,9 +70,9 @@ static void sin_roms(void)
     CHECK(g.spr[128 * 9 + 1] == 1);
 }
 
-/* La entrada de prueba de ssrun y de tools/mame/captura.lua: monedas en los cuadros 100 y 600, Start en el 800 y
+/* La entrada de prueba de ssrun y de mame/captura.lua: monedas en los cuadros 100 y 600, Start en el 800 y
  * un botón o dirección del jugador 1 (cambia cada 40 cuadros) pulsado 8 de cada 40. Solo los seis bits que tiene el puerto
- * P1 de MAME y todo suelto al empezar cada cuadro, igual que ssrun y los scripts de tools/mame */
+ * P1 de MAME y todo suelto al empezar cada cuadro, igual que ssrun y los scripts de mame/ */
 static void entrada(Ss *s, long cuadro)
 {
     ss_pulsar_monedas(s, 0x01, cuadro % 500 >= 100 && cuadro % 500 < 103);
@@ -123,7 +123,7 @@ static void con_roms(const char *carpeta)
     static u8 rgb2[SS_ANCHO * SS_ALTO * 3];
     /* Escenas de atenuado y sombra: el juego no las produce en esta partida, así que se fuerzan los registros al
      * fotografiar el vblank (ss_video_forzar) en cuatro cuadros. Las combinaciones son las 36 de `ssrun --variantes` y
-     * tools/mame/variantes.lua; los CRC son los de las capturas de MAME 0.289 con esos mismos registros forzados. */
+     * mame/variantes.lua; los CRC son los de las capturas de MAME 0.289 con esos mismos registros forzados. */
     static const struct { long cuadro; int dv, dc, en, sombra; uint32_t crc; const char *que; } var[4] = {
         { 1549, 3, 0x00, 0x2E, 0, 0x017ce23c, "atenuado (factor 11/8, capas y sprites)" },
         { 1689, 0, 0x00, 0x3E, 1, 0x2ebae834, "resaltado de sprites (1/0,6)" },

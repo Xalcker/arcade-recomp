@@ -1,5 +1,5 @@
 /*
- * Bus del 68000 de Sunset Riders. Lo llama el núcleo (src/nucleos/m68k); cada acceso cuesta 4 ciclos.
+ * Bus del 68000 de Sunset Riders. Lo llama el núcleo (nucleos/m68k); cada acceso cuesta 4 ciclos.
  * La ROM (solo lectura) y la RAM principal se leen y escriben directo. Todo lo demás pasa a la E/S
  * (ss_io.c). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF y se cuenta en `unmapped`.
  */

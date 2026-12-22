@@ -1,5 +1,5 @@
 /*
- * Lo que el núcleo común del 68000 (src/nucleos/m68k, copiado de arcade-recomp) toma de
+ * Lo que el núcleo común del 68000 (nucleos/m68k, copiado de arcade-recomp) toma de
  * Sunset Riders: el tipo de la placa, su cabecera y cómo se anota la traza del intérprete.
  * Mismo patrón que gen/src/runtime/m68k_host.h de GENRecomp.
  */

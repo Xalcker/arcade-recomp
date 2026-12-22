@@ -12,10 +12,10 @@
  * solo la subida llega al Z80 (sh1_cb = z80_nmi_w).
  *
  * YM2151: sus temporizadores A y B y los flags de estado, que el programa del Z80 espera en un bucle, están aquí; la
- * síntesis es ss_opm.c. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x
+ * síntesis es nucleos/ym2151/opm.c. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x
  * 1024 menos (muestras & 15) x 64 en la carga. Tras cada escritura el chip queda ocupado 64 ciclos del YM (bit 7 del
  * estado). El IRQ del YM no está conectado en ssriders.
- * K053260: las voces están en el núcleo común (src/nucleos/k053260/k260.c). Los dos chips generan una muestra cada 64 ciclos de su reloj
+ * K053260: las voces están en el núcleo común (nucleos/k053260/k260.c). Los dos chips generan una muestra cada 64 ciclos de su reloj
  * (3,579545 MHz): el audio se genera de forma perezosa, hasta el instante de cada escritura del Z80 y al final del cuadro.
  *
  * Tiempo: todo se mide en ciclos del 68000 (16 MHz). El Z80 va a 8 MHz, así que una T son 2 ciclos.
@@ -136,7 +136,7 @@ static void k_z80_wr(Ss *g, u16 off, u8 v)
     k260_escribir(&g->k260, (u8)off, v);
 }
 
-/* --- YM2151 (temporizadores, flags y ocupado; la síntesis es ss_opm.c) --- */
+/* --- YM2151 (temporizadores, flags y ocupado; la síntesis es nucleos/ym2151/opm.c) --- */
 
 /* Escritura del registro 0x14: flags de reset (bits 4 y 5), carga de los timers (bits 0 y 1). Cargar un
  * timer que ya corre no lo reinicia. Cuando el bit de carga se baja, el timer se para. */

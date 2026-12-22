@@ -8,7 +8,7 @@
  *   --diff           corre el intérprete y el código generado lado a lado y compara cada cuadro: registros, RAM,
  *                    paleta, sprites y chips. Para en la primera diferencia.
  *   --dump-frames archivo [--dump-samples N]   (con el intérprete o con --recomp) volcado por cuadro en el formato v1 del
- *                    oráculo (arcade-recomp, docs/ORACULO.md), el mismo que escribe tools/mame/volcado_cuadros.lua;
+ *                    oráculo (arcade-recomp, docs/ORACULO.md), el mismo que escribe mame/volcado_cuadros.lua;
  *                    --dump-samples corta tras N entradas del 68000 a la IRQ.
  *
  * La entrada de prueba depende solo del cuadro y de la semilla (no del azar de la corrida): una moneda de P1 cada
@@ -37,7 +37,7 @@ static const char *set_nombre = "ssriders"; /* --set: uno de los 13 sets de MAME
 static const char *png_dir;          /* --png: carpeta donde guardar imágenes */
 static long png_cada = 300;          /* --cada: un PNG cada tantos cuadros */
 static int modo_juego;               /* --juego: tras arrancar la partida, el jugador 1 avanza, dispara y salta */
-static const char *dump_ruta;        /* --dump-frames: volcado por cuadro del oráculo (formato v1, como tools/mame/volcado_cuadros.lua) */
+static const char *dump_ruta;        /* --dump-frames: volcado por cuadro del oráculo (formato v1, como mame/volcado_cuadros.lua) */
 static long dump_cuadros;            /* --dump-samples: se corta tras N entradas a la IRQ (0 = sin límite) */
 static const char *wav_ruta;         /* --wav: archivo donde guardar el audio (estéreo de 16 bits a 55930 Hz) */
 static FILE *wav_f;
@@ -184,7 +184,7 @@ static void foto(Ss *g, long k)
     printf("cuadro %ld: píxeles en sombra %u, en resalte %u, con atenuado %u\n", k + 1, sombra, resalte, atenuado);
 }
 
-/* Combinaciones forzadas (--variantes); la misma tabla está en tools/mame/variantes.lua */
+/* Combinaciones forzadas (--variantes); la misma tabla está en mame/variantes.lua */
 static void forzar_variante(Ss *g, long cuadro)
 {
     if (!variantes || !g->video) return;
@@ -204,7 +204,7 @@ static void entrada(Ss *g, long cuadro, unsigned seed)
             ss_pulsar(g, j, 0x3F, 0);
             ss_pulsar(g, j, (u8)(0x01 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0)), 1);
         }
-        /* Misma regla en tools/mame/captura.lua (MAME_JUEGO=1): derecha fija, disparo 3 de cada 6, salto 5 de cada 50 y, cada
+        /* Misma regla en mame/captura.lua (MAME_JUEGO=1): derecha fija, disparo 3 de cada 6, salto 5 de cada 50 y, cada
          * 400 cuadros, arriba y abajo 20 cuadros */
         int arriba = (cuadro / 100) % 4 == 1 && cuadro % 100 < 20, abajo = (cuadro / 100) % 4 == 3 && cuadro % 100 < 20;
         ss_pulsar(g, 0, 0x3F, 0);
@@ -235,7 +235,7 @@ static void entrada(Ss *g, long cuadro, unsigned seed)
         ss_pulsar(g, 0, (u8)(0x02 | (cuadro % 6 < 3 ? 0x10 : 0) | (cuadro % 50 < 5 ? 0x20 : 0) | (arriba ? 0x04 : 0) | (abajo ? 0x08 : 0)), 1);
         return;
     }
-    /* Misma regla que los scripts de tools/mame (captura, volcado, volcado_cuadros y variantes): solo los seis bits que
+    /* Misma regla que los scripts de mame/ (captura, volcado, volcado_cuadros y variantes): solo los seis bits que
      * tiene el puerto P1 de MAME (cuatro direcciones y dos botones; sin los bits 6 y 7) y todo suelto al empezar cada
      * cuadro. Si no, la RAM de entradas del juego se separa de la de MAME: el bit 6 u 7 llena un historial que MAME nunca
      * ve, y un botón que cambia de máscara (el Start del cuadro 800) se queda pulsado hasta que la máscara vuelve a ser la

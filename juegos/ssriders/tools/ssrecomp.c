@@ -118,7 +118,7 @@ static int sane_abs(u32 a, int is_long)
     return a < SS_ROM_SIZE || (a >= 0x100000u && a < 0x700000u);
 }
 
-/* Lo común con GENRecomp y NEORecomp (src/nucleos/m68k/m68k_recomp.h): la cola, operandos, historial, tablas */
+/* Lo común con GENRecomp y NEORecomp (nucleos/m68k/m68k_recomp.h): la cola, operandos, historial, tablas */
 #include "m68k_recomp.h"
 
 static void follow(u32 off, u32 addr, u32 target)

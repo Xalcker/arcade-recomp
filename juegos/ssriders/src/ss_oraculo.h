@@ -1,6 +1,6 @@
 /*
  * Volcado por cuadro en el formato v1 del oráculo (arcade-recomp, docs/ORACULO.md): el mismo que escribe
- * tools/mame/volcado_cuadros.lua. Un cuadro es una entrada del 68000 a la IRQ de nivel 4 (la del K052109): la muestra se
+ * mame/volcado_cuadros.lua. Un cuadro es una entrada del 68000 a la IRQ de nivel 4 (la del K052109): la muestra se
  * toma con el contexto ya apilado y antes de la primera instrucción del manejador, que es justo lo que ve ss_despues
  * tras la interrupción. Eventos observados (los mismos que declara la cabecera):
  *   H cuadro ram spr pal zram baja alta

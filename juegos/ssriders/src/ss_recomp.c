@@ -1,6 +1,6 @@
 /*
  * Despachador del código recompilado de Sunset Riders (ss_recomp.h). Solo se enlaza con el código que genera
- * ssrecomp: el intérprete del núcleo (src/nucleos/m68k) no lo necesita.
+ * ssrecomp: el intérprete del núcleo (nucleos/m68k) no lo necesita.
  */
 #include "ss_recomp.h"
 #include "ss_sonido.h"

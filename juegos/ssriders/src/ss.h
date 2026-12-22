@@ -1,5 +1,5 @@
 /*
- * Sunset Riders: estado de la placa que ve el 68000. El núcleo (src/nucleos/m68k) lo toma por
+ * Sunset Riders: estado de la placa que ve el 68000. El núcleo (nucleos/m68k) lo toma por
  * M68K_HOST_HEADER (m68k_host.h). Mapa según MAME (ssriders_main_map, src/mame/konami/tmnt2.cpp).
  * En F2: ROM, RAM, entradas, monedas, EEPROM, watchdog, IRQ de nivel 4 y la protección 0x1C0800.
  * El sonido (F2, adelantado): el Z80 con sus latches, su NMI y su IRQ (ss_sonido.c); las voces y el
@@ -16,7 +16,7 @@
 #include "metrica.h"
 #include "eeprom_er5911.h"
 #include "z80.h"
-#include "ss_opm.h"
+#include "opm.h"
 #include "k260.h"
 
 /* Muestras del K053260 (064e06.1d): 1 MB */
@@ -84,7 +84,7 @@ typedef struct Ss {
     u8   zrom[0x10000];         /* 064e01.2f: se leen 0x0000-0xEFFF */
     u8   zram[0x800];           /* RAM del Z80: 0xF000-0xF7FF */
     u8   ym_dir;                /* YM2151: registro elegido (escritura en 0xF800) */
-    Opm  opm;                   /* YM2151: registros y voces (ss_opm.c) */
+    Opm  opm;                   /* YM2151: registros y voces (nucleos/ym2151/opm.c) */
     u8   ym_estado;             /* YM2151: flags de los timers A (bit 0) y B (bit 1); los lee el Z80 en 0xF801 */
     u64  ym_a_proximo;          /* ciclo del 68000 del siguiente desbordamiento del timer A (~0: parado) */
     u64  ym_b_proximo;          /* igual para el timer B */
@@ -98,7 +98,7 @@ typedef struct Ss {
     u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
     u32  k_disparo;             /* disparos del temporizador del K053260 ya procesados */
     u64  k_proximo;             /* ciclo del 68000 del siguiente disparo del temporizador */
-    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (núcleo común, src/nucleos/k053260) */
+    K260 k260;                  /* K053260: voces, teclas y modo que escribe el Z80 (núcleo común, nucleos/k053260) */
     u8   kmuestras[SS_KMUESTRAS_TAM];   /* 064e06.1d: muestras del K053260 */
 
     /* Audio: una muestra cada 64 ciclos del reloj de los chips (55930 Hz, estéreo), generada al ritmo del Z80 */

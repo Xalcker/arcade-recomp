@@ -1,6 +1,6 @@
 # EEPROM ER5911 común: procedencia
 
-La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de diciembre de 2026. Es una **copia sin cambios**, byte a byte, de la que escribió Sunset Riders para su placa ([`Xalcker/sunsetriders-arcade-recomp`](https://github.com/Xalcker/sunsetriders-arcade-recomp), `src/machine/`), con el mismo titular y la misma licencia que este repo. La usa TMNT2 (`juegos/tmnt2/`); Sunset sigue con la suya en su repo.
+La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de diciembre de 2026. Es una **copia sin cambios**, byte a byte, de la que escribió Sunset Riders para su placa ([`Xalcker/sunsetriders-arcade-recomp`](https://github.com/Xalcker/sunsetriders-arcade-recomp), `src/machine/`), con el mismo titular y la misma licencia que este repo. La usan TMNT2 (`juegos/tmnt2/`) y, desde el 21 de diciembre de 2026, Sunset Riders (`juegos/ssriders/`).
 
 ## De dónde sale
 
@@ -12,7 +12,7 @@ La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de
 - **Versión:** `main` de Sunset en `86f05bd1082aa87d767168cbbb7f5b0130e11c7d` (20 de diciembre de 2026). El último commit que tocó los dos archivos es `81216bbe980850e49a340df7ddd4e5992c7f8ce5` («F2: E/S, EEPROM ER5911, watchdog, IRQ 4 y protección», 12 de diciembre de 2026).
 - **Cómo se trajo:** copia directa de los dos archivos; se comprobó que sus blobs son los de arriba.
 - **Comprobarlo:** `test_er5911.py` calcula los blobs sin git y, con `SUNSET_ROOT`, comprueba que la copia de Sunset es idéntica. También: `git hash-object --no-filters eeprom_er5911.c eeprom_er5911.h`.
-- **Un cambio local es un cambio de aquí a Sunset (o al revés):** el núcleo no se toca aquí. Si hay que cambiarlo, se vuelve a copiar a las dos partes, anotando aquí el commit y los blobs nuevos y corriendo las pruebas. Los comentarios de los archivos dicen «Sunset Riders» porque son de su repo; no se cambiaron para que la copia siga siendo exacta.
+- **Cambios:** mientras Sunset vivía aparte, un cambio aquí había que copiarlo allá. Desde el 21 de diciembre de 2026 Sunset compila esta carpeta: si se cambia, se anota aquí (commit y blobs nuevos) y se corren las pruebas de los juegos que la usan. Los comentarios de los archivos dicen «Sunset Riders» porque nacieron en su repo; no se cambiaron para que los blobs sigan siendo los de arriba.
 
 ## Licencia
 
@@ -27,7 +27,7 @@ La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de
 ## Quién lo usa
 
 - **TMNT2** (`juegos/tmnt2/`, G2): desde el 20 de diciembre de 2026.
-- **Sunset Riders** lleva la misma copia en `src/machine/` y todavía no la mueve a un `src/nucleos/`; **Simpsons** tiene otra EEPROM (`src/machine/eeprom.c`), que no se comparó con esta.
+- **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró. **Simpsons** tiene otra EEPROM (`src/machine/eeprom.c`, en su repo), que no se comparó con esta.
 
 ## Pruebas
 
