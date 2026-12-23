@@ -481,8 +481,18 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
   la anterior. Se cierran en orden: traer `main` a la rama, escribir su fila en `ESTADO.md`, PR y fusión. La fila se escribe al
   cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
 - **Un Z80 con puertos de E/S se calibra contra MAME.** MAME hace cada acceso a puerto 2 ciclos T antes de la marca de las
-  SingleStepTests, y enciende el Z80 con IX = IY = 0xFFFF y solo la bandera Z. Además puede parar el Z80 a media instrucción al
-  tomar la muestra: quedan uno o dos bytes de pila distintos en algunos cuadros, que aquí se miden y se acotan.
+  SingleStepTests, enciende el Z80 con IX = IY = 0xFFFF y solo la bandera Z, y aplica la escritura del 68000 al latch al
+  empezar su ciclo de bus (4 ciclos del 68000 antes de lo que lleva `g->cyc`, como en CPS1).
+- **La RAM del Z80 puede quedar idéntica; no la des por «pila que no se puede igualar».** MAME para al Z80 en la hora exacta de
+  la línea que pidió la IRQ, con su fracción y a media instrucción. La foto corre hasta ese ciclo del Z80 y deshace lo que la
+  instrucción en curso escribe después (el dato cae un T después de empezar su ciclo M). En Snow Bros se pasó de 240 cuadros
+  distintos de 6000 a ninguno. Para encontrarlo sirvió anotar las escrituras en RAM alrededor de cada muestra y buscar qué
+  instante explica la RAM de MAME: si siempre hay uno, es cuestión de tiempos; si no lo hay, el Z80 ejecutó otra cosa.
+- **`nucleos/z80` escribe `EX (SP),HL` al revés** (primero el byte bajo; el chip escribe primero el alto). Solo se nota en una
+  foto a media instrucción, y Snow Bros lo corrige en su placa.
+- **El audio puede salir igual muestra a muestra** también con un chip nuevo: se porta el núcleo que usa MAME, sus muestras se
+  generan a la frecuencia entera de MAME hasta el instante de cada escritura y se mezclan en bloques, 50 por segundo, con
+  `nucleos/remuestreo`. Si MAME usa un núcleo permisivo que no es MIT, conviene por esto sobre uno MIT distinto.
 - **La paleta que el juego no ha escrito** se ve en MAME con su color inicial, no en negro. Solo lo delató comparar un fotograma
   tras otro durante el arranque; las capturas cada 100 salían idénticas.
 - **Con varias IRQ por cuadro,** el inicio de cada línea se redondea hacia abajo al pasarlo a ciclos de la CPU. Hacia arriba,
