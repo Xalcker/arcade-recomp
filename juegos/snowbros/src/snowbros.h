@@ -54,7 +54,9 @@ typedef struct Snowbros {
     u32 *trace;                 /* NULL: sin traza de código */
     u8   ram[SB_RAM_TAM];       /* RAM de trabajo */
     u8   pal[SB_PAL_TAM];       /* paleta, big-endian */
+    u8   pal_escrita[SB_PAL_TAM / 2]; /* 1 si el 68000 ya escribió esa entrada (ver snowbros_video.c) */
     u8   spr[SB_SPR_TAM];       /* RAM de sprites, un byte por palabra */
+    u8   spr_vblank[SB_SPR_TAM]; /* la que había al empezar el vblank: la que se dibuja */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 

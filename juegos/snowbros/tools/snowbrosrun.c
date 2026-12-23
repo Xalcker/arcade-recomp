@@ -31,6 +31,8 @@
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#include "snowbros_video.h"
+#include "png.h"
 #ifdef SNOWBROS_CON_RECOMP
 #include "snowbros_recomp.h"
 #ifndef SNOWBROS_SET_RECOMP
@@ -46,6 +48,18 @@ static Snowbros g2;        /* el código recompilado, con --mode validate (g es 
 #endif
 
 static FILE *medida_wd, *medida_irq;
+
+/* --png: la imagen al terminar el fotograma k, como cuadro_<k + 1>.png */
+static int guardar_png(const char *carpeta, const Snowbros *p, long k)
+{
+    static u8 rgb[SB_ANCHO * SB_ALTO * 3];
+    char ruta[1200];
+    snowbros_video_dibujar(p, rgb);
+    snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", carpeta, k + 1);
+    if (!png_escribir_rgb(ruta, rgb, SB_ANCHO, SB_ALTO)) return 0;
+    fprintf(stderr, "no se pudo escribir %s\n", ruta);
+    return 1;
+}
 static long toques, vectores;
 
 static void al_tocar_wd(Snowbros *p)
@@ -107,7 +121,7 @@ static const char *comparar(const Snowbros *a, const Snowbros *b)
     if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
         return "líneas del 68000";
     if (memcmp(a->ram, b->ram, sizeof a->ram)) return "RAM";
-    if (memcmp(a->pal, b->pal, sizeof a->pal)) return "paleta";
+    if (memcmp(a->pal, b->pal, sizeof a->pal) || memcmp(a->pal_escrita, b->pal_escrita, sizeof a->pal_escrita)) return "paleta";
     if (memcmp(a->spr, b->spr, sizeof a->spr)) return "sprites";
     if (a->unmapped != b->unmapped) return "accesos sin dispositivo";
     if (a->latch_z80 != b->latch_z80 || a->volteo != b->volteo) return "latch o volteo";
@@ -152,7 +166,8 @@ static int uso(void)
     fprintf(stderr, "uso: snowbrosrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] "
                     "[--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]\n"
-                    "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]\n"
+                    "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--png CARPETA [--cada N]]\n"
+                    "       [--dsw1 HEX] [--dsw2 HEX]\n"
                     "     snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
@@ -160,10 +175,12 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *volcado = NULL, *binarios = NULL, *wd = NULL, *irq = NULL, *ram_final = NULL;
-    const char *imagen = NULL, *traza = NULL;
-    long frames = 600, muestras = 0;
+    const char *imagen = NULL, *traza = NULL, *png_dir = NULL;
+    long frames = 600, muestras = 0, png_cada = 250;
+    int png_mal = 0;
     unsigned seed = 1;
     int sin_entrada = 0, pila = 0, modo = MODO_INTERP;
+    long dsw1 = -1, dsw2 = -1;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         int hay = i + 1 < argc;
@@ -185,12 +202,20 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--medir-watchdog") && hay) wd = argv[++i];
         else if (!strcmp(a, "--medir-irq") && hay) irq = argv[++i];
         else if (!strcmp(a, "--ram-final") && hay) ram_final = argv[++i];
+        else if (!strcmp(a, "--png") && hay) png_dir = argv[++i];
+        else if (!strcmp(a, "--cada") && hay) png_cada = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(a, "--dsw1") && hay) dsw1 = strtol(argv[++i], NULL, 16) & 0xFF;
+        else if (!strcmp(a, "--dsw2") && hay) dsw2 = strtol(argv[++i], NULL, 16) & 0xFF;
         else if (!strcmp(a, "--sin-entrada")) sin_entrada = 1;
         else if (!strcmp(a, "--pila")) pila = 1;
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
-    if ((!carpeta) == (!imagen) || frames <= 0 || muestras < 0) return uso();
+    if ((!carpeta) == (!imagen) || frames <= 0 || muestras < 0 || png_cada < 1) return uso();
+    if (png_dir && (imagen || modo == MODO_VALIDATE)) {
+        fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
+        return 2;
+    }
     if (!set) set = imagen ? "imagen" : snowbros_nombre_de_set(0);
     if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
     if (modo == MODO_VALIDATE && (volcado || irq || wd || pila)) {
@@ -215,6 +240,8 @@ int main(int argc, char **argv)
         printf("%s: FALLA: %s\n", set, err);
         return 1;
     }
+    if (dsw1 >= 0) g.dip_a = (u8)dsw1;          /* los interruptores de fábrica son los del set */
+    if (dsw2 >= 0) g.dip_b = (u8)dsw2;
 #ifdef SNOWBROS_CON_RECOMP
     if (modo == MODO_VALIDATE) {
         if (imagen ? snowbros_cargar_imagen(&g2, imagen, err, sizeof err)
@@ -222,6 +249,8 @@ int main(int argc, char **argv)
             printf("%s: FALLA: %s\n", set, err);
             return 1;
         }
+        g2.dip_a = g.dip_a;
+        g2.dip_b = g.dip_b;
         snowbros_encender(&g2);
     }
 #endif
@@ -272,6 +301,7 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        if (png_dir && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, k);
         if (volcado && snowbros_oraculo_hecho()) { k++; break; }
     }
     if (volcado) snowbros_oraculo_cerrar();
@@ -296,7 +326,7 @@ int main(int argc, char **argv)
         fwrite(g.ram, 1, sizeof g.ram, f);
         fclose(f);
     }
-    int bien = !g.cpu.halted;
+    int bien = !g.cpu.halted && !png_mal;
 #ifdef SNOWBROS_CON_RECOMP
     if (modo == MODO_VALIDATE && bien)
         printf("sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, memorias, placa y "

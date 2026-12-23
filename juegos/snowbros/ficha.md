@@ -97,7 +97,7 @@ Snow Bros. - Nick & Tom (Japan)
   | 0x900000 | Reconocimiento de la IRQ de nivel 3 (escritura) | G2 |
   | 0xA00000 | Reconocimiento de la IRQ de nivel 2 (escritura) | G2 |
 
-  Con el bus de G1 (`juegos/snowbros/src/snowbros_bus.c`), solo la ROM y la RAM de trabajo tienen dispositivo: todo lo demás de la tabla se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
+  El bus (`juegos/snowbros/src/snowbros_bus.c`) atiende desde G2 todo lo de la tabla; lo que no está en ella, y lo que solo se escribe, se lee como 0 y se cuenta como «sin dispositivo».
 - Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Las líneas se midieron en G2 (ver «Vídeo»): 240 (nivel 2), 32 (nivel 4) y 128 (nivel 3).
 
 ## CPU de sonido y chips
@@ -124,6 +124,12 @@ Snow Bros. - Nick & Tom (Japan)
 - Línea en la que se pide la IRQ de vídeo: **tres por cuadro**, cada una sostenida hasta que el juego la reconoce: nivel 2 en la línea 240 (al empezar el vblank), nivel 4 en la línea 32 y nivel 3 en la línea 128. Medido en MAME 0.289 poniendo manejadores propios en los vectores (parche de la región en memoria) y dejando todo desenmascarado: las entradas caen a 0,08 líneas de esas tres.
 - **Tiempos (G2):** el cuadro dura 8 000 000 / 57,5 = 139 130,43 ciclos del 68000; la línea n del fotograma k empieza en el ciclo `(k·262 + n)·8 000 000 / 15 065` redondeado hacia abajo (con el redondeo hacia arriba algunas IRQ se aceptaban una instrucción más tarde que en MAME). Los tres ajustes del 68000 de CPS1 (reloj E en el autovector, punto de decisión de la IRQ de `nucleos/m68k_irq` y ADDQ.L/SUBQ.L #,An de 8 ciclos) y el primer fetch en el ciclo 34 valen aquí.
 - **Perro guardián:** MAME lo arma con el primer toque (parado sin tocarlo, no reinicia) y reinicia 3 s (24 000 000 ciclos, medido) después del último; el juego lo toca en cada cuadro (intervalo máximo medido 23,5 ms).
+- **Sprites (G4):** el Kaneko Pandora dibuja toda la pantalla (fondos incluidos) con sprites de 16 x 16. La RAM de sprites son 512 entradas de 8 bytes (un byte por palabra del 68000): byte 3, bit 0 = bit 8 de X, bit 1 = bit 8 de Y, bit 2 = posición relativa a la del sprite anterior, bits 4-7 = paleta; byte 4, X; byte 5, Y; byte 6, tile (bits 0-7); byte 7, bits 0-5 = tile (bits 8-13), bit 6 volteo vertical, bit 7 horizontal. X e Y son de 9 bits con signo. Se dibujan en orden y el color 0 es transparente.
+- **Gráficos:** 4096 tiles de 128 bytes en `sbros-1.41`: cuatro bloques de 8 x 8 en orden de filas (arriba izquierda, arriba derecha, abajo izquierda, abajo derecha), dos píxeles por byte, el izquierdo en los 4 bits altos.
+- **Paleta:** 256 palabras xBGR de 5 bits por color (8 bits = c·8 + c/4). Lo que ningún sprite tapa es la pluma 0xF0. Una entrada que el juego no ha escrito todavía se ve en MAME con su color inicial (los 3 bits bajos del índice como R, G y B), aunque la RAM lee 0: se imita, porque en la prueba de RAM del arranque (fotogramas 140-173) se ven sprites con esos colores.
+- **Qué imagen sale:** la del fotograma k usa la RAM de sprites que había al empezar su vblank (el final del fotograma k − 1) y la paleta del final del fotograma k.
+- **Volteo:** con el bit 15 de lo que se escribe en 0x400000 en 0 (el interruptor «Flip Screen»), x pasa a 240 − x, y a 240 − y y se invierten los dos volteos. El juego escribe 0x8000 al arrancar (sin voltear).
+- **Comprobado (G4):** 30 capturas cada 100 fotogramas en los 6 sets, 2100 fotogramas seguidos del padre y 30 capturas con la pantalla volteada: idénticas a MAME píxel a píxel (`mame/captura.lua` y `snowbrosrun --png`).
 
 ## Almacenamiento
 
