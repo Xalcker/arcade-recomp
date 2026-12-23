@@ -1797,4 +1797,4 @@ static const Cps1Set sets[] = {
     { "sf2yyc", t_sf2yyc, (int)(sizeof t_sf2yyc / sizeof t_sf2yyc[0]), 0x600000, 0, 0 },
 };
 
-const Cps1Juego cps1_juego = { "sf2ce", sets, (int)(sizeof sets / sizeof sets[0]) };
+const Cps1Juego cps1_juego = { "sf2ce", sets, (int)(sizeof sets / sizeof sets[0]), 12 };

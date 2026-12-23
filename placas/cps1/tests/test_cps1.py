@@ -1,18 +1,22 @@
-"""Pruebas de G1 (CPU y ROM) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
+"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
 
     python -m unittest discover -s placas/cps1/tests -p "test_*.py"
 
 Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las comprobaciones en C de `test_cps1.c` (modos de
-carga, cargador con un juego inventado, bus y 68000) y que las tablas de sets están al día con las fichas. Con variables de
-entorno, además:
+carga, cargador con un juego inventado, bus, 68000, E/S, IRQ y volcado) y que las tablas de sets están al día con las
+fichas. Con variables de entorno, además:
 
   CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/ (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
-  MAME_EXE       (con CPS1_ROMS) compara, set por set, las regiones del cargador con las de MAME 0.289
-                 (`mame/volcar_regiones.lua`), qué direcciones son RAM y unas lecturas de direcciones sin dispositivo.
+  MAME_EXE       (con CPS1_ROMS) compara, set por set, con MAME 0.289: las regiones del cargador
+                 (`mame/volcar_regiones.lua`), qué direcciones son RAM, unas lecturas de direcciones sin dispositivo, lo que
+                 contesta la E/S (`mame/perfil_es.lua`) y el volcado por cuadro del arranque (`mame/volcado_cuadros.lua`).
+                 Tarda: unos minutos por cada comparación de todos los sets.
+  CPS1_CUADROS   cuadros que compara el volcado (600)
   MAME_ROMPATH   el -rompath de MAME, si no le bastan las carpetas de CPS1_ROMS (por ejemplo, un set «merged»).
   SST_M68K       carpeta con las SingleStepTests del 68000: las corre contra el núcleo con la cabecera de esta placa.
 """
+import concurrent.futures
 import os
 import shutil
 import subprocess
@@ -32,7 +36,7 @@ LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
 # Direcciones sin dispositivo ni efectos, fuera de la E/S
 LECTURAS = "400000,7ffffe,800200,8ffffe,930000,a00000,f00000,fefffe"
 # Lo que el 68000 lee en la ventana de ROM y no es la ROM: chips de protección de cuatro hackeos (medido en MAME 0.289;
-# {dirección del byte: valor}). La placa todavía no los emula (G2).
+# {dirección del byte: valor}). La placa los pone al encender (cps1_es_proteger), no al cargar: `check` no los muestra.
 PROTECCION = {
     "sf2bhh": {0x201201: 0x02, 0x281201: 0x40},
     "sf2dongb": {0x180000: 0x02, 0x180001: 0x10, 0x1F7040: 0x02, 0x1F7041: 0x10},
@@ -41,6 +45,10 @@ PROTECCION = {
 }
 # A sf2stt le falta por volcar la primera mitad del programa (los vectores incluidos): no arranca, tampoco en MAME
 NO_ARRANCA = ("sf2stt",)
+# A sf2amf le faltan dos chips del programa (0x100000-0x17FFFF). MAME pone ahí bytes suyos y el juego los copia a la RAM de
+# vídeo; aquí hay ceros, así que sus volcados no se pueden comparar. Con esos mismos bytes puestos a mano, los 1200 primeros
+# cuadros salieron iguales (medido el 2026-12-22)
+RELLENO_DE_MAME = ("sf2amf",)
 
 
 def sin_volcado(juego, s):
@@ -55,10 +63,10 @@ def sin_volcado(juego, s):
             res.setdefault(r.region, []).append((desde, desde + paso * r.tam, paso))
     return res
 
-FUENTES = [os.path.join(PLACA, "src", "cps1_bus.c"), os.path.join(PLACA, "src", "cps1_load.c"),
-           os.path.join(NUCLEOS, "crc32", "crc32.c"), os.path.join(NUCLEOS, "m68k", "m68k.c"),
-           os.path.join(NUCLEOS, "m68k", "m68k_dis.c"), os.path.join(NUCLEOS, "sha1", "sha1.c")]
-INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "m68k", "sha1")]
+FUENTES = [os.path.join(PLACA, "src", n + ".c") for n in ("cps1_bus", "cps1_es", "cps1_load", "cps1_oraculo", "cps1_placa")]
+FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in ("crc32/crc32.c", "m68k/m68k.c", "m68k/m68k_dis.c",
+                                                           "m68k_irq/m68k_irq.c", "sha1/sha1.c")]
+INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "m68k", "m68k_irq", "sha1")]
 
 
 def compilador():
@@ -185,6 +193,94 @@ class ConRom(unittest.TestCase):
                     with open(os.path.join(suyo, "ram.txt"), encoding="utf-8") as f:
                         self.assertEqual([x for x in r.stdout.splitlines() if x.startswith("ram ")], f.read().splitlines(),
                                          "direcciones que son RAM")
+
+
+class Arranque(unittest.TestCase):
+    """G2: la E/S contesta como la de MAME y el juego, corriendo con la entrada de prueba, escribe el mismo volcado."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.roms = os.environ.get("CPS1_ROMS")
+        cls.mame = os.environ.get("MAME_EXE")
+        if not cls.roms or not cls.mame:
+            raise unittest.SkipTest("sin CPS1_ROMS o sin MAME_EXE")
+        cc = compilador()
+        if not cc:
+            raise unittest.SkipTest("sin compilador de C")
+        cls.cuadros = int(os.environ.get("CPS1_CUADROS", "600"))
+        cls.rompath = os.environ.get("MAME_ROMPATH") or ";".join([os.path.join(cls.roms, j) for j in JUEGOS] + [cls.roms])
+        cls.dir = tempfile.TemporaryDirectory()
+        ext = ".exe" if os.name == "nt" else ""
+        cls.check, cls.correr, cls.sets = {}, {}, []
+        for juego in JUEGOS:
+            tabla = os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
+            for nombre, destino in (("check", cls.check), ("run", cls.correr)):
+                destino[juego] = os.path.join(cls.dir.name, juego + nombre + ext)
+                compilar(cc, destino[juego], [os.path.join(PLACA, "tools", "cps1%s.c" % nombre), tabla])
+            cls.sets += [(juego, s) for s in ejecutar([cls.check[juego], "--listar"]).stdout.split()]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def mame_con(self, s, carpeta, script, env, segundos=None):
+        cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+               "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
+        if segundos:
+            cmd += ["-seconds_to_run", str(segundos)]
+        return ejecutar(cmd, cwd=carpeta, env=dict(os.environ, **env), timeout=600)
+
+    def por_set(self, funcion, sets):
+        """Corre `funcion(juego, set)` en paralelo y devuelve {set: lo que difiere, o ''}"""
+        with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as hilos:
+            return dict(zip([s for _, s in sets], hilos.map(lambda par: funcion(*par), sets)))
+
+    def test_la_es_contesta_como_la_de_mame(self):
+        def uno(juego, s):
+            with tempfile.TemporaryDirectory() as d:
+                nuestro = os.path.join(d, "nuestro.txt")
+                r = ejecutar([self.check[juego], os.path.join(self.roms, juego), "--set", s, "--perfil", nuestro])
+                if r.returncode:
+                    return r.stdout + r.stderr
+                m = self.mame_con(s, d, "perfil_es.lua", {"CPS1_SALIDA": d.replace("\\", "/")}, segundos=20)
+                suyo = os.path.join(d, "perfil.txt")
+                if not os.path.exists(suyo):
+                    return "MAME no escribió el perfil: " + m.stdout + m.stderr
+                with open(nuestro, encoding="utf-8") as a, open(suyo, encoding="utf-8") as b:
+                    uno_, otro = a.read().splitlines(), b.read().splitlines()
+                distintas = ["%s | %s" % (x, y) for x, y in zip(uno_, otro) if x != y]
+                return "\n".join(distintas[:5]) if distintas or len(uno_) != len(otro) or not uno_ else ""
+
+        for s, falla in self.por_set(uno, self.sets).items():
+            with self.subTest(set=s):
+                self.assertEqual(falla, "")
+
+    def test_el_arranque_es_igual_al_de_mame(self):
+        def uno(juego, s):
+            with tempfile.TemporaryDirectory() as d:
+                nuestro, suyo = os.path.join(d, "nuestro.txt"), os.path.join(d, "mame.txt")
+                r = ejecutar([self.correr[juego], os.path.join(self.roms, juego), "--set", s, "--dump-frames", nuestro,
+                              "--dump-samples", str(self.cuadros)], timeout=600)
+                if r.returncode:
+                    return r.stdout + r.stderr
+                m = self.mame_con(s, d, "volcado_cuadros.lua",
+                                  {"MAME_SALIDA": d.replace("\\", "/"), "MAME_VOLCADO": suyo.replace("\\", "/"),
+                                   "MAME_IRQS": str(self.cuadros), "MAME_JUEGO": juego,
+                                   "MAME_HASTA": str(3 * self.cuadros + 600)})
+                if not os.path.exists(suyo):
+                    return "MAME no escribió el volcado: " + m.stdout + m.stderr
+                c = ejecutar([sys.executable, os.path.join(RAIZ, "tools", "oraculo", "oraculo.py"), "comparar", suyo, nuestro],
+                             env=dict(os.environ, PYTHONUTF8="1"))
+                completos = "# fin cuadros %d " % self.cuadros
+                with open(suyo, encoding="utf-8") as a, open(nuestro, encoding="utf-8") as b:
+                    cortos = completos not in a.read() or completos not in b.read()
+                return "no llegó a %d cuadros\n" % self.cuadros + c.stdout if cortos else "" if not c.returncode else c.stdout
+
+        sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
+        self.assertGreater(len(sets), 70)
+        for s, falla in self.por_set(uno, sets).items():
+            with self.subTest(set=s):
+                self.assertEqual(falla, "")
 
 
 class Nucleo(unittest.TestCase):

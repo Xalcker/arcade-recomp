@@ -106,7 +106,7 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 12000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: 12 MHz, el del 68000 (`cps1_12MHz` en `cps1.cpp`). Cada acceso al bus cuenta 4 ciclos, y el mapa de MAME no declara estados de espera. Un cuadro son 201 216 ciclos (262 líneas de 512 píxeles a 8 MHz). Los ciclos contra MAME se miden en G2 (G2.2).
+- Reloj efectivo del bus: 12 MHz, el del 68000 (`cps1_12MHz` en `cps1.cpp`). Cada acceso al bus cuenta 4 ciclos, y el mapa de MAME no declara estados de espera. Un cuadro son 201 216 ciclos (262 líneas de 512 píxeles a 8 MHz). Medido contra MAME en G2 (G2.2): en 3000 cuadros el 68000 entra en la IRQ en el mismo ciclo y con el mismo PC. Para eso el manejador espera al reloj E, `ADDQ.L` y `SUBQ.L #,An` duran 8 ciclos (el núcleo cuenta 6) y el momento en que se decide atender la IRQ sale de `nucleos/m68k_irq`.
 - Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el `main_map` de `cps1.cpp` de MAME 0.289, leído como datos (no se copia código). Es el de la placa común `placas/cps1`. Las direcciones sin dispositivo se leen como 0 (medido en MAME en todos los sets que se cargan: 0x400000, 0x7FFFFE, 0x800200, 0x8FFFFE, 0x930000, 0xA00000, 0xF00000 y 0xFEFFFE, en palabra y en byte).
 
   | Direcciones | Qué es (según MAME) | Compuerta |
@@ -121,8 +121,8 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
   | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 (hecha) |
   | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 (hecha) |
 
-  Con el bus de G1 (`placas/cps1/src/cps1_bus.c`) solo la ROM y las dos RAM tienen dispositivo: lo demás se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
-- Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x001068; SSP y PC de reset, 0x00FF8000 y 0x000950. En qué línea se pide se mide en G2.
+  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME. Los latches de sonido solo guardan lo escrito hasta G5. Lo que no tiene dispositivo se lee como 0.
+- Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x001068; SSP y PC de reset, 0x00FF8000 y 0x000950. Se pide al empezar el vblank (línea 240).
 
 ## CPU de sonido y chips
 
@@ -148,12 +148,13 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+- Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
 
 ## Almacenamiento
 
 - Sin EEPROM ni NVRAM según MAME.
-- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
+- Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E): A, B y C 0xFF (el CPS Changer no tiene interruptores).
 - Interruptores DIP:
   - Unknown (por omisión: Off)
   - Unknown (por omisión: Off)
@@ -163,12 +164,12 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 
 - Jugadores: 2; monedas: ?; servicio: no.
 - Control `joy`, 8 vías, 6 botones: jugadores 1, 2.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Entrada de prueba del oráculo: va por fotograma de vídeo, no por cuadro. En cada 500: Select 1 (la moneda del CPS Changer) en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 fotogramas, un control pulsado durante los 8 primeros: el de índice ((k/40)·7 + semilla) mod 10 en la lista derecha, izquierda, abajo, arriba y botones 1 a 6, con k el fotograma y semilla 1. MAME la pone al terminar un fotograma y el juego la ve desde el vblank siguiente (`sfzchrun` hace lo mismo).
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: la de vblank, nivel 2 (autovector 26, vector en 0x68). Los fotogramas en los que el juego la tiene enmascarada no cuentan.
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, cuando el 68000 lee el vector; en `sfzchrun`, al terminar la entrada a la interrupción.
 
 ## Regiones del oráculo
 
@@ -176,7 +177,13 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- ram main ff0000 10000
+- video main 900000 30000
+- ram_baja_sin_pila main ff0000 7f00
+- ram_alta_sin_pila main ff8000 8000
+
+La pila de supervisor nace en 0xFF8000 (el SSP inicial de la ROM) y en MAME no bajó de 0xFF7FA6 en 3000 fotogramas. Se deja
+fuera 0xFF7F00-0xFF7FFF: lo que guarda depende de la instrucción exacta en la que llega la IRQ.
 
 ## Procedencia
 
@@ -188,3 +195,5 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 | OKI MSM6295 ADPCM | Falta en `nucleos/`. Candidato: `runtime/oki6295.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `okim6295.cpp` y `okiadpcm.cpp` de MAME | BSD-3-Clause (la de MAME) | se fija en G5 |
 | Chips de vídeo y de E/S | Falta. Candidato: `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `cps1_v.cpp` de MAME (Paul Leaman) | BSD-3-Clause (la de MAME) | se fija en G4 |
 | Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
+| E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
+| Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

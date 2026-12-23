@@ -3,15 +3,15 @@
  * núcleo común (nucleos/m68k) lo toma por M68K_HOST_HEADER (m68k_host.h). Mapa según MAME 0.289 (cps1.cpp, main_map):
  *
  *   0x000000-0x3FFFFF  ROM de programa (lo que no tiene chip se lee como 0)
- *   0x800000-0x8001FF  E/S, CPS-A, CPS-B y latches de sonido (G2)
+ *   0x800000-0x8001FF  E/S, CPS-A, CPS-B y latches de sonido (cps1_es.h; cambia de un set a otro)
  *   0x900000-0x92FFFF  RAM de vídeo (192 KiB)
  *   0xFF0000-0xFFFFFF  RAM de trabajo (64 KiB)
  *
  * Dos piratas (sf2m10 y sf2ceupl) tienen además RAM en 0xE00000-0xEFFFFF y en 0xFEFF00-0xFEFFFF, sin espejos (medido
  * en MAME).
  *
- * G1 (CPU y ROM): la ROM, la RAM y el bus. La E/S todavía no tiene lógica: se lee 0 y se cuenta como acceso sin
- * dispositivo.
+ * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El Z80, el YM2151, el OKI (G5) y el dibujo (G4) no
+ * están todavía: lo que el juego les escribe se guarda.
  */
 #ifndef CPS1_H
 #define CPS1_H
@@ -52,6 +52,20 @@ enum {
 #define CPS1_EXT2_BASE    0xFEFF00u
 #define CPS1_EXT2_TAM     0x100u
 
+#define CPS1_ES_BASE      0x800000u
+#define CPS1_ES_TAM       0x200u
+
+/* Botones de un jugador, un bit cada uno. Los ocho primeros van en el orden de IN1; dónde lee el juego los botones 4 a 6
+ * lo dice el perfil de la placa (cps1_es.c) */
+enum {
+    CPS1_DER = 0x001, CPS1_IZQ = 0x002, CPS1_ABA = 0x004, CPS1_ARR = 0x008,
+    CPS1_B1 = 0x010, CPS1_B2 = 0x020, CPS1_B3 = 0x040, CPS1_B4 = 0x080, CPS1_B5 = 0x100, CPS1_B6 = 0x200,
+    CPS1_START = 0x400
+};
+#define CPS1_JUGADORES 2
+
+struct Cps1Placa;               /* cps1_es.h */
+
 typedef struct Cps1 {
     M68k cpu;                   /* registros del 68000 */
     u64  cyc;                   /* ciclos del 68000 desde el reset */
@@ -70,6 +84,31 @@ typedef struct Cps1 {
 
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
+
+    /* Lo que pone el cargador según el juego y el set */
+    const struct Cps1Placa *placa;  /* dónde está cada cosa de la E/S; NULL: sin E/S */
+    u32  linea;                 /* ciclos del 68000 por línea de vídeo (64 µs: 640 a 10 MHz, 768 a 12 MHz) */
+
+    /* E/S */
+    u16  pulsado[CPS1_JUGADORES];   /* CPS1_DER... */
+    u8   monedas;               /* bit j: la moneda j está entrando */
+    u8   servicio, prueba;
+    u8   ctl_monedas;           /* byte alto de 0x800030: contadores (bits 0-1) y entrada de monedas abierta (bits 2-3) */
+    u16  cps_a[0x20];
+    u16  cps_b[0x20];
+    u8   latch[2];              /* órdenes para el Z80 (0x800181 y 0x800189) */
+
+    /* Tiempo (cps1_placa.h) */
+    u64  cuadro_ini;            /* ciclo nominal en que empezó el cuadro actual */
+    u64  cuadros;               /* cuadros de vídeo terminados */
+    u64  ins_ini;               /* ciclo en que empezó la instrucción que está por ejecutarse */
+    u16  ins_op;                /* y su código */
+    u64  irq_hasta;             /* la última instrucción atiende una IRQ puesta en este ciclo o antes (nucleos/m68k_irq) */
+    u32  irq_vistas;            /* est_irq_ack al terminarla: si cambió, el paso fue la entrada a la interrupción */
+    int  vblank_pendiente;      /* el vblank de este cuadro llegó y el 68000 todavía no lo ha visto */
+    u32  est_irq, est_irq_ack;  /* estadística: IRQ pedidas y atendidas */
+
+    void (*al_atender)(struct Cps1 *g, int nivel);  /* NULL; para medir en qué ciclo se atiende cada IRQ */
 } Cps1;
 
 static inline void m68k_idle(Cps1 *g, uint32_t n) { g->cyc += n; }

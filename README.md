@@ -124,7 +124,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Están en **G1** (CPU y ROM); todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME 0.289, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Están en **G2** (arranque): el intérprete corre cada juego sin ventana, con su E/S y la IRQ de vblank, y su volcado por cuadro sale igual al de MAME 0.289; todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
@@ -137,6 +137,12 @@ cmake --build build/sf2
 ```powershell
 build/sf2/sf2check RUTA/roms/sf2 --todos
 ```
+
+```powershell
+build/sf2/sf2run RUTA/roms/sf2 --dump-frames volcado.txt --dump-samples 600
+```
+
+[`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md): en qué momento el 68000 decide si atiende una interrupción, instrucción por instrucción, como MAME (datos de su microcódigo, BSD-3-Clause). Lo usa CPS1; el núcleo `m68k` no cambia.
 
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (TMNT2 y Sunset todavía usan el suyo).
 

@@ -57,6 +57,7 @@ typedef struct {
     const char *id;         /* el set padre */
     const Cps1Set *sets;    /* el padre es el 0 */
     int n;
+    int mhz;                /* reloj del 68000 */
 } Cps1Juego;
 
 /* El que define la tabla de cada juego */
@@ -72,7 +73,8 @@ int cps1_archivos(const Cps1Set *s);
 int cps1_colocar(uint8_t *region, uint32_t tam_region, const Cps1Trozo *t, const uint8_t *datos);
 
 /* Carga un set en la placa (programa, Z80, muestras y gráficos). La memoria de gráficos y la RAM extra del set se
- * reservan aquí y las suelta cps1_liberar. 0 si va bien; si no, 1 y un mensaje en err. */
+ * reservan aquí y las suelta cps1_liberar. Deja puestos el perfil de E/S del set y el reloj. 0 si va bien; si no, 1 y un
+ * mensaje en err. */
 int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char *set, char *err, size_t errn);
 
 /* Carga una imagen cruda del programa del 68000 (en el orden del bus) en g->rom, sin comprobar nada más. Es para las

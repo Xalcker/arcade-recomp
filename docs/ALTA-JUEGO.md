@@ -132,6 +132,18 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   la constante esté mal: hay que poner el valor a mano. Y al lanzar una sola prueba con `python -I -m unittest`, el módulo no se
   encuentra y da error, que parece un fallo detectado: usa `discover -s . -p test_x.py -k nombre`.
 
+### G2 en la práctica (lo que salió con CPS1)
+
+- **Tres cosas de tiempo del 68000 que el núcleo no cuenta y que separan de MAME en pocos cuadros:** (1) la IRQ por autovector
+  espera al reloj E (dura de 49 a 58 ciclos, no 44); (2) el 68000 decide si la atiende antes de terminar la instrucción, casi
+  siempre al pedir la palabra siguiente, y eso cambia de una instrucción a otra (`nucleos/m68k_irq`); (3) `ADDQ.L` y
+  `SUBQ.L #,An` duran 8 ciclos en MAME y en el manual, y el núcleo cuenta 6. Con las tres, 3000 IRQ de cada juego caen en el
+  mismo ciclo y PC que en MAME y los volcados salen idénticos, pila incluida. Otro juego con un 68000 debe probar las tres antes
+  de dar por inevitable una diferencia en el punto de la IRQ.
+- **Comparar todos los sets, no solo el padre:** correr los 81 contra MAME tarda unos minutos y es lo que mostró que los piratas
+  con chips sin volcar difieren solo porque MAME rellena el hueco con bytes suyos. Para probarlo se ponen esos mismos bytes en
+  nuestra ROM y se compara otra vez.
+
 ### G3 en la práctica (lo que salió con TMNT2)
 
 - **Es un port del recompilador del juego anterior, no uno nuevo:** `juegos/tmnt2/tools/tmnt2recomp.c` sale de `ssrecomp` (Sunset),

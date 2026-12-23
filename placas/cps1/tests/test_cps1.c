@@ -14,7 +14,10 @@
 #define crear_carpeta(d) mkdir(d, 0700)
 #endif
 
+#include "cps1_es.h"
 #include "cps1_load.h"
+#include "cps1_oraculo.h"
+#include "cps1_placa.h"
 #include "crc32.h"
 #include "sha1.h"
 
@@ -119,29 +122,34 @@ static void cargador(const char *dir)
     };
     padre[0].crc = clon[0].crc = clon[1].crc = clon[3].crc = crc32_calcular(bytes_a, TAM);
     padre[1].crc = clon[2].crc = crc32_calcular(bytes_b, TAM);
-    const Cps1Set sets[] = { { "papa", padre, 2, 64, 0, 0 }, { "hijo", clon, 4, 64, 0, 1 } };
-    const Cps1Juego juego = { "papa", sets, 2 };
+    /* Nombres de sets reales: el cargador pone además el perfil de E/S de cada uno */
+    const Cps1Set sets[] = { { "sf2ce", padre, 2, 64, 0, 0 }, { "sf2rb", clon, 4, 64, 0, 1 } };
+    const Cps1Juego juego = { "sf2ce", sets, 2, 12 };
+    const Cps1Set sin_perfil[] = { { "nuevo", padre, 2, 64, 0, 0 } };
+    const Cps1Juego juego_sin_perfil = { "nuevo", sin_perfil, 1, 12 };
     OK(cps1_archivos(&sets[0]) == 2 && cps1_archivos(&sets[1]) == 2);
 
     char ruta[1024], err[1200];
-    snprintf(ruta, sizeof ruta, "%s/hijo", dir);
+    snprintf(ruta, sizeof ruta, "%s/sf2rb", dir);
     crear_carpeta(ruta);
 
     /* No hay nada: dice qué archivo falta */
-    OK(cps1_cargar_set(&g, &juego, dir, "papa", err, sizeof err) == 1 && strstr(err, "p.bin") != NULL);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "p.bin") != NULL);
     OK(g.gfx == NULL);
 
     /* g.bin del padre solo está en la carpeta del clon (archivo compartido entre sets) y p.bin, en la del padre */
     snprintf(ruta, sizeof ruta, "%s/p.bin", dir);
     escribir(ruta, bytes_a, TAM);
-    snprintf(ruta, sizeof ruta, "%s/hijo/g.bin", dir);
+    snprintf(ruta, sizeof ruta, "%s/sf2rb/g.bin", dir);
     escribir(ruta, bytes_b, TAM);
-    OK(cps1_cargar_set(&g, &juego, dir, "papa", err, sizeof err) == 0);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 0);
     OK(g.gfx != NULL && g.gfx_tam == 64 && memcmp(g.rom, bytes_a, TAM) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
     OK(g.ext == NULL);                          /* la RAM extra es solo de los sets que la piden */
+    OK(g.placa == cps1_es_placa("sf2ce") && g.linea == 768);       /* 64 µs a 12 MHz */
+    OK(cps1_cargar_set(&g, &juego_sin_perfil, dir, "nuevo", err, sizeof err) == 1 && strstr(err, "perfil") != NULL);
 
     /* El clon encuentra su programa con el nombre del padre («merge») */
-    OK(cps1_cargar_set(&g, &juego, dir, "hijo", err, sizeof err) == 0);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2rb", err, sizeof err) == 0);
     OK(g.ext != NULL);
     OK(memcmp(g.rom, bytes_a + TAM / 2, TAM / 2) == 0 && memcmp(g.rom + TAM / 2, bytes_a, TAM / 2) == 0);
     OK(g.gfx && g.gfx[3] == bytes_b[3] && g.gfx[4] == bytes_a[0] && g.gfx[5] == bytes_a[1] && g.gfx[6] == bytes_b[6]);
@@ -149,18 +157,18 @@ static void cargador(const char *dir)
     /* Un archivo con el mismo nombre y otro contenido se salta si el bueno está en otra carpeta */
     snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
     escribir(ruta, bytes_a, TAM);
-    OK(cps1_cargar_set(&g, &juego, dir, "papa", err, sizeof err) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
 
     /* Si solo está el malo, se dice por qué no vale; si sobra un byte, también */
-    snprintf(ruta, sizeof ruta, "%s/hijo/g.bin", dir);
+    snprintf(ruta, sizeof ruta, "%s/sf2rb/g.bin", dir);
     remove(ruta);
-    OK(cps1_cargar_set(&g, &juego, dir, "papa", err, sizeof err) == 1 && strstr(err, "CRC-32") != NULL);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "CRC-32") != NULL);
     OK(g.gfx == NULL && g.gfx_tam == 0);
     static u8 largo[TAM + 1];
     memcpy(largo, bytes_b, TAM);
     snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
     escribir(ruta, largo, TAM + 1);
-    OK(cps1_cargar_set(&g, &juego, dir, "papa", err, sizeof err) == 1 && strstr(err, "sobran") != NULL);
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "sobran") != NULL);
 
     OK(cps1_cargar_set(&g, &juego, dir, "nada", err, sizeof err) == 1 && strstr(err, "no es un set") != NULL);
     cps1_liberar(&g);
@@ -234,12 +242,228 @@ static void bus(void)
     OK(g.cyc - c == 10 && g.cpu.pc == 0x40E);   /* BRA.S tomado */
 }
 
+/* --- E/S (cps1_es.h): valores medidos en MAME, puestos a mano --- */
+
+static void placa_de(const char *set)
+{
+    memset(&g, 0, sizeof g);
+    g.linea = 640;
+    g.placa = cps1_es_placa(set);
+}
+
+static u16 es(u32 desp) { return m68k_rd16(&g, 0x800000 + desp); }
+
+static void entradas_y_registros(void)
+{
+    OK(cps1_es_placa("nada") == NULL && cps1_es_placa("sf2amf") != NULL && cps1_es_placa("sf2am") == NULL);
+
+    placa_de("sf2");
+    OK(es(0x00) == 0xFFFF && es(0x06) == 0xFFFF && es(0x18) == 0xFFFF);
+    cps1_pulsar(&g, 0, CPS1_B1, 1);
+    cps1_pulsar(&g, 1, CPS1_DER, 1);
+    OK(es(0x00) == 0xFEEF && es(0x06) == 0xFEEF);
+    cps1_pulsar(&g, 0, CPS1_B1, 0);
+    cps1_pulsar(&g, 1, CPS1_DER, 0);
+    cps1_pulsar(&g, 0, CPS1_START, 1);
+    cps1_pulsar(&g, 1, CPS1_START, 1);
+    OK(es(0x18) == 0xCFFF);
+    cps1_pulsar(&g, 0, CPS1_START, 0);
+    cps1_pulsar(&g, 1, CPS1_START, 0);
+    cps1_pulsar_monedas(&g, 1, 1);
+    OK(es(0x18) == 0xFFFF);                     /* con la entrada de monedas cerrada no se ve */
+    m68k_wr8(&g, 0x800030, 0x04);
+    OK(es(0x18) == 0xFEFF && g.ctl_monedas == 0x04);
+    cps1_pulsar_monedas(&g, 1, 0);
+    g.servicio = 1;
+    OK(es(0x18) == 0xFBFF);
+    g.servicio = 0;
+    g.prueba = 1;
+    OK(es(0x18) == 0xBFFF);
+    g.prueba = 0;
+    OK(es(0x1A) == 0xFFFF && es(0x1C) == 0xFCFF && es(0x1E) == 0x9FFF);      /* interruptores A, B y C */
+    OK(es(0x172) == 0x0401);                    /* identificación del CPS-B de sf2 */
+    m68k_wr16(&g, 0x800140, 7);
+    OK(es(0x140) == 49);                        /* sin multiplicador, MAME contesta el cuadrado */
+
+    /* Botones 4 a 6, en el CPS-B */
+    OK(es(0x176) == 0x00FF);
+    cps1_pulsar(&g, 0, CPS1_B4, 1);
+    cps1_pulsar(&g, 1, CPS1_B6, 1);
+    OK(es(0x176) == 0x00BE);
+
+    /* Registros del CPS-A y latches de sonido */
+    m68k_wr16(&g, 0x800100, 0x1234);
+    m68k_wr8(&g, 0x800100, 0x99);
+    OK(g.cps_a[0] == 0x9934);
+    m68k_wr8(&g, 0x800101, 0x77);
+    OK(g.cps_a[0] == 0x9977);
+    m68k_wr8(&g, 0x800181, 0x5A);
+    m68k_wr8(&g, 0x800189, 0xA5);
+    OK(g.latch[0] == 0x5A && g.latch[1] == 0xA5);
+    OK(g.unmapped == 0);
+
+    /* sf2ce: multiplicador en los registros 0 a 6 */
+    placa_de("sf2ce");
+    m68k_wr16(&g, 0x800140, 0x8000);
+    m68k_wr16(&g, 0x800142, 0x0003);
+    OK(es(0x144) == 0x8000 && es(0x146) == 0x0001);
+
+    /* CPS Changer: Select en vez de monedas, sin bloqueo; B4 en IN1 y B5 y B6 en IN0 */
+    placa_de("sfzch");
+    cps1_pulsar(&g, 0, CPS1_B4 | CPS1_B5, 1);
+    cps1_pulsar(&g, 1, CPS1_B6, 1);
+    cps1_pulsar_monedas(&g, 2, 1);
+    OK(es(0x00) == 0xFF7F && es(0x18) == 0x76FF);
+
+    /* Las protecciones de algunos piratas: valores fijos en la ventana de ROM */
+    placa_de("sf2bhh");
+    cps1_encender(&g, "sf2bhh");
+    OK(m68k_rd8(&g, 0x201201) == 0x02 && m68k_rd8(&g, 0x281201) == 0x40);
+}
+
+/* --- IRQ de vblank y tiempo (cps1_placa.h) --- */
+
+/* Placa de sf2 encendida con SSP y PC 0x400, el vector de la IRQ 2 en 0x600 */
+static void arrancar(u32 ssp, const u8 *programa, size_t n, const u8 *manejador, size_t m)
+{
+    placa_de("sf2");
+    poner32(0, ssp);
+    poner32(4, 0x400);
+    poner32(0x68, 0x600);
+    memcpy(g.rom + 0x400, programa, n);
+    memcpy(g.rom + 0x600, manejador, m);
+    cps1_encender(&g, "sf2");
+}
+
+static int una(Cps1 *p) { cps1_despues(p); return ++cuantas >= tope; }
+static void pasos(int n) { cuantas = 0; tope = n; m68k_run(&g, una); }
+
+static const u8 EN_BUCLE[] = { 0x46, 0xFC, 0x20, 0x00, 0x60, 0xFE };      /* MOVE #$2000,SR ; BRA.S al mismo sitio */
+static const u8 PARADO[] = { 0x60, 0xFE };                                 /* BRA.S al mismo sitio */
+
+/* El PC que apila la IRQ cuando el vblank llega en el ciclo `vblank` de una ristra de NOP */
+static u32 pc_apilado(u64 vblank)
+{
+    static const u8 NOPS[] = { 0x46, 0xFC, 0x20, 0x00, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71,
+                               0x4E, 0x71, 0x60, 0xFE };
+    arrancar(0x00FF8000, NOPS, sizeof NOPS, PARADO, sizeof PARADO);
+    g.cuadro_ini = vblank;
+    g.vblank_pendiente = 1;
+    for (int i = 0; i < 8 && !g.est_irq_ack; i++) pasos(1);
+    return (u32)g.ram[0x7FFC] << 24 | (u32)g.ram[0x7FFD] << 16 | (u32)g.ram[0x7FFE] << 8 | g.ram[0x7FFF];
+}
+
+static void irq_y_tiempo(void)
+{
+    arrancar(0x00FF8000, EN_BUCLE, sizeof EN_BUCLE, PARADO, sizeof PARADO);
+    OK(g.cyc == 34);                            /* la primera instrucción empieza donde en MAME */
+    pasos(1);
+    OK(g.cyc == 50);
+
+    /* NOP1 va de 50 a 54, NOP2 de 54 a 58, NOP3 de 58 a 62. Un NOP decide con lo que había al empezar: un vblank que llega
+     * a mitad de él espera al siguiente */
+    OK(pc_apilado(54) == 0x408);
+    OK(pc_apilado(55) == 0x40A);
+    OK(pc_apilado(58) == 0x40A);
+    OK(pc_apilado(59) == 0x40C);
+
+    /* La entrada a la IRQ espera al reloj E: el manejador empieza 35 ciclos después del primer múltiplo de 10 que haya a partir
+     * de inicio + 14 */
+    static const struct { u64 inicio, dura; } E[] = { { 1000, 55 }, { 1006, 49 }, { 1007, 58 } };
+    for (int i = 0; i < 3; i++) {
+        arrancar(0x00FF8000, EN_BUCLE, sizeof EN_BUCLE, PARADO, sizeof PARADO);
+        pasos(1);
+        g.cyc = E[i].inicio;
+        g.cpu.ipl = 2;
+        pasos(1);
+        OK(g.est_irq_ack == 1 && g.cyc - E[i].inicio == E[i].dura && g.cpu.pc == 0x600 && g.cpu.ipl == 0);
+    }
+
+    /* ADDQ.L y SUBQ.L #,An duran 8 ciclos; los demás ADDQ quedan como los cuenta el núcleo */
+    static const u8 ADDQ[] = { 0x54, 0x88, 0x55, 0x88, 0x51, 0x8F, 0x52, 0x80, 0x52, 0x40, 0x60, 0xFE };
+    static const u32 DURAN[] = { 8, 8, 8, 8, 4, 10 };
+    arrancar(0x00FF8000, ADDQ, sizeof ADDQ, PARADO, sizeof PARADO);
+    for (int i = 0; i < 6; i++) {
+        u64 c = g.cyc;
+        pasos(1);
+        OK(g.cyc - c == DURAN[i]);
+    }
+
+    /* Parado en STOP, el vblank se ve al momento */
+    static const u8 STOP[] = { 0x4E, 0x72, 0x20, 0x00, 0x60, 0xFE };
+    arrancar(0x00FF8000, STOP, sizeof STOP, PARADO, sizeof PARADO);
+    pasos(1);
+    OK(g.cpu.stopped == 1 && g.cpu.ipl == 0);
+    g.cuadro_ini = g.cyc + 1000;
+    g.vblank_pendiente = 1;
+    pasos(1);
+    OK(g.cpu.ipl == 2 && g.est_irq == 1);
+    pasos(1);
+    OK(g.est_irq_ack == 1 && g.cpu.stopped == 0 && g.cpu.pc == 0x600);
+}
+
+/* --- Cuadros y volcado del oráculo --- */
+
+/* ADDQ.W #1,$FF0000.l ; RTE */
+static const u8 CUENTA[] = { 0x52, 0x79, 0x00, 0xFF, 0x00, 0x00, 0x4E, 0x73 };
+
+static char volcado[8192];
+
+/* Corre tres cuadros volcando dos muestras y deja el archivo en `volcado` */
+static void volcar(const char *dir, u32 ssp)
+{
+    /* MOVE.W $800000,D0 ; MOVE.W #$1234,$800100 ; MOVE.B #$04,$800030 ; MOVE.B #$05,$800181 ; MOVE #$2000,SR ; BRA.S */
+    static const u8 P[] = { 0x30, 0x39, 0x00, 0x80, 0x00, 0x00, 0x33, 0xFC, 0x12, 0x34, 0x00, 0x80, 0x01, 0x00,
+                            0x13, 0xFC, 0x00, 0x04, 0x00, 0x80, 0x00, 0x30, 0x13, 0xFC, 0x00, 0x05, 0x00, 0x80, 0x01, 0x81,
+                            0x46, 0xFC, 0x20, 0x00, 0x60, 0xFE };
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/volcado.txt", dir);
+    arrancar(ssp, P, sizeof P, CUENTA, sizeof CUENTA);
+    OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 2) == 0);
+    for (int i = 0; i < 4; i++) cps1_cuadro(&g);
+    OK(cps1_oraculo_hecho());
+    cps1_oraculo_cerrar();
+    FILE *f = fopen(ruta, "rb");
+    OK(f != NULL);
+    size_t n = f ? fread(volcado, 1, sizeof volcado - 1, f) : 0;
+    volcado[n] = 0;
+    if (f) fclose(f);
+}
+
+static void cuadros_y_volcado(const char *dir)
+{
+    /* Un vblank por cuadro salvo en el primero, que empieza en el reset */
+    arrancar(0x00FF8000, EN_BUCLE, sizeof EN_BUCLE, CUENTA, sizeof CUENTA);
+    for (int i = 0; i < 3; i++) cps1_cuadro(&g);
+    OK(g.cuadros == 3 && g.est_irq == 2 && g.est_irq_ack == 2 && g.ram[0] == 0 && g.ram[1] == 2);
+    OK(g.cyc >= 3 * 167680u && g.cyc < 3 * 167680u + 200);
+
+    /* Los hashes son los de la RAM y la RAM de vídeo a ceros: adler32 de n ceros = (n mod 65521) << 16 | 1 */
+    volcar(dir, 0x00FF8000);
+    OK(strstr(volcado, "# oraculo 1\n# juego sf2\n# set sf2\n") == volcado);
+    OK(strstr(volcado, "# region ram_baja_sin_pila main ff0000 7f00\n# region ram_alta_sin_pila main ff8000 8000\n") != NULL);
+    OK(strstr(volcado, "R 0 main 800000 ffff\nW 0 main 800100 1234\nW 0 main 800030 04\nW 0 main 800181 05\n") != NULL);
+    char *h1 = strstr(volcado, "\nH 1 "), *h2 = strstr(volcado, "\nH 2 ");
+    OK(h1 != NULL && h2 != NULL && strstr(volcado, "\nH 3 ") == NULL);
+    OK(h1 != NULL && strncmp(h1 + 14, "002d0001 7f000001 80000001\n", 27) == 0);
+    OK(h2 != NULL && strncmp(h2 + 14, "002d0001 ", 9) == 0 && strncmp(h2 + 23, "7f000001", 8) != 0);
+    OK(strstr(volcado, "# fin cuadros 2 ") != NULL);
+
+    /* Con la pila arriba del todo (SSP 0, como sf2) queda un solo tramo */
+    volcar(dir, 0);
+    OK(strstr(volcado, "# region ram_baja_sin_pila main ff0000 ff00\n") != NULL);
+    OK(strstr(volcado, "ram_alta_sin_pila") == NULL);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_cps1 CARPETA_VACIA\n"); return 2; }
     modos();
     cargador(argv[1]);
     bus();
+    entradas_y_registros();
+    irq_y_tiempo();
+    cuadros_y_volcado(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }
