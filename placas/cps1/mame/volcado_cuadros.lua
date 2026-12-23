@@ -74,14 +74,21 @@ local function campo(...)
   end
   error("no hay campo " .. table.concat({ ... }, " / "))
 end
+-- Los juegos de tres botones no tienen los de 4 a 6: la regla de la entrada los elige igual y ahí no pulsan nada
+local function opcional(...)
+  for _, n in ipairs({ ... }) do
+    if campos[n] then return campos[n] end
+  end
+  return { set_value = function() end }
+end
 local moneda, start, teclas
 if not sin_entrada then
   moneda = campo("Coin 1", "P1 Select")
   start = campo("1 Player Start")
   teclas = { campo("P1 Right"), campo("P1 Left"), campo("P1 Down"), campo("P1 Up"),
              campo("P1 Jab Punch", "P1 Button 1"), campo("P1 Strong Punch", "P1 Button 2"),
-             campo("P1 Fierce Punch", "P1 Button 3"), campo("P1 Short Kick", "P1 Button 4"),
-             campo("P1 Forward Kick", "P1 Button 5"), campo("P1 Roundhouse Kick", "P1 Button 6") }
+             campo("P1 Fierce Punch", "P1 Button 3"), opcional("P1 Short Kick", "P1 Button 4"),
+             opcional("P1 Forward Kick", "P1 Button 5"), opcional("P1 Roundhouse Kick", "P1 Button 6") }
 end
 
 -- "wb": finales de línea LF también en Windows, como pide el formato

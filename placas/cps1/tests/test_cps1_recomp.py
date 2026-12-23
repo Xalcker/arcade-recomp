@@ -1,10 +1,10 @@
-"""Pruebas de G3 (recompilación) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
+"""Pruebas de G3 (recompilación) de la placa CPS1, común a sf2, sf2ce, sf2hf, sfzch y ffight.
 
     python -m unittest discover -s placas/cps1/tests -p "test_cps1_recomp.py"
 
 Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan) con el programa inventado de
 nucleos/m68k_gen/pruebas/programa.py: se genera su código, se compila con la placa y se compara con el intérprete. Con
-CPS1_ROMS (la carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/) se repite el flujo de la compuerta con los cuatro sets padre:
+CPS1_ROMS (la carpeta que contiene sf2/, sf2ce/, sf2hf/, sfzch/ y ffight/) se repite el flujo de la compuerta con los sets padre:
 
   1. `<juego>run --trace` con el intérprete (semilla 1) y `<juego>recomp --trace`: el código recompilado;
   2. `<juego>run --mode validate` con otras semillas: intérprete y recompilado iguales y 0 instrucciones interpretadas;
@@ -132,7 +132,7 @@ class SinRom(unittest.TestCase):
 
 
 class ConRom(unittest.TestCase):
-    """El flujo de la compuerta con los cuatro sets padre."""
+    """El flujo de la compuerta con los sets padre."""
 
     @classmethod
     def setUpClass(cls):
