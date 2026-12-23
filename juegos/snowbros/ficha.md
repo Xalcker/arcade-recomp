@@ -79,16 +79,43 @@ Snow Bros. - Nick & Tom (Japan)
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 8000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+- Reloj efectivo del bus: 8 MHz, el que declara MAME para el dispositivo (`mame -listxml`). Cada acceso al bus cuenta 4 ciclos del 68000; los ciclos contra MAME se miden en G2 (G2.2).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): medido en MAME 0.289 con scripts de Lua (accesos del programa y lecturas de prueba); el código de MAME no se copia. Las direcciones sin dispositivo y las de solo escritura se leen como 0 (medido en 0x040000, 0x080000, 0x104000, 0x200000, 0x400000, 0x500006, 0x800000, 0x900000, 0xA00000, 0xC00000 y 0xFFFFFE).
+
+  | Direcciones | Qué es | Compuerta |
+  |---|---|---|
+  | 0x000000-0x03FFFF | ROM: dos archivos de 128 KB entrelazados por byte. La del cargador es, byte a byte, la que ve MAME en los 6 sets | G1 (hecha) |
+  | 0x100000-0x103FFF | RAM de trabajo, 16 KB | G1 (hecha) |
+  | 0x200000 | Perro guardián (escritura de palabra) | G2 |
+  | 0x300000-0x300001 | Latch de sonido: escritura hacia el Z80 (el byte bajo; pide la NMI del Z80) y lectura del que deja el Z80 | G2 y G5 |
+  | 0x400000 | Volteo de pantalla (escritura de byte) | G2 |
+  | 0x500000, 0x500002 | DSW1 y DSW2 (lectura): los interruptores y los mandos de P1 y P2 | G2 |
+  | 0x500004 | `SYSTEM` (lectura): start, monedas y tilt | G2 |
+  | 0x600000-0x6001FF | Paleta, 256 palabras | G4 |
+  | 0x700000-0x701FFF | RAM de sprites del Kaneko Pandora (0x1000 bytes en el byte bajo) | G4 |
+  | 0x800000 | Reconocimiento de la IRQ de nivel 4 (escritura) | G2 |
+  | 0x900000 | Reconocimiento de la IRQ de nivel 3 (escritura) | G2 |
+  | 0xA00000 | Reconocimiento de la IRQ de nivel 2 (escritura) | G2 |
+
+  Con el bus de G1 (`juegos/snowbros/src/snowbros_bus.c`), solo la ROM y la RAM de trabajo tienen dispositivo: todo lo demás de la tabla se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
+- Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Medido en MAME: la de nivel 4 entra hacia la línea 32 y la de nivel 3 hacia la 128 (contadas desde el vblank); la línea de cada una se cierra en G2 con el oráculo.
 
 ## CPU de sonido y chips
 
 - Zilog Z80 (`soundcpu`, cpu): 6000000 Hz.
 - YM3812 OPL2 (`ymsnd`, audio): 3000000 Hz.
 - Dispositivos según MAME: `m68000`, `timer`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym3812`, `kaneko_pandora`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido y de los chips (medido en MAME 0.289 con scripts de Lua):
+
+  | Del Z80 | Qué es | Compuerta |
+  |---|---|---|
+  | 0x0000-0x7FFF | ROM (`sbros-4.29`) | G5 |
+  | 0x8000-0x87FF | RAM, 2 KB | G5 |
+  | Puerto 0x02 | YM3812: dirección (escritura) y estado (lectura) | G5 |
+  | Puerto 0x03 | YM3812: dato | G5 |
+  | Puerto 0x04 | Latch de sonido: lee lo que dejó el 68000; escribe lo que el 68000 lee en 0x300001 | G5 |
+
+  La NMI del Z80 la pide la escritura del 68000 al latch; la IRQ (IM 1, vector 0x38) la pide el temporizador del YM3812 (cada 11,3 ms en el arranque). El Z80 escribe 0x03 al puerto 4 al arrancar y el 68000 lee 0x0003.
 
 ## Vídeo
 
@@ -136,8 +163,13 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| YM3812 OPL2 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #22 (`2598cd6`) |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios (se usa en G5) | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
+| YM3812 OPL2 | `nucleos/ym3812`, por escribir en G5: port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289`; los blobs se anotan en G5 |
+| Chips de vídeo y de E/S | Código propio de este repo (la E/S en G2 y el Kaneko Pandora en G4), con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
+| Cargador de sets y EEPROM | Código propio de este repo: `juegos/snowbros/src/snowbros_load.c`, con el patrón de `tmnt2_load.c`; [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. El juego no tiene EEPROM ni NVRAM | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1) |
+
+**Búsqueda de código con licencia MIT antes de escribir núcleos (2026-12-23).**
+- **YM3812:** `digital-sound-antiques/emu8950` es MIT; `aaronsgiles/ymfm` es BSD-3-Clause; `Nuked-OPL2-Lite` es LGPL-2.1 y `YM3812-LLE` GPL-2.0 (no entran); `oplon` es MIT pero está escrito en Rust. Se elige `ymfm` aunque no sea MIT: es permisiva, es el núcleo que usa MAME 0.289 para este chip (el audio se puede comparar muestra a muestra, como en CPS1) y el repo ya lleva un port de ymfm a C (`nucleos/ym2151`).
+- **Kaneko Pandora:** no apareció ninguna implementación MIT; `kan_pand.cpp` de MAME es BSD-3-Clause. Se escribe a partir del comportamiento medido y se comprueba con capturas en G4.
+- **Recompilador de Snow Bros:** no apareció ninguno MIT. El del 68000 es `nucleos/m68k_gen`, de este repo.
