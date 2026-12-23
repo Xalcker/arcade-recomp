@@ -22,12 +22,14 @@ set(NUCLEOS "${RAIZ}/nucleos")
 
 add_library(snowbros_core STATIC
   src/snowbros_bus.c
+  src/snowbros_estado.c
   src/snowbros_load.c
   src/snowbros_oraculo.c
   src/snowbros_placa.c
   src/snowbros_sonido.c
   src/snowbros_video.c
   ${NUCLEOS}/crc32/crc32.c
+  ${NUCLEOS}/estado/estado.c
   ${NUCLEOS}/m68k/m68k.c
   ${NUCLEOS}/m68k/m68k_dis.c
   ${NUCLEOS}/m68k_irq/m68k_irq.c
@@ -40,6 +42,7 @@ add_library(snowbros_core STATIC
 target_include_directories(snowbros_core PUBLIC
   src
   ${NUCLEOS}/crc32
+  ${NUCLEOS}/estado
   ${NUCLEOS}/m68k
   ${NUCLEOS}/m68k_irq
   ${NUCLEOS}/png
@@ -58,6 +61,20 @@ target_link_libraries(snowbrosrecomp PRIVATE snowbros_core)
 
 add_executable(snowbrosrun tools/snowbrosrun.c)
 target_link_libraries(snowbrosrun PRIVATE snowbros_core)
+
+# El driver para la ventana común, sin ROM y sin SDL
+add_executable(test_driver tests/test_driver.c driver.c)
+target_include_directories(test_driver PRIVATE "${RAIZ}/frontal")
+target_link_libraries(test_driver PRIVATE snowbros_core)
+set(PROGRAMAS snowbrosrun test_driver)
+
+# El juego con la ventana común (frontal, sobre SDL3): driver.c es lo único que Snow Bros pone
+include("${RAIZ}/frontal/frontal.cmake")
+if(TARGET arcade_frontal)
+  arcade_juego(snowbros driver.c)
+  target_link_libraries(snowbros PRIVATE snowbros_core)
+  list(APPEND PROGRAMAS snowbros)
+endif()
 
 set(SNOWBROS_ROMS "" CACHE PATH "Carpeta del set padre (snowbros): con ella se genera el código recompilado")
 set(SNOWBROS_SET "snowbros" CACHE STRING "Set del que se genera el código recompilado")
@@ -99,8 +116,16 @@ if(SNOWBROS_ROMS)
   set_source_files_properties(${GEN_SRC} PROPERTIES COMPILE_OPTIONS
     "-O1;-Wno-unused-label;-Wno-unused-function;-Wno-unused-variable;-Wno-unused-parameter")
 
-  target_compile_definitions(snowbrosrun PRIVATE SNOWBROS_CON_RECOMP SNOWBROS_SET_RECOMP="${SNOWBROS_SET}")
-  target_link_libraries(snowbrosrun PRIVATE snowbros_recompilado)
+  foreach(p ${PROGRAMAS})
+    target_compile_definitions(${p} PRIVATE SNOWBROS_CON_RECOMP SNOWBROS_SET_RECOMP="${SNOWBROS_SET}")
+    target_link_libraries(${p} PRIVATE snowbros_recompilado)
+  endforeach()
 endif()
 
 enable_testing()
+# Sin ROM se comprueba el contrato del driver; con SNOWBROS_ROMS, además una partida con estado guardado y cargado
+if(SNOWBROS_ROMS)
+  add_test(NAME driver COMMAND test_driver "${SNOWBROS_ROMS}")
+else()
+  add_test(NAME driver COMMAND test_driver)
+endif()

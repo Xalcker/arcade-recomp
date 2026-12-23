@@ -1,7 +1,8 @@
 /*
  * Pruebas de G1 y G2 de Snow Bros sin ROM de ningún juego: el entrelazado del programa del 68000, la lista de sets, los errores
  * del cargador, el bus de la placa (ROM, RAM, paleta, sprites, E/S y lo que no tiene dispositivo), el 68000 corriendo sobre
- * ese bus, y la placa (las tres IRQ de cada cuadro, sus reconocimientos, el perro guardián y el volcado del oráculo). Las
+ * ese bus, la placa (las tres IRQ de cada cuadro, sus reconocimientos, el perro guardián y el volcado del oráculo), el
+ * sonido y el estado guardado. Las
  * pruebas con tus ROM (los 6 sets, la ROM del 68000 y los volcados contra MAME) están en test_snowbros.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/sha1 \
@@ -10,8 +11,10 @@
  *         ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c && ./test_snowbros CARPETA_TEMPORAL
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "snowbros_estado.h"
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
@@ -492,6 +495,49 @@ static void t_sonido(void)
     CHECK(g.z_sin_dispositivo == 0, "no se salió del mapa: %u en %04x", (unsigned)g.z_sin_dispositivo, g.z_ult_sin_dispositivo);
 }
 
+/* Cargar un estado y seguir da lo mismo que no haberlo cargado; uno de otro programa o dañado no toca la placa */
+static void t_estado(void)
+{
+    programa_irq(1);
+    programa_z80();
+    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    snowbros_latch_escribir(&g, 0x5A);                  /* queda una NMI pendiente en el estado */
+
+    const size_t cabe = snowbros_estado_tam();
+    u8 *a = malloc(cabe), *b = malloc(cabe), *c = malloc(cabe);
+    CHECK(a && b && c, "memoria");
+    if (!a || !b || !c) return;
+    const size_t na = snowbros_estado_escribir(&g, a, cabe);
+    CHECK(na > 0 && na <= cabe, "se guarda: %zu de %zu", na, cabe);
+    CHECK(snowbros_estado_escribir(&g, b, cabe - 1) == 0, "sin sitio no se escribe");
+
+    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    const size_t nb = snowbros_estado_escribir(&g, b, cabe);
+    CHECK(g.zram[0] == 0x5A && g.aud_n > 0, "el Z80 atendió la NMI y hubo audio: %02x", g.zram[0]);
+
+    char err[256] = "";
+    g.dip_a = 0x12;                                     /* los interruptores son del gabinete: no los mueve la carga */
+    CHECK(snowbros_estado_leer(&g, a, na, err, sizeof err) == 0, "se carga: «%s»", err);
+    CHECK(g.dip_a == 0x12, "y los DIP se quedan: %02x", g.dip_a);
+    g.dip_a = 0xFE;
+    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    const size_t nc = snowbros_estado_escribir(&g, c, cabe);
+    CHECK(nb == nc && memcmp(b, c, nb) == 0, "cargar y seguir da lo mismo que seguir: %zu y %zu bytes", nb, nc);
+
+    a[na - 1] ^= 1;
+    CHECK(snowbros_estado_leer(&g, a, na, err, sizeof err) == 1 && strstr(err, "dañado"), "dañado: «%s»", err);
+    a[na - 1] ^= 1;
+    CHECK(snowbros_estado_leer(&g, a, na - 1, err, sizeof err) == 1 && strstr(err, "truncado"), "truncado: «%s»", err);
+    CHECK(snowbros_estado_leer(&g, a, 3, err, sizeof err) == 1, "tres bytes no son un estado");
+    g.rom[0x30000] ^= 1;
+    CHECK(snowbros_estado_leer(&g, a, na, err, sizeof err) == 1 && strstr(err, "otro set"), "otro programa: «%s»", err);
+    g.rom[0x30000] ^= 1;
+    CHECK(snowbros_estado_escribir(&g, a, cabe) == nc && memcmp(a, c, nc) == 0, "una carga que falla no toca la placa");
+    free(a);
+    free(b);
+    free(c);
+}
+
 int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
@@ -507,6 +553,7 @@ int main(int argc, char **argv)
     t_video();
     t_vblank_de_sprites();
     t_sonido();
+    t_estado();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

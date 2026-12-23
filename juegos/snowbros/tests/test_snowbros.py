@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo), G5 (sonido) y G6 (partida) de Snow Bros.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo), G5 (sonido), G6 (partida) y G7 (cierre) de Snow Bros.
 
     python -m unittest discover -s juegos/snowbros/tests -p "test_*.py"
 
@@ -39,17 +39,18 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
-                                                   "snowbros_oraculo.c", "snowbros_video.c",
+                                                   "snowbros_oraculo.c", "snowbros_video.c", "snowbros_estado.c",
                                                    "snowbros_sonido.c")] + [
     os.path.join(RAIZ, "nucleos", "z80", "z80.c"), os.path.join(RAIZ, "nucleos", "ym3812", "opl2_temporizadores.c"),
     os.path.join(RAIZ, "nucleos", "ym3812", "opl2.c"), os.path.join(RAIZ, "nucleos", "remuestreo", "lofi.c"),
     os.path.join(RAIZ, "nucleos", "png", "png.c"),
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
-    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
+    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c"),
+    os.path.join(RAIZ, "nucleos", "estado", "estado.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
            os.path.join(RAIZ, "nucleos", "png"), os.path.join(RAIZ, "nucleos", "z80"), os.path.join(RAIZ, "nucleos", "ym3812"),
            os.path.join(RAIZ, "nucleos", "remuestreo"),
-           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32")]
+           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32"), os.path.join(RAIZ, "nucleos", "estado")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 sys.path.insert(0, os.path.dirname(ORACULO))
 import oraculo  # noqa: E402
@@ -260,6 +261,30 @@ class ConRoms(Programas):
         # y el clon de al lado no se ve afectado
         r = ejecutar(self.check, d, "--set", "snowbrosa")
         self.assertEqual(r.returncode, 0, r.stdout)
+
+
+class Driver(unittest.TestCase):
+    """G7: driver.c (la ventana común) sin ventana. La prueba con ROM guarda, sigue, carga y compara."""
+
+    def test_el_driver_guarda_y_carga_el_estado(self):
+        cc = compilador()
+        if not cc:
+            self.skipTest("sin compilador de C")
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = os.path.join(tmp, "test_driver" + (".exe" if os.name == "nt" else ""))
+            cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-I", os.path.join(RAIZ, "frontal")]
+            for d in INCLUIR:
+                cmd += ["-I", d]
+            cmd += ["-o", exe, os.path.join(AQUI, "test_driver.c"), os.path.join(JUEGO, "driver.c")] + FUENTES
+            c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
+            self.assertEqual((c.returncode, c.stderr.strip() if "clang" in os.path.basename(cc) else ""), (0, ""), c.stderr)
+            r = ejecutar(exe)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            carpeta = os.environ.get("SNOWBROS_ROMS")
+            if carpeta:
+                r = ejecutar(exe, carpeta)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(" 0 fallos", r.stdout)
 
 
 class ConMame(Programas):

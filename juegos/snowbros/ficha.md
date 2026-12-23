@@ -140,6 +140,7 @@ Snow Bros. - Nick & Tom (Japan)
 
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: ninguna (el set no trae). Los récords no sobreviven a apagar la máquina.
+- **Estado guardado (G7):** `src/snowbros_estado.c` guarda toda la placa (68000, Z80, YM3812, memorias, sprites y el audio pendiente) sin las ROM ni los DIP, con el CRC-32 del programa: el estado de otro set o dañado se rechaza sin tocar la placa. Cargarlo y seguir da la misma imagen, el mismo audio y el mismo estado que no haber cortado (`tests/test_driver.c`, con ROM, y `test_snowbros.c`, sin ella).
 - Byte bajo de DSW1 de fábrica: 0xFE en `snowbros`, `snowbrosa`, `snowbrosb` y `snowbrosc`; 0xFF en `snowbrosd` y `snowbrosj`, cuyo bit 0 no es la región sino «Unknown» (de fábrica en 1). DSW2: 0xFF en todos.
 - Interruptores DIP:
   - Region (por omisión: Europe)

@@ -61,11 +61,9 @@ void snowbros_entradas(Snowbros *g, u8 p1, u8 p2, u8 monedas, u8 start)
 
 /* El perro guardián reinicia la máquina si nadie lo toca en 3 s (en una partida normal se toca cada cuadro). Como en MAME,
  * no cuenta hasta el primer toque (medido: parado sin tocarlo, no reinicia) */
-static void reiniciar(Snowbros *g)
+void snowbros_reiniciar(Snowbros *g)
 {
-    g->wd_reinicios++;
     snowbros_sonido_reiniciar(g);
-    g->reinicio_wd = 1;
     g->irq_pend = 0;
     g->cpu.ipl = 0;
     m68k_reset(g);
@@ -73,6 +71,13 @@ static void reiniciar(Snowbros *g)
     g->ins_ini = g->cyc;
     g->ins_op = m68k_peek16(g, g->cpu.pc);
     g->irq_hasta = 0;
+}
+
+static void reinicio_del_perro(Snowbros *g)
+{
+    g->wd_reinicios++;
+    snowbros_reiniciar(g);
+    g->reinicio_wd = 1;
 }
 
 void snowbros_perro(Snowbros *g)
@@ -131,7 +136,7 @@ int snowbros_despues(Snowbros *g)
     actualizar_ipl(g);
     if (snowbros_oraculo_activo) snowbros_oraculo_despues(g);
     if (g->cyc >= g->fin_cuadro) snowbros_sonido_hasta(g, g->cyc);
-    if (g->wd_armado && g->cyc - g->wd_ini >= SB_CICLOS_WATCHDOG) reiniciar(g);
+    if (g->wd_armado && g->cyc - g->wd_ini >= SB_CICLOS_WATCHDOG) reinicio_del_perro(g);
     return g->cyc >= g->fin_cuadro;
 }
 
