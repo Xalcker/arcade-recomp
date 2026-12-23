@@ -246,8 +246,10 @@ void snowbros_sonido_encender(Snowbros *g)
 void snowbros_latch_escribir(Snowbros *g, u8 v)
 {
     /* MAME aplica la escritura al empezar su ciclo de bus, 4 ciclos del 68000 antes del instante que lleva g->cyc (como en
-     * CPS1); con g->cyc, alguna NMI se atiende una instrucción del Z80 más tarde */
-    snowbros_sonido_hasta(g, g->cyc - 4u);
+     * CPS1), y hasta ahí corre el Z80 los ciclos T enteros que caben: la instrucción que empezaría en el ciclo T en que cae
+     * la escritura ya ve la NMI. Con cualquiera de las dos cosas de menos, alguna NMI se atiende una instrucción tarde */
+    u64 t = (g->cyc - 4u) * 3u / 4u;
+    snowbros_sonido_hasta(g, t * 4u / 3u);
     g->latch_z80 = v;
     if (!g->latch_pendiente) g->z80.nmi = 1;    /* la NMI va por flanco: con la línea ya alta no hay otro */
     g->latch_pendiente = 1;

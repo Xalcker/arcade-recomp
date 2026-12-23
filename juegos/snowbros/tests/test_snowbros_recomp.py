@@ -8,7 +8,8 @@ código, se compila con la placa y se compara con el intérprete. Con SNOWBROS_R
 con los 6 sets:
 
   1. `snowbrosrecomp --set S`: el código recompilado;
-  2. `snowbrosrun --mode validate` con otra semilla: intérprete y recompilado iguales y 0 instrucciones interpretadas;
+  2. `snowbrosrun --mode validate` con otra semilla: intérprete y recompilado iguales y 0 instrucciones interpretadas,
+     con la entrada de la ficha y con una partida de dos jugadores (`--avanzar`);
   3. con el padre, los volcados del oráculo de los dos caminos, idénticos y, con MAME_EXE, iguales a los de MAME.
 
 El código generado sale de tus ROMs: cada prueba lo escribe en una carpeta temporal (nunca dentro del repo) y lo borra.
@@ -22,14 +23,15 @@ import sys
 import tempfile
 import unittest
 
-from test_snowbros import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, audio_distinto, comparar_todo, compilador, correr_mame,
-                           ejecutar, mame_y_carpeta, roms)
+from test_snowbros import (FUENTES, INCLUIR, JUEGO, PARTIDA_NUESTRA, RAIZ, SETS, audio_distinto, comparar_todo,
+                           compilador, correr_mame, ejecutar, mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
 M68K_DIS = os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")
 EXT = ".exe" if os.name == "nt" else ""
 SEMILLA = 7             # la de la comparación con MAME es la 1
 CUADROS = 3000
+PARTIDA_CUADROS = 12000
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 TAM = 0x1000
 
@@ -186,11 +188,12 @@ class ConRoms(Base):
         for s in SETS:
             with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
                 exe = self.construir_set(carpeta, s, tmp)
-                r = ejecutar(exe, carpeta, "--set", s, "--mode", "validate", "--frames", CUADROS, "--seed", SEMILLA,
-                             timeout=600)
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertIn("sin diferencias en %d fotogramas" % CUADROS, r.stdout)
-                self.assertIn(OK_G3, r.stdout)
+                for cuadros, entrada in ((CUADROS, ()), (PARTIDA_CUADROS, PARTIDA_NUESTRA)):
+                    r = ejecutar(exe, carpeta, "--set", s, "--mode", "validate", "--frames", cuadros, "--seed", SEMILLA,
+                                 *entrada, timeout=900)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("sin diferencias en %d fotogramas" % cuadros, r.stdout)
+                    self.assertIn(OK_G3, r.stdout)
 
     def test_los_volcados_del_padre_son_los_mismos_y_los_de_mame(self):
         carpeta = roms()

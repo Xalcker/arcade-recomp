@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM), G2 (arranque) y G4 (vídeo) de Snow Bros.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo), G5 (sonido) y G6 (partida) de Snow Bros.
 
     python -m unittest discover -s juegos/snowbros/tests -p "test_*.py"
 
@@ -15,7 +15,9 @@ variables de entorno, además:
                  compara, set por set, la ventana de ROM del 68000 (256 KB) y unas lecturas con las de `snowbroscheck` (G1); con
                  `mame/volcado_cuadros.lua`, 600 entradas a la IRQ de cada set (6000 del padre) contra el volcado de `snowbrosrun`
                  con `oraculo.py` (G2.1); y con `mame/medir_tiempos.lua`, el PC y el ciclo de cada entrada a una IRQ y de cada
-                 toque al watchdog del padre (G2.2).
+                 toque al watchdog del padre (G2.2). Con `--avanzar` (la entrada que camina, salta y dispara), además,
+                 partidas de dos jugadores: 12 000 fotogramas de cada set sin reinicios del watchdog (no necesita MAME)
+                 y, contra MAME, el volcado, el audio y las capturas de una partida del padre (G6).
   SST_M68K       carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
                  contra el núcleo común con la cabecera de la placa de Snow Bros (`tools/inventario/m68k_sst.py --host`).
 """
@@ -54,6 +56,10 @@ import oraculo  # noqa: E402
 SETS = ("snowbros", "snowbrosa", "snowbrosb", "snowbrosc", "snowbrosd", "snowbrosj")
 # Direcciones sin dispositivo que se leen en MAME y en snowbroscheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = "040000,080000,104000,400002,500006,c00000,fffffe"
+
+# La partida de G6: dos jugadores con la entrada de avanzar e invulnerables (DSW2 = BF), en MAME y aquí
+PARTIDA = {"MAME_ENTRADA": "avanzar", "MAME_JUGADORES": "2", "MAME_DSW2": "BF"}
+PARTIDA_NUESTRA = ("--avanzar", "--jugadores", "2", "--dsw2", "BF")
 
 
 def compilador():
@@ -111,6 +117,9 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.corre).returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--frames", "0").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--jugadores", "2").returncode, 2)       # solo con --avanzar
+        self.assertEqual(ejecutar(self.corre, ".", "--avanzar", "--jugadores", "3").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--avanzar", "--sin-entrada").returncode, 2)
 
     def test_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
@@ -320,6 +329,17 @@ class ArranqueConRoms(Programas):
                 with open(a, "rb") as fa, open(b, "rb") as fb:
                     self.assertEqual(fa.read(), fb.read(), "dos corridas iguales dan el mismo volcado (%s)" % s)
 
+    def test_una_partida_larga_de_cada_set_no_reinicia_el_perro_guardian(self):
+        carpeta = roms()
+        for s in SETS:
+            for dsw2 in ("FF", "BF"):           # los interruptores de fábrica y con invulnerabilidad
+                with self.subTest(set=s, dsw2=dsw2):
+                    r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 12000, "--avanzar", "--jugadores", 2,
+                                 "--dsw2", dsw2)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("reinicios_watchdog=0", r.stdout)
+                    self.assertNotIn("excepciones vector", r.stdout)
+
 
 def audio_distinto(suyo, nuestro):
     """'' si el WAV de MAME (mono) y el nuestro (ese mono en los dos canales) son iguales muestra a muestra."""
@@ -369,6 +389,18 @@ class ArranqueConMame(Programas):
                 comparar_todo(self, ref, nuestro, cuadros)
                 self.assertEqual(audio_distinto(ref + ".wav", nuestro + ".wav"), "")
 
+    def test_una_partida_de_dos_jugadores_es_la_de_mame(self):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
+            correr_mame(self, mame, rompath, "snowbros", "volcado_cuadros.lua", tmp,
+                        dict(PARTIDA, MAME_VOLCADO=ref, MAME_IRQS="6000"), ("-wavwrite", ref + ".wav"))
+            r = ejecutar(self.corre, carpeta, "--frames", 6300, *PARTIDA_NUESTRA, "--dump-frames", nuestro,
+                         "--dump-samples", 6000, "--wav", nuestro + ".wav")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            comparar_todo(self, ref, nuestro, 6000)
+            self.assertEqual(audio_distinto(ref + ".wav", nuestro + ".wav"), "")
+
     def test_las_irq_y_el_watchdog_caen_en_los_ciclos_de_mame(self):
         carpeta, mame, rompath = mame_y_carpeta(self)
         with tempfile.TemporaryDirectory() as tmp:
@@ -397,7 +429,7 @@ class ArranqueConMame(Programas):
 class VideoConMame(Programas):
     """G4: las capturas de MAME (captura.lua) contra las de `snowbrosrun --png`, píxel a píxel."""
 
-    def comparar_capturas(self, s, frames, cada, guion=None, opciones=()):
+    def comparar_capturas(self, s, frames, cada, guion=None, opciones=(), entorno=None):
         carpeta, mame, rompath = mame_y_carpeta(self)
         with tempfile.TemporaryDirectory() as tmp:
             ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
@@ -409,7 +441,7 @@ class VideoConMame(Programas):
                                 "-skip_gameinfo", "-seconds_to_run", "400", "-snapshot_directory", ref,
                                 "-autoboot_script", guion], cwd=tmp, capture_output=True, encoding="utf-8",
                                errors="replace", timeout=600,
-                               env=dict(os.environ, MAME_CADA=str(cada), MAME_CUADROS=str(frames - 1)))
+                               env=dict(os.environ, MAME_CADA=str(cada), MAME_CUADROS=str(frames - 1), **(entorno or {})))
             self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
             r = ejecutar(self.corre, carpeta, "--set", s, "--frames", frames, "--png", nuestro, "--cada", cada, *opciones)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -422,6 +454,9 @@ class VideoConMame(Programas):
         for s in SETS:
             with self.subTest(set=s):
                 self.comparar_capturas(s, 3000, 100)
+
+    def test_las_capturas_de_una_partida_de_dos_jugadores_son_las_de_mame(self):
+        self.comparar_capturas("snowbros", 6000, 100, opciones=PARTIDA_NUESTRA, entorno=PARTIDA)
 
     def test_un_fotograma_tras_otro_es_el_de_mame(self):
         self.comparar_capturas("snowbros", 600, 1)
