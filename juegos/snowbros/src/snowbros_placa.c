@@ -39,6 +39,8 @@ void snowbros_encender(Snowbros *g)
     g->wd_ini = 0;
     g->wd_armado = 0;
     g->wd_reinicios = 0;
+    g->reinicio_wd = 0;
+    g->met_c0 = 0;
     m68k_reset(g);
     /* MAME empieza la primera instrucción en el ciclo 34 y el núcleo cuenta 40 (el dato del manual): se ajusta para que la
      * fase con el vblank y con el reloj E sea la misma */
@@ -60,6 +62,7 @@ void snowbros_entradas(Snowbros *g, u8 p1, u8 p2, u8 monedas, u8 start)
 static void reiniciar(Snowbros *g)
 {
     g->wd_reinicios++;
+    g->reinicio_wd = 1;
     g->irq_pend = 0;
     g->cpu.ipl = 0;
     m68k_reset(g);
