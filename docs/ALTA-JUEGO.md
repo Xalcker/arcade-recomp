@@ -344,6 +344,44 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 - **Corridas largas en MAME:** `-seconds_to_run` de más de 120 se cuelga, así que no lo pongas y deja que el Lua salga con `MAME_IRQS`;
   30 000 cuadros tardan unos 9 minutos, y con `-wavwrite` graban el audio de la partida entera.
 
+### G6 en la práctica (lo que salió con CPS1)
+
+- **La entrada de juego va en un solo sitio de cada lado:** `<juego>run` (`--pelear` para los de lucha, `--avanzar` para los de
+  caminar y pegar, las dos con `--jugadores N`) y `mame/entrada.lua` (`MAME_ENTRADA=pelear` o `avanzar`), que cargan el volcado y
+  las capturas. `--seed` cambia sus tiempos, y con ellos la partida.
+- **Mide el menú antes de escribir la entrada.** La selección de luchador aparece de 70 a 100 fotogramas después de Start: mover el
+  cursor antes no hace nada (salía siempre Ryu) y caminar durante la selección lo mueve de más. La regla deja de pegar y de andar en
+  ese tramo.
+- **Para ganar combates sin escribir una IA** bastó elegir a E. Honda y pulsar el puñetazo flojo sin parar; la semilla que gana se
+  busca barriendo. La variable que lo demuestra es el byte de combates ganados por P1 en la RAM de trabajo, hallado comparando
+  partidas en las que gana con otras en las que no: `0xFF89CD` en `sf2`, `0xFF89DF` en `sf2ce` y `sf2hf`, `0xFF84B8` en `sfzch`.
+  No es la misma dirección en todos los juegos de la familia.
+- **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de puntajes se
+  pierde al apagar, como en la placa. No hay nada que persistir.
+- **El fallo que solo aparece jugando:** el Z80 veía algún comando de sonido medio cuadro tarde. MAME pone el valor en el latch
+  al *empezar* el ciclo de bus de la escritura, y el contador de la placa ya trae los 4 ciclos de ese acceso; una lectura del Z80 a
+  menos de un ciclo de la escritura veía el valor viejo. El arranque y la demostración (G5) no caían nunca en esa ventana; las
+  partidas de 10 minutos, sí (audio distinto en `sfzch` y `sf2hf`). Para hallarlo: comparar la partida, y en el primer evento
+  distinto anotar en los dos lados el instante de cada escritura y lectura del latch **con fracción de ciclo**.
+- **La entrada cambia justo en el vblank, no al terminar la instrucción:** la placa cierra el cuadro después de la instrucción que
+  cruza el vblank, y una lectura de los controles cuyo ciclo de bus caía detrás todavía veía las del cuadro anterior. En una
+  partida de `sf2hf` se notaba en 4 fotogramas de 36 000, siempre en el bit de un botón y corregido al siguiente. Ahora la
+  lectura que cruza el fin del cuadro pide las entradas nuevas (`Cps1.al_cruzar_cuadro`).
+- **Un puntero nuevo en `Cps1` se apunta también en `cps1_estado.c`:** el estado guardado copia la estructura y aparta los
+  punteros uno por uno. Sin eso la dirección de una función acaba en el archivo y se restaura al cargar.
+- **MAME cuenta el tiempo en attosegundos enteros por ciclo:** a 12 MHz el 68000 pierde 1/3 de attosegundo por ciclo, y a los
+  pocos minutos la muestra de la RAM del Z80 que hace MAME cae unas milésimas de ciclo antes que la exacta. Si la exacta pasa de
+  un ciclo entero por menos que eso, MAME está en el anterior (3 fotogramas de unas 144 000 en partidas largas). La foto del
+  volcado hace la misma cuenta; la emulación no cambia. Antes de dar por acotada una diferencia «de un solo fotograma», mide
+  **qué la separa del instante de la muestra**: aquí en las tres era una escritura empezada 1,00 ciclos antes.
+- **Otras dos de esa misma foto**, también de un fotograma en 36 000: `LDI`, `LDIR` y compañía escriben en su ciclo 11 y no en los
+  últimos tres, como se daba por hecho; y si entre el reconocimiento de la IRQ y la lectura del vector vence un temporizador del
+  YM2151, MAME parte ahí su turno y lleva el Z80 hasta él. Con las tres, las partidas largas salen iguales en todas las regiones.
+- **Los clones que copian código a la RAM también se recompilan:** `sf2koryu` y `sf2m6` llevan 4 KB de la ROM a la RAM de
+  trabajo con un bucle de copia y saltan allí. El recompilador reconoce el bucle (solo si además el programa llama a lo copiado)
+  y comprueba contra la memoria **cada función por separado**, porque dentro del bloque hay variables que cambian. Sin eso
+  quedaban 12 385 instrucciones al intérprete en cada uno, que solo se ven recompilando **todos** los sets (`CPS1_CLONES=1`).
+
 ### G7 en la práctica (lo que salió con TMNT2)
 
 - **El estado es la estructura de la placa:** si todo lo que cambia vive en una sola estructura sin punteros (salvo los del programa

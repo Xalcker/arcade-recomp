@@ -823,26 +823,41 @@ static void emit_dispatch(const char *dir)
         fprintf(f, "%s%zu,", p % 16 ? "" : "\n    ", fi);
     }
     fprintf(f, "\n};\n\n");
-    /* Las copias en RAM solo valen mientras la memoria tenga lo que se tradujo */
+    /* Las copias en RAM solo valen mientras la memoria tenga lo que se tradujo. Se mira función por función: una copia
+     * puede traer variables entre el código, que cambian al correr (sf2koryu y sf2m6) */
     for (int i = 0; i < ncopias; i++) {
         fprintf(f, "static const u16 copia_%d[%u] = {", i, copia[i].largo / 2);
         for (u32 k = 0; k < copia[i].largo / 2; k++)
             fprintf(f, "%s0x%04X,", k % 8 ? "" : "\n    ", romw(copia[i].destino + 2 * k));
-        fprintf(f, "\n};\nstatic int en_copia_%d(%s *g, u32 pc)\n{\n"
-                   "    if (pc - 0x%Xu >= 0x%Xu) return 0;\n"
-                   "    for (u32 k = 0; k < 0x%Xu; k++)\n"
-                   "        if (m68k_peek16(g, 0x%Xu + 2 * k) != copia_%d[k]) return 0;\n"
-                   "    return 1;\n}\n\n", i, placa->tipo, copia[i].destino, copia[i].largo, copia[i].largo / 2,
-                copia[i].destino, i);
+        fprintf(f, "\n};\n\n");
+    }
+    if (ncopias) {
+        /* Dónde acaba cada función, contando las palabras de extensión de su última instrucción */
+        fprintf(f, "static const u32 f_fin[%zu] = {", nf);
+        for (size_t i = 0; i < nfuncs; i++)
+            fprintf(f, "%s0x%X,", i % 8 ? "" : "\n    ",
+                    funcs[i].hi + 2 + 2 * (u32)m68k_ext_words(romw(funcs[i].hi)));
+        if (!nfuncs) fprintf(f, "0");
+        fprintf(f, "\n};\n\nstatic int en_copia(%s *g, u32 lo, u32 fin)\n{\n", placa->tipo);
+        for (int i = 0; i < ncopias; i++)
+            fprintf(f, "    if (lo - 0x%Xu < 0x%Xu) {\n"
+                       "        for (u32 a = lo; a < fin && a < 0x%Xu; a += 2)\n"
+                       "            if (m68k_peek16(g, a) != copia_%d[(a - 0x%Xu) / 2]) return 0;\n"
+                       "        return 1;\n    }\n", copia[i].destino, copia[i].largo,
+                    copia[i].destino + copia[i].largo, i, copia[i].destino);
+        fprintf(f, "    return 0;\n}\n\n");
     }
     fprintf(f, "RecompFn recomp_lookup(%s *g, u32 pc)\n{\n"
                "    if (pc & 1) return ram_lookup(g, pc);\n", placa->tipo);
     fprintf(f, "    if (pc >= 0x%zXu", prog_size);
-    for (int i = 0; i < ncopias; i++) fprintf(f, " && !en_copia_%d(g, pc)", i);
+    for (int i = 0; i < ncopias; i++) fprintf(f, " && pc - 0x%Xu >= 0x%Xu", copia[i].destino, copia[i].largo);
     fprintf(f, ") return ram_lookup(g, pc);\n"
                "    u32 i = page_first[pc >> 10];\n"
-               "    while (i < NFUNCS && f_hi[i] < pc) i++;\n"
-               "    return (i < NFUNCS && f_lo[i] <= pc) ? f_fn[i] : 0;\n}\n");
+               "    while (i < NFUNCS && f_hi[i] < pc) i++;\n");
+    if (ncopias)
+        fprintf(f, "    if (pc >= 0x%zXu && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
+                   "        return ram_lookup(g, pc);\n", prog_size);
+    fprintf(f, "    return (i < NFUNCS && f_lo[i] <= pc) ? f_fn[i] : 0;\n}\n");
     fclose(f);
 }
 

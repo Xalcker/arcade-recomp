@@ -243,8 +243,11 @@ void z80_out(Cps1 *g, uint16_t puerto, uint8_t v) { (void)puerto; (void)v; g->so
 
 /*
  * El ciclo de la instrucción en que el chip ve el acceso: el ciclo M de datos empieza 3 antes del final; una transferencia de
- * 16 bits (LD (nn),HL y parecidas) hace el primero 3 antes que el segundo.
+ * 16 bits (LD (nn),HL y parecidas) hace el primero 3 antes que el segundo. Para la foto de la RAM se anota además lo que queda
+ * después de la última escritura: EX (SP),HL acaba con 2 ciclos internos, y LDI, LDIR y compañía escriben en el ciclo 11.
  */
+#define DE_BLOQUE 0xFFu
+
 static void anotar_accesos(const Cps1 *g, Cps1Sonido *s)
 {
     u8 b[4];
@@ -253,6 +256,7 @@ static void anotar_accesos(const Cps1 *g, Cps1Sonido *s)
     z80_decode(b, s->z80.pc, &ins);
     u8 op = b[0] == 0xDD || b[0] == 0xFD ? b[1] : b[0];
     int doble = op == 0x22 || op == 0x2A || (b[0] == 0xED && (b[1] & 0xC7) == 0x43);
+    s->tras_escribir = b[0] == 0xED && (b[1] & 0xE7) == 0xA0 ? DE_BLOQUE : op == 0xE3 ? 2u : 0u;
     s->acceso_n = (u8)(ins.cycles - 3);
     s->acceso_1 = (u8)(doble ? ins.cycles - 6 : ins.cycles - 3);
 }
@@ -265,6 +269,7 @@ static void paso(Cps1 *g)
     s->ins_ini = s->zreloj;
     s->accesos = 0;
     s->ram_escritas = 0;
+    s->tras_escribir = 0;
     int t = z80_service(g, &s->z80);
     if (t) {
         if (s->z80.pc == 0x38u) s->est_irq++;
@@ -273,6 +278,7 @@ static void paso(Cps1 *g)
         t = z80_step(g, &s->z80);
     }
     s->ins_ciclos = (u8)t;
+    if (s->tras_escribir == DE_BLOQUE) s->tras_escribir = (u8)(t - 14);     /* 2 ciclos, o 7 si repite */
     s->zreloj += (unsigned)t;
 }
 
@@ -296,17 +302,34 @@ void cps1_sonido_vblank(Cps1 *g)
     if (g->cuadro_ini > MARGEN_VBLANK) cps1_sonido_hasta(g, g->cuadro_ini - MARGEN_VBLANK);
 }
 
+/*
+ * El ciclo del Z80 en que MAME hace la foto. MAME guarda lo que dura un ciclo en attosegundos enteros: a 12 MHz cada ciclo
+ * del 68000 pierde 1/3 de attosegundo, y al cabo de unos minutos su instante va unas milésimas de ciclo del Z80 por detrás del
+ * exacto. Si el exacto pasa de un ciclo entero por menos que eso, el de MAME todavía está en el anterior (medido en partidas
+ * de 10 minutos de sf2hf). A 10 MHz no se pierde nada
+ */
+static u64 corte_de_mame(const Cps1Sonido *s, u64 ciclo68)
+{
+    u64 entero = ciclo_z80(s, ciclo68), resto = ciclo68 * CPS1_Z80_HZ % s->hz68;
+    double atraso = (double)ciclo68 * (double)(1000000000000000000ull % s->hz68) * CPS1_Z80_HZ / 1e18;     /* 1/hz68 de ciclo */
+    return entero && (double)resto < atraso ? entero - 1 : entero;
+}
+
 void cps1_sonido_foto(Cps1 *g, u64 ciclo)
 {
     Cps1Sonido *s = g->son;
     if (!s) return;
     /* MAME para al Z80 ahí aunque esté a media instrucción: en la foto no van las escrituras que empiezan después, y en el
-     * volcado las de los chips son ya del cuadro siguiente. Las de la RAM son los últimos ciclos M, de 3 ciclos cada uno */
-    s->corte = ciclo_z80(s, ciclo);
-    cps1_sonido_hasta(g, ciclo);
+     * volcado las de los chips son ya del cuadro siguiente. Las de la RAM son ciclos M de 3 ciclos, seguidos */
+    s->corte = corte_de_mame(s, ciclo);
+    /* El vector se lee 17 ciclos del 68000 después. Si entre tanto vence un temporizador del YM2151, MAME parte ahí su turno
+     * y lleva el Z80 hasta él antes de la muestra (medido en una partida de sf2) */
+    u64 vence = opm_temp_siguiente(&s->temp);
+    if (vence > s->corte && vence <= corte_de_mame(s, ciclo + 17u)) s->corte = vence;
+    correr(g, s->corte);
     memcpy(s->zram_foto, s->zram, sizeof s->zram_foto);
     for (int i = s->ram_escritas - 1; i >= 0; i--)
-        if (s->ins_ini + s->ins_ciclos - 3u * (unsigned)(s->ram_escritas - i) >= s->corte)
+        if (s->ins_ini + s->ins_ciclos - s->tras_escribir - 3u * (unsigned)(s->ram_escritas - i) >= s->corte)
             s->zram_foto[s->ram_escrita[i].dir] = s->ram_escrita[i].antes;
     s->corte = OPM_NUNCA;
 }
@@ -321,7 +344,7 @@ void cps1_sonido_latch(Cps1 *g, int cual, u8 dato)
     }
     u32 i = (s->cola_ini + s->cola_n) % CPS1_LATCH_COLA;
     /* MAME aplica la escritura al empezar su ciclo de bus, 4 ciclos del 68000 antes del instante que lleva g->cyc (medido en
-     * ffight, sf2 y sf2ce). Sin eso, el Z80 que lee el latch en ese mismo instante ve el comando viejo y lo atiende una
+     * ffight, sf2, sf2ce y sfzch). Sin eso, el Z80 que lee el latch en ese mismo instante ve el comando viejo y lo atiende una
      * interrupción del YM2151 más tarde (ffightj, segundo 35) */
     s->cola[i].t = ciclo_z80(s, g->cyc - CPS1_ESCRITURA_ADELANTO);
     s->cola[i].cual = (u8)cual;

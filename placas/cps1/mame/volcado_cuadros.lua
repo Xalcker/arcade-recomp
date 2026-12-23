@@ -1,4 +1,4 @@
--- Volcado por cuadro de un juego de CPS1 en MAME, con la entrada de prueba de la ficha. Escribe el formato v1 del oráculo
+-- Volcado por cuadro de un juego de CPS1 en MAME, con la entrada de prueba de entrada.lua. Escribe el formato v1 del oráculo
 -- (docs/ORACULO.md), el mismo que `<juego>run --dump-frames`; se compara con tools/oraculo/oraculo.py. Sirve para localizar el
 -- primer cuadro en el que nuestra placa se separa de MAME.
 --
@@ -13,10 +13,7 @@
 --   MAME_IRQS      cuadros (entradas a la IRQ) tras los que MAME sale (600)
 --   MAME_HASTA     último fotograma de vídeo; MAME sale al terminarlo aunque falten cuadros (0 = sin límite)
 --   MAME_BINARIOS  1 = escribir también cuadro_NNNNN.bin con la RAM, la RAM de vídeo y la RAM del Z80 completas (0)
---   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
---   MAME_SEMILLA   semilla de la entrada de P1 (1)
---   MAME_ENTRADA   avanzar = jugar de verdad, como `<juego>run --avanzar` (mame/avanzar.lua; MAME_JUGADORES). Por defecto, la
---                  entrada de la ficha
+--   MAME_SIN_ENTRADA, MAME_ENTRADA, MAME_JUGADORES, MAME_SEMILLA   la entrada de prueba (ver entrada.lua)
 --
 -- Salida:
 --   H cuadro ram video zram [tramos]  Adler-32 de la RAM de trabajo 0xFF0000-0xFFFFFF, de la RAM de vídeo
@@ -38,8 +35,6 @@ local ruta = os.getenv("MAME_VOLCADO") or (salida .. "/volcado.txt")
 local max_irqs = tonumber(os.getenv("MAME_IRQS") or "600")
 local hasta = tonumber(os.getenv("MAME_HASTA") or "0")
 local binarios = (os.getenv("MAME_BINARIOS") or "0") == "1"
-local sin_entrada = (os.getenv("MAME_SIN_ENTRADA") or "0") == "1"
-local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
 local set = emu.romname()
 local juego = os.getenv("MAME_JUEGO") or set
 
@@ -62,41 +57,8 @@ do
   end
 end
 
--- Los campos de entrada por su nombre en MAME (el CPS Changer tiene Select en vez de monedas)
-local campos = {}
-for _, tag in ipairs({ ":IN0", ":IN1", ":IN2", ":IN3" }) do
-  local puerto = manager.machine.ioport.ports[tag]
-  if puerto then
-    for nombre, c in pairs(puerto.fields) do campos[nombre] = c end
-  end
-end
-local function campo(...)
-  for _, n in ipairs({ ... }) do
-    if campos[n] then return campos[n] end
-  end
-  error("no hay campo " .. table.concat({ ... }, " / "))
-end
--- Los juegos de tres botones no tienen los de 4 a 6: la regla de la entrada los elige igual y ahí no pulsan nada
-local function opcional(...)
-  for _, n in ipairs({ ... }) do
-    if campos[n] then return campos[n] end
-  end
-  return { set_value = function() end }
-end
-local moneda, start, teclas
-local avanzar                    -- MAME_ENTRADA=avanzar: función(k) que pone las entradas
-if not sin_entrada and os.getenv("MAME_ENTRADA") == "avanzar" then
-  local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
-  avanzar = dofile(aqui .. "avanzar.lua")(campos)
-end
-if not sin_entrada and not avanzar then
-  moneda = campo("Coin 1", "P1 Select")
-  start = campo("1 Player Start")
-  teclas = { campo("P1 Right"), campo("P1 Left"), campo("P1 Down"), campo("P1 Up"),
-             campo("P1 Jab Punch", "P1 Button 1"), campo("P1 Strong Punch", "P1 Button 2"),
-             campo("P1 Fierce Punch", "P1 Button 3"), opcional("P1 Short Kick", "P1 Button 4"),
-             opcional("P1 Forward Kick", "P1 Button 5"), opcional("P1 Roundhouse Kick", "P1 Button 6") }
-end
+-- La entrada de prueba: entrada.lua, junto a este script
+local entrada = dofile((debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or "") .. "entrada.lua")
 
 -- "wb": finales de línea LF también en Windows, como pide el formato
 local f = assert(io.open(ruta, "wb"))
@@ -105,8 +67,7 @@ f:write(string.format("# juego %s\n# set %s\n# emisor mame %s\n", juego, set, em
 f:write(string.format("# irq main %06x\n# hash adler32\n", cpu:read_u32(0x68)))
 f:write("# region ram main ff0000 10000\n# region video main 900000 30000\n# region zram audio d000 800\n")
 for _, t in ipairs(SIN_PILA) do f:write(string.format("# region %s main %06x %x\n", t[1], t[2], t[3])) end
-f:write("# entrada " .. (sin_entrada and "ninguna" or avanzar and "avanzar" or
-  "moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha") .. "\n")
+f:write("# entrada " .. entrada.texto .. "\n")
 f:write("# observa W main 800000 8001ff\n# observa R main 800000 8001ff primeras 256\n# observa W audio f000 f00f\n")
 
 local cuadro = 0        -- entradas a la IRQ ya tomadas
@@ -204,15 +165,7 @@ end))
 local function paso()
   local k = pantalla:frame_number()
   vblanks = vblanks + 1
-  if avanzar then
-    avanzar(k)
-  elseif not sin_entrada then
-    -- la entrada que verá el fotograma siguiente: la regla de `<juego>run` (entrada en cps1run.c)
-    moneda:set_value((k % 500 >= 100 and k % 500 < 103) and 1 or 0)
-    start:set_value((k % 500 >= 130 and k % 500 < 133) and 1 or 0)
-    local elegida = (k % 40 < 8) and (((k // 40) * 7 + semilla) % 10) + 1 or 0
-    for i, c in ipairs(teclas) do c:set_value(i == elegida and 1 or 0) end
-  end
+  if entrada.poner then entrada.poner(k) end
   if hasta > 0 and k >= hasta then
     fin("fin")
     manager.machine:exit()

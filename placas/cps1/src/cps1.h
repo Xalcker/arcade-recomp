@@ -125,6 +125,9 @@ typedef struct Cps1 {
     u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
 
     void (*al_atender)(struct Cps1 *g, int nivel);  /* NULL; para medir en qué ciclo se atiende cada IRQ */
+    /* NULL; el 68000 va a leer la E/S en un ciclo de bus que empieza pasado el fin del cuadro: quien pone las entradas pone ya
+     * las del siguiente, que es lo que se ve en MAME */
+    void (*al_cruzar_cuadro)(struct Cps1 *g);
 } Cps1;
 
 static inline void m68k_idle(Cps1 *g, uint32_t n) { g->cyc += n; }

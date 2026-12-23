@@ -1,5 +1,5 @@
 -- La forma de jugar de `<juego>run --avanzar` (entrada_avanzar en tools/cps1run.c): caminar y pegar por tramos. La carga
--- volcado_cuadros.lua con MAME_ENTRADA=avanzar.
+-- entrada.lua con MAME_ENTRADA=avanzar.
 --   MAME_JUGADORES  1 o 2 (1)
 --   MAME_SEMILLA    la semilla (1)
 --

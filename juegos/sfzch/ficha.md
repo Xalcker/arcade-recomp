@@ -168,6 +168,7 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 - Jugadores: 2; monedas: ?; servicio: no.
 - Control `joy`, 8 vías, 6 botones: jugadores 1, 2.
 - Entrada de prueba del oráculo: va por fotograma de vídeo, no por cuadro. En cada 500: Select 1 (la moneda del CPS Changer) en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 fotogramas, un control pulsado durante los 8 primeros: el de índice ((k/40)·7 + semilla) mod 10 en la lista derecha, izquierda, abajo, arriba y botones 1 a 6, con k el fotograma y semilla 1. MAME la pone al terminar un fotograma y el juego la ve desde el vblank siguiente (`sfzchrun` hace lo mismo).
+- Entrada de juego (G6): `sfzchrun --pelear [--jugadores N] --seed S`, y en MAME `MAME_ENTRADA=pelear` (`placas/cps1/mame/entrada.lua`, donde está la regla). P1 elige a Chun-Li y, con la semilla 2, gana un combate; el byte `0xFF84B8` de la RAM de trabajo cuenta los combates ganados por P1. La placa no tiene watchdog, EEPROM ni NVRAM: no hay récords que guardar.
 
 ## Cuadro del oráculo
 
@@ -189,7 +190,7 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 La pila de supervisor nace en 0xFF8000 (el SSP inicial de la ROM) y en MAME no bajó de 0xFF7FA6 en 3000 fotogramas. Se deja
 fuera 0xFF7F00-0xFF7FFF: lo que guarda depende de la instrucción exacta en la que llega la IRQ.
 
-La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
+La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU (o hasta el temporizador del YM2151 que venza antes de que se lea el vector). El volcado anota además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 
 ## Procedencia
 

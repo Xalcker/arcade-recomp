@@ -1,0 +1,187 @@
+"""Pruebas de G6 (partida) de los juegos de lucha de la placa CPS1: sf2, sf2ce, sf2hf y sfzch. Final Fight se juega de otra
+forma (`--avanzar`) y las suyas están en juegos/ffight/tests.
+
+    python -m unittest discover -s placas/cps1/tests -p "test_cps1_partida.py"
+
+Las partidas las juega `<juego>run --pelear` (elige luchador y pelea, con los jugadores que se pidan), la misma entrada que
+`MAME_ENTRADA=pelear` en `mame/entrada.lua`. La placa no tiene watchdog ni memoria que conserve récords (tampoco en MAME), así
+que aquí se comprueba que cada set aguanta la partida, que P1 gana combates y que todo es igual a MAME.
+
+  CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/. Sin ella solo corre la prueba de las opciones.
+  MAME_EXE       (con CPS1_ROMS) compara con MAME 0.289 la partida a dos jugadores de cada set: volcado y audio.
+  MAME_ROMPATH   el -rompath de MAME, si no le bastan las carpetas de CPS1_ROMS.
+  CPS1_CUADROS_PARTIDA  fotogramas de la partida de cada set contra MAME (3600)
+  CPS1_LARGA     1 = además, las partidas largas de los cuatro sets padre contra MAME, con uno y con dos jugadores, con
+                 volcado, audio y capturas (36 000 fotogramas; unos 10 minutos de MAME cada una)
+"""
+import concurrent.futures
+import os
+import sys
+import tempfile
+import unittest
+
+from test_cps1 import NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar, ejecutar, oraculo
+
+EXT = ".exe" if os.name == "nt" else ""
+# Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
+# byte de combates ganados por P1. Medido en 2026-12 comparando partidas en las que gana con otras en las que no
+GANA = {"sf2": (12, 18000, 0x89CD), "sf2ce": (1, 24000, 0x89DF), "sf2hf": (8, 9000, 0x89DF), "sfzch": (2, 24000, 0x84B8)}
+JUEGOS = tuple(GANA)
+LARGA = 36000           # fotogramas de las partidas largas
+CADA = 500              # y una captura cada tantos
+
+
+def tabla_de(juego):
+    return os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
+
+
+def construir(cc, carpeta, nombre, juego):
+    exe = os.path.join(carpeta, juego + nombre + EXT)
+    compilar(cc, exe, [os.path.join(PLACA, "tools", "cps1%s.c" % nombre), tabla_de(juego)])
+    return exe
+
+
+class Base(unittest.TestCase):
+    """Compila `<juego>run` y `<juego>check` de los cuatro juegos y junta la lista de sets."""
+
+    necesita_roms = True
+
+    @classmethod
+    def setUpClass(cls):
+        cls.roms = os.environ.get("CPS1_ROMS")
+        if cls.necesita_roms and not cls.roms:
+            raise unittest.SkipTest("sin CPS1_ROMS")
+        cc = compilador()
+        if not cc:
+            raise unittest.SkipTest("sin compilador de C")
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.correr = {j: construir(cc, cls.dir.name, "run", j) for j in JUEGOS}
+        cls.sets = []
+        for juego in JUEGOS:
+            check = construir(cc, cls.dir.name, "check", juego)
+            cls.sets += [(juego, s) for s in ejecutar([check, "--listar"]).stdout.split()]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def jugar(self, juego, s, fotogramas, *args, semilla=None):
+        return ejecutar([self.correr[juego], os.path.join(self.roms or ".", juego), "--set", s, "--frames", str(fotogramas),
+                         "--pelear", "--seed", str(semilla or GANA[juego][0])] + list(args), timeout=1200)
+
+    def por_set(self, funcion, sets):
+        with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as hilos:
+            return dict(zip([s for _, s in sets], hilos.map(lambda par: funcion(*par), sets)))
+
+
+class Opciones(Base):
+    necesita_roms = False
+
+    def test_opciones_que_no_valen(self):
+        for args in (("--jugadores", "3", "--pelear"), ("--jugadores", "0", "--pelear"), ("--jugadores", "2"),
+                     ("--pelear", "--sin-entrada")):
+            with self.subTest(args=args):
+                r = ejecutar([self.correr["sf2"], ".", "--frames", "10"] + list(args))
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+
+class ConRom(Base):
+    def ram_tras(self, juego, fotogramas):
+        ruta = os.path.join(self.dir.name, "ram-%s-%d.bin" % (juego, fotogramas))
+        r = self.jugar(juego, juego, fotogramas, "--ram-final", ruta)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(ruta, "rb") as f:
+            ram = f.read()
+        self.assertEqual(len(ram), 0x10000)
+        return ram
+
+    def test_el_jugador_1_gana_un_combate(self):
+        for juego, (_, fotogramas, direccion) in GANA.items():
+            with self.subTest(set=juego):
+                self.assertEqual(self.ram_tras(juego, 2000)[direccion], 0, "al empezar no ha ganado ninguno")
+                self.assertGreater(self.ram_tras(juego, fotogramas)[direccion], 0)
+
+    def test_cada_set_aguanta_una_partida_a_dos(self):
+        def uno(juego, s):
+            r = self.jugar(juego, s, 12000, "--jugadores", "2")
+            return "" if not r.returncode and " detenido=0" in r.stdout else r.stdout + r.stderr
+
+        sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA]
+        self.assertGreater(len(sets), 70)
+        for s, falla in self.por_set(uno, sets).items():
+            with self.subTest(set=s):
+                self.assertEqual(falla, "")
+
+
+class ContraMame(Base):
+    @classmethod
+    def setUpClass(cls):
+        cls.mame = os.environ.get("MAME_EXE")
+        if not cls.mame:
+            raise unittest.SkipTest("sin MAME_EXE")
+        super().setUpClass()
+        cls.rompath = os.environ.get("MAME_ROMPATH") or ";".join([os.path.join(cls.roms, j) for j in JUEGOS] + [cls.roms])
+
+    def mame_con(self, s, carpeta, script, env, *extra):
+        cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+               "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
+        return ejecutar(cmd + list(extra), cwd=carpeta, env=dict(os.environ, **env), timeout=3600)
+
+    def comparar(self, juego, s, fotogramas, jugadores, capturas=False):
+        """'' si la partida (volcado, audio y, si se piden, capturas) es la de MAME; si no, qué difiere"""
+        semilla = str(GANA[juego][0])
+        entrada = {"MAME_ENTRADA": "pelear", "MAME_JUGADORES": str(jugadores), "MAME_SEMILLA": semilla}
+        with tempfile.TemporaryDirectory() as d:
+            nuestro, suyo, fotos, sus_fotos = (os.path.join(d, n) for n in ("nuestro", "mame", "fotos", "sus_fotos"))
+            os.mkdir(fotos)
+            os.mkdir(sus_fotos)
+            args = ["--jugadores", str(jugadores), "--dump-frames", nuestro + ".txt", "--wav", nuestro + ".wav"]
+            if capturas:
+                args += ["--png", fotos, "--cada", str(CADA)]
+            r = self.jugar(juego, s, fotogramas, *args)
+            if r.returncode:
+                return r.stdout + r.stderr
+            m = self.mame_con(s, d, "volcado_cuadros.lua",
+                              dict(entrada, MAME_SALIDA=d.replace("\\", "/"), MAME_VOLCADO=(suyo + ".txt").replace("\\", "/"),
+                                   MAME_IRQS="1000000", MAME_JUEGO=juego, MAME_HASTA=str(fotogramas - 1)),
+                              "-wavwrite", suyo + ".wav")
+            if not os.path.exists(suyo + ".txt"):
+                return "MAME no escribió el volcado: " + m.stdout + m.stderr
+            c = ejecutar([sys.executable, os.path.join(RAIZ, "tools", "oraculo", "oraculo.py"), "comparar", suyo + ".txt",
+                          nuestro + ".txt"], env=dict(os.environ, PYTHONUTF8="1"))
+            fallas = [c.stdout + c.stderr] if c.returncode else []
+            sonido = audio_distinto(suyo + ".wav", nuestro + ".wav")
+            fallas += [sonido] if sonido else []
+            if capturas:
+                m = self.mame_con(s, d, "captura.lua",
+                                  dict(entrada, MAME_CADA=str(CADA), MAME_CUADROS=str(fotogramas)),
+                                  "-snapshot_directory", sus_fotos)
+                carpeta = os.path.join(sus_fotos, s)
+                if not os.path.isdir(carpeta) or len(os.listdir(carpeta)) != fotogramas // CADA:
+                    return "MAME no hizo las %d capturas: %s" % (fotogramas // CADA, m.stdout + m.stderr)
+                res = oraculo.imagenes(carpeta, fotos, CADA)
+                fallas += res["errores"]
+                fallas += ["%s: %d píxeles" % (x["archivo"], x["distintos"]) for x in res["capturas"] if x["distintos"]][:5]
+            return "\n".join(fallas)
+
+    def test_la_partida_a_dos_de_cada_set_es_la_de_mame(self):
+        fotogramas = int(os.environ.get("CPS1_CUADROS_PARTIDA", "3600"))
+        sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
+        for s, falla in self.por_set(lambda j, s: self.comparar(j, s, fotogramas, 2), sets).items():
+            with self.subTest(set=s):
+                self.assertEqual(falla, "")
+
+    def test_las_partidas_largas_son_las_de_mame(self):
+        if os.environ.get("CPS1_LARGA") != "1":
+            self.skipTest("sin CPS1_LARGA=1")
+        casos = [(j, n) for j in JUEGOS for n in (1, 2)]
+        with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as hilos:
+            res = list(hilos.map(lambda c: self.comparar(c[0], c[0], LARGA, c[1], capturas=True), casos))
+        for (juego, jugadores), falla in zip(casos, res):
+            with self.subTest(set=juego, jugadores=jugadores):
+                if falla:
+                    self.fail(falla)        # entero: assertEqual lo recorta y no se ve qué difiere
+
+
+if __name__ == "__main__":
+    unittest.main()

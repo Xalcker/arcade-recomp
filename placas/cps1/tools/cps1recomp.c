@@ -8,6 +8,7 @@
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. SALIDA debe quedar fuera del repo: es código del juego.
  */
 #include <stdio.h>
+#include <string.h>
 
 #include "cps1_load.h"
 #include "m68k_gen.h"
@@ -54,11 +55,49 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
  *   move.w (a1)+,d0 / addi.w #K,d0 / move.w d0,(a0)+ / dbra d1        (por palabras)
  *
  * Se reconoce el bucle, sin direcciones fijas: el destino es X desplazado y cada byte o palabra, el de ORIGEN más K */
+#define W(o) ((uint32_t)(rom[o] << 8 | rom[(o) + 1]))
+
+/* ¿El programa salta o llama en absoluto a algo de [ini, ini + largo)? */
+static int se_llama(const uint8_t *rom, size_t tam, uint32_t ini, uint32_t largo)
+{
+    for (size_t p = 0; p + 6 <= tam; p += 2)
+        if ((W(p) == 0x4EB9 || W(p) == 0x4EF9) && (W(p + 2) << 16 | W(p + 4)) - ini < largo) return 1;
+    return 0;
+}
+
+/* Los piratas sf2koryu y sf2m6 llevan código de la ROM a la RAM de trabajo con un bucle de copia, y lo llaman allí:
+ *
+ *   movea.l #ORIGEN,Am / movea.l #DESTINO,An / move.w #N,Dz / [nop] / move.l o move.w (Am)+,(An)+ / dbra Dz
+ *
+ * Solo cuenta si el destino es la RAM de trabajo y el programa salta o llama a lo copiado: así no se toman datos por
+ * código */
+static int copia_de_bloque(const uint8_t *rom, size_t tam, size_t p, M68kGenCopia *c)
+{
+    if ((W(p) & 0xF1FF) != 0x207C || (W(p + 6) & 0xF1FF) != 0x207C || (W(p + 12) & 0xF1FF) != 0x303C) return 0;
+    uint32_t am = W(p) >> 9 & 7, an = W(p + 6) >> 9 & 7, dz = W(p + 12) >> 9 & 7;
+    size_t q = p + 16;
+    if (W(q) == 0x4E71) q += 2;
+    uint32_t mueve = W(q), ancho = mueve == (0x20D8u | an << 9 | am) ? 4u : mueve == (0x30D8u | an << 9 | am) ? 2u : 0u;
+    if (!ancho || W(q + 2) != (0x51C8u | dz)) return 0;
+    size_t vuelve = q + 4 + (size_t)(int16_t)W(q + 4);
+    if (vuelve != q && vuelve != p + 16) return 0;
+    uint32_t origen = W(p + 2) << 16 | W(p + 4), destino = W(p + 8) << 16 | W(p + 10);
+    uint32_t largo = ancho * (W(p + 14) + 1);
+    if (destino < CPS1_RAM_BASE || largo > sizeof c->bytes || origen > tam || largo > tam - origen ||
+        !se_llama(rom, tam, destino, largo))
+        return 0;
+    c->destino = destino & 0xFFFFFF;
+    c->largo = largo;
+    memcpy(c->bytes, rom + origen, largo);
+    return 1;
+}
+
 static int copias(const uint8_t *rom, size_t tam, M68kGenCopia *c)
 {
-#define W(o) ((uint32_t)(rom[o] << 8 | rom[(o) + 1]))
     int n = 0;
     for (size_t p = 0; p + 32 <= tam && n < M68K_GEN_COPIAS; p += 2) {
+        if (copia_de_bloque(rom, tam, p, &c[n])) { n++; continue; }
+
         uint32_t desplaza = W(p + 6);
         if (W(p) != 0x203C || (desplaza != 0xD080 && (desplaza & 0xF1FF) != 0xE188) || W(p + 8) != 0x2040 ||
             W(p + 10) != 0x227C || W(p + 16) != 0x323C)
@@ -96,8 +135,8 @@ static int copias(const uint8_t *rom, size_t tam, M68kGenCopia *c)
         n++;
     }
     return n;
-#undef W
 }
+#undef W
 
 int main(int argc, char **argv)
 {

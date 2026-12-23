@@ -44,6 +44,7 @@ typedef struct {
     const struct Cps1VideoCfg *video;
     struct Cps1Sonido *son;
     void (*al_atender)(struct Cps1 *g, int nivel);
+    void (*al_cruzar_cuadro)(struct Cps1 *g);
 } Punteros;
 
 static void punteros_de(const Cps1 *g, Punteros *p)
@@ -56,6 +57,7 @@ static void punteros_de(const Cps1 *g, Punteros *p)
     p->video = g->video;
     p->son = g->son;
     p->al_atender = g->al_atender;
+    p->al_cruzar_cuadro = g->al_cruzar_cuadro;
 }
 
 static void punteros_a(Cps1 *g, const Punteros *p)
@@ -68,6 +70,7 @@ static void punteros_a(Cps1 *g, const Punteros *p)
     g->video = p->video;
     g->son = p->son;
     g->al_atender = p->al_atender;
+    g->al_cruzar_cuadro = p->al_cruzar_cuadro;
 }
 
 /* Deja en el anillo solo las muestras de [desde, hasta) */
@@ -127,6 +130,7 @@ size_t cps1_estado_escribir(const Cps1 *g, u32 programa, u8 *dst, size_t cabe)
         A_CERO(video);
         A_CERO(son);
         A_CERO(al_atender);
+        A_CERO(al_cruzar_cuadro);
 #undef A_CERO
         o += TRAMOS[i].fin - TRAMOS[i].ini;
     }

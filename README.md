@@ -124,7 +124,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo) y **G5** (sonido): el juego corre sin ventana con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra; todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo), **G5** (sonido) y **G6** (partida): el juego corre sin ventana con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra, también en partidas de 10 minutos con uno y con dos jugadores; todavía no se pueden jugar (falta la ventana, G7). El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
 [Final Fight](juegos/ffight/README.md) (`juegos/ffight/`) usa la misma placa y sí se juega: la ventana común, el estado guardado y la entrada que juega de verdad (`--avanzar`) están en `placas/cps1/`, para que los demás juegos de CPS1 los usen.
 
@@ -173,6 +173,13 @@ El sonido (Z80, YM2151 y OKI MSM6295) está en `placas/cps1/src/cps1_sonido.c`. 
 
 ```powershell
 build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --wav audio.wav
+```
+
+Con `--pelear` juega de verdad (elige luchador y pelea, con `--jugadores 2` entra también el segundo) con la misma entrada que
+`MAME_ENTRADA=pelear` en `placas/cps1/mame/`, para comparar partidas enteras:
+
+```powershell
+build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA --cada 500
 ```
 
 [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md): el OKI MSM6295 (cuatro voces ADPCM), port a C de MAME (BSD-3-Clause).

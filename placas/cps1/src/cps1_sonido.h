@@ -43,6 +43,7 @@ typedef struct Cps1Sonido {
     /* Lo que la instrucción en curso escribió en la RAM y lo que había, para esa foto: MAME deja al Z80 a media instrucción */
     struct { u16 dir; u8 antes; } ram_escrita[2];
     u8  ram_escritas, ins_ciclos;
+    u8  tras_escribir;                  /* ciclos de la instrucción que quedan después de su última escritura en la RAM */
     u8  banco;
     u8  latch[2];                       /* lo que ve el Z80 en 0xF008 y 0xF00A */
     struct { u64 t; u8 cual, dato; } cola[CPS1_LATCH_COLA];     /* escrituras del 68000 pendientes */
@@ -88,7 +89,8 @@ void cps1_sonido_hasta(Cps1 *g, u64 ciclo);
 void cps1_sonido_vblank(Cps1 *g);
 
 /* Para el volcado del oráculo: lleva el Z80 hasta el ciclo del 68000 en que acaba su reconocimiento de la IRQ, que es donde
- * MAME junta las dos CPU, y copia la RAM a zram_foto como está en ese instante */
+ * MAME junta las dos CPU (o hasta el temporizador del YM2151 que venza antes de que se lea el vector), y copia la RAM a
+ * zram_foto como está en ese instante */
 void cps1_sonido_foto(Cps1 *g, u64 ciclo);
 
 /* Entrega hasta `max` muestras estéreo (izquierda y derecha iguales) que no se habían leído; devuelve cuántas. El anillo guarda
