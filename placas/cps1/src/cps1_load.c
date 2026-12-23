@@ -8,6 +8,7 @@
 
 #include "cps1_es.h"
 #include "cps1_load.h"
+#include "cps1_video.h"
 #include "crc32.h"
 #include "sha1.h"
 
@@ -153,6 +154,11 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     g->placa = cps1_es_placa(set);
     if (!g->placa) {
         snprintf(err, errn, "%s: no tiene perfil de E/S (placas/cps1/src/cps1_es.c)", set);
+        return 1;
+    }
+    g->video = cps1_video_cfg(set);
+    if (!g->video) {
+        snprintf(err, errn, "%s: no tiene perfil de vídeo (placas/cps1/src/cps1_video.c)", set);
         return 1;
     }
     g->linea = 64u * (u32)j->mhz;           /* una línea dura 64 µs */

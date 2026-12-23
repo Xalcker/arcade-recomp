@@ -1,23 +1,25 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque) y G4 (vídeo) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
 
     python -m unittest discover -s placas/cps1/tests -p "test_*.py"
 
 Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las comprobaciones en C de `test_cps1.c` (modos de
-carga, cargador con un juego inventado, bus, 68000, E/S, IRQ y volcado) y que las tablas de sets están al día con las
-fichas. Con variables de entorno, además:
+carga, cargador con un juego inventado, bus, 68000, E/S, IRQ, volcado y dibujo) y que las tablas de sets y de vídeo
+están al día con las fichas. Con variables de entorno, además:
 
   CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/ (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
   MAME_EXE       (con CPS1_ROMS) compara, set por set, con MAME 0.289: las regiones del cargador
                  (`mame/volcar_regiones.lua`), qué direcciones son RAM, unas lecturas de direcciones sin dispositivo, lo que
-                 contesta la E/S (`mame/perfil_es.lua`) y el volcado por cuadro del arranque (`mame/volcado_cuadros.lua`).
-                 Tarda: unos minutos por cada comparación de todos los sets.
+                 contesta la E/S (`mame/perfil_es.lua`), el volcado por cuadro del arranque (`mame/volcado_cuadros.lua`) y las
+                 capturas de pantalla (`mame/captura.lua`). Tarda: unos minutos por cada comparación de todos los sets.
   CPS1_CUADROS   cuadros que compara el volcado (600)
+  CPS1_CUADROS_VIDEO  fotogramas que recorren las capturas, una cada 100 (3000)
   MAME_ROMPATH   el -rompath de MAME, si no le bastan las carpetas de CPS1_ROMS (por ejemplo, un set «merged»).
   SST_M68K       carpeta con las SingleStepTests del 68000: las corre contra el núcleo con la cabecera de esta placa.
 """
 import concurrent.futures
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,7 +30,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PLACA = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(PLACA))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
+sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import comun  # noqa: E402
+import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch")
 GENERADOR = os.path.join(PLACA, "tools", "sets_desde_ficha.py")
@@ -63,10 +67,11 @@ def sin_volcado(juego, s):
             res.setdefault(r.region, []).append((desde, desde + paso * r.tam, paso))
     return res
 
-FUENTES = [os.path.join(PLACA, "src", n + ".c") for n in ("cps1_bus", "cps1_es", "cps1_load", "cps1_oraculo", "cps1_placa")]
+FUENTES = [os.path.join(PLACA, "src", n + ".c")
+           for n in ("cps1_bus", "cps1_es", "cps1_load", "cps1_oraculo", "cps1_placa", "cps1_video")]
 FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in ("crc32/crc32.c", "m68k/m68k.c", "m68k/m68k_dis.c",
-                                                           "m68k_irq/m68k_irq.c", "sha1/sha1.c")]
-INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "m68k", "m68k_irq", "sha1")]
+                                                           "m68k_irq/m68k_irq.c", "png/png.c", "sha1/sha1.c")]
+INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "m68k", "m68k_irq", "png", "sha1")]
 
 
 def compilador():
@@ -105,6 +110,19 @@ class SinRom(unittest.TestCase):
             os.mkdir(roms)
             r = ejecutar([exe, roms])
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            # La captura que escribe nucleos/png, leída por el comparador
+            self.assertEqual(oraculo.leer_png(os.path.join(roms, "prueba.png")),
+                             (2, 2, bytes((1, 2, 3, 4, 5, 6, 7, 8, 9, 250, 251, 252))))
+
+    def test_cada_set_de_las_fichas_tiene_perfil_de_video(self):
+        with open(os.path.join(PLACA, "src", "cps1_video.c"), encoding="utf-8") as f:
+            tabla = f.read().split("static const Cps1VideoCfg CFG[] = {", 1)[1].split("\n};", 1)[0]
+        con_perfil = " ".join(re.findall(r'"([^"]*)"', tabla)).split()
+        fichas = []
+        for juego in JUEGOS:
+            with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
+                fichas += comun.parsear_ficha(f.read())[2]
+        self.assertEqual(sorted(con_perfil), sorted(fichas))
 
 
 class ConRom(unittest.TestCase):
@@ -223,9 +241,10 @@ class Arranque(unittest.TestCase):
     def tearDownClass(cls):
         cls.dir.cleanup()
 
-    def mame_con(self, s, carpeta, script, env, segundos=None):
+    def mame_con(self, s, carpeta, script, env, segundos=None, extra=()):
         cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
+        cmd += list(extra)
         if segundos:
             cmd += ["-seconds_to_run", str(segundos)]
         return ejecutar(cmd, cwd=carpeta, env=dict(os.environ, **env), timeout=600)
@@ -278,6 +297,33 @@ class Arranque(unittest.TestCase):
 
         sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
         self.assertGreater(len(sets), 70)
+        for s, falla in self.por_set(uno, sets).items():
+            with self.subTest(set=s):
+                self.assertEqual(falla, "")
+
+    def test_las_capturas_son_iguales_a_las_de_mame(self):
+        """G4: una captura cada 100 fotogramas, píxel a píxel (CPS1_CUADROS_VIDEO fotogramas; 3000)."""
+        cuadros = int(os.environ.get("CPS1_CUADROS_VIDEO", "3000"))
+
+        def uno(juego, s):
+            with tempfile.TemporaryDirectory() as d:
+                nuestro, suyo = os.path.join(d, "nuestro"), os.path.join(d, "mame")
+                os.mkdir(nuestro)
+                os.mkdir(suyo)
+                r = ejecutar([self.correr[juego], os.path.join(self.roms, juego), "--set", s, "--frames", str(cuadros),
+                              "--png", nuestro, "--cada", "100"], timeout=600)
+                if r.returncode:
+                    return r.stdout + r.stderr
+                m = self.mame_con(s, d, "captura.lua", {"MAME_CADA": "100", "MAME_CUADROS": str(cuadros)},
+                                  extra=("-snapshot_directory", suyo))
+                carpeta = os.path.join(suyo, s)
+                if not os.path.isdir(carpeta) or len(os.listdir(carpeta)) != cuadros // 100:
+                    return "MAME no hizo las %d capturas: %s" % (cuadros // 100, m.stdout + m.stderr)
+                res = oraculo.imagenes(carpeta, nuestro, 100)
+                distintas = ["%s: %d píxeles" % (c["archivo"], c["distintos"]) for c in res["capturas"] if c["distintos"]]
+                return "\n".join(res["errores"] + distintas[:5])
+
+        sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
         for s, falla in self.por_set(uno, sets).items():
             with self.subTest(set=s):
                 self.assertEqual(falla, "")

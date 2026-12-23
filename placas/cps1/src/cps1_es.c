@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "cps1_es.h"
+#include "cps1_video.h"
 
 /* --- Perfiles --- */
 
@@ -196,13 +197,25 @@ u16 cps1_es_leer(const Cps1 *g, u32 desp)
 
 static void combinar(u16 *reg, u16 dato, u16 mascara) { *reg = (u16)((*reg & ~mascara) | (dato & mascara)); }
 
+/* Escribir la base de la paleta hace que el CPS-B la copie en ese momento */
+static void cps_a_escribir(Cps1 *g, u32 reg, u16 dato, u16 mascara)
+{
+    combinar(&g->cps_a[reg], dato, mascara);
+    if (reg == CPSA_PALETA) cps1_video_paleta(g);
+}
+
 void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
 {
     const Cps1Placa *p = g->placa;
     if (!p) return;
     int reg = en_cpsb(p, desp);
+    const Cps1VideoCfg *v = g->video;
     if (reg >= 0) combinar(&g->cps_b[reg / 2], dato, mascara);
     else if (desp >= 0x30 && desp < 0x38) { if (mascara & 0xFF00) g->ctl_monedas = (u8)(dato >> 8); }
-    else if (desp >= 0x100 && desp < 0x140) combinar(&g->cps_a[(desp - 0x100) / 2], dato, mascara);
+    else if (desp >= 0x100 && desp < 0x140) cps_a_escribir(g, (desp - 0x100) / 2, dato, mascara);
     else if (desp >= 0x180 && desp < 0x190) g->latch[desp >= 0x188] = (u8)(mascara & 0x00FF ? dato : dato >> 8);
+    /* algunos piratas escriben los registros de vídeo en otras direcciones */
+    else if (v && desp >= v->cpsa2 && desp < (u32)v->cpsa2 + v->cpsa2_tam)
+        cps_a_escribir(g, (desp - v->cpsa2) / 2, dato, mascara);
+    else if (v && v->capas2 && desp == v->capas2) combinar(&g->cps_b[0x14 / 2], dato, mascara);
 }

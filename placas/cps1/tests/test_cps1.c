@@ -18,7 +18,9 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_video.h"
 #include "crc32.h"
+#include "png.h"
 #include "sha1.h"
 
 static int fallos, hechas;
@@ -251,6 +253,7 @@ static void placa_de(const char *set)
     memset(&g, 0, sizeof g);
     g.linea = 640;
     g.placa = cps1_es_placa(set);
+    g.video = cps1_video_cfg(set);
 }
 
 static u16 es(u32 desp) { return m68k_rd16(&g, 0x800000 + desp); }
@@ -457,6 +460,237 @@ static void cuadros_y_volcado(const char *dir)
     OK(strstr(volcado, "ram_alta_sin_pila") == NULL);
 }
 
+/* --- Vídeo (cps1_video.h): gráficos y RAM de vídeo inventados --- */
+
+#define GFX_TAM 0x600000u           /* como los de sf2 */
+static Cps1Imagen *im;
+static u8 *gfx;
+
+/* Un píxel de una fila de 16 (8 bytes) de la ROM de gráficos, que empieza en `fila` */
+static void pen_en(u32 fila, int x, int pen)
+{
+    u8 *b = gfx + fila + (x >= 8 ? 4 : 0);
+    const u8 m = (u8)(0x80 >> (x & 7));
+    for (int i = 0; i < 4; i++) b[i] = (u8)(pen >> i & 1 ? b[i] | m : b[i] & ~m);
+}
+
+static void vram(u32 desp, u16 v)
+{
+    g.vram[desp] = (u8)(v >> 8);
+    g.vram[desp + 1] = (u8)v;
+}
+
+static void sprite(int i, int x, int y, int codigo, int atr)
+{
+    g.obj[4 * i] = (u16)x;
+    g.obj[4 * i + 1] = (u16)y;
+    g.obj[4 * i + 2] = (u16)codigo;
+    g.obj[4 * i + 3] = (u16)atr;
+}
+
+/* El índice de paleta del píxel visible (x, y) */
+static int en(int x, int y) { return im->pix[y * CPS1_ANCHO + x]; }
+
+static const u8 *rgb(int x, int y) { return im->rgb + 3 * (y * CPS1_ANCHO + x); }
+
+/* El control de capas: de atrás hacia adelante (0 = sprites) y los bits que encienden las tres de scroll */
+static u16 capas(int a, int b, int c, int d, int encendidas)
+{
+    return (u16)(a << 6 | b << 8 | c << 10 | d << 12 | encendidas);
+}
+
+/* Una placa con ese set y la imagen preparada: sin paleta ni tiles en la RAM, y los tres registros de scroll a 0 */
+static void escena(const char *set)
+{
+    placa_de(set);
+    cps1_video_encender(&g);
+    g.gfx = gfx;
+    g.gfx_tam = GFX_TAM;
+}
+
+static void dibujar(void) { cps1_video_dibujar(&g, im); }
+
+static void video(const char *dir)
+{
+    /* Los sets que no están en la tabla no tienen perfil */
+    OK(cps1_video_cfg("sf2") != NULL && cps1_video_cfg("sfzbch") != NULL);
+    OK(cps1_video_cfg("sf") == NULL && cps1_video_cfg("sf2 ") == NULL && cps1_video_cfg("") == NULL);
+
+    gfx = malloc(GFX_TAM);
+    OK(gfx != NULL);
+    if (!gfx) return;
+    memset(gfx, 0xFF, GFX_TAM);                         /* todo pen 15: transparente */
+    pen_en(128, 0, 1);                                  /* sprite 1: su primera fila */
+    pen_en(128, 15, 2);
+    pen_en(256, 0, 4);                                  /* sprite 2 */
+    pen_en(0x500000, 0, 7);                             /* SCROLL1, código 0x4000: mitad izquierda y derecha */
+    pen_en(0x500000, 8, 9);
+    pen_en(0x540000, 0, 5);                             /* SCROLL2, código 0x2800 */
+
+    escena("sf2");
+    im = cps1_imagen_crear(&g);
+    OK(im != NULL);
+    if (!im) { free(gfx); return; }
+
+    /* Sin nada que dibujar queda el fondo; los sprites van en la columna 64 y la línea 16 del cuadro */
+    dibujar();
+    OK(en(0, 0) == 0xBFF && en(383, 223) == 0xBFF);
+    sprite(0, 64, 16, 1, 5);
+    sprite(1, 0, 0, 0, 0xFF00);                         /* fin de la tabla */
+    dibujar();
+    OK(en(0, 0) == 0x51 && en(15, 0) == 0x52 && en(1, 0) == 0xBFF && en(0, 1) == 0xBFF);
+    sprite(0, 64, 16, 1, 0x25);                         /* volteado en X */
+    dibujar();
+    OK(en(0, 0) == 0x52 && en(15, 0) == 0x51);
+    sprite(0, 64, 16, 1, 0x45);                         /* y en Y */
+    dibujar();
+    OK(en(0, 15) == 0x51 && en(0, 0) == 0xBFF);
+
+    /* Un bloque de 2 x 1: la segunda columna es el código siguiente */
+    sprite(0, 64, 16, 1, 0x0105);
+    dibujar();
+    OK(en(0, 0) == 0x51 && en(16, 0) == 0x54);
+
+    /* El primero de la tabla queda encima */
+    sprite(0, 64, 16, 1, 5);
+    sprite(1, 64, 16, 2, 6);
+    sprite(2, 0, 0, 0, 0xFF00);
+    dibujar();
+    OK(en(0, 0) == 0x51);
+
+    /* SCROLL1: el píxel visible (0, 0) es la columna 8 y la fila 2 del mapa; las columnas impares usan la mitad derecha */
+    vram(258 * 4, 0x4000);
+    vram(258 * 4 + 2, 3);
+    vram(290 * 4, 0x4000);
+    vram(290 * 4 + 2, 3);
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0x08);        /* SCROLL1 delante de todo */
+    dibujar();
+    OK(en(0, 0) == 0x237 && en(8, 0) == 0x239 && en(1, 0) == 0xBFF && en(15, 0) == 0x52);
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0);           /* apagada */
+    dibujar();
+    OK(en(0, 0) == 0x51 && en(8, 0) == 0xBFF);
+
+    /* Prioridad: los sprites tapan la capa de detrás, salvo en los pens que marca la máscara de su grupo */
+    g.cps_b[0x26 / 2] = capas(1, 0, 2, 3, 0x08);
+    dibujar();
+    OK(en(0, 0) == 0x51);
+    g.cps_b[0x28 / 2] = 1 << 7;
+    dibujar();
+    OK(en(0, 0) == 0x237 && en(15, 0) == 0x52);
+    vram(258 * 4 + 2, 3 | 0x80);                        /* grupo 1: su máscara está a 0 */
+    dibujar();
+    OK(en(0, 0) == 0x51);
+    vram(258 * 4 + 2, 3 | 0x20);                        /* tile volteado en X */
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0x08);
+    dibujar();
+    OK(en(7, 0) == 0x237 && en(0, 0) == 0x51);
+    vram(258 * 4 + 2, 3);
+
+    /* Desplazamiento */
+    g.cps_a[CPSA_SCROLL1_X] = 8;
+    dibujar();
+    OK(en(0, 0) == 0x239);
+    g.cps_a[CPSA_SCROLL1_X] = 0;
+
+    /* SCROLL2 (16 x 16) con desplazamiento por línea */
+    vram(0x4000 + 65 * 4, 0x2800);
+    vram(0x4000 + 65 * 4 + 2, 2);
+    g.cps_b[0x26 / 2] = capas(0, 1, 3, 2, 0x10);
+    g.cps_a[CPSA_CONTROL] = 0;                          /* el control del CPS-A también la tiene que encender */
+    dibujar();
+    OK(en(0, 0) == 0x51);
+    g.cps_a[CPSA_CONTROL] = 0x04;
+    dibujar();
+    OK(en(0, 0) == 0x425);
+    vram(0x10000 + 2 * 16, 0xFFF0);                     /* la línea 16 del cuadro, corrida 16 píxeles */
+    g.cps_a[CPSA_CONTROL] = 0x05;
+    dibujar();
+    OK(en(16, 0) == 0x425 && en(0, 0) == 0x51);
+    g.cps_a[CPSA_FILAS] = 1;                            /* la tabla empieza una entrada más adelante */
+    dibujar();
+    OK(en(16, 0) != 0x425);
+
+    /* Color: 4 bits de brillo y 4 de cada canal */
+    g.paleta[0xBFF] = 0xF00F;
+    g.paleta[0x51] = 0x0F00;
+    g.cps_b[0x26 / 2] = 0;
+    g.cps_a[CPSA_CONTROL] = 0;
+    dibujar();
+    OK(rgb(1, 0)[0] == 0 && rgb(1, 0)[1] == 0 && rgb(1, 0)[2] == 255);
+    OK(rgb(0, 0)[0] == 85 && rgb(0, 0)[1] == 0 && rgb(0, 0)[2] == 0);
+
+    /* El volteo de pantalla gira el cuadro 180° */
+    g.cps_a[CPSA_CONTROL] = 0x8000;
+    dibujar();
+    OK(rgb(383, 223)[0] == 85 && rgb(0, 0)[2] == 255);
+    g.cps_a[CPSA_CONTROL] = 0;
+    im->voltear = 1;
+    dibujar();
+    OK(rgb(383, 223)[0] == 85);
+    im->voltear = 0;
+
+    /* La paleta se copia al escribir su base: las páginas habilitadas en orden, saltando el hueco de las otras */
+    escena("sf2");
+    g.cps_b[0x30 / 2] = 0x05;
+    vram(0x14000, 0x1234);
+    vram(0x14400, 0x5555);
+    vram(0x14800, 0x2345);
+    m68k_wr16(&g, 0x80010A, 0x9140);
+    OK(g.paleta[0] == 0x1234 && g.paleta[0x200] == 0 && g.paleta[0x400] == 0x2345);
+    g.cps_b[0x30 / 2] = 0x02;                           /* sin la página 0, la 1 lee desde la base */
+    m68k_wr16(&g, 0x80010A, 0x9140);
+    OK(g.paleta[0x200] == 0x1234);
+
+    /* La tabla de sprites se copia en el vblank */
+    escena("sf2");
+    OK(g.cps_a[CPSA_OBJ] == 0x9200 && g.cps_a[CPSA_SCROLL2] == 0x9040 && g.obj[0] == 0);
+    vram(0x20000, 0x0123);
+    vram(0x10000, 0x0456);
+    cps1_video_vblank(&g);
+    OK(g.obj[0] == 0x0123);
+
+    /* Los piratas: base de sprites fija, dibujados al revés y las capas corridas */
+    escena("sf2yyc");
+    cps1_video_vblank(&g);                              /* (la RAM de vídeo está a 0 tras la escena) */
+    vram(0x10000, 0x0456);
+    cps1_video_vblank(&g);
+    OK(g.cps_a[CPSA_OBJ] == 0x9100 && g.obj[0] == 0x0456);
+    sprite(0, 64, 16, 1, 5);
+    sprite(1, 64, 16, 2, 6);
+    sprite(2, 0, 0, 0, 0xFF00);
+    dibujar();
+    OK(en(0, 0) == 0x64);
+    sprite(0, 0, 0, 0, 0xFF00);
+    vram(258 * 4, 0x4000);
+    vram(258 * 4 + 2, 3);
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0x02);
+    dibujar();
+    OK(en(12, 0) == 0x237 && en(0, 0) != 0x237);
+
+    /* Las ventanas de más a los registros del CPS-A */
+    escena("sf2m3");
+    m68k_wr16(&g, 0x8001A0, 0x9123);
+    m68k_wr16(&g, 0x8001C4, 0x1357);
+    OK(g.cps_a[CPSA_OBJ] == 0x9123 && g.cps_b[0x14 / 2] == 0x1357);
+    escena("sf2m10");
+    m68k_wr16(&g, 0x8001A2, 0x9111);
+    m68k_wr16(&g, 0x8001B2, 0x0042);
+    OK(g.cps_a[CPSA_OBJ] == 0x9111 && g.cps_a[CPSA_SCROLL1_X + 2] == 0x0042);
+    escena("sf2");
+    m68k_wr16(&g, 0x8001A0, 0x9123);
+    OK(g.cps_a[CPSA_OBJ] == 0x9200);
+
+    cps1_imagen_liberar(im);
+    free(gfx);
+    g.gfx = NULL;
+
+    /* La captura: test_cps1.py la lee y la compara */
+    static const u8 PUNTOS[2 * 2 * 3] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 250, 251, 252 };
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/prueba.png", dir);
+    OK(png_escribir_rgb(ruta, PUNTOS, 2, 2) == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_cps1 CARPETA_VACIA\n"); return 2; }
@@ -466,6 +700,7 @@ int main(int argc, char **argv)
     entradas_y_registros();
     irq_y_tiempo();
     cuadros_y_volcado(argv[1]);
+    video(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }

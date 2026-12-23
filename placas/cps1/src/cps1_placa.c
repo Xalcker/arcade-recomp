@@ -6,6 +6,7 @@
 #include "cps1_es.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_video.h"
 #include "m68k_irq.h"
 
 void cps1_encender(Cps1 *g, const char *set)
@@ -19,6 +20,7 @@ void cps1_encender(Cps1 *g, const char *set)
     memset(g->cps_a, 0, sizeof g->cps_a);
     memset(g->cps_b, 0, sizeof g->cps_b);
     memset(g->latch, 0, sizeof g->latch);
+    cps1_video_encender(g);
     memset(g->exc_count, 0, sizeof g->exc_count);
     g->cyc = 0;
     g->jb = NULL;
@@ -81,6 +83,7 @@ void cps1_cuadro_inicio(Cps1 *g)
     /* Inicio nominal, no g->cyc: así no se acumula en cada cuadro lo que se pasa la última instrucción */
     g->cuadro_ini = g->cuadros * CPS1_CICLOS_CUADRO(g);
     if (g->cuadros > 0) {           /* cada cuadro empieza en un vblank, menos el primero (que empieza en el reset) */
+        cps1_video_vblank(g);
         g->vblank_pendiente = 1;
         pedir_irq(g);
     }
