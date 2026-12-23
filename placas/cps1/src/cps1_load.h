@@ -68,6 +68,9 @@ const Cps1Set *cps1_buscar_set(const Cps1Juego *j, const char *set);
 /* Cuántos archivos distintos lee el set */
 int cps1_archivos(const Cps1Set *s);
 
+/* Hasta dónde llega el programa del set: el byte siguiente al último que carga en la región del 68000 (par) */
+uint32_t cps1_tam_programa(const Cps1Set *s);
+
 /* Copia un trozo a su región. `datos` es el archivo entero (t->tam bytes) y `region` mide `tam_region`; 1 si el trozo no
  * sale del archivo o no cabe en la región (no escribe nada). */
 int cps1_colocar(uint8_t *region, uint32_t tam_region, const Cps1Trozo *t, const uint8_t *datos);

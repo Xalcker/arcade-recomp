@@ -203,6 +203,8 @@ static void bus(void)
     OK(m68k_rd16(&g, 0x1000) == 0x1234 && g.unmapped == 1 && g.ult_sin_dispositivo == 0x1000);
     OK(m68k_rd16(&g, 0x930000) == 0 && m68k_rd8(&g, 0x800000) == 0 && g.unmapped == 3);
     OK(m68k_peek16(&g, 0x930000) == 0 && g.unmapped == 3);
+    /* La placa se asoma con el PC entero, que puede traer la mitad alta de un salto: el bus tiene 24 bits */
+    OK(m68k_peek16(&g, 0xFFFF0000) == 0xBEEF && m68k_peek16(&g, 0x01001000) == 0x1234 && g.unmapped == 3);
 
     /* La RAM extra de algunos piratas: sin ella ahí no hay nada; con ella, un bloque de 1 MiB y 256 bytes aparte */
     memset(&g, 0, sizeof g);

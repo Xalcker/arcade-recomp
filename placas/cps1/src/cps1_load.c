@@ -65,6 +65,18 @@ int cps1_colocar(uint8_t *region, uint32_t tam_region, const Cps1Trozo *t, const
     return 0;
 }
 
+uint32_t cps1_tam_programa(const Cps1Set *s)
+{
+    uint64_t fin = 0;
+    for (int i = 0; i < s->n; i++) {
+        const Cps1Trozo *t = &s->trozos[i];
+        if (t->region != CPS1_REG_PROG) continue;
+        uint64_t ultimo = t->modo == CPS1_INTERCAMBIO ? t->largo - 1u : destino(t->modo, t->largo - 1u);
+        if (t->desp + ultimo + 1 > fin) fin = t->desp + ultimo + 1;
+    }
+    return (uint32_t)((fin + 1) & ~(uint64_t)1);
+}
+
 /* Comprueba lo que hay en `ruta` contra el archivo de la tabla. Deja los bytes en `d` (a->tam + 1 bytes). 1 si coincide;
  * 0 si no existe; -1 si existe y no coincide (con el motivo en err). */
 static int probar(const char *ruta, const Cps1Trozo *a, uint8_t *d, char *err, size_t errn)

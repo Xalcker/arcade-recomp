@@ -39,7 +39,8 @@ static u16 leer16(const Cps1 *g, u32 a)
     return es_es(g, a) ? cps1_es_leer(g, a - CPS1_ES_BASE) : 0;
 }
 
-uint16_t m68k_peek16(struct M68K_HOST *g, uint32_t addr) { return leer16(g, addr); }
+/* El bus tiene 24 bits: la placa también se asoma con el PC, que puede traer la mitad alta de un salto */
+uint16_t m68k_peek16(struct M68K_HOST *g, uint32_t addr) { return leer16(g, addr & 0xFFFFFFu); }
 
 uint16_t m68k_fetch(struct M68K_HOST *g, uint32_t addr)
 {

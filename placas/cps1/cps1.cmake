@@ -45,10 +45,68 @@ function(cps1_juego id)
   add_executable(${id}check "${CPS1_DIR}/tools/cps1check.c")
   target_link_libraries(${id}check PRIVATE ${id}_core)
 
-  # Corre el juego con el intérprete y escribe el volcado del oráculo (G2)
+  # El recompilador del 68000 (G3): el generador común con lo de la placa
+  add_executable(${id}recomp "${CPS1_DIR}/tools/cps1recomp.c" "${NUCLEOS}/m68k_gen/m68k_gen.c")
+  target_include_directories(${id}recomp PRIVATE "${NUCLEOS}/m68k_gen")
+  target_link_libraries(${id}recomp PRIVATE ${id}_core)
+
+  # Corre el juego y escribe el volcado del oráculo: con el intérprete (G2) y, con CPS1_ROMS, también con su código
+  # recompilado (G3)
   add_executable(${id}run "${CPS1_DIR}/tools/cps1run.c")
   target_link_libraries(${id}run PRIVATE ${id}_core)
+
+  if(CPS1_ROMS)
+    cps1_recompilado(${id})
+  endif()
 
   # Sin ROM solo se puede listar la tabla de sets; el cargador y el bus se prueban en placas/cps1/tests
   add_test(NAME sets COMMAND ${id}check --listar)
 endfunction()
+
+# El código recompilado de un set, generado durante el build desde las ROM del usuario; queda en la carpeta del build
+function(cps1_recompilado id)
+  if(NOT IS_DIRECTORY "${CPS1_ROMS}/${id}")
+    message(FATAL_ERROR "CPS1_ROMS debe contener la carpeta del set padre: no existe ${CPS1_ROMS}/${id}")
+  endif()
+  set(set_ "${CPS1_SET}")
+  if(NOT set_)
+    set(set_ ${id})
+  endif()
+  set(GEN_DIR "${CMAKE_BINARY_DIR}/gen")
+  set(GEN_SRC "${GEN_DIR}/dispatch.c")
+  # Mismo número que M68K_GEN_ARCHIVOS en nucleos/m68k_gen/m68k_gen.h
+  foreach(nn RANGE 0 31)
+    if(nn LESS 10)
+      list(APPEND GEN_SRC "${GEN_DIR}/code_0${nn}.c")
+    else()
+      list(APPEND GEN_SRC "${GEN_DIR}/code_${nn}.c")
+    endif()
+  endforeach()
+
+  file(GLOB TRAZAS "${CPS1_TRAZAS_DIR}/*.trace")
+  set(TRAZAS_ARGS)
+  foreach(t ${TRAZAS})
+    list(APPEND TRAZAS_ARGS --trace "${t}")
+  endforeach()
+
+  add_custom_command(
+    OUTPUT ${GEN_SRC} "${GEN_DIR}/cps1_gen.h"
+    COMMAND ${id}recomp "${CPS1_ROMS}/${id}" --set "${set_}" -o "${GEN_DIR}" ${TRAZAS_ARGS}
+    DEPENDS ${id}recomp ${TRAZAS}
+    COMMENT "${id}recomp: generando el código de ${set_}"
+    VERBATIM)
+
+  add_library(${id}_recompilado STATIC "${CPS1_DIR}/src/cps1_recomp.c" ${GEN_SRC})
+  target_include_directories(${id}_recompilado PUBLIC "${GEN_DIR}")
+  target_link_libraries(${id}_recompilado PUBLIC ${id}_core)
+  # El código generado, optimizado aunque el build sea Debug; los avisos de etiquetas y funciones sin usar son esperables
+  set_source_files_properties(${GEN_SRC} PROPERTIES COMPILE_OPTIONS
+    "-O1;-Wno-unused-label;-Wno-unused-function;-Wno-unused-variable;-Wno-unused-parameter")
+
+  target_compile_definitions(${id}run PRIVATE CPS1_CON_RECOMP CPS1_SET_RECOMP="${set_}")
+  target_link_libraries(${id}run PRIVATE ${id}_recompilado)
+endfunction()
+
+set(CPS1_ROMS "" CACHE PATH "Carpeta que contiene sf2/, sf2ce/...: con ella se genera el código recompilado")
+set(CPS1_SET "" CACHE STRING "Set del que se genera el código recompilado (vacío: el padre)")
+set(CPS1_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de <juego>run --trace) para el descubrimiento")

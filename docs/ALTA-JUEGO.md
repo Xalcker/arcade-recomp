@@ -174,6 +174,20 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **El botón Start depende del set, no del juego** (medido en G6): `tmnt2` y `tmht24pe` no lo tienen (la partida se arranca con el
   botón 1) y los otros cinco sets sí. Antes de dar una entrada por buena, lee los puertos de cada set en MAME, no solo los del padre.
 
+### G3 en la práctica (lo que salió con CPS1)
+
+- **El generador ya es un núcleo:** un juego con 68000 usa `nucleos/m68k_gen` y solo escribe su `M68kGenPlaca` (ver
+  `placas/cps1/tools/cps1recomp.c`), no otra copia del recompilador.
+- **Lo que no se encuentra suele ser una tabla mal leída, no falta de traza.** La métrica da la primera dirección que falta y una
+  sonda con el intérprete, por dónde se llega. En CPS1 salieron registros de dos palabras, tablas que se cargan antes de una
+  rama, punteros con entradas sin usar y una tabla vecina que se leía una entrada de más. Se arregla el análisis, sin
+  direcciones fijas, y la prueba lleva el caso en el programa inventado (`nucleos/m68k_gen/pruebas/programa.py`).
+- **Un juego puede ejecutar código que arma en RAM** (`sf2ce`: dos rutinas ofuscadas en la RAM de vídeo, con un salto
+  calculado). Se ve en la métrica como «RAM». La placa reconoce el bucle que las arma (`copias`), se traducen y el despachador
+  comprueba los bytes antes de usarlas; una semilla puede no llegar a todas, así que se prueba con varias.
+- **Un salto fuera de rango es código de verdad:** en `sf2ce` un estado hace que el juego ejecute su propia tabla de saltos. El
+  análisis no puede saberlo y lo cubre la traza.
+
 ### G4 en la práctica (lo que salió con TMNT2)
 
 - **Cuando el hardware ya lo hizo otro juego, el vídeo se porta, no se escribe:** TMNT2 y Sunset comparten los chips y, en MAME, el
