@@ -1,16 +1,20 @@
 /*
- * Pruebas de G1 de Snow Bros sin ROM de ningún juego: el entrelazado del programa del 68000, la lista de sets, los errores del
- * cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo) y el 68000 corriendo sobre ese bus. Las pruebas con tus
- * ROM (los 6 sets y la ROM del 68000 contra MAME) están en test_snowbros.py.
+ * Pruebas de G1 y G2 de Snow Bros sin ROM de ningún juego: el entrelazado del programa del 68000, la lista de sets, los errores
+ * del cargador, el bus de la placa (ROM, RAM, paleta, sprites, E/S y lo que no tiene dispositivo), el 68000 corriendo sobre
+ * ese bus, y la placa (las tres IRQ de cada cuadro, sus reconocimientos, el perro guardián y el volcado del oráculo). Las
+ * pruebas con tus ROM (los 6 sets, la ROM del 68000 y los volcados contra MAME) están en test_snowbros.py.
  *
- *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/crc32 \
- *         -o test_snowbros test_snowbros.c ../src/snowbros_load.c ../src/snowbros_bus.c ../../../nucleos/m68k/m68k.c \
- *         ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c && ./test_snowbros
+ *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/sha1 \
+ *         -I ../../../nucleos/crc32 -o test_snowbros test_snowbros.c ../src/snowbros_load.c ../src/snowbros_bus.c \
+ *         ../src/snowbros_placa.c ../src/snowbros_oraculo.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
+ *         ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c && ./test_snowbros CARPETA_TEMPORAL
  */
 #include <stdio.h>
 #include <string.h>
 
 #include "snowbros_load.h"
+#include "snowbros_oraculo.h"
+#include "snowbros_placa.h"
 
 static Snowbros g;     /* 600 KB: no cabe en la pila */
 
@@ -73,6 +77,7 @@ static void t_imagen(const char *carpeta)
     CHECK(snowbros_cargar_imagen(&g, ruta, err, sizeof err) == 0, "imagen de 8 bytes: «%s»", err);
     CHECK(g.rom[0] == 1 && g.rom[7] == 8 && g.rom[8] == 0 && g.zrom[0] == 0 && g.gfx[SB_GFX_TAM - 1] == 0,
           "la imagen va al principio y lo demás queda en 0");
+    CHECK(g.dip_a == 0xFE && g.dip_b == 0xFF, "con los DIP de fábrica: %02x %02x", g.dip_a, g.dip_b);
 
     f = fopen(ruta, "wb");
     if (!f) return;
@@ -103,9 +108,12 @@ static void t_bus(void)
     m68k_wr16(&g, SB_RAM_BASE, 0xA55A);
     m68k_wr8(&g, SB_RAM_BASE + SB_RAM_TAM - 1, 0x7E);
     CHECK(m68k_rd16(&g, SB_RAM_BASE) == 0xA55A && m68k_rd8(&g, SB_RAM_BASE + SB_RAM_TAM - 1) == 0x7E, "la RAM, 16 KB en 0x100000");
+    m68k_wr16(&g, SB_PAL_BASE, 0x1234);
+    m68k_wr8(&g, SB_PAL_BASE + SB_PAL_TAM - 1, 0x56);
+    CHECK(m68k_rd16(&g, SB_PAL_BASE) == 0x1234 && m68k_rd8(&g, SB_PAL_BASE + SB_PAL_TAM - 1) == 0x56, "la paleta, 512 bytes en 0x600000");
     CHECK(g.unmapped == 0, "sin contarlo");
 
-    static const u32 huecos[] = { 0x040000, 0x080000, 0x104000, 0x200000, 0x400000, 0x500006, 0xC00000, 0xFFFFFE };
+    static const u32 huecos[] = { 0x040000, 0x080000, 0x104000, 0x600200, 0xC00000, 0xFFFFFE };
     for (size_t i = 0; i < sizeof huecos / sizeof huecos[0]; i++) {
         u32 antes = g.unmapped;
         CHECK(m68k_rd16(&g, huecos[i]) == 0 && m68k_rd8(&g, huecos[i]) == 0 && m68k_fetch(&g, huecos[i]) == 0,
@@ -115,11 +123,61 @@ static void t_bus(void)
         m68k_wr8(&g, huecos[i], 0x56);
         CHECK(g.unmapped == antes + 5, "las escrituras también (%06x)", (unsigned)huecos[i]);
     }
+    /* Lo que solo se escribe se lee como 0 */
+    static const u32 escritura[] = { 0x200000, 0x400000, 0x500006, 0x800000, 0x900000, 0xA00000 };
+    for (size_t i = 0; i < sizeof escritura / sizeof escritura[0]; i++)
+        CHECK(m68k_rd16(&g, escritura[i]) == 0, "%06x se lee como 0", (unsigned)escritura[i]);
 
     g.cyc = 0;
     g.unmapped = 0;
-    CHECK(m68k_peek16(&g, SB_RAM_BASE) == 0xA55A && m68k_peek16(&g, 0x600000) == 0 && g.cyc == 0 && g.unmapped == 0,
-          "mirar la memoria no cuesta ciclos ni cuenta");
+    CHECK(m68k_peek16(&g, SB_RAM_BASE) == 0xA55A && m68k_peek16(&g, 0x500000) == 0 && g.cyc == 0 && g.unmapped == 0,
+          "mirar la memoria no cuesta ciclos, no toca la E/S ni cuenta");
+}
+
+static void t_es(void)
+{
+    memset(&g, 0, sizeof g);
+    g.dip_a = 0xFE;
+    g.dip_b = 0xFF;
+    CHECK(m68k_rd16(&g, 0x500000) == 0x7FFE && m68k_rd16(&g, 0x500002) == 0x7FFF && m68k_rd16(&g, 0x500004) == 0xFF00,
+          "en reposo: %04x %04x %04x", m68k_rd16(&g, 0x500000), m68k_rd16(&g, 0x500002), m68k_rd16(&g, 0x500004));
+    snowbros_entradas(&g, 0x51, 0x02, 0x05, 0x03);      /* P1: arriba, B1 y B3; P2: abajo; monedas 1 y 3; los dos start */
+    CHECK(m68k_rd16(&g, 0x500000) == 0x2EFE, "P1 en los bits 8-14 de DSW1: %04x", m68k_rd16(&g, 0x500000));
+    CHECK(m68k_rd16(&g, 0x500002) == 0x7DFF, "P2 en DSW2: %04x", m68k_rd16(&g, 0x500002));
+    CHECK(m68k_rd16(&g, 0x500004) == 0xB800, "start 1 y 2 y monedas 1 y 3: %04x", m68k_rd16(&g, 0x500004));
+    CHECK(m68k_rd8(&g, 0x500000) == 0x2E && m68k_rd8(&g, 0x500001) == 0xFE, "byte a byte");
+    g.tilt = 1;
+    g.monedas = 2;
+    CHECK(m68k_rd16(&g, 0x500004) == 0xD400, "moneda 2 y tilt: %04x", m68k_rd16(&g, 0x500004));
+
+    g.latch_68k = 0x5A;
+    CHECK(m68k_rd16(&g, 0x300000) == 0x005A && m68k_rd8(&g, 0x300001) == 0x5A && m68k_rd8(&g, 0x300000) == 0,
+          "el latch del Z80, en el byte bajo");
+    m68k_wr16(&g, 0x300000, 0xAB12);
+    CHECK(g.latch_z80 == 0x12, "hacia el Z80, el byte bajo de la palabra");
+    m68k_wr8(&g, 0x300000, 0x77);
+    CHECK(g.latch_z80 == 0x12, "un byte en la dirección par no llega");
+    m68k_wr8(&g, 0x300001, 0x34);
+    CHECK(g.latch_z80 == 0x34, "y en la impar sí");
+    m68k_wr16(&g, 0x400000, 0x8000);
+    CHECK(g.volteo == 0x80, "el volteo, el byte alto");
+
+    /* La RAM de sprites guarda un byte por palabra y lo devuelve duplicado */
+    m68k_wr16(&g, SB_SPR_BASE, 0x12AB);
+    CHECK(g.spr[0] == 0xAB && m68k_rd16(&g, SB_SPR_BASE) == 0xABAB && m68k_rd8(&g, SB_SPR_BASE + 1) == 0xAB,
+          "una palabra guarda el byte bajo");
+    m68k_wr8(&g, SB_SPR_BASE + 2, 0x56);
+    CHECK(g.spr[1] == 0x56 && m68k_rd16(&g, SB_SPR_BASE + 2) == 0x5656, "un byte par también se guarda");
+    m68k_wr8(&g, SB_SPR_BASE + SB_SPR_VENTANA - 1, 0x78);
+    CHECK(g.spr[SB_SPR_TAM - 1] == 0x78, "y la ventana acaba en 0x701FFF");
+
+    g.irq_pend = (1 << 2) | (1 << 3) | (1 << 4);
+    m68k_wr16(&g, 0x800000, 0);
+    CHECK(g.irq_pend == ((1 << 2) | (1 << 3)), "0x800000 reconoce la de nivel 4: %02x", g.irq_pend);
+    m68k_wr8(&g, 0x900001, 0);
+    CHECK(g.irq_pend == (1 << 2), "0x900000, la de 3");
+    m68k_wr8(&g, 0xA00000, 0);
+    CHECK(g.irq_pend == 0, "0xA00000, la de 2");
 }
 
 /* El 68000 sobre este bus: reset, un bucle de ADDQ en la RAM y lo que no tiene dispositivo */
@@ -132,17 +190,112 @@ static void t_cpu(void)
     w16(0x202, 0x5280);                     /* addq.l #1,d0 */
     w16(0x204, 0x33C0);                     /* move.w d0,$100000.l */
     w32(0x206, SB_RAM_BASE);
-    w16(0x20A, 0x3239);                     /* move.w $600000.l,d1 (la paleta: sin dispositivo en G1) */
-    w32(0x20C, 0x600000);
+    w16(0x20A, 0x3239);                     /* move.w $c00000.l,d1 (sin dispositivo) */
+    w32(0x20C, 0xC00000);
     w16(0x210, 0x60F0);                     /* bra.s $202 */
     m68k_reset(&g);
     CHECK(g.cpu.pc == 0x200 && (g.cpu.a[7] & 0xFFFFFF) == SB_RAM_BASE + SB_RAM_TAM - 2 && g.cyc == 40,
           "reset: PC=%06X SSP=%06X ciclos=%llu", (unsigned)g.cpu.pc, (unsigned)g.cpu.a[7], (unsigned long long)g.cyc);
     for (int i = 0; i < 1 + 3 * 4; i++) m68k_step(&g);    /* moveq y tres vueltas del bucle */
     CHECK(ram16(SB_RAM_BASE) == 3, "el contador llega a 3: %u", (unsigned)ram16(SB_RAM_BASE));
-    CHECK(g.unmapped == 3 && g.ult_sin_dispositivo == 0x600000, "tres lecturas sin dispositivo: %u en %06x",
+    CHECK(g.unmapped == 3 && g.ult_sin_dispositivo == 0xC00000, "tres lecturas sin dispositivo: %u en %06x",
           (unsigned)g.unmapped, (unsigned)g.ult_sin_dispositivo);
     CHECK(!g.cpu.halted, "no se detiene");
+}
+
+/*
+ * Un programa que enciende las IRQ y, en cada manejador, cuenta en la RAM, reconoce su línea y vuelve. El bucle principal no
+ * hace nada. Con `perro` != 0, además toca el perro guardián en cada vuelta.
+ */
+static void programa_irq(int perro)
+{
+    memset(&g, 0, sizeof g);
+    w32(0, SB_RAM_BASE + SB_RAM_TAM - 2);
+    w32(4, 0x200);
+    static const struct { u32 vector, manejador, ack, cuenta; } irq[3] = {
+        { 0x68, 0x300, 0xA00000, SB_RAM_BASE + 0 }, { 0x6C, 0x320, 0x900000, SB_RAM_BASE + 2 },
+        { 0x70, 0x340, 0x800000, SB_RAM_BASE + 4 } };
+    for (int i = 0; i < 3; i++) {
+        u32 h = irq[i].manejador;
+        w32(irq[i].vector, h);
+        w16(h, 0x5279); w32(h + 2, irq[i].cuenta);      /* addq.w #1,cuenta.l */
+        w16(h + 6, 0x33C0); w32(h + 8, irq[i].ack);     /* move.w d0,ack.l */
+        w16(h + 12, 0x4E73);                            /* rte */
+    }
+    w16(0x200, 0x46FC); w16(0x202, 0x2000);             /* move #$2000,sr */
+    if (perro) {
+        w16(0x204, 0x33C0); w32(0x206, 0x200000);       /* move.w d0,$200000.l */
+        w16(0x20A, 0x60F8);                             /* bra.s $204 */
+    } else {
+        w16(0x204, 0x60FE);                             /* bra.s $204 */
+    }
+    g.dip_a = 0xFE;
+    g.dip_b = 0xFF;
+    snowbros_encender(&g);
+}
+
+static void t_irq(void)
+{
+    programa_irq(0);
+    CHECK(g.cyc == 34 && g.cpu.pc == 0x200, "el reset deja el primer fetch en el ciclo 34: %llu", (unsigned long long)g.cyc);
+    snowbros_cuadro(&g);                    /* el primer cuadro no tiene vblank: solo líneas 32 y 128 */
+    CHECK(ram16(SB_RAM_BASE + 4) == 1 && ram16(SB_RAM_BASE + 2) == 1 && ram16(SB_RAM_BASE) == 0,
+          "cuadro 0: una IRQ 4 y una 3 (%u, %u, %u)", ram16(SB_RAM_BASE + 4), ram16(SB_RAM_BASE + 2), ram16(SB_RAM_BASE));
+    for (int i = 0; i < 9; i++) snowbros_cuadro(&g);
+    CHECK(ram16(SB_RAM_BASE + 4) == 10 && ram16(SB_RAM_BASE + 2) == 10 && ram16(SB_RAM_BASE) == 9,
+          "en 10 cuadros, 10 de nivel 4, 10 de 3 y 9 de 2: %u %u %u", ram16(SB_RAM_BASE + 4), ram16(SB_RAM_BASE + 2),
+          ram16(SB_RAM_BASE));
+    CHECK(g.cyc >= snowbros_ciclo_de(10, 0) && g.cyc < snowbros_ciclo_de(10, 0) + 200, "y para en el vblank: %llu",
+          (unsigned long long)g.cyc);
+    CHECK(snowbros_ciclo_de(23, 0) == 3200000, "23 cuadros son 0,4 s justos");
+    CHECK(snowbros_ciclo_de(206, 54) == 28689545, "la línea 32 del cuadro 206, redondeada hacia abajo: %llu",
+          (unsigned long long)snowbros_ciclo_de(206, 54));
+}
+
+static void t_watchdog(void)
+{
+    programa_irq(0);                        /* nunca toca el perro: no se arma y no reinicia */
+    for (int i = 0; i < 250; i++) snowbros_cuadro(&g);
+    CHECK(g.wd_reinicios == 0, "sin un primer toque no reinicia: %u", (unsigned)g.wd_reinicios);
+
+    programa_irq(1);                        /* lo toca sin parar: no reinicia */
+    for (int i = 0; i < 250; i++) snowbros_cuadro(&g);
+    CHECK(g.wd_reinicios == 0, "tocándolo no reinicia: %u", (unsigned)g.wd_reinicios);
+    CHECK(g.wd_armado == 1, "y queda armado");
+
+    w16(0x20A, 0x60FE);                     /* deja de tocarlo: reinicia a los 3 s */
+    u64 ultimo = g.wd_ini;
+    int cuadros = 0;
+    while (!g.wd_reinicios && cuadros < 300) { snowbros_cuadro(&g); cuadros++; }
+    CHECK(g.wd_reinicios == 1, "reinicia");
+    CHECK(cuadros >= 171 && cuadros <= 174, "a los 3 s (172,5 cuadros) del último toque: %d", cuadros);
+    CHECK(g.cyc - ultimo >= SB_CICLOS_WATCHDOG, "24 millones de ciclos");
+}
+
+/* El volcado de unos cuadros de ese programa: cabecera, una muestra por IRQ de nivel 4 y los reconocimientos */
+static void t_oraculo(const char *carpeta)
+{
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/volcado_c.txt", carpeta);
+    programa_irq(0);
+    CHECK(snowbros_oraculo_abrir(&g, ruta, "snowbros", 3) == 0, "no se pudo abrir %s", ruta);
+    for (int i = 0; i < 6; i++) snowbros_cuadro(&g);
+    CHECK(snowbros_oraculo_hecho(), "pedidas 3 muestras, hay más de 3 IRQ");
+    snowbros_oraculo_cerrar();
+
+    static char texto[16384];
+    FILE *f = fopen(ruta, "rb");
+    CHECK(f != NULL, "no se pudo leer %s", ruta);
+    if (!f) return;
+    size_t n = fread(texto, 1, sizeof texto - 1, f);
+    texto[n] = 0;
+    fclose(f);
+    CHECK(strncmp(texto, "# oraculo 1\n# juego snowbros\n# set snowbros\n", 43) == 0, "cabecera");
+    CHECK(strstr(texto, "# region spr main 700000 2000\n") != NULL, "la región de sprites es la ventana de 8 KB");
+    CHECK(strstr(texto, "\nH 1 ") && strstr(texto, "\nH 3 ") && !strstr(texto, "\nH 4 "), "tres muestras");
+    CHECK(strstr(texto, "\nW 1 main 800000 0000\n") != NULL, "el reconocimiento de la IRQ 4 va en su cuadro");
+    CHECK(strstr(texto, "# fin cuadros 3 fotogramas ") != NULL, "el pie");
+    CHECK(strchr(texto, '\r') == NULL, "finales de línea LF");
 }
 
 int main(int argc, char **argv)
@@ -152,7 +305,11 @@ int main(int argc, char **argv)
     t_sets_y_errores(carpeta);
     t_imagen(carpeta);
     t_bus();
+    t_es();
     t_cpu();
+    t_irq();
+    t_watchdog();
+    t_oraculo(carpeta);
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

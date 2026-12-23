@@ -98,7 +98,7 @@ Snow Bros. - Nick & Tom (Japan)
   | 0xA00000 | Reconocimiento de la IRQ de nivel 2 (escritura) | G2 |
 
   Con el bus de G1 (`juegos/snowbros/src/snowbros_bus.c`), solo la ROM y la RAM de trabajo tienen dispositivo: todo lo demás de la tabla se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
-- Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Medido en MAME: la de nivel 4 entra hacia la línea 32 y la de nivel 3 hacia la 128 (contadas desde el vblank); la línea de cada una se cierra en G2 con el oráculo.
+- Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Las líneas se midieron en G2 (ver «Vídeo»): 240 (nivel 2), 32 (nivel 4) y 128 (nivel 3).
 
 ## CPU de sonido y chips
 
@@ -120,13 +120,16 @@ Snow Bros. - Nick & Tom (Japan)
 ## Vídeo
 
 - Pantalla `screen`: raster, 256x224 visibles, rotación 0, 57.500000 Hz.
-- Reloj de píxel  Hz; total x; horizontal visible  a , vertical visible  a .
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+- Reloj de píxel: MAME no lo declara (define la pantalla por su frecuencia, 57,5 Hz, y su tamaño). 262 líneas por cuadro (medido con la hora de las IRQ); visible 256 x 224, de la línea 16 a la 239 (el vblank empieza en la 240).
+- Línea en la que se pide la IRQ de vídeo: **tres por cuadro**, cada una sostenida hasta que el juego la reconoce: nivel 2 en la línea 240 (al empezar el vblank), nivel 4 en la línea 32 y nivel 3 en la línea 128. Medido en MAME 0.289 poniendo manejadores propios en los vectores (parche de la región en memoria) y dejando todo desenmascarado: las entradas caen a 0,08 líneas de esas tres.
+- **Tiempos (G2):** el cuadro dura 8 000 000 / 57,5 = 139 130,43 ciclos del 68000; la línea n del fotograma k empieza en el ciclo `(k·262 + n)·8 000 000 / 15 065` redondeado hacia abajo (con el redondeo hacia arriba algunas IRQ se aceptaban una instrucción más tarde que en MAME). Los tres ajustes del 68000 de CPS1 (reloj E en el autovector, punto de decisión de la IRQ de `nucleos/m68k_irq` y ADDQ.L/SUBQ.L #,An de 8 ciclos) y el primer fetch en el ciclo 34 valen aquí.
+- **Perro guardián:** MAME lo arma con el primer toque (parado sin tocarlo, no reinicia) y reinicia 3 s (24 000 000 ciclos, medido) después del último; el juego lo toca en cada cuadro (intervalo máximo medido 23,5 ms).
 
 ## Almacenamiento
 
 - Sin EEPROM ni NVRAM según MAME.
-- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Imagen de fábrica: ninguna (el set no trae). Los récords no sobreviven a apagar la máquina.
+- Byte bajo de DSW1 de fábrica: 0xFE en `snowbros`, `snowbrosa`, `snowbrosb` y `snowbrosc`; 0xFF en `snowbrosd` y `snowbrosj`, cuyo bit 0 no es la región sino «Unknown» (de fábrica en 1). DSW2: 0xFF en todos.
 - Interruptores DIP:
   - Region (por omisión: Europe)
   - Flip Screen (por omisión: Off)
@@ -144,12 +147,13 @@ Snow Bros. - Nick & Tom (Japan)
 
 - Jugadores: 2; monedas: 3; servicio: no.
 - Control `joy`, 8 vías, 3 botones: jugadores 1, 2.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Puertos (activos bajos, 1 = sin pulsar; MAME): 0x500000 `DSW1` (byte bajo: DIP; byte alto: P1 arriba, abajo, izquierda, derecha, B1, B2 y B3 en los bits 8-14; el bit 15 se lee 0, y el manejador de la IRQ de nivel 2 espera mientras valga 1), 0x500002 `DSW2` (igual con P2) y 0x500004 `SYSTEM` (bits 8 y 9 start 1 y 2, 10, 11 y 14 monedas 1, 2 y 3, 13 tilt; en reposo 0xFF00). Medido: lo que se pone en `frame_done` de MAME lo ve el fotograma siguiente.
+- Entrada de prueba del oráculo: la misma en `mame/volcado_cuadros.lua` y en `snowbrosrun`, por fotograma k contado desde 0. **Moneda 1:** pulsada los fotogramas k con k mod 500 entre 300 y 302. **Start 1:** los de 330 a 332. **P1:** el mando `((k / 40) * 7 + 1) mod 8` (bits 0-6: arriba, abajo, izquierda, derecha, B1, B2 y B3; el 7 no pulsa nada), pulsado los fotogramas con k mod 40 menor que 8. P2, sin tocar. Con la semilla 1 (la de la ficha) la partida arranca.
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: **la de nivel 4** (línea 32, autovector 28, vector en 0x70). Es la primera de la secuencia del juego en cada cuadro y el juego la espera en un bucle, así que llega siempre al mismo punto; la de nivel 2 se atiende cuando el juego la desenmascara, en una línea que varía (de la 151 a la 175 en lo medido). El número cuenta las entradas desde 1 y los eventos anteriores a la primera llevan cuadro 0 (en `snowbros`, el primer cuadro llega hacia el fotograma 194).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura de 16 bits del vector (0x70) con el PC en 0x70; en `snowbrosrun`, justo después del paso del 68000 que atiende la IRQ.
 
 ## Regiones del oráculo
 
@@ -157,7 +161,12 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- ram main 100000 4000
+- pal main 600000 200
+- spr main 700000 2000
+- ram_sin_pila main 100000 3e00
+
+La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó hasta 0x103FA8 (`snowbrosrun --pila`); el juego no usa el modo usuario. `ram_sin_pila` deja fuera 0x103E00-0x103FFF. `spr` es la ventana como la ve el 68000, con cada byte duplicado. La RAM del Z80 (`zram`) se agrega en G5.
 
 ## Procedencia
 

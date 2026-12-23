@@ -145,6 +145,14 @@ static void carpeta_del_set(char *dir, size_t n, const char *padre, int idx)
     else snprintf(dir, n, "%s/%s", padre, sets[idx].set);
 }
 
+/* Los DIP de fábrica (MAME): el bit 0 de DSW1 es la región, Europa = 0, salvo en snowbrosd y snowbrosj, donde es «Unknown»
+ * y vale 1 */
+static void dips_de_fabrica(Snowbros *g, const char *set)
+{
+    g->dip_a = (u8)(set && (!strcmp(set, "snowbrosd") || !strcmp(set, "snowbrosj")) ? 0xFF : 0xFE);
+    g->dip_b = 0xFF;
+}
+
 int snowbros_cargar_set(Snowbros *g, const char *carpeta, const char *set, char *err, size_t errn)
 {
     int idx = indice_set(set);
@@ -165,7 +173,9 @@ int snowbros_cargar_set(Snowbros *g, const char *carpeta, const char *set, char 
     if (malo) return 1;
 
     if (cargar_verificado(carpeta, dir, &comunes[0], g->zrom, err, errn)) return 1;
-    return cargar_verificado(carpeta, dir, &comunes[1], g->gfx, err, errn);
+    if (cargar_verificado(carpeta, dir, &comunes[1], g->gfx, err, errn)) return 1;
+    dips_de_fabrica(g, set);
+    return 0;
 }
 
 int snowbros_cargar_imagen(Snowbros *g, const char *ruta, char *err, size_t errn)
@@ -183,6 +193,7 @@ int snowbros_cargar_imagen(Snowbros *g, const char *ruta, char *err, size_t errn
     memcpy(g->rom, buf, n);
     memset(g->zrom, 0, sizeof g->zrom);
     memset(g->gfx, 0, sizeof g->gfx);
+    dips_de_fabrica(g, NULL);
     free(buf);
     return 0;
 }

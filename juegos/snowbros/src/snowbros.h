@@ -3,7 +3,8 @@
  * lo toma por M68K_HOST_HEADER (m68k_host.h). Mapa medido en MAME 0.289 (kaneko/snowbros.cpp) con un script de Lua; está
  * resumido en la ficha (juegos/snowbros/ficha.md).
  *
- * G1 (CPU y ROM): la ROM del 68000, su RAM de trabajo y el bus; lo que no tiene dispositivo se lee como 0.
+ * La ROM, la RAM de trabajo, la paleta y la RAM de sprites son memorias; la E/S (puertos, latches, IRQ y perro guardián) está
+ * en snowbros_bus.c y snowbros_placa.c.
  */
 #ifndef SNOWBROS_H
 #define SNOWBROS_H
@@ -33,6 +34,14 @@ enum {
 /* RAM de trabajo: 0x100000-0x103FFF */
 #define SB_RAM_BASE     0x100000u
 #define SB_RAM_TAM      0x4000u
+/* Paleta: 256 palabras en 0x600000-0x6001FF */
+#define SB_PAL_BASE     0x600000u
+#define SB_PAL_TAM      0x200u
+/* RAM de sprites del Kaneko Pandora: 0x700000-0x701FFF. Cada palabra guarda un byte (el bajo de lo que se escribe) y se lee
+ * duplicado en las dos mitades */
+#define SB_SPR_BASE     0x700000u
+#define SB_SPR_VENTANA  0x2000u
+#define SB_SPR_TAM      0x1000u
 /* Programa del Z80 (sbros-4.29, 32 KB) y gráficos de sprites (sbros-1.41, 512 KB) */
 #define SB_ZROM_TAM     0x8000u
 #define SB_GFX_TAM      0x80000u
@@ -44,8 +53,39 @@ typedef struct Snowbros {
     u32  exc_count[VEC_COUNT];  /* excepciones atendidas por vector (estadística) */
     u32 *trace;                 /* NULL: sin traza de código */
     u8   ram[SB_RAM_TAM];       /* RAM de trabajo */
+    u8   pal[SB_PAL_TAM];       /* paleta, big-endian */
+    u8   spr[SB_SPR_TAM];       /* RAM de sprites, un byte por palabra */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
+
+    /* E/S */
+    u8   dip_a, dip_b;          /* interruptores DIP (byte bajo de DSW1 y DSW2) */
+    u8   p1, p2;                /* mandos, activos altos: bits 0-6 = arriba, abajo, izquierda, derecha, B1, B2, B3 */
+    u8   monedas;               /* bits 0-2 = moneda 1, 2 y 3 (activos altos) */
+    u8   start;                 /* bits 0-1 = start 1 y 2 */
+    u8   tilt;
+    u8   latch_z80;             /* lo que el 68000 dejó para el Z80 */
+    u8   latch_68k;             /* lo que el Z80 deja para el 68000 (en G2, sin Z80, el 3 que escribe al arrancar) */
+    u8   volteo;                /* último byte alto escrito en 0x400000 */
+
+    /* control de cuadro e IRQ (snowbros_placa.c) */
+    u64  cuadros;               /* fotogramas de vídeo terminados */
+    u64  fin_cuadro;            /* ciclo en que empieza el vblank siguiente */
+    int  evento;                /* siguiente IRQ de este cuadro por pedir */
+    u8   irq_pend;              /* bit n = la línea de nivel n está pedida */
+    u64  irq_ciclo[5];          /* ciclo en que se pidió cada una */
+    u64  irq_hasta;             /* hasta qué ciclo ve una IRQ la instrucción que terminó */
+    u64  ins_ini;               /* ciclo en que empezó la instrucción en curso */
+    u16  ins_op;                /* su código */
+    u32  entradas, entradas_vistas; /* entradas a una IRQ, para saber si el paso fue una */
+    u32  irq_por_nivel[8];      /* estadística */
+    u64  wd_ini;                /* ciclo del último toque al perro guardián */
+    u8   wd_armado;             /* MAME lo arma con el primer toque */
+    u32  wd_reinicios;          /* reinicios que provocó */
+
+    /* ganchos de medida (NULL si no se usan) */
+    void (*al_tocar_wd)(struct Snowbros *g);
+    void (*al_leer_vector)(struct Snowbros *g, int nivel);
 
     /* Las ROM van al final: el estado guardado copia lo que hay antes */
     u8   rom[SB_ROM_TAM];       /* programa, en el orden del bus (big-endian) */

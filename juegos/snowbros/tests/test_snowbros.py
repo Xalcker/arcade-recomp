@@ -1,16 +1,21 @@
-"""Pruebas de G1 (CPU y ROM) de Snow Bros.
+"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de Snow Bros.
 
     python -m unittest discover -s juegos/snowbros/tests -p "test_*.py"
 
 Siempre corren (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan las de C): las comprobaciones en C de
-`test_snowbros.c` (entrelazado, lista de sets, errores del cargador, bus y 68000 sobre el bus), que la tabla de CRC-32 y SHA-1
-del cargador es exactamente la de `ficha.md`, y los finales de línea. Con variables de entorno, además:
+`test_snowbros.c` (entrelazado, lista de sets, errores del cargador, bus, E/S, 68000 sobre el bus, IRQ, perro guardián y
+volcado del oráculo), que la tabla de CRC-32 y SHA-1 del cargador es exactamente la de `ficha.md`, y los finales de línea. Con
+variables de entorno, además:
 
   SNOWBROS_ROMS  carpeta del set padre `snowbros` (los clones, en subcarpetas con su nombre): comprueba los 6 sets con el cargador
-                 (24 archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, y que el 68000 corre
-                 200 000 instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción.
+                 (24 archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, que el 68000 corre
+                 200 000 instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción, y que `snowbrosrun`
+                 arranca cada set (las tres IRQ en cada cuadro, sin reinicios del watchdog) con un volcado válido y determinista.
   MAME_EXE       (con SNOWBROS_ROMS, y con la carpeta llamada `snowbros`) ejecuta MAME 0.289: con `mame/volcar_programa.lua`
-                 compara, set por set, la ventana de ROM del 68000 (256 KB) y unas lecturas con las de `snowbroscheck`.
+                 compara, set por set, la ventana de ROM del 68000 (256 KB) y unas lecturas con las de `snowbroscheck` (G1); con
+                 `mame/volcado_cuadros.lua`, 600 entradas a la IRQ de cada set (6000 del padre) contra el volcado de `snowbrosrun`
+                 con `oraculo.py` (G2.1); y con `mame/medir_tiempos.lua`, el PC y el ciclo de cada entrada a una IRQ y de cada
+                 toque al watchdog del padre (G2.2).
   SST_M68K       carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
                  contra el núcleo común con la cabecera de la placa de Snow Bros (`tools/inventario/m68k_sst.py --host`).
 """
@@ -29,11 +34,13 @@ RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
-FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c")] + [
-    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
-    os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
-           os.path.join(RAIZ, "nucleos", "crc32")]
+FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
+                                                   "snowbros_oraculo.c")] + [
+    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
+    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
+INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
+           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32")]
+ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("snowbros", "snowbrosa", "snowbrosb", "snowbrosc", "snowbrosd", "snowbrosj")
 # Direcciones sin dispositivo que se leen en MAME y en snowbroscheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = "040000,080000,104000,400002,500006,c00000,fffffe"
@@ -60,7 +67,7 @@ def ejecutar(exe, *args, **kw):
 
 
 class Programas(unittest.TestCase):
-    """Compila las pruebas en C y la herramienta snowbroscheck una vez."""
+    """Compila las pruebas en C y las herramientas snowbroscheck y snowbrosrun una vez."""
 
     @classmethod
     def setUpClass(cls):
@@ -71,8 +78,10 @@ class Programas(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         cls.prueba = os.path.join(cls.dir.name, "test_snowbros" + ext)
         cls.check = os.path.join(cls.dir.name, "snowbroscheck" + ext)
+        cls.corre = os.path.join(cls.dir.name, "snowbrosrun" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_snowbros.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "snowbroscheck.c"))
+        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "snowbrosrun.c"))
 
     @classmethod
     def tearDownClass(cls):
@@ -89,9 +98,15 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.check).returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--todos", "--set", "snowbros").returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.corre).returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--frames", "0").returncode, 2)
 
     def test_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FALLA: no se pudo abrir", r.stdout)
+        r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))
         self.assertEqual(r.returncode, 1)
         self.assertIn("FALLA: no se pudo abrir", r.stdout)
 
@@ -257,6 +272,84 @@ class ConMame(Programas):
                 lineas = [x for x in r.stdout.splitlines() if x.startswith("leer ")]
                 self.assertEqual(len(lineas), len(LECTURAS.split(",")))
                 self.assertEqual(lineas, lineas_mame, "las lecturas sin dispositivo difieren en el set %s" % s)
+
+
+def mame_y_carpeta(prueba):
+    """(carpeta del padre, ejecutable de MAME, -rompath), o salta la prueba"""
+    carpeta = roms()
+    mame = os.environ.get("MAME_EXE")
+    if not mame or not os.path.isfile(mame):
+        prueba.skipTest("define MAME_EXE con la ruta de mame.exe (0.289)")
+    if os.path.basename(os.path.normpath(carpeta)) != "snowbros":
+        prueba.skipTest("la carpeta de ROMs tiene que llamarse snowbros (el padre) para que MAME encuentre el padre y los clones")
+    return carpeta, mame, "%s;%s" % (carpeta, os.path.dirname(os.path.normpath(carpeta)))
+
+
+def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno):
+    m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+                        "-seconds_to_run", "400", "-autoboot_script", os.path.join(JUEGO, "mame", guion)], cwd=tmp,
+                       env=dict(os.environ, **entorno), capture_output=True, encoding="utf-8", errors="replace", timeout=600)
+    prueba.assertEqual(m.returncode, 0, m.stdout + m.stderr)
+
+
+class ArranqueConRoms(Programas):
+    def test_cada_set_arranca_con_un_volcado_valido_y_determinista(self):
+        carpeta = roms()
+        for s in SETS:
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                a, b = os.path.join(tmp, "a.txt"), os.path.join(tmp, "b.txt")
+                for ruta in (a, b):
+                    r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 800, "--dump-frames", ruta)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("reinicios_watchdog=0", r.stdout)
+                    self.assertNotIn("excepciones vector", r.stdout)
+                    self.assertRegex(r.stdout, r"irq nivel 4 (\d+), nivel 3 \1, nivel 2 \1\b")
+                v = subprocess.run([sys.executable, "-I", ORACULO, "validar", a], capture_output=True, encoding="utf-8",
+                                   errors="replace")
+                self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+                with open(a, "rb") as fa, open(b, "rb") as fb:
+                    self.assertEqual(fa.read(), fb.read(), "dos corridas iguales dan el mismo volcado (%s)" % s)
+
+
+class ArranqueConMame(Programas):
+    def test_el_volcado_de_cada_set_es_el_de_mame(self):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        for s in SETS:
+            cuadros = 6000 if s == "snowbros" else 600
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
+                correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)})
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 300, "--dump-frames", nuestro,
+                             "--dump-samples", cuadros)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", ref, nuestro], capture_output=True,
+                                   encoding="utf-8", errors="replace")
+                self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
+                self.assertIn("%d con todos los hashes iguales" % cuadros, c.stdout)
+
+    def test_las_irq_y_el_watchdog_caen_en_los_ciclos_de_mame(self):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            irq, wd = os.path.join(tmp, "mirq.txt"), os.path.join(tmp, "mwd.txt")
+            correr_mame(self, mame, rompath, "snowbros", "medir_tiempos.lua", tmp,
+                        {"MAME_IRQ": irq, "MAME_WD": wd, "MAME_FOTOGRAMAS": "1500"})
+            nirq, nwd = os.path.join(tmp, "nirq.txt"), os.path.join(tmp, "nwd.txt")
+            r = ejecutar(self.corre, carpeta, "--frames", 1500, "--medir-irq", nirq, "--medir-watchdog", nwd)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+            def leer(ruta):
+                with open(ruta, encoding="ascii") as f:
+                    return [x.split() for x in f.read().splitlines()]
+            a, b = leer(irq), leer(nirq)
+            self.assertGreater(len(a), 3000)
+            self.assertEqual(len(a), len(b))
+            # Mismo nivel y PC apilado; el ciclo, 6 más aquí: se anota al terminar de leer el vector y MAME al empezar
+            self.assertEqual([(x[1], x[3], int(y[2]) - int(x[2])) for x, y in zip(a, b)], [(x[1], x[3], 6) for x in a])
+            a, b = leer(wd), leer(nwd)
+            self.assertGreater(len(a), 1000)
+            self.assertEqual(len(a), len(b))
+            # El toque, 4 más aquí (MAME da la hora al empezar el acceso); el PC de cada uno es el de su instrucción
+            self.assertEqual({int(y[1]) - int(x[1]) for x, y in zip(a, b)}, {4})
 
 
 class SingleStepTests(unittest.TestCase):

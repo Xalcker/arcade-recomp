@@ -1,0 +1,133 @@
+/*
+ * Volcado por cuadro del oráculo (formato v1). Ver snowbros_oraculo.h y docs/ORACULO.md.
+ */
+#include <stdio.h>
+
+#include "snowbros_oraculo.h"
+
+#define LECTURAS_MAX 64u        /* «primeras 64» lecturas de los puertos: el estado inicial */
+
+int snowbros_oraculo_activo;
+
+static FILE *f;
+static Snowbros *placa;         /* la única placa que escribe en el volcado */
+static u64 cuadros;             /* entradas a la IRQ de nivel 4 ya tomadas */
+static u64 maximo;              /* 0 = sin límite */
+static int hecho;
+static int irq_pendiente;
+static unsigned lecturas;
+static const char *dir_binarios;
+
+static uint32_t adler32_mas(uint32_t h, const u8 *b, size_t n)
+{
+    uint32_t a = h & 0xFFFFu, s = h >> 16;
+    for (size_t i = 0; i < n; ) {
+        size_t fin = n - i > 5552 ? i + 5552 : n;      /* el módulo diferido, como zlib */
+        for (; i < fin; i++) {
+            a += b[i];
+            s += a;
+        }
+        a %= 65521u;
+        s %= 65521u;
+    }
+    return (s << 16) | a;
+}
+
+static uint32_t adler32(const u8 *b, size_t n) { return adler32_mas(1, b, n); }
+
+/* La RAM de sprites como la ve el 68000: cada byte duplicado */
+static void ventana_sprites(const Snowbros *g, u8 *v)
+{
+    for (size_t i = 0; i < SB_SPR_TAM; i++) v[2 * i] = v[2 * i + 1] = g->spr[i];
+}
+
+int snowbros_oraculo_abrir(Snowbros *g, const char *ruta, const char *set, u64 max_cuadros)
+{
+    f = fopen(ruta, "wb");               /* binario: LF también en Windows, como pide el formato */
+    if (!f) return -1;
+    placa = g;
+    cuadros = 0;
+    maximo = max_cuadros;
+    hecho = 0;
+    irq_pendiente = 0;
+    lecturas = 0;
+    snowbros_oraculo_activo = 1;
+    u32 vector = (u32)g->rom[0x70] << 24 | (u32)g->rom[0x71] << 16 | (u32)g->rom[0x72] << 8 | g->rom[0x73];
+    fprintf(f, "# oraculo 1\n# juego snowbros\n# set %s\n# emisor recomp snowbrosrun\n# irq main %06x\n# hash adler32\n",
+            set, (unsigned)vector);
+    fprintf(f, "# region ram main %06x %x\n# region pal main %06x %x\n# region spr main %06x %x\n", SB_RAM_BASE, SB_RAM_TAM,
+            SB_PAL_BASE, SB_PAL_TAM, SB_SPR_BASE, SB_SPR_VENTANA);
+    fprintf(f, "# region ram_sin_pila main %06x %x\n", SB_RAM_BASE, SB_PILA_DESDE - SB_RAM_BASE);
+    fprintf(f, "# entrada moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha\n");
+    fprintf(f, "# observa W main 300000 300001\n# observa W main 400000 400001\n# observa W main 800000 a00001\n");
+    fprintf(f, "# observa R main 300000 300001\n# observa R main 500000 500005 primeras %u\n", LECTURAS_MAX);
+    return 0;
+}
+
+void snowbros_oraculo_cerrar(void)
+{
+    if (!f) return;
+    fprintf(f, "# fin cuadros %llu fotogramas %llu\n", (unsigned long long)cuadros,
+            (unsigned long long)(placa ? placa->cuadros : 0));
+    fclose(f);
+    f = NULL;
+    placa = NULL;
+    snowbros_oraculo_activo = 0;
+}
+
+int snowbros_oraculo_hecho(void) { return hecho; }
+
+void snowbros_oraculo_binarios(const char *carpeta) { dir_binarios = carpeta; }
+
+void snowbros_oraculo_irq(Snowbros *g, int nivel)
+{
+    if (g == placa && nivel == 4) irq_pendiente = 1;
+}
+
+void snowbros_oraculo_despues(Snowbros *g)
+{
+    if (g != placa || !irq_pendiente) return;
+    irq_pendiente = 0;
+    if (hecho) return;
+    if (maximo && cuadros >= maximo) { hecho = 1; return; }
+    cuadros++;
+    u8 spr[SB_SPR_VENTANA];
+    ventana_sprites(g, spr);
+    fprintf(f, "H %llu %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
+            (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(spr, sizeof spr),
+            (unsigned)adler32(g->ram, SB_PILA_DESDE - SB_RAM_BASE));
+    if (dir_binarios) {
+        char ruta[600];
+        snprintf(ruta, sizeof ruta, "%s/cuadro_%05llu.bin", dir_binarios, (unsigned long long)cuadros);
+        FILE *b = fopen(ruta, "wb");
+        if (!b) return;
+        fwrite(g->ram, 1, sizeof g->ram, b);
+        fwrite(g->pal, 1, sizeof g->pal, b);
+        fwrite(spr, 1, sizeof spr, b);
+        fclose(b);
+    }
+}
+
+static void suceso(char tipo, u32 a, u16 dato, int bytes)
+{
+    if (bytes == 2) fprintf(f, "%c %llu main %06x %04x\n", tipo, (unsigned long long)cuadros, (unsigned)a, (unsigned)dato);
+    else fprintf(f, "%c %llu main %06x %02x\n", tipo, (unsigned long long)cuadros, (unsigned)a, (unsigned)(dato & 0xFF));
+}
+
+void snowbros_oraculo_lectura(Snowbros *g, u32 a, u16 valor, int bytes)
+{
+    if (g != placa || hecho) return;
+    if (a - 0x500000u < 6u) {
+        if (lecturas >= LECTURAS_MAX) return;
+        lecturas++;
+    }
+    suceso('R', a, valor, bytes);
+}
+
+void snowbros_oraculo_escritura(Snowbros *g, u32 a, u16 dato, u16 mascara)
+{
+    if (g != placa || hecho) return;
+    if (mascara == 0xFFFF) suceso('W', a, dato, 2);
+    else if (mascara == 0x00FF) suceso('W', a + 1, dato, 1);
+    else suceso('W', a, (u16)(dato >> 8), 1);
+}
