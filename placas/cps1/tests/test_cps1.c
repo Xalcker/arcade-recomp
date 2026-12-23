@@ -278,7 +278,15 @@ static void entradas_y_registros(void)
     cps1_pulsar_monedas(&g, 1, 1);
     OK(es(0x18) == 0xFFFF);                     /* con la entrada de monedas cerrada no se ve */
     m68k_wr8(&g, 0x800030, 0x04);
-    OK(es(0x18) == 0xFEFF && g.ctl_monedas == 0x04);
+    OK(es(0x18) == 0xFFFF && g.ctl_monedas == 0x04);    /* abrirla se nota a partir del vblank siguiente */
+    cps1_es_vblank(&g);
+    OK(es(0x18) == 0xFEFF);
+    m68k_wr8(&g, 0x800030, 0x00);
+    OK(es(0x18) == 0xFEFF);                             /* y cerrarla, igual */
+    cps1_es_vblank(&g);
+    OK(es(0x18) == 0xFFFF);
+    m68k_wr8(&g, 0x800030, 0x04);
+    cps1_es_vblank(&g);
     cps1_pulsar_monedas(&g, 1, 0);
     g.servicio = 1;
     OK(es(0x18) == 0xFBFF);
