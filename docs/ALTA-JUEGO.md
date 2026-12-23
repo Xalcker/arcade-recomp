@@ -496,8 +496,19 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 - **La paleta que el juego no ha escrito** se ve en MAME con su color inicial, no en negro. Solo lo delató comparar un fotograma
   tras otro durante el arranque; las capturas cada 100 salían idénticas.
 - **Con varias IRQ por cuadro,** el inicio de cada línea se redondea hacia abajo al pasarlo a ciclos de la CPU. Hacia arriba,
-  algunas IRQ entraban una instrucción más tarde que en MAME.
+  algunas IRQ entraban una instrucción más tarde que en MAME. Y cuando la línea cae en un ciclo exacto, es el ciclo anterior:
+  MAME trunca el periodo del cuadro en attosegundos y queda una pizca antes. En Snow Bros pasa cada 23 fotogramas y solo se vio
+  en una partida larga, en el fotograma 13524.
 - **Lo que MAME arma tarde:** el perro guardián de esta placa no cuenta hasta el primer toque.
+- **La partida larga encuentra lo que 6000 cuadros no.** En G6 se corrieron los 6 sets 30 000 fotogramas, con y sin
+  invulnerabilidad: salieron el redondeo de la NMI del latch (cuadro 321), el del vblank (13524) y la deriva del audio (segundo
+  431). Para hallar el primer instante distinto sirvió comparar, en orden, cada entrada a una interrupción de las dos CPU
+  (ciclo y PC apilada) y los toques al perro guardián, con un script de MAME y un registro temporal en una copia.
+- **MAME trunca los relojes a attosegundos enteros.** Un Z80 a 6 MHz tarda 166 666 666 666 as por ciclo y en 500 s una muestra
+  de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico) y se
+  conserva la emulación exacta.
+- **No juntes la matriz de partidas con `tools/pruebas.py`** en un equipo de 16 GB: MAME terminó con `std::bad_alloc` y clang
+  con `out of memory`, que parecen fallos del código y no lo son.
 
 ## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
 
