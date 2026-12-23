@@ -10,7 +10,8 @@ CPS1_ROMS (la carpeta que contiene sf2/, sf2ce/, sf2hf/, sfzch/ y ffight/) se re
   2. `<juego>run --mode validate` con otras semillas: intérprete y recompilado iguales y 0 instrucciones interpretadas;
   3. los volcados del oráculo de los dos caminos, idénticos byte a byte y, con MAME_EXE, iguales a los de MAME.
 
-Con CPS1_CLONES=1 se recompila además cada set, clones incluidos, y juega una partida a dos validada contra el intérprete (G6).
+Con CPS1_CLONES=1 se recompila además cada set de los juegos de lucha, clones incluidos, y juega una partida a dos validada
+contra el intérprete (G6).
 
 El código generado sale de tus ROMs: cada prueba lo escribe en una carpeta temporal (nunca dentro del repo) y lo borra.
 Compilar el de un set tarda unos segundos en un equipo de 8 hilos.
@@ -212,9 +213,9 @@ class ConRom(unittest.TestCase):
 
 
 class CadaSet(unittest.TestCase):
-    """G6: el código recompilado de cada set, clones incluidos, juega una partida a dos igual que el intérprete y sin dejarle
-    ninguna instrucción. La traza es la del arranque de ese set con la entrada de la ficha, como con los padres (sf2ce la
-    necesita). Recompila 80 sets: solo corre con CPS1_CLONES=1."""
+    """G6: el código recompilado de cada set de lucha, clones incluidos, juega una partida a dos igual que el intérprete y
+    sin dejarle ninguna instrucción. La traza es la del arranque de ese set con la entrada de la ficha, como con los padres
+    (sf2ce la necesita). Recompila 80 sets: solo corre con CPS1_CLONES=1."""
 
     def test_cada_set_recompilado_juega_como_el_interprete(self):
         roms = os.environ.get("CPS1_ROMS")
@@ -223,7 +224,7 @@ class CadaSet(unittest.TestCase):
             self.skipTest("sin CPS1_CLONES=1, CPS1_ROMS o compilador de C")
         with tempfile.TemporaryDirectory() as d:
             sets = []
-            for juego in JUEGOS:
+            for juego in GANA:          # los de lucha; los sets de Final Fight se recompilan jugando con --avanzar
                 check, interprete = (os.path.join(d, juego + n + EXT) for n in ("check", "run"))
                 compilar(cc, check, [os.path.join(PLACA, "tools", "cps1check.c"), tabla_de(juego)])
                 compilar(cc, interprete, [os.path.join(PLACA, "tools", "cps1run.c"), tabla_de(juego)])

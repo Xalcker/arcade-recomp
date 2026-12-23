@@ -1,4 +1,5 @@
-"""Pruebas de G6 (partida) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
+"""Pruebas de G6 (partida) de los juegos de lucha de la placa CPS1: sf2, sf2ce, sf2hf y sfzch. Final Fight se juega de otra
+forma (`--avanzar`) y las suyas están en juegos/ffight/tests.
 
     python -m unittest discover -s placas/cps1/tests -p "test_cps1_partida.py"
 
@@ -19,13 +20,13 @@ import sys
 import tempfile
 import unittest
 
-from test_cps1 import (JUEGOS, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar, ejecutar,
-                       oraculo)
+from test_cps1 import NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar, ejecutar, oraculo
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
 # byte de combates ganados por P1. Medido en 2026-12 comparando partidas en las que gana con otras en las que no
 GANA = {"sf2": (12, 18000, 0x89CD), "sf2ce": (1, 24000, 0x89DF), "sf2hf": (8, 9000, 0x89DF), "sfzch": (2, 24000, 0x84B8)}
+JUEGOS = tuple(GANA)
 LARGA = 36000           # fotogramas de las partidas largas
 CADA = 500              # y una captura cada tantos
 
