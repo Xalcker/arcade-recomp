@@ -28,7 +28,7 @@
 /* Una rutina que el programa arma en la RAM y ejecuta ahí: dónde queda y con qué bytes (en el orden del bus) */
 typedef struct {
     uint32_t destino, largo;
-    uint8_t bytes[1024];
+    uint8_t bytes[4096];
 } M68kGenCopia;
 
 typedef struct {

@@ -259,6 +259,25 @@ static void placa_de(const char *set)
 
 static u16 es(u32 desp) { return m68k_rd16(&g, 0x800000 + desp); }
 
+static int cruces;
+static void al_cruzar(Cps1 *p) { cruces++; cps1_pulsar(p, 0, CPS1_B1, 1); }
+
+/* Una lectura de la E/S que empieza pasado el fin del cuadro ya ve las entradas del siguiente */
+static void entradas_al_cruzar_el_cuadro(void)
+{
+    placa_de("sf2");
+    g.al_cruzar_cuadro = al_cruzar;
+    g.cuadro_ini = 0;
+    g.cyc = CPS1_CICLOS_CUADRO(&g) - 4u;        /* el ciclo de bus empieza 4 antes del fin */
+    OK(m68k_rd8(&g, 0x800001) == 0xFF && cruces == 0);
+    g.cyc = CPS1_CICLOS_CUADRO(&g);             /* empieza justo en el fin */
+    OK(m68k_rd8(&g, 0x800001) == 0xEF && cruces == 1);
+    cps1_pulsar(&g, 0, CPS1_B1, 0);
+    OK(m68k_rd16(&g, 0x800000) == 0xFFEF && cruces == 2);
+    cps1_pulsar(&g, 0, CPS1_B1, 0);
+    g.al_cruzar_cuadro = NULL;
+}
+
 static void entradas_y_registros(void)
 {
     OK(cps1_es_placa("nada") == NULL && cps1_es_placa("sf2amf") != NULL && cps1_es_placa("sf2am") == NULL);
@@ -518,6 +537,24 @@ static void sonido_latches_y_bancos(void)
     OK(g.latch[0] == 0xF0 && g.latch[1] == 0x21);
 }
 
+/* El instante del latch es el del inicio del ciclo de bus, 4 ciclos antes de g->cyc (como MAME) */
+static void sonido_instante_del_latch(void)
+{
+    /* LD A,($F008) ; LD ($D000),A ; JR al mismo sitio. La lectura del latch cae en el ciclo 10 del Z80 */
+    static const u8 P[] = { 0x3A, 0x08, 0xF0, 0x32, 0x00, 0xD0, 0x18, 0xFE };
+    sonar(P, sizeof P);
+    g.cyc = 32;                                 /* el bus empieza en el 28 del 68000, el 10 del Z80: la lectura ya lo ve */
+    cps1_sonido_latch(&g, 0, 0x5C);
+    cps1_sonido_hasta(&g, 1000);
+    OK(g.son->zram[0] == 0x5C);
+    cps1_sonido_encender(&g);
+    g.cyc = 35;                                 /* empieza en el 31, el 11 del Z80: todavía no */
+    cps1_sonido_latch(&g, 0, 0x5C);
+    cps1_sonido_hasta(&g, 1000);
+    OK(g.son->zram[0] == 0);
+    cps1_sonido_destruir(&g);
+}
+
 /* Con el set solo cargado, sin encender la placa (como sf2check), lo que el 68000 escribe en los latches no rompe nada */
 static void sonido_sin_encender(void)
 {
@@ -538,6 +575,61 @@ static void sonido_foto(void)
     cps1_sonido_encender(&g);
     cps1_sonido_foto(&g, 51);
     OK(g.son->zram_foto[0] == 0xAA);
+    cps1_sonido_destruir(&g);
+}
+
+/* A 12 MHz MAME va unas milésimas de ciclo por detrás: si el instante exacto pasa de un ciclo entero por menos, la foto es
+ * del ciclo anterior */
+static void sonido_foto_con_el_tiempo_de_mame(void)
+{
+    /* LD A,0 ; bucle: INC A ; LD ($D000),A ; JR bucle. La escritura k empieza en el ciclo 21 + 29 (k - 1) del Z80 */
+    static const u8 P[] = { 0x3E, 0x00, 0x3C, 0x32, 0x00, 0xD0, 0x18, 0xFA };
+    placa_de("sf2");
+    g.linea = 768;                              /* 12 MHz */
+    OK(cps1_sonido_crear(&g) == 0);
+    memcpy(g.zrom, P, sizeof P);
+    cps1_sonido_encender(&g);
+    /* 5 399 912 ciclos del 68000 son 1 610 769 del Z80 y 0,000003; MAME va 0,000006 por detrás: la escritura 55 544, que
+     * empieza en el 1 610 768, no sale (quedan los 8 bits bajos de la anterior) */
+    cps1_sonido_foto(&g, 5399912);
+    OK(g.son->zram_foto[0] == 247 && g.son->zram[0] == 248);
+    cps1_sonido_encender(&g);
+    /* 5 174 461: el exacto pasa 0,000020 y MAME va 0,000006 por detrás, así que la escritura de un ciclo antes sí sale */
+    cps1_sonido_foto(&g, 5174461);
+    OK(g.son->zram_foto[0] == 233);
+    cps1_sonido_destruir(&g);
+}
+
+/* LDI escribe en su ciclo 11, no en sus últimos 3 */
+static void sonido_foto_de_un_ldi(void)
+{
+    /* LD HL,$0100 ; LD DE,$D000 ; LD BC,1 ; LDI ; JR al mismo sitio. La escritura empieza en el ciclo 41 del Z80 */
+    static const u8 P[] = { 0x21, 0x00, 0x01, 0x11, 0x00, 0xD0, 0x01, 0x01, 0x00, 0xED, 0xA0, 0x18, 0xFE };
+    sonar(P, sizeof P);
+    g.zrom[0x100] = 0x77;
+    cps1_sonido_foto(&g, 115);                  /* 41 ciclos del Z80: todavía no */
+    OK(g.son->zram[0] == 0x77 && g.son->zram_foto[0] == 0);
+    cps1_sonido_encender(&g);
+    g.son->zram[0] = 0;
+    cps1_sonido_foto(&g, 118);                  /* 42: ya */
+    OK(g.son->zram_foto[0] == 0x77);
+    cps1_sonido_destruir(&g);
+}
+
+/* Un temporizador del YM2151 que vence antes de que se lea el vector lleva el Z80 hasta él */
+static void sonido_foto_hasta_el_temporizador(void)
+{
+    /* LD A,$AA ; LD ($D000),A ; JR al mismo sitio: la escritura empieza en el ciclo 17, y la foto del 48 del 68000 corta ahí */
+    static const u8 P[] = { 0x3E, 0xAA, 0x32, 0x00, 0xD0, 0x18, 0xFE };
+    sonar(P, sizeof P);
+    g.son->temp.a = 19;                         /* entre el 17 y el 23, que es cuando se lee el vector */
+    cps1_sonido_foto(&g, 48);
+    OK(g.son->zram_foto[0] == 0xAA);
+    cps1_sonido_encender(&g);
+    g.son->zram[0] = 0;
+    g.son->temp.a = 24;                         /* después: no cambia nada */
+    cps1_sonido_foto(&g, 48);
+    OK(g.son->zram_foto[0] == 0);
     cps1_sonido_destruir(&g);
 }
 
@@ -617,8 +709,12 @@ static void sonido_volcado(const char *dir)
 static void sonido(const char *dir)
 {
     sonido_latches_y_bancos();
+    sonido_instante_del_latch();
     sonido_sin_encender();
     sonido_foto();
+    sonido_foto_con_el_tiempo_de_mame();
+    sonido_foto_de_un_ldi();
+    sonido_foto_hasta_el_temporizador();
     sonido_temporizador();
     sonido_oki();
     sonido_volcado(dir);
@@ -862,6 +958,7 @@ int main(int argc, char **argv)
     cargador(argv[1]);
     bus();
     entradas_y_registros();
+    entradas_al_cruzar_el_cuadro();
     irq_y_tiempo();
     cuadros_y_volcado(argv[1]);
     sonido(argv[1]);

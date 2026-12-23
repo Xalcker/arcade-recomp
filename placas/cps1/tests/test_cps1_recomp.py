@@ -10,6 +10,8 @@ CPS1_ROMS (la carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/) se repite el f
   2. `<juego>run --mode validate` con otras semillas: intérprete y recompilado iguales y 0 instrucciones interpretadas;
   3. los volcados del oráculo de los dos caminos, idénticos byte a byte y, con MAME_EXE, iguales a los de MAME.
 
+Con CPS1_CLONES=1 se recompila además cada set, clones incluidos, y juega una partida a dos validada contra el intérprete (G6).
+
 El código generado sale de tus ROMs: cada prueba lo escribe en una carpeta temporal (nunca dentro del repo) y lo borra.
 Compilar el de un set tarda unos segundos en un equipo de 8 hilos.
 """
@@ -21,13 +23,16 @@ import sys
 import tempfile
 import unittest
 
-from test_cps1 import AQUI, FUENTES, INCLUIR, JUEGOS, NUCLEOS, PLACA, RAIZ, compilador, compilar, ejecutar
+from test_cps1 import (AQUI, FUENTES, INCLUIR, JUEGOS, NO_ARRANCA, NUCLEOS, PLACA, RAIZ, compilador, compilar,
+                       ejecutar)
+from test_cps1_partida import GANA
 
 sys.path.insert(0, os.path.join(NUCLEOS, "m68k_gen", "pruebas"))
 import programa  # noqa: E402
 
 GEN = os.path.join(NUCLEOS, "m68k_gen")
 CUADROS = 3600          # los mismos que la comparación con MAME de G2
+PARTIDA = 12000         # fotogramas de la partida de cada set recompilado (G6)
 SEMILLAS = (2, 3)       # la traza es la de la semilla 1
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 EXT = ".exe" if os.name == "nt" else ""
@@ -49,8 +54,8 @@ def construir_recomp(cc, carpeta, juego):
     return exe
 
 
-def construir_run(cc, gen, juego, exe):
-    """<juego>run con el código generado de `gen`, en paralelo"""
+def construir_run(cc, gen, juego, exe, set_=None):
+    """<juego>run con el código generado de `gen` (el del set `set_`; por defecto, el padre), en paralelo"""
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
@@ -64,7 +69,7 @@ def construir_run(cc, gen, juego, exe):
         o = os.path.join(obj, "%03d.o" % i)
         # -w: el código generado trae etiquetas sin usar y otros avisos esperables
         c = subprocess.run([cc, "-std=c99", "-O1", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DCPS1_CON_RECOMP",
-                            '-DCPS1_SET_RECOMP="%s"' % juego] + incluir + ["-c", "-o", o, fuente],
+                            '-DCPS1_SET_RECOMP="%s"' % (set_ or juego)] + incluir + ["-c", "-o", o, fuente],
                            capture_output=True, encoding="utf-8", errors="replace")
         if c.returncode != 0:
             raise AssertionError(c.stderr)
@@ -112,6 +117,8 @@ class SinRom(unittest.TestCase):
         salida, imagen, exe = self.construir("programa")
         self.assertIn("código que el programa arma en RAM: $%06X (16 bytes)" % programa.RAM_1, salida)
         self.assertIn("código que el programa arma en RAM: $%06X (16 bytes)" % programa.RAM_2, salida)
+        # la del bloque lleva una variable que cambia: solo se comprueban los bytes de cada función
+        self.assertIn("código que el programa arma en RAM: $%06X (128 bytes)" % programa.BLOQUE, salida)
         r = self.validar(exe, imagen)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(OK_G3, r.stdout)
@@ -202,6 +209,50 @@ class ConRom(unittest.TestCase):
                 c = ejecutar([sys.executable, oraculo, "comparar", suyo, b], env=dict(os.environ, PYTHONUTF8="1"))
                 self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
                 self.assertIn("IGUALES", c.stdout)
+
+
+class CadaSet(unittest.TestCase):
+    """G6: el código recompilado de cada set, clones incluidos, juega una partida a dos igual que el intérprete y sin dejarle
+    ninguna instrucción. La traza es la del arranque de ese set con la entrada de la ficha, como con los padres (sf2ce la
+    necesita). Recompila 80 sets: solo corre con CPS1_CLONES=1."""
+
+    def test_cada_set_recompilado_juega_como_el_interprete(self):
+        roms = os.environ.get("CPS1_ROMS")
+        cc = compilador()
+        if os.environ.get("CPS1_CLONES") != "1" or not roms or not cc:
+            self.skipTest("sin CPS1_CLONES=1, CPS1_ROMS o compilador de C")
+        with tempfile.TemporaryDirectory() as d:
+            sets = []
+            for juego in JUEGOS:
+                check, interprete = (os.path.join(d, juego + n + EXT) for n in ("check", "run"))
+                compilar(cc, check, [os.path.join(PLACA, "tools", "cps1check.c"), tabla_de(juego)])
+                compilar(cc, interprete, [os.path.join(PLACA, "tools", "cps1run.c"), tabla_de(juego)])
+                generador = construir_recomp(cc, d, juego)
+                sets += [(juego, s, interprete, generador) for s in ejecutar([check, "--listar"]).stdout.split()
+                         if s not in NO_ARRANCA]
+            self.assertGreater(len(sets), 70)
+
+            def uno(caso):
+                juego, s, interprete, generador = caso
+                carpeta = os.path.join(roms, juego)
+                with tempfile.TemporaryDirectory(dir=d) as t:
+                    gen, traza = os.path.join(t, "gen"), os.path.join(t, "arranque.trace")
+                    r = ejecutar([interprete, carpeta, "--set", s, "--frames", str(CUADROS), "--trace", traza])
+                    if r.returncode:
+                        return r.stdout + r.stderr
+                    r = ejecutar([generador, carpeta, "--set", s, "-o", gen, "--trace", traza])
+                    if r.returncode:
+                        return r.stdout + r.stderr
+                    exe = construir_run(cc, gen, juego, os.path.join(t, s + EXT), s)
+                    r = ejecutar([exe, carpeta, "--set", s, "--mode", "validate", "--frames", str(PARTIDA), "--pelear",
+                                  "--jugadores", "2", "--seed", str(GANA[juego][0])], timeout=1200)
+                    bien = not r.returncode and OK_G3 in r.stdout and "sin diferencias en %d fotogramas" % PARTIDA in r.stdout
+                    return "" if bien else r.stdout[-2000:] + r.stderr[-2000:]
+
+            with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 4) // 4)) as hilos:
+                for (_, s, _, _), falla in zip(sets, hilos.map(uno, sets)):
+                    with self.subTest(set=s):
+                        self.assertEqual(falla, "")
 
 
 if __name__ == "__main__":

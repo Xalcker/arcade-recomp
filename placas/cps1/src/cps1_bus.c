@@ -8,6 +8,7 @@
 #include "cps1.h"
 #include "cps1_es.h"
 #include "cps1_oraculo.h"
+#include "cps1_placa.h"
 #include "cps1_sonido.h"
 
 /* La RAM que hay en `a`, o NULL */
@@ -43,9 +44,19 @@ static u16 leer16(const Cps1 *g, u32 a)
 /* El bus tiene 24 bits: la placa también se asoma con el PC, que puede traer la mitad alta de un salto */
 uint16_t m68k_peek16(struct M68K_HOST *g, uint32_t addr) { return leer16(g, addr & 0xFFFFFFu); }
 
+/*
+ * Las entradas cambian justo en el vblank. Una lectura de la E/S cuyo ciclo de bus empieza después, dentro de la
+ * instrucción que cruza el fin del cuadro, ya ve las del siguiente, como en MAME (medido en una partida de sf2hf).
+ */
+static void cruzar_cuadro(Cps1 *g)
+{
+    if (g->al_cruzar_cuadro && g->cyc - 4u >= g->cuadro_ini + CPS1_CICLOS_CUADRO(g)) g->al_cruzar_cuadro(g);
+}
+
 uint16_t m68k_fetch(struct M68K_HOST *g, uint32_t addr)
 {
     g->cyc += 4;
+    if (es_es(g, addr)) cruzar_cuadro(g);
     if (!lectura(g, addr & ~1u) && !es_es(g, addr)) sin_dispositivo(g, addr);
     return leer16(g, addr);
 }
@@ -63,6 +74,7 @@ uint8_t m68k_rd8(struct M68K_HOST *g, uint32_t addr)
     const u8 *p = lectura(g, addr);
     if (p) return *p;
     if (!es_es(g, addr)) { sin_dispositivo(g, addr); return 0; }
+    cruzar_cuadro(g);
     u16 palabra = cps1_es_leer(g, (addr - CPS1_ES_BASE) & ~1u);
     u8 v = (u8)(addr & 1 ? palabra : palabra >> 8);
     if (cps1_oraculo_activo) cps1_oraculo_lectura(g, addr, v, 1);

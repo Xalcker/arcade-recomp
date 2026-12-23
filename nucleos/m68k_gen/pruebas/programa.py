@@ -6,6 +6,8 @@ escribe. Cada rutina es un caso que el análisis tiene que ver:
   X e Y/Z     la tabla de X se lee una entrada de más (la primera instrucción de Y) y marca una ranura de la tabla de Z
   CORTA       código en 0x0000C0, donde Motorola reserva vectores
   RAM_1/RAM_2 dos rutinas ofuscadas que el programa copia a la RAM de vídeo (por bytes y por palabras) y llama ahí
+  BLOQUE      una rutina que el programa copia a la RAM de trabajo en un bloque que lleva además una variable que cambia
+              (como sf2koryu y sf2m6)
 
 El mapa es el de CPS1: RAM en 0xFF0000, RAM de vídeo en 0x900000 e IRQ de nivel 2.
 """
@@ -17,6 +19,8 @@ IRQ, PRINCIPAL_PILA = 0x600, 0x00FFF000
 PARES, PUNTEROS, X, ORIGEN_1, ORIGEN_2 = 0x800, 0x900, 0xA00, 0x1000, 0x1040
 CORTA = 0xC0
 RAM_1, RAM_2 = 0x910900, 0x918900
+BLOQUE, ORIGEN_3 = 0x00FF1000, 0x1080
+VARIABLE = BLOQUE + 0x40
 TA = X + 10                     # la tabla de X: una sola entrada, y detrás va Y
 Y = TA + 2
 X1 = TA + 0x40
@@ -104,6 +108,13 @@ def programa(modifica=False):
     im.largo(ORIGEN_2)
     im.w(0x323C, 7, 0x3019, 0x0640, 0x0018, 0x30C0, 0x51C9, 0xFFF6)  # addi.w #$18,d0
 
+    # la copia en bloque: movea.l #ORIGEN_3,a6 / movea.l #BLOQUE,a4 / move.w #31,d7 / nop / move.l (a6)+,(a4)+ / dbra
+    im.w(0x2C7C)
+    im.largo(ORIGEN_3)
+    im.w(0x287C)
+    im.largo(BLOQUE)
+    im.w(0x3E3C, 31, 0x4E71, 0x28DE, 0x51CF, 0xFFFA)
+
     principal = im.pc
     im.w(0x5279)                                                    # addq.w #1,$FF0002
     im.largo(0xFF0002)
@@ -121,6 +132,8 @@ def programa(modifica=False):
     im.w(0x203C)
     im.largo(RAM_2 // 8)
     im.w(0xE788, 0x2040, 0x4E90)
+    im.w(0x4EB9)                                                    # jsr BLOQUE
+    im.largo(BLOQUE)
     im.rama(0x6000, principal)
 
     im.en(PARES)
@@ -180,4 +193,6 @@ def programa(modifica=False):
 
     im.m[ORIGEN_1:ORIGEN_1 + 16] = bytes((b - 3) & 0xFF for b in rutina(0xFF0010))
     im.m[ORIGEN_2:ORIGEN_2 + 16] = struct.pack(">8H", *((p - 0x18) & 0xFFFF for p in struct.unpack(">8H", rutina(0xFF0012))))
+    im.en(ORIGEN_3)
+    contar(im, VARIABLE)                                            # addq.w #1,VARIABLE / rts
     return bytes(im.m)

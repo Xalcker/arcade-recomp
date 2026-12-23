@@ -68,10 +68,13 @@ class Generador(unittest.TestCase):
                 self.assertIn(direccion, etiquetas, "$%06X" % direccion)
         self.assertEqual(salida.count("código que el programa arma en RAM"), 2, salida)
         despacho = textos["dispatch.c"]
-        self.assertIn("en_copia_0", despacho)
-        self.assertIn("en_copia_1", despacho)
-        self.assertNotIn("en_copia_2", despacho)
-        self.assertIn("pc >= 0x%Xu && !en_copia_0(g, pc) && !en_copia_1(g, pc)" % programa.TAM, despacho)
+        self.assertIn("copia_0[", despacho)
+        self.assertIn("copia_1[", despacho)
+        self.assertNotIn("copia_2[", despacho)
+        self.assertIn("pc >= 0x%Xu && pc - 0x%Xu >= 0x10u && pc - 0x%Xu >= 0x10u" % (programa.TAM, programa.RAM_1,
+                                                                                 programa.RAM_2), despacho)
+        # cada función copiada se comprueba contra la memoria por separado
+        self.assertIn("!en_copia(g, f_lo[i], f_fin[i])", despacho)
 
     def test_es_determinista(self):
         self.assertEqual(self.generar("b")[1], self.generar("c")[1])

@@ -1217,6 +1217,8 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 - Jugadores: 2; monedas: 2; servicio: sí.
 - Control `joy`, 8 vías, 6 botones: jugadores 1, 2.
 - Entrada de prueba del oráculo: va por fotograma de vídeo, no por cuadro. En cada 500: moneda 1 en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 fotogramas, un control pulsado durante los 8 primeros: el de índice ((k/40)·7 + semilla) mod 10 en la lista derecha, izquierda, abajo, arriba y botones 1 a 6, con k el fotograma y semilla 1. MAME la pone al terminar un fotograma y el juego la ve desde el vblank siguiente (`sf2cerun` hace lo mismo).
+- Entrada de juego (G6): `sf2cerun --pelear [--jugadores N] --seed S`, y en MAME `MAME_ENTRADA=pelear` (`placas/cps1/mame/entrada.lua`, donde está la regla). P1 elige a E. Honda y, con la semilla 1, gana un combate; el byte `0xFF89DF` de la RAM de trabajo cuenta los combates ganados por P1. La placa no tiene watchdog, EEPROM ni NVRAM: no hay récords que guardar.
+- Código en RAM de los clones (G6): además de las dos rutinas de la RAM de vídeo, `sf2koryu` y `sf2m6` copian 4 KB de `0x0EF000` a `0xFF1000` (bucle en `0x0EE000`) y los ejecutan; el bloque lleva variables que cambian al jugar. `sf2cerecomp` reconoce el bucle y el despachador comprueba cada función copiada por separado.
 
 ## Cuadro del oráculo
 
@@ -1237,7 +1239,7 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 La pila de supervisor nace en 0x1000000 (el SSP inicial de la ROM es 0) y en MAME no bajó de 0xFFFFA6 en 3000 fotogramas. Se
 deja fuera 0xFFFF00-0xFFFFFF: lo que guarda depende de la instrucción exacta en la que llega la IRQ.
 
-La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
+La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU (o hasta el temporizador del YM2151 que venza antes de que se lea el vector). El volcado anota además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 
 ## Procedencia
 

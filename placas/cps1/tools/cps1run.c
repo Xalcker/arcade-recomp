@@ -5,7 +5,7 @@
  *
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
- *                      [--png CARPETA [--cada N]] [--wav ARCHIVO]
+ *                      [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear [--jugadores N]] [--ram-final ARCHIVO]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
@@ -23,6 +23,10 @@
  * --png CARPETA guarda la imagen cada N fotogramas (--cada N, 250) como cuadro_<k + 1>.png, de 384 x 224: la que hay al
  * terminar el fotograma k, que es la captura k de mame/captura.lua (se compara con tools/oraculo/oraculo.py imagenes). La
  * carpeta debe existir.
+ *
+ * --pelear cambia la entrada de la ficha por una que juega de verdad (G6; la de `MAME_ENTRADA=pelear` en
+ * mame/entrada.lua): con --jugadores 2 entra también el segundo. --seed cambia sus tiempos, y con ellos la partida.
+ * --ram-final ARCHIVO guarda al terminar los 64 KB de la RAM de trabajo (0xFF0000-0xFFFFFF).
  *
  * --wav ARCHIVO guarda el audio (G5): 16 bits, 48000 Hz, el altavoz mono en los dos canales. Se compara con el de MAME
  * (`mame -wavwrite`).
@@ -128,6 +132,43 @@ static void entrada(Cps1 *p, long k, unsigned seed)
     if (k % 40 < 8) cps1_pulsar(p, 0, TECLAS[((unsigned)(k / 40) * 7u + seed) % 10u], 1);
 }
 
+/* --pelear: la entrada con que se juega de verdad (G6; la repite mame/entrada.lua). Cada ciclo de 500 fotogramas, cada jugador
+ * mete su moneda y pulsa Start (así entra y continúa) y, por si está eligiendo luchador, mueve el cursor un lugar (P1 queda en
+ * E. Honda en los SF2 y en Chun-Li en sfzch); el resto del tiempo pulsa golpes sin parar (P1 solo el puñetazo flojo, con el que
+ * E. Honda suelta su ráfaga; P2 va pasando por los seis botones), se acerca y se aleja, y salta de vez en cuando. El jugador 2
+ * va diez fotogramas detrás */
+static void entrada_pelear(Cps1 *p, long k, unsigned seed, int n_jug)
+{
+    static const u16 GOLPES[9] = { CPS1_B1, CPS1_B1, CPS1_B2, CPS1_B1, CPS1_B3, CPS1_B4, CPS1_B1, CPS1_B5, CPS1_B6 };
+    long c = k % 500;
+    cps1_pulsar_monedas(p, (u8)((1u << n_jug) - 1u), c >= 100 && c < 103);
+    for (int j = 0; j < n_jug; j++) {
+        long f = k + 41L * j + 7L * ((long)seed - 1), s = c - 10L * j;
+        u16 m = 0;
+        if (s >= 130 && s < 133) m |= CPS1_START;
+        if (c >= 150 && c < 290) {       /* la selección aparece de 70 a 100 fotogramas después de Start */
+            if (c >= 240 && c < 243) m |= j ? CPS1_IZQ : CPS1_DER;
+        } else {
+            if (f % 4 < 2) m |= j ? GOLPES[f / 300 % 9] : CPS1_B1;
+            if (c < 133 || c >= 360) {
+                if (f % 120 < 30) m |= j ? CPS1_IZQ : CPS1_DER;
+                if (f % 600 < 8) m |= CPS1_ARR;
+            }
+        }
+        cps1_pulsar(p, j, 0x7FF, 0);
+        cps1_pulsar(p, j, m, 1);
+    }
+}
+
+/* Las entradas del cuadro siguiente, para una lectura que ya lo ha cruzado (Cps1.al_cruzar_cuadro) */
+static struct { long k; unsigned seed; int pelear, n_jug; } siguiente;
+
+static void poner_las_siguientes(Cps1 *p)
+{
+    if (siguiente.pelear) entrada_pelear(p, siguiente.k, siguiente.seed, siguiente.n_jug);
+    else entrada(p, siguiente.k, siguiente.seed);
+}
+
 #ifdef CPS1_CON_RECOMP
 /* Lo que tiene que ser igual en las dos corridas, fotograma a fotograma. NULL si lo es; si no, qué difiere */
 static const char *comparar(const Cps1 *a, const Cps1 *b)
@@ -211,7 +252,7 @@ static int uso(void)
 {
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
-                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO]\n"
+                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear [--jugadores N]] [--ram-final ARCHIVO]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -220,14 +261,16 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *binarios = NULL, *medir = NULL, *imagen = NULL, *traza = NULL;
-    const char *png_dir = NULL, *wav = NULL;
+    const char *png_dir = NULL, *wav = NULL, *ram_final = NULL;
     long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
-    int sin_entrada = 0, modo = MODO_INTERP;
+    int sin_entrada = 0, modo = MODO_INTERP, pelear = 0, n_jug = 1;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "--sin-entrada") == 0) sin_entrada = 1;
+        else if (strcmp(a, "--pelear") == 0) pelear = 1;
+        else if (strcmp(a, "--jugadores") == 0 && i + 1 < argc) n_jug = (int)strtol(argv[++i], NULL, 10);
         else if (strcmp(a, "--set") == 0 && i + 1 < argc) set = argv[++i];
         else if (strcmp(a, "--imagen") == 0 && i + 1 < argc) imagen = argv[++i];
         else if (strcmp(a, "--mode") == 0 && i + 1 < argc) {
@@ -247,6 +290,7 @@ int main(int argc, char **argv)
         else if (strcmp(a, "--png") == 0 && i + 1 < argc) png_dir = argv[++i];
         else if (strcmp(a, "--cada") == 0 && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
         else if (strcmp(a, "--wav") == 0 && i + 1 < argc) wav = argv[++i];
+        else if (strcmp(a, "--ram-final") == 0 && i + 1 < argc) ram_final = argv[++i];
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
@@ -259,6 +303,9 @@ int main(int argc, char **argv)
         return 2;
     }
     if (png_cada < 1) return uso();
+    if (n_jug < 1 || n_jug > CPS1_JUGADORES) { fprintf(stderr, "--jugadores va de 1 a %d\n", CPS1_JUGADORES); return 2; }
+    if (n_jug > 1 && !pelear) { fprintf(stderr, "--jugadores necesita --pelear (la entrada de la ficha es la de P1)\n"); return 2; }
+    if (pelear && sin_entrada) return uso();
     if (png_dir && (imagen || modo == MODO_VALIDATE)) {
         fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
         return 2;
@@ -321,16 +368,33 @@ int main(int argc, char **argv)
     if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
 #endif
 
+    siguiente.seed = seed;
+    siguiente.pelear = pelear;
+    siguiente.n_jug = n_jug;
+    if (!sin_entrada) {
+        g.al_cruzar_cuadro = poner_las_siguientes;
+#ifdef CPS1_CON_RECOMP
+        g2.al_cruzar_cuadro = poner_las_siguientes;
+#endif
+    }
+
     long k;
     for (k = 0; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
+        siguiente.k = k;
         /* MAME pone la entrada al terminar un fotograma y se ve desde el vblank siguiente: el cuadro k (que empieza en
          * ese vblank) lleva la del fotograma k - 1 */
-        if (!sin_entrada && k > 0) entrada(&g, k - 1, seed);
+        if (!sin_entrada && k > 0) {
+            if (pelear) entrada_pelear(&g, k - 1, seed, n_jug);
+            else entrada(&g, k - 1, seed);
+        }
         if (modo == MODO_INTERP) cps1_cuadro(&g);
 #ifdef CPS1_CON_RECOMP
         else if (modo == MODO_RECOMP) cps1_cuadro_nativo(&g);
         else {
-            if (!sin_entrada && k > 0) entrada(&g2, k - 1, seed);
+            if (!sin_entrada && k > 0) {
+                if (pelear) entrada_pelear(&g2, k - 1, seed, n_jug);
+                else entrada(&g2, k - 1, seed);
+            }
             cps1_cuadro(&g);
             cps1_cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
@@ -355,6 +419,12 @@ int main(int argc, char **argv)
     free(t);
     g.trace = NULL;
     cps1_imagen_liberar(im);
+    if (ram_final) {
+        FILE *f = fopen(ram_final, "wb");
+        int mal = !f || fwrite(g.ram, 1, sizeof g.ram, f) != sizeof g.ram;
+        if (f) mal |= fclose(f) != 0;
+        if (mal) { fprintf(stderr, "no se pudo escribir %s\n", ram_final); return 1; }
+    }
 
     uint32_t excepciones = 0;
     for (int i = 0; i < VEC_COUNT; i++)

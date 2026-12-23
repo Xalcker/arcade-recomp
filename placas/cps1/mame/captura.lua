@@ -1,11 +1,10 @@
--- Capturas de pantalla de un juego de CPS1 en MAME con la entrada de prueba de la ficha (la misma de volcado_cuadros.lua y
--- de `<juego>run`). Guarda una captura cada MAME_CADA fotogramas de vídeo; la captura k se toma al terminar el fotograma k,
+-- Capturas de pantalla de un juego de CPS1 en MAME con la entrada de prueba de entrada.lua (la misma de
+-- volcado_cuadros.lua y de `<juego>run`). Guarda una captura cada MAME_CADA fotogramas de vídeo; la captura k se toma al terminar el fotograma k,
 -- que es la que `<juego>run --png` guarda como cuadro_<k + 1>.png (se compara con `oraculo.py imagenes`).
 --
 --   MAME_CADA       una captura cada N fotogramas (250)
 --   MAME_CUADROS    el último fotograma (3000); al terminarlo, MAME sale
---   MAME_SEMILLA    la semilla de la entrada de P1 (1)
---   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
+--   MAME_SIN_ENTRADA, MAME_ENTRADA, MAME_JUGADORES, MAME_SEMILLA   la entrada de prueba (ver entrada.lua)
 --
 -- Ejemplo (desde la carpeta de MAME; el padre y los clones, en subcarpetas, como en las pruebas):
 --   set MAME_CADA=250
@@ -14,43 +13,14 @@
 -- Las capturas quedan en CARPETA_DE_CAPTURAS\sf2\0000.png, 0001.png, ...
 local cada = tonumber(os.getenv("MAME_CADA") or "250")
 local ultimo = tonumber(os.getenv("MAME_CUADROS") or "3000")
-local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
-local sin_entrada = (os.getenv("MAME_SIN_ENTRADA") or "0") == "1"
 local pantalla = manager.machine.screens[":screen"]
 
--- Los campos de entrada por su nombre en MAME (el CPS Changer tiene Select en vez de monedas)
-local campos = {}
-for _, tag in ipairs({ ":IN0", ":IN1", ":IN2", ":IN3" }) do
-  local puerto = manager.machine.ioport.ports[tag]
-  if puerto then
-    for nombre, c in pairs(puerto.fields) do campos[nombre] = c end
-  end
-end
-local function campo(...)
-  for _, n in ipairs({ ... }) do
-    if campos[n] then return campos[n] end
-  end
-  error("no hay campo " .. table.concat({ ... }, " / "))
-end
-local moneda, start, teclas
-if not sin_entrada then
-  moneda = campo("Coin 1", "P1 Select")
-  start = campo("1 Player Start")
-  teclas = { campo("P1 Right"), campo("P1 Left"), campo("P1 Down"), campo("P1 Up"),
-             campo("P1 Jab Punch", "P1 Button 1"), campo("P1 Strong Punch", "P1 Button 2"),
-             campo("P1 Fierce Punch", "P1 Button 3"), campo("P1 Short Kick", "P1 Button 4"),
-             campo("P1 Forward Kick", "P1 Button 5"), campo("P1 Roundhouse Kick", "P1 Button 6") }
-end
+-- La entrada de prueba: entrada.lua, junto a este script
+local entrada = dofile((debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or "") .. "entrada.lua")
 
 local function paso()
   local k = pantalla:frame_number()
-  if not sin_entrada then
-    -- la entrada que verá el fotograma siguiente: la regla de `<juego>run` (entrada en cps1run.c)
-    moneda:set_value((k % 500 >= 100 and k % 500 < 103) and 1 or 0)
-    start:set_value((k % 500 >= 130 and k % 500 < 133) and 1 or 0)
-    local elegida = (k % 40 < 8) and (((k // 40) * 7 + semilla) % 10) + 1 or 0
-    for i, c in ipairs(teclas) do c:set_value(i == elegida and 1 or 0) end
-  end
+  if entrada.poner then entrada.poner(k) end
   if (k + 1) % cada == 0 then
     manager.machine.video:snapshot()
     print("captura", k)
