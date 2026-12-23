@@ -5,6 +5,7 @@
  *
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
+ *                      [--png CARPETA [--cada N]]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
@@ -19,6 +20,10 @@
  *   --mode validate   los dos a la vez, fotograma a fotograma: se detiene en la primera diferencia (registros, memorias,
  *                     registros de la placa, tiempo y ciclos)
  *
+ * --png CARPETA guarda la imagen cada N fotogramas (--cada N, 250) como cuadro_<k + 1>.png, de 384 x 224: la que hay al
+ * terminar el fotograma k, que es la captura k de mame/captura.lua (se compara con tools/oraculo/oraculo.py imagenes). La
+ * carpeta debe existir.
+ *
  * --binarios CARPETA escribe además la RAM y la RAM de vídeo enteras de cada muestra (el MAME_BINARIOS=1 de
  * volcado_cuadros.lua), para ver qué bytes se separan de MAME. --medir-irq ARCHIVO anota el ciclo y el PC con que el 68000
  * empieza a atender cada IRQ (G2.2; mame/medir_irq.lua anota lo mismo).
@@ -32,6 +37,8 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_video.h"
+#include "png.h"
 #ifdef CPS1_CON_RECOMP
 #include "cps1_recomp.h"
 #endif
@@ -49,6 +56,17 @@ static void gancho_irq(Cps1 *p, int nivel)
 {
     if (medida_irq && nivel == 2) fprintf(medida_irq, "%ld %" PRIu64 " %06x\n", ++entradas, p->cyc,
                                           (unsigned)(p->cpu.pc & 0xFFFFFFu));
+}
+
+/* Dibuja lo que hay al terminar el fotograma k y lo guarda como cuadro_<k + 1>.png. 0 si va bien */
+static int guardar_png(const char *carpeta, const Cps1 *p, Cps1Imagen *im, long k)
+{
+    char ruta[1200];
+    cps1_video_dibujar(p, im);
+    snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", carpeta, k + 1);
+    if (!png_escribir_rgb(ruta, im->rgb, CPS1_ANCHO, CPS1_ALTO)) return 0;
+    fprintf(stderr, "no se pudo escribir %s\n", ruta);
+    return 1;
 }
 
 /* La entrada de prueba en el fotograma k (la repite volcado_cuadros.lua) */
@@ -138,6 +156,7 @@ static int uso(void)
 {
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
+                    "       [--png CARPETA [--cada N]]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -146,7 +165,8 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *binarios = NULL, *medir = NULL, *imagen = NULL, *traza = NULL;
-    long frames = -1, muestras = 0;
+    const char *png_dir = NULL;
+    long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
     int sin_entrada = 0, modo = MODO_INTERP;
 
@@ -169,6 +189,8 @@ int main(int argc, char **argv)
         else if (strcmp(a, "--dump-samples") == 0 && i + 1 < argc) muestras = strtol(argv[++i], NULL, 10);
         else if (strcmp(a, "--binarios") == 0 && i + 1 < argc) binarios = argv[++i];
         else if (strcmp(a, "--medir-irq") == 0 && i + 1 < argc) medir = argv[++i];
+        else if (strcmp(a, "--png") == 0 && i + 1 < argc) png_dir = argv[++i];
+        else if (strcmp(a, "--cada") == 0 && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
@@ -178,6 +200,11 @@ int main(int argc, char **argv)
     if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
     if ((dump || medir) && modo == MODO_VALIDATE) {
         fprintf(stderr, "--dump-frames y --medir-irq no van con --mode validate: usa interp y recomp por separado\n");
+        return 2;
+    }
+    if (png_cada < 1) return uso();
+    if (png_dir && (imagen || modo == MODO_VALIDATE)) {
+        fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
         return 2;
     }
     if (frames < 0) frames = muestras > 0 ? 4 * muestras + 1000 : 600;      /* al arrancar hay fotogramas sin IRQ */
@@ -202,6 +229,12 @@ int main(int argc, char **argv)
         if (!medida_irq) { fprintf(stderr, "no se pudo escribir %s\n", medir); return 1; }
         g.al_atender = gancho_irq;
     }
+    Cps1Imagen *im = NULL;
+    if (png_dir) {
+        im = cps1_imagen_crear(&g);
+        if (!im) { fprintf(stderr, "sin memoria para la imagen\n"); return 1; }
+    }
+    int png_mal = 0;
     if (dump) {
         if (cps1_oraculo_abrir(&g, dump, cps1_juego.id, set, (uint64_t)(muestras > 0 ? muestras : 0))) {
             fprintf(stderr, "no se pudo escribir %s\n", dump);
@@ -239,6 +272,7 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        if (im && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, im, k);
         if (g.cpu.halted) break;
     }
     if (dump) cps1_oraculo_cerrar();
@@ -246,6 +280,7 @@ int main(int argc, char **argv)
     if (t && escribir_traza(traza, t)) return 1;
     free(t);
     g.trace = NULL;
+    cps1_imagen_liberar(im);
 
     uint32_t excepciones = 0;
     for (int i = 0; i < VEC_COUNT; i++)
@@ -253,7 +288,7 @@ int main(int argc, char **argv)
     printf("cuadros=%" PRIu64 " ciclos=%" PRIu64 " pc=%06x irq=%u atendidas=%u otras_excepciones=%u sin_dispositivo=%u "
            "ultima=%06x detenido=%d\n", g.cuadros, g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)g.est_irq,
            (unsigned)g.est_irq_ack, (unsigned)excepciones, (unsigned)g.unmapped, (unsigned)g.ult_sin_dispositivo, g.cpu.halted);
-    int bien = !g.cpu.halted && !excepciones;
+    int bien = !g.cpu.halted && !excepciones && !png_mal;
 #ifdef CPS1_CON_RECOMP
     if (modo == MODO_VALIDATE)
         printf("sin diferencias en %" PRIu64 " fotogramas entre el intérprete y el código recompilado: registros, memorias, "

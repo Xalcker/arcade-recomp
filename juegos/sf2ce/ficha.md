@@ -1182,6 +1182,8 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
+- Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set (tabla en `cps1_video.c`). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
+- Algunos piratas tienen otra ventana a los registros de vídeo (mapas `sf2m3` y `sf2m10` de `cps1.cpp`): en `sf2level`, `sf2m3`, `sf2m8` y `sf2re`, 0x8001A0-0x8001C3 para el CPS-A y 0x8001C4 para el control de capas; en `sf2m10` y `sf2ceupl`, 0x8001A2-0x8001B3 para los nueve primeros registros del CPS-A. Sin atenderla, cinco de ellos difieren de MAME en 23 a 29 de 30 capturas (`sf2m10` escribe ahí el desplazamiento de SCROLL2); `sf2ceupl` no escribió nada en ella en 3000 fotogramas.
 
 ## Almacenamiento
 
@@ -1240,7 +1242,8 @@ deja fuera 0xFFFF00-0xFFFFFF: lo que guarda depende de la instrucción exacta en
 | Zilog Z80 | `nucleos/z80` (de `Xalcker/retrorecomp`); se conecta en G5 | MIT | la de su `PROCEDENCIA.md` |
 | YM2151 OPM | `nucleos/ym2151` (port a C de ymfm, de Aaron Giles); se conecta en G5 | BSD-3-Clause | la de su `PROCEDENCIA.md` |
 | OKI MSM6295 ADPCM | Falta en `nucleos/`. Candidato: `runtime/oki6295.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `okim6295.cpp` y `okiadpcm.cpp` de MAME | BSD-3-Clause (la de MAME) | se fija en G5 |
-| Chips de vídeo y de E/S | Falta. Candidato: `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `cps1_v.cpp` de MAME (Paul Leaman) | BSD-3-Clause (la de MAME) | se fija en G4 |
+| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
+| Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
 | Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
 | Recompilador del 68000 | `nucleos/m68k_gen` (port del de TMNT2; ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |

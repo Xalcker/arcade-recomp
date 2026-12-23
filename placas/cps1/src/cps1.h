@@ -10,8 +10,8 @@
  * Dos piratas (sf2m10 y sf2ceupl) tienen además RAM en 0xE00000-0xEFFFFF y en 0xFEFF00-0xFEFFFF, sin espejos (medido
  * en MAME).
  *
- * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El Z80, el YM2151, el OKI (G5) y el dibujo (G4) no
- * están todavía: lo que el juego les escribe se guarda.
+ * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El dibujo del CPS-A y el CPS-B está en cps1_video.h. El
+ * Z80, el YM2151 y el OKI (G5) no están todavía: lo que el juego les escribe se guarda.
  */
 #ifndef CPS1_H
 #define CPS1_H
@@ -55,6 +55,10 @@ enum {
 #define CPS1_ES_BASE      0x800000u
 #define CPS1_ES_TAM       0x200u
 
+/* Dibujo (cps1_video.h): la paleta interna (6 páginas de 512 colores) y la tabla de sprites (256 de 4 palabras) */
+#define CPS1_PALETA_TAM   0xC00
+#define CPS1_OBJ_PALABRAS 0x400
+
 /* Botones de un jugador, un bit cada uno. Los ocho primeros van en el orden de IN1; dónde lee el juego los botones 4 a 6
  * lo dice el perfil de la placa (cps1_es.c) */
 enum {
@@ -65,6 +69,7 @@ enum {
 #define CPS1_JUGADORES 2
 
 struct Cps1Placa;               /* cps1_es.h */
+struct Cps1VideoCfg;            /* cps1_video.h */
 
 typedef struct Cps1 {
     M68k cpu;                   /* registros del 68000 */
@@ -97,6 +102,11 @@ typedef struct Cps1 {
     u16  cps_a[0x20];
     u16  cps_b[0x20];
     u8   latch[2];              /* órdenes para el Z80 (0x800181 y 0x800189) */
+
+    /* Dibujo (cps1_video.h) */
+    const struct Cps1VideoCfg *video;   /* lo pone el cargador; NULL: no se dibuja ni se copia la paleta */
+    u16  paleta[CPS1_PALETA_TAM];       /* la del CPS-B: se copia de la RAM de vídeo al escribir su base */
+    u16  obj[CPS1_OBJ_PALABRAS];        /* la tabla de sprites copiada en el último vblank */
 
     /* Tiempo (cps1_placa.h) */
     u64  cuadro_ini;            /* ciclo nominal en que empezó el cuadro actual */

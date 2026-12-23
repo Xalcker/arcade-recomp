@@ -225,6 +225,24 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (`tmnt2` no tiene Start), con el noticiero de April
   hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 
+### G4 en la práctica (lo que salió con CPS1)
+
+- **Lo que cambia entre sets de una misma placa va en una tabla:** los 81 sets dibujan con el mismo código y una fila que dice
+  dónde tiene el CPS-B el control de capas, las prioridades y la paleta, qué mapeador de tiles lleva y qué particularidad de
+  pirata aplica. Una prueba exige que la tabla tenga exactamente los sets de las fichas.
+- **Lo que G2 no ve, lo ve G4:** cinco piratas escriben registros de vídeo en direcciones que los demás no usan. El volcado
+  de G2 salía igual porque esas escrituras no vuelven a leerse; sin atenderlas difieren de 23 a 29 de sus 30 capturas. Antes
+  de dar G4 por hecha, repasa en MAME el mapa de memoria de **cada** set, no solo el del padre.
+- **Primero el desfase, después los píxeles:** si las capturas difieren sobre todo en fundidos y fondos que se mueven, guarda
+  todos los fotogramas propios y busca cuál es idéntico a cada captura de MAME. En CPS1 era siempre el siguiente: la captura
+  `k` es el estado al terminar el fotograma `k` (MAME dibuja al empezar el vblank y copia la tabla de sprites después), así
+  que basta dibujar tras correr el fotograma, sin meter la imagen en la placa. Con ese arreglo salieron idénticas sin más.
+- **Las capturas necesitan el set que MAME pueda cargar:** los clones en formato «split» (cada uno en su carpeta, con solo lo
+  suyo) los carga nuestro comprobador por SHA-1, pero MAME busca por nombre: para MAME, `MAME_ROMPATH` con un set «merged».
+- **Di qué funciones usó de verdad la corrida:** en 18 000 fotogramas, `sf2` y `sf2ce` usaron el desplazamiento por línea en
+  casi todos, bloques de sprites en la mayoría y de tres a cinco órdenes de capas. El volteo de pantalla no lo toca la entrada
+  de prueba: se comparó aparte, con el interruptor puesto en MAME y en una copia temporal del corredor.
+
 ### G5 en la práctica (lo que salió con TMNT2)
 
 - **Cuando la familia de hardware ya la hizo otro juego, el sonido se porta del que sigue a MAME:** `juegos/tmnt2/src/tmnt2_sonido.c` parte
