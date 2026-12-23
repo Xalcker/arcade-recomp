@@ -1,5 +1,5 @@
-"""Pruebas de G6 (partida) de los juegos de lucha de la placa CPS1: sf2, sf2ce, sf2hf y sfzch. Final Fight se juega de otra
-forma (`--avanzar`) y las suyas están en juegos/ffight/tests.
+"""Pruebas de G6 (partida) y G7 (guardar y cargar, driver de la ventana) de los juegos de lucha de la placa CPS1: sf2,
+sf2ce, sf2hf y sfzch. Final Fight se juega de otra forma (`--avanzar`) y las suyas están en juegos/ffight/tests.
 
     python -m unittest discover -s placas/cps1/tests -p "test_cps1_partida.py"
 
@@ -19,6 +19,7 @@ import os
 import sys
 import tempfile
 import unittest
+import wave
 
 from test_cps1 import NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar, ejecutar, oraculo
 
@@ -111,6 +112,49 @@ class ConRom(Base):
         for s, falla in self.por_set(uno, sets).items():
             with self.subTest(set=s):
                 self.assertEqual(falla, "")
+
+
+class Cierre(Base):
+    """G7: cargar un estado en plena partida da lo mismo que seguir, y el driver de la ventana común hace lo mismo"""
+
+    def test_cargar_un_estado_da_lo_mismo_que_seguir(self):
+        def leer(ruta):
+            with open(ruta, "rb") as f:
+                return f.read()
+
+        def pcm(ruta):
+            with wave.open(ruta) as w:
+                return w.readframes(w.getnframes())
+
+        for juego in JUEGOS:
+            with self.subTest(set=juego), tempfile.TemporaryDirectory() as d:
+                def r(nombre):
+                    return os.path.join(d, nombre)
+
+                def correr(fotogramas, *args):
+                    p = self.jugar(juego, juego, fotogramas, *args)
+                    self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+                # el corte cae en plena partida; al guardar no se completa el audio del último cuadro
+                correr(6000, "--wav", r("entero.wav"))
+                correr(6000, "--wav", r("x.wav"), "--estado-guardar", r("entero.est"))
+                correr(5003, "--wav", r("antes.wav"), "--estado-guardar", r("corte.est"))
+                correr(6000, "--wav", r("despues.wav"), "--estado-cargar", r("corte.est"))
+                correr(6000, "--wav", r("y.wav"), "--estado-cargar", r("corte.est"), "--estado-guardar", r("cargado.est"))
+                self.assertEqual(leer(r("cargado.est")), leer(r("entero.est")))
+                self.assertEqual(pcm(r("antes.wav")) + pcm(r("despues.wav")), pcm(r("entero.wav")))
+
+    def test_el_driver_de_la_ventana(self):
+        for juego in JUEGOS:
+            with self.subTest(set=juego):
+                exe = os.path.join(self.dir.name, juego + "_driver" + EXT)
+                compilar(compilador(), exe, [
+                    os.path.join(PLACA, "tests", "test_driver.c"), os.path.join(PLACA, "src", "cps1_driver.c"),
+                    os.path.join(RAIZ, "juegos", juego, "driver.c"), tabla_de(juego),
+                    "-I", os.path.join(RAIZ, "frontal"), '-DCPS1_SET_RECOMP="%s"' % juego])
+                r = ejecutar([exe, os.path.join(self.roms, juego)], timeout=900)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("test_driver: ok", r.stdout)
 
 
 class ContraMame(Base):

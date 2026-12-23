@@ -69,10 +69,13 @@ size_t cps1_drv_nv(const void *p, uint8_t *dst, size_t max)
     return 0;
 }
 
+/* El interruptor de prueba es del gabinete: ni reiniciar la placa ni cargar un estado lo mueven */
 void cps1_drv_reiniciar(void *p)
 {
     Maquina *m = p;
+    const int prueba = m->g.prueba;
     cps1_encender(&m->g, m->set);
+    m->g.prueba = prueba;
 }
 
 void cps1_drv_cuadro(void *p, const ArcadeEntradas *e)
@@ -121,7 +124,9 @@ size_t cps1_drv_estado_guardar(const void *p, uint8_t *dst, size_t n)
 int cps1_drv_estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_t errn)
 {
     Maquina *m = p;
+    const int prueba = m->g.prueba;
     if (cps1_estado_leer(&m->g, m->programa, src, n, err, errn)) return 1;
+    m->g.prueba = prueba;
     if (m->g.son) m->g.son->aud_leidas = m->g.son->aud_n;       /* sin el sonido que quedaba por sacar */
     return 0;
 }

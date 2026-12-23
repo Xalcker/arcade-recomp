@@ -18,16 +18,18 @@ static int fallos;
 static uint32_t audio_crc;
 static size_t audio_muestras;
 
-/* Los cuadros [desde, hasta) con moneda en 100-102, Start en 130-132 y luego P1 camina a la derecha y pega */
+/* Los cuadros [desde, hasta): moneda en 600-602 (antes, algunos juegos siguen arrancando), un solo Start en 1000-1002 (los SF2
+ * tardan en hacerle caso, y en sfzch un Start de más pone pausa) y desde el 1100 P1 camina a la derecha y pega, que así también
+ * elige luchador */
 static void correr(void *m, long desde, long hasta)
 {
     static int16_t a[2 * 4096];
     for (long k = desde; k < hasta; k++) {
         ArcadeEntradas e;
         memset(&e, 0, sizeof e);
-        e.monedas = k >= 100 && k < 103;
-        if (k >= 130 && k < 133) e.jugador[0] |= ARCADE_START;
-        if (k > 600) e.jugador[0] |= k % 200 < 90 ? ARCADE_DER : (k % 8 < 3 ? ARCADE_B1 : 0);
+        e.monedas = k >= 600 && k < 603;
+        if (k >= 1000 && k < 1003) e.jugador[0] |= ARCADE_START;
+        if (k >= 1100) e.jugador[0] |= k % 200 < 90 ? ARCADE_DER : (k % 8 < 3 ? ARCADE_B1 : 0);
         arcade_juego.cuadro(m, &e);
         for (size_t n; (n = arcade_juego.audio(m, a, 4096)) > 0; audio_muestras += n) {
             static uint32_t par[2];
@@ -61,14 +63,14 @@ int main(int argc, char **argv)
     arcade_juego.encender(m, NULL, 0);
     correr(m, 0, 100);
     const uint32_t portada = imagen_crc(m);
-    correr(m, 100, 1500);
+    correr(m, 100, 2400);
     OK(imagen_crc(m) != portada);
 
     size_t n0, n1, n2;
     uint8_t *antes = estado(m, &n0);
     audio_crc = 0;
     audio_muestras = 0;
-    correr(m, 1500, 1800);
+    correr(m, 2400, 2700);
     const uint32_t img1 = imagen_crc(m), son1 = audio_crc;
     const size_t muestras1 = audio_muestras;
     uint8_t *despues = estado(m, &n1);
@@ -77,7 +79,7 @@ int main(int argc, char **argv)
     OK(arcade_juego.estado_cargar(m, antes, n0, err, sizeof err) == 0);
     audio_crc = 0;
     audio_muestras = 0;
-    correr(m, 1500, 1800);
+    correr(m, 2400, 2700);
     OK(imagen_crc(m) == img1);
     OK(audio_crc == son1 && audio_muestras == muestras1);
     uint8_t *otra = estado(m, &n2);
@@ -89,8 +91,15 @@ int main(int argc, char **argv)
     otra = estado(m, &n2);
     OK(n2 == n1 && !memcmp(otra, despues, n1));
 
-    OK(arcade_juego.servicio(m) == 1);
-    OK(arcade_juego.servicio(m) == 0);
+    if (arcade_juego.servicio) {                /* el CPS Changer no tiene interruptor */
+        /* reiniciar y cargar un estado no lo mueven: cada vez, conmutar de nuevo lo encuentra puesto */
+        OK(arcade_juego.servicio(m) == 1);
+        arcade_juego.reiniciar(m);
+        OK(arcade_juego.servicio(m) == 0);
+        OK(arcade_juego.servicio(m) == 1);
+        OK(arcade_juego.estado_cargar(m, antes, n0, err, sizeof err) == 0);
+        OK(arcade_juego.servicio(m) == 0);
+    }
     OK(!arcade_juego.error(m));
     OK(arcade_juego.nv(m, otra, n2) == 0);      /* estos juegos no tienen memoria no volátil */
     arcade_juego.reiniciar(m);
