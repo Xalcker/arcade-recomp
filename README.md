@@ -124,7 +124,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hecha **G2** (arranque) y en curso **G3** (recompilación): el juego corre sin ventana con el intérprete o con su código recompilado, y su volcado por cuadro sale igual al de MAME 0.289; todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque) y **G3** (recompilación): el juego corre sin ventana con el intérprete o con su código recompilado, y su volcado por cuadro sale igual al de MAME 0.289; todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
