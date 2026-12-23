@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (22 de diciembre de 2026):** en este repo viven tres juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Los tres compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md).
+**Estado (23 de diciembre de 2026):** en este repo viven ocho juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)).
 
 ## Oráculo (fase 1)
 
@@ -96,7 +96,7 @@ Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_si
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan Simpsons, Sunset Riders, TMNT2 y Final Fight. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los ocho juegos: Simpsons, Sunset Riders, TMNT2, Final Fight, los tres Street Fighter II y Street Fighter Alpha. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 
@@ -106,7 +106,7 @@ Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusi
 python tools/pruebas.py
 ```
 
-Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
+Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 
@@ -124,9 +124,9 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo), **G5** (sonido) y **G6** (partida): el juego corre sin ventana con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra, también en partidas de 10 minutos con uno y con dos jugadores; todavía no se pueden jugar (falta la ventana, G7). El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo), **G5** (sonido) y **G6** (partida), y **G7** (cierre) acotada porque todavía no hay launcher: se juegan en la ventana común, con estado guardado (cada uno explica cómo en su README). El juego corre con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra, también en partidas de 10 minutos con uno y con dos jugadores. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
-[Final Fight](juegos/ffight/README.md) (`juegos/ffight/`) usa la misma placa y sí se juega: la ventana común, el estado guardado y la entrada que juega de verdad (`--avanzar`) están en `placas/cps1/`, para que los demás juegos de CPS1 los usen.
+[Final Fight](juegos/ffight/README.md) (`juegos/ffight/`) usa la misma placa. El driver de la ventana, el estado guardado y las entradas que juegan de verdad (`--pelear` y `--avanzar`) están en `placas/cps1/`, comunes a todos sus juegos.
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release

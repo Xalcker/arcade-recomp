@@ -3,8 +3,8 @@
 --
 --   SNOWBROS_SALIDA     prefijo de los archivos de salida: SALIDA.rom (256 KB) y SALIDA.txt (una línea `leer DIR 16=VVVV 8=VV`
 --                       por dirección, con el mismo formato que `snowbroscheck --leer`)
---   SNOWBROS_LECTURAS   direcciones hexadecimales separadas por comas (hay que elegir las que no tienen dispositivo: nada del
---                       rango de E/S, 0x200000-0xA00001)
+--   SNOWBROS_LECTURAS   direcciones hexadecimales separadas por comas (hay que elegir direcciones sin dispositivo, aunque
+--                       caigan entre las de la E/S, como 0x400002 o 0x500006)
 --
 -- Se corre al empezar (antes de que la CPU ejecute nada): la ROM y las lecturas no dependen del tiempo.
 --   mame snowbros -rompath "RUTA/roms/snowbros;RUTA/roms" -video none -sound none -seconds_to_run 1 -autoboot_script volcar_programa.lua

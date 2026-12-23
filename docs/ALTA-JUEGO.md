@@ -401,6 +401,16 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 - **Un juego sin launcher:** con la decisión de la fase 5 pendiente, la G7 de TMNT2 quedó con su propia ventana y **acotada** en ese
   punto. Después pasó a la ventana común.
 
+### G7 en la práctica (lo que salió con CPS1)
+
+- **Una entrada guionada puede pasar sin haber jugado.** La prueba del driver metía la moneda en el fotograma 100, con los
+  juegos todavía arrancando, y ninguno llegaba a jugar: comprobaba guardar y cargar sobre la demostración. Se mira con una foto
+  en qué pantalla queda. Además, los SF2 ignoran Start varios segundos después de la moneda (igual en MAME), y en `sfzch` un
+  Start de más pone pausa.
+- **El interruptor de prueba no siempre es de palanca** (campo `toggle` en MAME). En `ffight` lo es; en los SF2 es momentáneo:
+  volver a pulsarlo no cierra el menú y se sale reiniciando. Por ser del gabinete, ni reiniciar la placa ni cargar un estado lo
+  mueven. Una placa sin interruptor (el CPS Changer) no lo ofrece: su driver deja `servicio` en `NULL`.
+
 ### G2.1: mismo estado inicial (antes de comparar nada)
 
 Es lo primero que se comprueba, como el issue 4 de Simpsons: EEPROM o NVRAM idénticas, interruptores DIP iguales, y las
