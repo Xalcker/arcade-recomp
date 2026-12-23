@@ -21,7 +21,7 @@ nuevo, y mejor si ese juego es de otra familia de hardware (TMNT es de la misma 
 
 - El nombre del set padre en MAME (por ejemplo `ssriders`) y qué clones se quieren soportar.
 - Las ROMs en una carpeta fuera del repo (el flujo comprueba CRC y SHA-1 contra `mame -listxml`).
-- Confirmar cuándo una divergencia queda «acotada» y se puede seguir.
+- Al final, jugar y aceptar o rechazar juntas las divergencias «acotadas» que quedaron por aceptar (ver «De corrido»).
 
 Todo lo demás lo hace el flujo y lo deja escrito.
 
@@ -91,6 +91,29 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 | **G5 Sonido** | CPU de sonido y chips | Escrituras a chips: `comparar`. Audio: `oraculo.py audio` | Mismas escrituras en orden y valor; audio con correlación y niveles dentro de lo medido en Sunset (mediana 0,96; nivel 1,01) |
 | **G6 Partida** | Todos los sets, jugadores, récords | Corrida larga con entrada de prueba sin reinicios del watchdog | Cada set arranca con su EEPROM y el primer nivel se puede jugar |
 | **G7 Cierre** | Guardado de estado, entrada en el launcher, pruebas, README | `python tools/pruebas.py` sin fallos (con el repo público, además el CI verde en Linux y Windows); prueba de guardar y cargar | La carga de un estado da lo mismo que seguir sin cargar; el juego aparece en el launcher |
+
+### De corrido: cuándo se fusiona y cuándo se para
+
+Las compuertas se corren una tras otra sin pedir confirmación (lo decidiste el 22 de diciembre de 2026). Cada una lleva su
+rama y su PR; se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
+
+- cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
+- `validar_juego.py` no da errores;
+- `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y
+  no se ve si un cambio común alteró otro juego).
+
+**Solo se para a preguntarte si:**
+
+- una diferencia toca el estado del juego, la imagen o el audio fuera de tolerancia (en audio, las cifras de G5);
+- hay que descargar algo;
+- un cambio en `nucleos/`, `placas/` o `frontal/` altera las salidas de otro juego;
+- entraría código GPL u otra licencia restrictiva.
+
+Antes de acotar una diferencia se prueban los arreglos ya conocidos (los apartados «en la práctica»; con un 68000, las tres
+cosas de tiempo de «G2 en la práctica (lo que salió con CPS1)»). Lo que quede acotado sin preguntarte, como una diferencia
+que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`.
+
+Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechazas juntas las que estén por aceptar.
 
 ### G1 en la práctica (lo que salió con TMNT2)
 
@@ -420,7 +443,8 @@ Un archivo por juego, `juegos/<id>/ESTADO.md`. Una fila por compuerta.
 | G1 CPU y ROM | en curso | | | | |
 ```
 
-Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada y aceptada por ti).
+Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada por ti o «por aceptar»
+hasta la revisión final).
 
 ## Lo que este flujo todavía no tiene
 
