@@ -472,6 +472,23 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 - **Los scripts de MAME y el perfil de E/S de la placa pueden suponer los controles de los juegos que ya están.** En CPS1 daban por
   hechos seis botones y un interruptor de prueba que no es de palanca; `ffight` tiene tres botones y el interruptor de palanca.
 
+## Un juego de una familia nueva de hardware (lo que salió con Snow Bros)
+
+- **Los núcleos que faltan se piden en G0.** La ficha ya dice qué chips hay: en G0 se mira cuáles no están en `nucleos/`, se
+  elige de dónde traerlos y, si hay que descargar, se pide permiso entonces. Snow Bros cerró G4 y se quedó parado en G5 por el
+  núcleo del YM3812: la descarga es una parada de «De corrido» y detiene también G6 y G7.
+- **Compuertas apiladas.** Mientras corre `tools/pruebas.py` se puede seguir en la compuerta siguiente sobre una rama encima de
+  la anterior. Se cierran en orden: traer `main` a la rama, escribir su fila en `ESTADO.md`, PR y fusión. La fila se escribe al
+  cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
+- **Un Z80 con puertos de E/S se calibra contra MAME.** MAME hace cada acceso a puerto 2 ciclos T antes de la marca de las
+  SingleStepTests, y enciende el Z80 con IX = IY = 0xFFFF y solo la bandera Z. Además puede parar el Z80 a media instrucción al
+  tomar la muestra: quedan uno o dos bytes de pila distintos en algunos cuadros, que aquí se miden y se acotan.
+- **La paleta que el juego no ha escrito** se ve en MAME con su color inicial, no en negro. Solo lo delató comparar un fotograma
+  tras otro durante el arranque; las capturas cada 100 salían idénticas.
+- **Con varias IRQ por cuadro,** el inicio de cada línea se redondea hacia abajo al pasarlo a ciclos de la CPU. Hacia arriba,
+  algunas IRQ entraban una instrucción más tarde que en MAME.
+- **Lo que MAME arma tarde:** el perro guardián de esta placa no cuenta hasta el primer toque.
+
 ## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
 
 Un juego que ya corre en su propio repo no se da de alta desde cero: se muda, y lo que hay que demostrar es que **no cambió**.
