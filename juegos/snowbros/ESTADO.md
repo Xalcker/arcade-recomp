@@ -3,7 +3,7 @@
 | Compuerta | Estado | Evidencia (comando y resultado) | Fecha | PR | Pendiente o acotado |
 |---|---|---|---|---|---|
 | G0 Ficha | hecha | `python tools/alta/ficha_desde_mame.py snowbros --clones todos --carpeta juegos --mame …` (MAME 0.289): 6 sets, 24 ROM con CRC-32 y SHA-1. `python tools/alta/validar_juego.py juegos/snowbros --roms … --mame …`: la ficha coincide con MAME en los 6 sets y los 24 archivos de las ROM coinciden en tamaño, CRC-32 y SHA-1; sin archivos del juego versionados; 0 errores (1 aviso: los campos que se rellenan en G1 y G2). `python tools/pruebas.py` con las ROM, MAME y las SingleStepTests definidas, sobre `main` más esta ficha: todo pasó | 2026-12-23 | [61](https://github.com/Xalcker/arcade-recomp/pull/61) | — |
-| G1 CPU y ROM | pendiente | | | | |
+| G1 CPU y ROM | hecha | `python tools/pruebas.py` con las ROM, MAME 0.289 y las SingleStepTests definidas, sobre el árbol de esta rama antes de traer el PR 60 (SF2, que no toca `juegos/snowbros`): todo pasó. Dentro, las 14 pruebas de `juegos/snowbros/tests`: el cargador de los 6 sets coincide con la ficha (CRC-32 y SHA-1) y rechaza archivos dañados, truncados o ausentes; la ROM del 68000 y las lecturas sin dispositivo son las de MAME; y el 68000 con la placa de este juego da 1 000 058 de 1 000 058 SingleStepTests. `validar_juego.py --roms --mame`: 0 errores (1 aviso: los campos que se rellenan en G2) | 2026-12-23 | — | — |
 | G2 Arranque | pendiente | | | | |
 | G3 Recompilación | pendiente | | | | |
 | G4 Vídeo | pendiente | | | | |
