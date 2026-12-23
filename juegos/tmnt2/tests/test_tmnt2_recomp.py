@@ -23,7 +23,8 @@ import sys
 import tempfile
 import unittest
 
-from test_tmnt2 import FUENTES, INCLUIR, JUEGO, RAIZ, SETS, compilador, compilar, ejecutar, python_oraculo, roms
+from test_tmnt2 import (FUENTES, INCLUIR, JUEGO, PLACA, RAIZ, SETS, TMNT2RECOMP, TMNT2RUN, compilador, compilar, ejecutar,
+                        python_oraculo, roms)
 
 # Dos sets con el manejador de la IRQ en sitios distintos (0x003C42 y 0x003DD0): el generador no puede suponer uno.
 # TMNT2_SETS_RECOMP="tmnt2" los acota a uno (el padre) para repetir las pruebas rápido
@@ -31,11 +32,11 @@ SETS_COMPILADOS = tuple(os.environ.get("TMNT2_SETS_RECOMP", "tmnt2,tmnt2a").spli
 
 
 def compilar_generado(cc, gen, salida):
-    """Compila dispatch.c y los code_NN.c de `gen` (en paralelo), el resto del juego y tmnt2run con -DTMNT2_CON_RECOMP"""
+    """Compila dispatch.c y los code_NN.c de `gen` (en paralelo), el resto del juego y tmnt2run con -DKT2_CON_RECOMP"""
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, "dispatch.c")] + sorted(os.path.join(gen, n) for n in os.listdir(gen) if re.fullmatch(r"code_\d\d\.c", n))
-    fuentes += FUENTES + [os.path.join(JUEGO, "src", "tmnt2_recomp.c"), os.path.join(JUEGO, "tools", "tmnt2run.c")]
+    fuentes += FUENTES + [os.path.join(PLACA, "src", "kt2_recomp.c")] + TMNT2RUN
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]
@@ -43,7 +44,7 @@ def compilar_generado(cc, gen, salida):
     def una(fuente):
         o = os.path.join(obj, "%s_%s.o" % (os.path.basename(os.path.dirname(fuente)), os.path.basename(fuente)[:-2]))
         # -w: el código generado trae etiquetas sin usar y otros avisos esperables (cada función lleva todas sus instrucciones)
-        c = subprocess.run([cc, "-std=c99", "-O1", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DTMNT2_CON_RECOMP"] + incluir + ["-c", "-o", o, fuente],
+        c = subprocess.run([cc, "-std=c99", "-O1", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DKT2_CON_RECOMP"] + incluir + ["-c", "-o", o, fuente],
                            capture_output=True, encoding="utf-8", errors="replace")
         if c.returncode != 0:
             raise AssertionError(c.stderr)
@@ -78,9 +79,8 @@ class Recompilacion(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         cls.generador = os.path.join(cls.dir.name, "tmnt2recomp" + ext)
         cls.interprete = os.path.join(cls.dir.name, "tmnt2run" + ext)
-        # El generador usa además el desensamblador del núcleo (los comentarios del código que escribe)
-        compilar(cls.cc, cls.generador, os.path.join(JUEGO, "tools", "tmnt2recomp.c"), [os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")])
-        compilar(cls.cc, cls.interprete, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        compilar(cls.cc, cls.generador, TMNT2RECOMP)
+        compilar(cls.cc, cls.interprete, TMNT2RUN)
         cls.construidos = {}
 
     @classmethod
@@ -126,7 +126,7 @@ class Generador(Recompilacion):
                 rb = self.generar(s, b)
                 self.assertEqual(rb.returncode, 0)
                 self.assertEqual(huella(a), huella(b), "dos corridas del generador dan el mismo código")
-                self.assertEqual(sorted(os.listdir(a)), sorted(["tmnt2_gen.h", "dispatch.c"] + ["code_%02d.c" % i for i in range(32)]))
+                self.assertEqual(sorted(os.listdir(a)), sorted(["kt2_gen.h", "dispatch.c"] + ["code_%02d.c" % i for i in range(32)]))
 
     def test_el_analisis_ya_veia_todo_lo_que_el_interprete_ejecuta(self):
         # Medido con la semilla 1 en 3000 cuadros (5350 instrucciones de la ROM ejecutadas, de 34 077 que encuentra el análisis): la

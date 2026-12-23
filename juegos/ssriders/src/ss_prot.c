@@ -7,17 +7,31 @@
  * Un comando que la simulación no conoce devuelve 0xFFFF, se cuenta en est_prot_desconocida y queda el
  * PC y el comando para revisarlos (es lo que F2 debe medir: ninguno en el arranque).
  */
-#include "ss.h"
+#include "kt2_io.h"
 #include "ss_prot.h"
 
 /* Palabra de la RAM principal (las direcciones de la protección caen todas en 0x104000-0x107FFF) */
-static int ram16(const Ss *g, u32 a)
+static int ram16(const Kt2 *g, u32 a)
 {
-    u32 o = a - SS_RAM_BASE;
+    u32 o = a - KT2_RAM_BASE;
     return (g->ram[o] << 8) | g->ram[o + 1];
 }
 
-u16 ss_prot_rd(Ss *g)
+/* 0x1C0800 contesta la simulación; 0x1C0802 no tiene lectura (como en MAME) y cuenta como sin dispositivo */
+int kt2_prot_leer(Kt2 *g, u32 a, u16 *v)
+{
+    if (a == 0x1C0800u) *v = ss_prot_rd(g);
+    else { g->unmapped++; *v = 0xFFFFu; }
+    return 1;
+}
+
+void kt2_prot_escribir(Kt2 *g, u32 palabra, u16 dato, u16 lanes)
+{
+    (void)dato; (void)lanes;
+    ss_prot_wr(g, palabra);
+}
+
+u16 ss_prot_rd(Kt2 *g)
 {
     int dato = ram16(g, 0x105A0Au);
     int cmd = ram16(g, 0x1058FCu);
@@ -57,7 +71,7 @@ u16 ss_prot_rd(Ss *g)
  * ese orden, reparte prioridades de hardware 1, 2, 3... en el byte bajo de la palabra 0. Sin esto el
  * dibujo descarta todos los sprites con prioridad 0 y no salen los jugadores ni los enemigos.
  * Un sprite i ocupa 128 bytes de la RAM de la CPU (0x180000 + 128 * i). */
-void ss_prot_wr(Ss *g, u32 indice)
+void ss_prot_wr(Kt2 *g, u32 indice)
 {
     if (indice != 1) return;
     g->est_prot_prio++;

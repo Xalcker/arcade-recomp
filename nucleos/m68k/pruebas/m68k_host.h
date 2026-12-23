@@ -1,6 +1,6 @@
 /*
  * Anfitrión mínimo para compilar el núcleo común del 68000 en las pruebas de nucleos/m68k (test_m68k.c y m68ktest.c): cada
- * placa pone el suyo (Sunset lo tiene en src/machine/m68k_host.h y ss.h) y define el tipo de la placa y su cabecera.
+ * placa pone el suyo (TMNT2 y Sunset lo tienen en placas/konami-tmnt2/src) y define el tipo de la placa y su cabecera.
  * No forma parte del núcleo: el núcleo es m68k.c, m68k.h y m68k_ops.h (más el desensamblador y las ayudas del recompilador).
  */
 #ifndef M68K_HOST_H

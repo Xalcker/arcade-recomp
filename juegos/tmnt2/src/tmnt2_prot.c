@@ -12,10 +12,17 @@
  */
 #include <math.h>
 
-#include "tmnt2_io.h"
+#include "kt2_io.h"
 #include "tmnt2_prot.h"
 
-u16 tmnt2_prot_leer_palabra(const Tmnt2 *g, u32 w)
+/* El 053990 es solo de escritura: no contesta ninguna lectura */
+int kt2_prot_leer(Kt2 *g, u32 a, u16 *v)
+{
+    (void)g; (void)a; (void)v;
+    return 0;
+}
+
+u16 tmnt2_prot_leer_palabra(const Kt2 *g, u32 w)
 {
     if (w <= 0x07FFFFu / 2)                                   /* ROM del programa (los 512 KB con datos) */
         return (u16)((g->rom[2 * w] << 8) | g->rom[2 * w + 1]);
@@ -32,7 +39,7 @@ u16 tmnt2_prot_leer_palabra(const Tmnt2 *g, u32 w)
 
 /* Escribe una palabra del sprite que arma el chip: solo cuenta la RAM de sprites (la RAM principal también la escribe MAME, pero
  * el chip nunca la usa de destino). El K053245 ve una parte de esa RAM; el búfer sale de ella al tocar el registro 6 del K053244. */
-static void poner_palabra(Tmnt2 *g, u32 w, u16 dato)
+static void poner_palabra(Kt2 *g, u32 w, u16 dato)
 {
     if (w >= 0x180000u / 2 && w <= 0x183FFFu / 2) {
         u32 o = 2 * (w - 0x180000u / 2);
@@ -45,7 +52,7 @@ static void poner_palabra(Tmnt2 *g, u32 w, u16 dato)
     }
 }
 
-static u16 par(const Tmnt2 *g, int i)
+static u16 par(const Kt2 *g, int i)
 {
     return (u16)((g->prot[2 * i] << 8) | g->prot[2 * i + 1]);
 }
@@ -65,13 +72,13 @@ static int escalar(int off, int zoom)
     return off;
 }
 
-void tmnt2_prot_escribir(Tmnt2 *g, u32 palabra, u16 dato, u16 lanes)
+void kt2_prot_escribir(Kt2 *g, u32 palabra, u16 dato, u16 lanes)
 {
     g->est_prot_escrituras++;
-    if (lanes & T2_LANE_PAR)   g->prot[2 * palabra]     = (u8)(dato >> 8);
-    if (lanes & T2_LANE_IMPAR) g->prot[2 * palabra + 1] = (u8)dato;
+    if (lanes & KT2_LANE_PAR)   g->prot[2 * palabra]     = (u8)(dato >> 8);
+    if (lanes & KT2_LANE_IMPAR) g->prot[2 * palabra + 1] = (u8)dato;
 
-    if (palabra != 12 || !(lanes & T2_LANE_PAR)) return;
+    if (palabra != 12 || !(lanes & KT2_LANE_PAR)) return;
     if ((par(g, 8) & 0xFF00u) != 0x8200u) { g->est_prot_ignoradas++; return; }
 
     u32 origen = (u32)(par(g, 0) | (par(g, 1) & 0xFFu) << 16) >> 1;

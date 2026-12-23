@@ -178,7 +178,7 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 ### G3 en la práctica (lo que salió con TMNT2)
 
-- **Es un port del recompilador del juego anterior, no uno nuevo:** `juegos/tmnt2/tools/tmnt2recomp.c` sale de `ssrecomp` (Sunset),
+- **Es un port del recompilador del juego anterior, no uno nuevo:** `tmnt2recomp` salió de `ssrecomp` (Sunset),
   que sale de GENRecomp, y comparte con ellos `nucleos/m68k/m68k_recomp.h` y `m68k_ops.h`. Lo propio de cada placa son cuatro
   cosas: lo que el análisis da por una dirección razonable (`sane_abs` y `abs_target`), los vectores que siembra (los 64 de la
   placa, no los 256 del 68000), el tamaño del programa (en TMNT2, 512 KB con datos en una ventana de 1 MB) y cómo se carga el set.
@@ -186,8 +186,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 - **El código generado no se versiona y vale para un solo set:** las pruebas lo generan en una carpeta temporal y lo borran
   (compilarlo con `-O1` tarda unos 40 s con 8 hilos). Los seis clones cambian el programa del 68000: el código del padre con la
   ROM de `tmnt2a` da una diferencia en el cuadro 0, y `validate` la dice.
-- **La regla de la IRQ ya estaba decidida en G2, y G3 solo la respeta:** `tmnt2_despues` corre tras cada instrucción en el
-  intérprete (`m68k_run`) y en el código generado (la macro `AFTER` de `tmnt2_recomp.h`), y el código generado sale de su
+- **La regla de la IRQ ya estaba decidida en G2, y G3 solo la respeta:** `tmnt2_despues` (hoy `kt2_despues`, en `placas/konami-tmnt2/`) corre tras cada instrucción en el
+  intérprete (`m68k_run`) y en el código generado (la macro `AFTER` de `kt2_recomp.h`), y el código generado sale de su
   función en cuanto hay una IRQ que la máscara deja pasar; la entrada a la IRQ la hace el mismo bucle (`m68k_run_hybrid`). Se
   prueba comparando el ciclo y el PC de cada entrada (`--medir-irq`) en los dos caminos, y que la IRQ caiga en más de un punto
   del bucle de espera (si no, la prueba no distinguiría «por instrucción» de «por bloque»).
@@ -223,8 +223,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 ### G4 en la práctica (lo que salió con TMNT2)
 
 - **Cuando el hardware ya lo hizo otro juego, el vídeo se porta, no se escribe:** TMNT2 y Sunset comparten los chips y, en MAME, el
-  dibujo (`tmnt2_state` hereda de `ssriders_state`). `juegos/tmnt2/src/tmnt2_video.c` parte de `ss_video.c` de Sunset (mismo
-  titular y licencia, con la procedencia en la ficha) y salió idéntico a MAME a la primera salvo dos cosas, que dieron las
+  dibujo (`tmnt2_state` hereda de `ssriders_state`). El vídeo de TMNT2 partió del `ss_video.c` de Sunset (mismo
+  titular y licencia, con la procedencia en la ficha; hoy los dos usan `placas/konami-tmnt2/src/kt2_video.c`) y salió idéntico a MAME a la primera salvo dos cosas, que dieron las
   capturas: (1) **el origen de la imagen** (el área visible de TMNT2 empieza en la columna 8 del cuadro de la placa, la de Sunset
   en la 16: con el origen en la 16 salía 8 píxeles desplazada) y (2) **el muestreo de un sprite con zoom y volteo** (hay que contar
   el píxel de origen desde el otro extremo del destino, no como «15 menos el del sentido normal»; con una escala inexacta cambia
@@ -277,8 +277,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 ### G5 en la práctica (lo que salió con TMNT2)
 
-- **Cuando la familia de hardware ya la hizo otro juego, el sonido se porta del que sigue a MAME:** `juegos/tmnt2/src/tmnt2_sonido.c` parte
-  de `ss_sonido.c` de Sunset Riders (en MAME, `tmnt2_state` y `ssriders_state` comparten el mapa del Z80 y los mismos chips) con lo que
+- **Cuando la familia de hardware ya la hizo otro juego, el sonido se porta del que sigue a MAME:** el de TMNT2 partió
+  del `ss_sonido.c` de Sunset Riders (hoy los dos usan `placas/konami-tmnt2/src/kt2_sonido.c`; en MAME, `tmnt2_state` y `ssriders_state` comparten el mapa del Z80 y los mismos chips) con lo que
   cambia en este arcade: la mezcla del K053260 (0,75 y no 0,70), la ROM de muestras (2 MB) y el programa del Z80. No hizo falta tocar el
   modelo de tiempo. El YM2151 pasó a un núcleo común, `nucleos/ym2151` (copia con procedencia del port de ymfm de Sunset, con su aviso
   BSD-3-Clause y una prueba que fija su salida); el Z80 y el K053260 ya estaban.
@@ -471,6 +471,17 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
   CPS1, el WAV y el volcado de 3000 fotogramas de los 81 sets de los SF2 y `sfzch`.
 - **Los scripts de MAME y el perfil de E/S de la placa pueden suponer los controles de los juegos que ya están.** En CPS1 daban por
   hechos seis botones y un interruptor de prueba que no es de palanca; `ffight` tiene tres botones y el interruptor de palanca.
+
+## Juntar la placa de dos juegos que ya funcionan (lo que salió con TMNT2 y Sunset Riders)
+
+- **El criterio es el de la mudanza:** antes de tocar nada, guarda las salidas de los dos desde `main` (volcados, imágenes, audio,
+  estados y lo que imprimen los programas, con todos los sets) y compáralas byte a byte al final.
+- **Primero se comparan los archivos equivalentes línea a línea.** Lo que difiere es un dato del juego (va a `kt2_juego.h` o a una
+  tabla), una función que pone cada juego (su protección, sus formatos de archivo) o una diferencia de comportamiento, que se
+  conserva con una opción y se anota como pendiente: juntar la placa no es el momento de cambiarla.
+- **Los formatos que alguien ya guardó no cambian:** el estado guardado y la cabecera del volcado quedan por juego, y los
+  programas, las bibliotecas, las opciones de CMake y las pruebas conservan su nombre.
+- **Mueve con `git mv` y edita las diferencias;** reescribir un archivo de memoria mete errores que las pruebas tardan en ver.
 
 ## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
 

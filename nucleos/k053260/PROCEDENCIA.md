@@ -25,7 +25,7 @@ La estructura `K260`, los registros y la mezcla son los de Sunset, sin tocar; co
 
 ## Qué queda fuera
 
-Los latches con la CPU principal y el temporizador del NMI (`SH1`, `SH2`, `TIM2`) siguen en cada juego: Sunset los lleva en `ss_sonido.c` y Simpsons dentro de su `k053260.c`. Decidir si pasan al núcleo común queda para cuando lo adopten los juegos.
+Los latches con la CPU principal y el temporizador del NMI (`SH1`, `SH2`, `TIM2`) siguen en cada juego: TMNT2 y Sunset los llevan en `placas/konami-tmnt2/src/kt2_sonido.c` y Simpsons dentro de su `k053260.c`. Decidir si pasan al núcleo común queda para cuando lo adopten los juegos.
 
 ## Quién lo usa
 
