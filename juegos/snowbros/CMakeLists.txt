@@ -33,7 +33,9 @@ add_library(snowbros_core STATIC
   ${NUCLEOS}/m68k_irq/m68k_irq.c
   ${NUCLEOS}/png/png.c
   ${NUCLEOS}/sha1/sha1.c
+  ${NUCLEOS}/ym3812/opl2.c
   ${NUCLEOS}/ym3812/opl2_temporizadores.c
+  ${NUCLEOS}/remuestreo/lofi.c
   ${NUCLEOS}/z80/z80.c)
 target_include_directories(snowbros_core PUBLIC
   src
@@ -43,6 +45,7 @@ target_include_directories(snowbros_core PUBLIC
   ${NUCLEOS}/png
   ${NUCLEOS}/sha1
   ${NUCLEOS}/ym3812
+  ${NUCLEOS}/remuestreo
   ${NUCLEOS}/z80)
 
 add_executable(snowbroscheck tools/snowbroscheck.c)

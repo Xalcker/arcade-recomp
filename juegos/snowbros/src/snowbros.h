@@ -13,7 +13,9 @@
 #include <stdint.h>
 
 #include "m68k.h"
+#include "lofi.h"
 #include "metrica.h"
+#include "opl2.h"
 #include "opl2_temporizadores.h"
 #include "z80.h"
 
@@ -47,6 +49,11 @@ enum {
 /* RAM del Z80: 0x8000-0x87FF */
 #define SB_ZRAM_BASE    0x8000u
 #define SB_ZRAM_TAM     0x800u
+#define SB_Z80_HZ       6000000u
+#define SB_YM_HZ        41666u          /* las muestras del YM3812: 3 MHz / 72, entero como en MAME */
+#define SB_AUD_HZ       48000u          /* la salida mono */
+#define SB_FLUJO_ANILLO 8192u           /* muestras del YM3812 guardadas (potencia de 2) */
+#define SB_AUD_ANILLO   16384u          /* muestras de salida sin leer (potencia de 2) */
 /* Programa del Z80 (sbros-4.29, 32 KB) y gráficos de sprites (sbros-1.41, 512 KB) */
 #define SB_ZROM_TAM     0x8000u
 #define SB_GFX_TAM      0x80000u
@@ -82,7 +89,18 @@ typedef struct Snowbros {
     Opl2Temp opl;               /* temporizadores del YM3812, en ciclos T del Z80 */
     u8       opl_dir;           /* registro elegido */
     u8       opl_reg[256];
+    /* La instrucción del Z80 en curso y lo que escribió en la RAM, para la foto del oráculo (ver snowbros_sonido_foto) */
+    u64      z_ins_ini;
+    u8       z_ins_ciclos, z_tras_escribir, z_escritas;
+    struct { u16 dir; u8 antes; } z_escrita[2];
     u8       latch_pendiente;   /* línea de la NMI: el Z80 no ha leído lo que dejó el 68000 */
+    Opl2     ym;                /* la síntesis del YM3812 */
+    float    ym_f[SB_FLUJO_ANILLO];     /* sus muestras, 1 = fondo de escala */
+    u64      ym_n;              /* generadas */
+    Lofi     rs_ym;             /* de la frecuencia del chip a la de la salida */
+    int16_t  salida[SB_AUD_ANILLO];     /* mono */
+    u64      aud_n, aud_leidas;
+    u64      mezclas;           /* hechas: la k-ésima es la del instante k / 50 s */
     int      z_es_t;            /* ciclo de la instrucción en curso en que cae su acceso a un puerto */
     u32      z_sin_dispositivo;
     u16      z_ult_sin_dispositivo;

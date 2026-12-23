@@ -25,6 +25,7 @@ void snowbros_oraculo_irq(Snowbros *g, int nivel);
 void snowbros_oraculo_despues(Snowbros *g);
 void snowbros_oraculo_lectura(Snowbros *g, u32 a, u16 valor, int bytes);
 void snowbros_oraculo_escritura(Snowbros *g, u32 a, u16 dato, u16 mascara);
-void snowbros_oraculo_z80(Snowbros *g, u16 puerto, u8 v);       /* OUT del Z80 al YM3812 o al latch */
+/* OUT del Z80 al YM3812 o al latch, en el ciclo T `t` */
+void snowbros_oraculo_z80(Snowbros *g, u16 puerto, u8 v, u64 t);
 
 #endif

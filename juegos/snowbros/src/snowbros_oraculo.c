@@ -4,11 +4,17 @@
 #include <stdio.h>
 
 #include "snowbros_oraculo.h"
+#include "snowbros_placa.h"
 #include "snowbros_sonido.h"
 
 #define LECTURAS_MAX 64u        /* «primeras 64» lecturas de los puertos: el estado inicial */
 
 int snowbros_oraculo_activo;
+
+#define SIN_CORTE (~(u64)0)
+static u64 corte = SIN_CORTE;           /* durante la foto, su ciclo del Z80 */
+static struct { u16 puerto; u8 dato; } despues[4];
+static int n_despues;
 
 static FILE *f;
 static Snowbros *placa;         /* la única placa que escribe en el volcado */
@@ -67,6 +73,11 @@ int snowbros_oraculo_abrir(Snowbros *g, const char *ruta, const char *set, u64 m
     return 0;
 }
 
+static void audio(u16 puerto, u8 v)
+{
+    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)puerto, (unsigned)v);
+}
+
 void snowbros_oraculo_cerrar(void)
 {
     if (!f) return;
@@ -92,18 +103,28 @@ void snowbros_oraculo_despues(Snowbros *g)
     if (g != placa || !irq_pendiente) return;
     irq_pendiente = 0;
     if (hecho) return;
-    if (maximo && cuadros >= maximo) { hecho = 1; return; }
-    /* Antes de contar el cuadro (lo que el Z80 escribió hasta aquí es del anterior) se le lleva casi al instante en que se pidió
-     * la IRQ, que es donde está el de MAME cuando el 68000 lee el vector. MAME puede pararlo a media instrucción y aquí las
-     * instrucciones son enteras: quedarse 16 ciclos del 68000 antes es lo que menos difiere (barrido de -24 a +16 en 3000
-     * cuadros: 122 con la RAM del Z80 distinta, todo en su pila; sin restar, 503) */
-    snowbros_sonido_hasta(g, g->irq_ciclo[4] - 16);
+    /* Antes de contar el cuadro (lo que el Z80 escribió hasta aquí es del anterior) se le lleva al instante en que está el de
+     * MAME cuando el 68000 lee el vector: el de la línea en que se pidió la IRQ, con su fracción (MAME para ahí las dos CPU,
+     * aunque el Z80 quede a media instrucción). Si la IRQ llevaba rato pendiente (al arrancar), la última línea antes de la
+     * lectura */
+    u8 zram[SB_ZRAM_TAM];
+    u64 linea = (g->irq_ciclo[4] * SB_LINEAS_POR_SEG + SB_RELOJ - 1u) / SB_RELOJ;
+    u64 ultima = (g->cyc - 60u) * SB_LINEAS_POR_SEG / SB_RELOJ;
+    if (ultima > linea) linea = ultima;
+    corte = (linea * SB_Z80_HZ + SB_LINEAS_POR_SEG - 1u) / SB_LINEAS_POR_SEG;
+    snowbros_sonido_foto(g, corte, zram);
+    corte = SIN_CORTE;
+    if (maximo && cuadros >= maximo) {      /* la entrada que ya no se anota: con ella quedan las escrituras del último cuadro */
+        hecho = 1;
+        n_despues = 0;
+        return;
+    }
     cuadros++;
     u8 spr[SB_SPR_VENTANA];
     ventana_sprites(g, spr);
     fprintf(f, "H %llu %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
             (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(spr, sizeof spr),
-            (unsigned)adler32(g->zram, sizeof g->zram), (unsigned)adler32(g->ram, SB_PILA_DESDE - SB_RAM_BASE));
+            (unsigned)adler32(zram, sizeof zram), (unsigned)adler32(g->ram, SB_PILA_DESDE - SB_RAM_BASE));
     if (dir_binarios) {
         char ruta[600];
         snprintf(ruta, sizeof ruta, "%s/cuadro_%05llu.bin", dir_binarios, (unsigned long long)cuadros);
@@ -112,9 +133,11 @@ void snowbros_oraculo_despues(Snowbros *g)
         fwrite(g->ram, 1, sizeof g->ram, b);
         fwrite(g->pal, 1, sizeof g->pal, b);
         fwrite(spr, 1, sizeof spr, b);
-        fwrite(g->zram, 1, sizeof g->zram, b);
+        fwrite(zram, 1, sizeof zram, b);
         fclose(b);
     }
+    for (int i = 0; i < n_despues; i++) audio(despues[i].puerto, despues[i].dato);
+    n_despues = 0;
 }
 
 static void suceso(char tipo, u32 a, u16 dato, int bytes)
@@ -123,10 +146,17 @@ static void suceso(char tipo, u32 a, u16 dato, int bytes)
     else fprintf(f, "%c %llu main %06x %02x\n", tipo, (unsigned long long)cuadros, (unsigned)a, (unsigned)(dato & 0xFF));
 }
 
-void snowbros_oraculo_z80(Snowbros *g, u16 puerto, u8 v)
+void snowbros_oraculo_z80(Snowbros *g, u16 puerto, u8 v, u64 t)
 {
     if (g != placa || hecho) return;
-    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)puerto, (unsigned)v);
+    /* Lo que el Z80 escribe después del instante de la muestra (la instrucción que lo cruza) es ya del cuadro siguiente. `t`
+     * es el del acceso, y MAME lo ve un ciclo T después (medido: 1215716 escrituras en 6000 cuadros) */
+    if (corte != SIN_CORTE && t + 1u >= corte && n_despues < 4) {
+        despues[n_despues].puerto = puerto;
+        despues[n_despues++].dato = v;
+        return;
+    }
+    audio(puerto, v);
 }
 
 void snowbros_oraculo_lectura(Snowbros *g, u32 a, u16 valor, int bytes)

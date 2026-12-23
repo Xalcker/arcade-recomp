@@ -4,7 +4,7 @@
  *
  *   snowbrosrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]
- *                       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]
+ *                       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--wav ARCHIVO]
  *   snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre (snowbros); los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
@@ -23,6 +23,8 @@
  * nivel 4. --binarios CARPETA escribe además la RAM, la paleta y los sprites de cada muestra. --medir-watchdog anota cada toque
  * al perro guardián (número, ciclo, PC) y --medir-irq cada lectura de vector (número, nivel, ciclo, PC apilado), para comparar
  * los ciclos con los de MAME (G2.2). --pila dice hasta dónde bajaron las pilas del 68000 en la corrida.
+ * --wav ARCHIVO guarda el audio (G5): 16 bits, 48000 Hz, el altavoz mono en los dos canales. Se compara con el de MAME
+ * (`mame -wavwrite`).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +33,7 @@
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#include "snowbros_sonido.h"
 #include "snowbros_video.h"
 #include "png.h"
 #ifdef SNOWBROS_CON_RECOMP
@@ -48,6 +51,45 @@ static Snowbros g2;        /* el código recompilado, con --mode validate (g es 
 #endif
 
 static FILE *medida_wd, *medida_irq;
+
+/* --wav: WAV estéreo de 16 bits a SB_AUD_HZ */
+static FILE *wav_f;
+static u32 wav_muestras;
+
+static void wav_u32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+static void wav_vaciar(Snowbros *p)
+{
+    int16_t m[2 * 1024];
+    size_t n;
+    while (wav_f && (n = snowbros_sonido_audio(p, m, 1024)) > 0) {
+        u8 b[4 * 1024];
+        for (size_t i = 0; i < 2 * n; i++) {
+            b[2 * i] = (u8)m[i];
+            b[2 * i + 1] = (u8)((u16)m[i] >> 8);
+        }
+        fwrite(b, 4, n, wav_f);
+        wav_muestras += (u32)n;
+    }
+}
+
+/* Escribe la cabecera con el tamaño final; 0 si va bien */
+static int wav_cerrar(void)
+{
+    if (!wav_f) return 0;
+    u8 h[44];
+    memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
+    wav_u32(h + 4, 36u + wav_muestras * 4u);
+    wav_u32(h + 24, SB_AUD_HZ);
+    wav_u32(h + 28, SB_AUD_HZ * 4u);
+    memcpy(h + 32, "\x04\0\x10\0data", 8);
+    wav_u32(h + 40, wav_muestras * 4u);
+    int mal = fseek(wav_f, 0, SEEK_SET) || fwrite(h, 1, sizeof h, wav_f) != sizeof h;
+    mal |= ferror(wav_f) != 0;
+    mal |= fclose(wav_f) != 0;
+    wav_f = NULL;
+    return mal;
+}
 
 /* --png: la imagen al terminar el fotograma k, como cuadro_<k + 1>.png */
 static int guardar_png(const char *carpeta, const Snowbros *p, long k)
@@ -128,6 +170,9 @@ static const char *comparar(const Snowbros *a, const Snowbros *b)
         return "Z80";
     if (memcmp(a->opl_reg, b->opl_reg, sizeof a->opl_reg) || a->opl.estado != b->opl.estado || a->opl.t1 != b->opl.t1)
         return "YM3812";
+    if (a->ym_n != b->ym_n || a->aud_n != b->aud_n || a->ym.env_cont != b->ym.env_cont ||
+        memcmp(a->salida, b->salida, sizeof a->salida))
+        return "audio";
     if (a->unmapped != b->unmapped) return "accesos sin dispositivo";
     if (a->latch_z80 != b->latch_z80 || a->latch_68k != b->latch_68k || a->latch_pendiente != b->latch_pendiente || a->volteo != b->volteo)
         return "latch o volteo";
@@ -173,7 +218,7 @@ static int uso(void)
                     "[--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]\n"
                     "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--png CARPETA [--cada N]]\n"
-                    "       [--dsw1 HEX] [--dsw2 HEX]\n"
+                    "       [--dsw1 HEX] [--dsw2 HEX] [--wav ARCHIVO]\n"
                     "     snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
@@ -181,7 +226,7 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *volcado = NULL, *binarios = NULL, *wd = NULL, *irq = NULL, *ram_final = NULL;
-    const char *imagen = NULL, *traza = NULL, *png_dir = NULL;
+    const char *imagen = NULL, *traza = NULL, *png_dir = NULL, *wav = NULL;
     long frames = 600, muestras = 0, png_cada = 250;
     int png_mal = 0;
     unsigned seed = 1;
@@ -209,6 +254,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--medir-irq") && hay) irq = argv[++i];
         else if (!strcmp(a, "--ram-final") && hay) ram_final = argv[++i];
         else if (!strcmp(a, "--png") && hay) png_dir = argv[++i];
+        else if (!strcmp(a, "--wav") && hay) wav = argv[++i];
         else if (!strcmp(a, "--cada") && hay) png_cada = strtol(argv[++i], NULL, 10);
         else if (!strcmp(a, "--dsw1") && hay) dsw1 = strtol(argv[++i], NULL, 16) & 0xFF;
         else if (!strcmp(a, "--dsw2") && hay) dsw2 = strtol(argv[++i], NULL, 16) & 0xFF;
@@ -276,6 +322,11 @@ int main(int argc, char **argv)
         return 1;
     }
     if (binarios) snowbros_oraculo_binarios(binarios);
+    if (wav) {
+        u8 h[44] = {0};
+        wav_f = fopen(wav, "wb");
+        if (!wav_f || fwrite(h, 1, sizeof h, wav_f) != sizeof h) { fprintf(stderr, "no se pudo crear %s\n", wav); return 1; }
+    }
     u32 *t = NULL;
     if (traza) {
         t = calloc(SB_ROM_TAM / 2, sizeof *t);
@@ -307,10 +358,12 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        wav_vaciar(&g);
         if (png_dir && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, k);
         if (volcado && snowbros_oraculo_hecho()) { k++; break; }
     }
     if (volcado) snowbros_oraculo_cerrar();
+    if (wav_cerrar()) { fprintf(stderr, "no se pudo escribir %s\n", wav); return 1; }
     if (medida_wd) fclose(medida_wd);
     if (medida_irq) fclose(medida_irq);
     if (t && escribir_traza(traza, t)) return 1;
