@@ -15,6 +15,7 @@
 #endif
 
 #include "cps1_es.h"
+#include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
@@ -261,6 +262,7 @@ static u16 es(u32 desp) { return m68k_rd16(&g, 0x800000 + desp); }
 
 static int cruces;
 static void al_cruzar(Cps1 *p) { cruces++; cps1_pulsar(p, 0, CPS1_B1, 1); }
+static void al_cruzar_con_moneda(Cps1 *p) { cps1_pulsar_monedas(p, 1, 1); }
 
 /* Una lectura de la E/S que empieza pasado el fin del cuadro ya ve las entradas del siguiente */
 static void entradas_al_cruzar_el_cuadro(void)
@@ -275,6 +277,14 @@ static void entradas_al_cruzar_el_cuadro(void)
     cps1_pulsar(&g, 0, CPS1_B1, 0);
     OK(m68k_rd16(&g, 0x800000) == 0xFFEF && cruces == 2);
     cps1_pulsar(&g, 0, CPS1_B1, 0);
+
+    /* la moneda que entra justo ahí se ve según cómo esté abierta su entrada en el vblank */
+    g.al_cruzar_cuadro = al_cruzar_con_moneda;
+    g.ctl_monedas = 0x04;
+    g.monedas_abiertas = 0;
+    OK(es(0x18) == 0xFEFF);
+    g.ctl_monedas = 0;
+    OK(es(0x18) == 0xFFFF);
     g.al_cruzar_cuadro = NULL;
 }
 
@@ -297,7 +307,15 @@ static void entradas_y_registros(void)
     cps1_pulsar_monedas(&g, 1, 1);
     OK(es(0x18) == 0xFFFF);                     /* con la entrada de monedas cerrada no se ve */
     m68k_wr8(&g, 0x800030, 0x04);
-    OK(es(0x18) == 0xFEFF && g.ctl_monedas == 0x04);
+    OK(es(0x18) == 0xFFFF && g.ctl_monedas == 0x04);    /* abrirla se nota a partir del vblank siguiente */
+    cps1_es_vblank(&g);
+    OK(es(0x18) == 0xFEFF);
+    m68k_wr8(&g, 0x800030, 0x00);
+    OK(es(0x18) == 0xFEFF);                             /* y cerrarla, igual */
+    cps1_es_vblank(&g);
+    OK(es(0x18) == 0xFFFF);
+    m68k_wr8(&g, 0x800030, 0x04);
+    cps1_es_vblank(&g);
     cps1_pulsar_monedas(&g, 1, 0);
     g.servicio = 1;
     OK(es(0x18) == 0xFBFF);
@@ -344,6 +362,23 @@ static void entradas_y_registros(void)
     placa_de("sf2bhh");
     cps1_encender(&g, "sf2bhh");
     OK(m68k_rd8(&g, 0x201201) == 0x02 && m68k_rd8(&g, 0x281201) == 0x40);
+
+    /* ffight: la identificación de cada tirada del CPS-B, tres botones, sin IN2 y sus interruptores */
+    static const struct { const char *set; u32 reg; u16 id; } FFIGHT[] = {
+        { "ffight", 0x20, 0x0004 },   { "ffighta", 0x20, 0x0004 },  { "ffightu", 0x20, 0x0004 },
+        { "ffightu1", 0x20, 0x0004 }, { "ffightua", 0x00, 0x0000 }, { "ffightub", 0x24, 0x0003 },
+        { "ffightuc", 0x20, 0x0005 }, { "ffightj", 0x20, 0x0004 },  { "ffightj1", 0x00, 0x0000 },
+        { "ffightj2", 0x20, 0x0002 }, { "ffightj3", 0x24, 0x0003 }, { "ffightj4", 0x20, 0x0005 },
+        { "ffightjh", 0x00, 0x0000 },
+    };
+    for (size_t i = 0; i < sizeof FFIGHT / sizeof FFIGHT[0]; i++) {
+        placa_de(FFIGHT[i].set);
+        OK(es(0x140 + FFIGHT[i].reg) == FFIGHT[i].id);
+        OK(es(0x1A) == 0xFFFF && es(0x1C) == 0xF4FF && es(0x1E) == 0x9FFF);
+        cps1_pulsar(&g, 0, CPS1_B3 | CPS1_B4, 1);
+        OK(es(0x00) == 0xFFBF && es(0x176) == 0xFFFF);
+        cps1_pulsar(&g, 0, CPS1_B3 | CPS1_B4, 0);
+    }
 }
 
 /* --- IRQ de vblank y tiempo (cps1_placa.h) --- */
@@ -509,6 +544,9 @@ static void sonido_latches_y_bancos(void)
     g.cyc = 200000;
     cps1_sonido_latch(&g, 0, 0x12);
     cps1_sonido_latch(&g, 1, 0x34);
+    /* La escritura cuenta desde que empieza su ciclo de bus, como en MAME: 4 ciclos del 68000 antes. 199 996 del 68000 son el
+     * 71 589 del Z80 (200 000 serían el 71 590) */
+    OK(g.son->cola[g.son->cola_ini].t == 71589u);
     cps1_sonido_hasta(&g, 199000);
     OK(g.son->zram[0] == 0 && g.son->zram[1] == 0);
     cps1_sonido_hasta(&g, 201000);
@@ -720,6 +758,90 @@ static void sonido(const char *dir)
     sonido_volcado(dir);
 }
 
+/* --- Estado guardado (cps1_estado.h) --- */
+
+/* Guarda el estado actual en un búfer nuevo (lo suelta quien llama) */
+static u8 *foto_estado(u32 programa, size_t *n)
+{
+    const size_t cabe = cps1_estado_tam(&g);
+    u8 *b = malloc(cabe);
+    *n = b ? cps1_estado_escribir(&g, programa, b, cabe) : 0;
+    OK(*n > 0 && *n <= cabe);
+    return b;
+}
+
+static void estado(void)
+{
+    /* DI ; LD SP,$D800 ; bucle: LD A,($F008) ; LD HL,$D000 ; ADD A,(HL) ; INC A ; LD (HL),A ; JR bucle */
+    static const u8 P[] = { 0xF3, 0x31, 0x00, 0xD8, 0x3A, 0x08, 0xF0, 0x21, 0x00, 0xD0, 0x86, 0x3C, 0x77, 0x18, 0xF5 };
+    char err[200];
+    sonar(P, sizeof P);
+    g.ext = calloc(1, CPS1_EXT_TAM + CPS1_EXT2_TAM);       /* como en los piratas con RAM extra */
+    OK(g.ext != NULL);
+    if (!g.ext) return;
+    g.ram[0x1234] = 0x56;
+    g.vram[0x2FFFF] = 0x78;
+    g.ext[CPS1_EXT_TAM] = 0x9A;
+    g.cpu.d[3] = 0x11223344;
+    g.cyc = 100000;
+    cps1_sonido_latch(&g, 0, 5);
+    cps1_sonido_hasta(&g, 500000);
+
+    const u32 programa = cps1_estado_programa(&g);
+    size_t n0, n1, n2;
+    u8 *antes = foto_estado(programa, &n0);
+
+    /* sigue y apunta dónde llega */
+    cps1_sonido_hasta(&g, 900000);
+    const u8 z1 = g.son->zram[0];
+    u8 *despues = foto_estado(programa, &n1);
+    g.ram[0x1234] = 0;
+    g.vram[0x2FFFF] = 0;
+    g.ext[CPS1_EXT_TAM] = 0;
+    g.cpu.d[3] = 0;
+
+    /* cargar devuelve todo, sin tocar los punteros ni las ROM */
+    const Cps1Sonido *son = g.son;
+    const struct Cps1Placa *placa = g.placa;
+    u8 *ext = g.ext;
+    g.rom[0x100] = 0xAB;
+    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 0);
+    OK(g.son == son && g.placa == placa && g.ext == ext && g.rom[0x100] == 0xAB && g.zrom[0] == P[0]);
+    OK(g.ram[0x1234] == 0x56 && g.vram[0x2FFFF] == 0x78 && g.ext[CPS1_EXT_TAM] == 0x9A && g.cpu.d[3] == 0x11223344);
+    u8 *otra = foto_estado(programa, &n2);
+    OK(n2 == n0 && !memcmp(otra, antes, n0));
+    free(otra);
+
+    /* y seguir desde ahí es como haber seguido */
+    cps1_sonido_hasta(&g, 900000);
+    OK(g.son->zram[0] == z1);
+    otra = foto_estado(programa, &n2);
+    OK(n2 == n1 && !memcmp(otra, despues, n1));
+
+    /* los ganchos son de quien usa la placa: no van en el estado y cargar no los toca */
+    g.al_cruzar_cuadro = al_cruzar;
+    u8 *con_gancho = foto_estado(programa, &n2);
+    OK(n2 == n1 && !memcmp(con_gancho, despues, n1));
+    OK(cps1_estado_leer(&g, programa, despues, n1, err, sizeof err) == 0 && g.al_cruzar_cuadro == al_cruzar);
+    g.al_cruzar_cuadro = NULL;
+    free(con_gancho);
+
+    /* una carga que falla no toca la placa */
+    g.ram[0x1234] = 0x77;
+    OK(cps1_estado_leer(&g, programa ^ 1u, antes, n0, err, sizeof err) == 1);
+    OK(cps1_estado_leer(&g, programa, antes, n0 - 1, err, sizeof err) == 1);
+    antes[n0 - 1] ^= 1;
+    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 1);
+    OK(g.ram[0x1234] == 0x77);
+
+    free(antes);
+    free(despues);
+    free(otra);
+    free(g.ext);
+    g.ext = NULL;
+    cps1_sonido_destruir(&g);
+}
+
 /* --- Vídeo (cps1_video.h): gráficos y RAM de vídeo inventados --- */
 
 #define GFX_TAM 0x600000u           /* como los de sf2 */
@@ -786,6 +908,7 @@ static void video(const char *dir)
     pen_en(0x500000, 0, 7);                             /* SCROLL1, código 0x4000: mitad izquierda y derecha */
     pen_en(0x500000, 8, 9);
     pen_en(0x540000, 0, 5);                             /* SCROLL2, código 0x2800 */
+    pen_en(0x110000, 0, 3);                             /* SCROLL1 de ffight, código 0x4400 */
 
     escena("sf2");
     im = cps1_imagen_crear(&g);
@@ -927,6 +1050,31 @@ static void video(const char *dir)
     dibujar();
     OK(en(12, 0) == 0x237 && en(0, 0) != 0x237);
 
+    /* ffight: cada tirada del CPS-B tiene el control de capas y el de la paleta en otro sitio. El código 0x4400 es el primero
+     * de SCROLL1 en S224B y en S222B */
+    static const struct { const char *set; u8 capas, paleta; u16 scroll1; } FFIGHT[] = {
+        { "ffight", 0x2E, 0x2A, 0x02 },   { "ffighta", 0x2E, 0x2A, 0x02 },  { "ffightu", 0x2E, 0x2A, 0x02 },
+        { "ffightu1", 0x2E, 0x2A, 0x02 }, { "ffightua", 0x26, 0x30, 0x02 }, { "ffightub", 0x30, 0x26, 0x20 },
+        { "ffightuc", 0x28, 0x32, 0x02 }, { "ffightj", 0x2E, 0x2A, 0x02 },  { "ffightj1", 0x26, 0x30, 0x02 },
+        { "ffightj2", 0x2C, 0x22, 0x02 }, { "ffightj3", 0x30, 0x26, 0x20 }, { "ffightj4", 0x28, 0x32, 0x02 },
+        { "ffightjh", 0x26, 0x30, 0x02 },
+    };
+    for (size_t i = 0; i < sizeof FFIGHT / sizeof FFIGHT[0]; i++) {
+        escena(FFIGHT[i].set);
+        vram(258 * 4, 0x4400);
+        vram(258 * 4 + 2, 3);
+        g.cps_b[FFIGHT[i].capas / 2] = capas(0, 2, 3, 1, FFIGHT[i].scroll1);
+        dibujar();
+        OK(en(0, 0) == 0x233);
+        g.cps_b[FFIGHT[i].capas / 2] = capas(0, 2, 3, 1, 0);
+        dibujar();
+        OK(en(0, 0) == 0xBFF);
+        g.cps_b[FFIGHT[i].paleta / 2] = 0x01;
+        vram(0x14000, 0x1234);
+        m68k_wr16(&g, 0x80010A, 0x9140);
+        OK(g.paleta[0] == 0x1234);
+    }
+
     /* Las ventanas de más a los registros del CPS-A */
     escena("sf2m3");
     m68k_wr16(&g, 0x8001A0, 0x9123);
@@ -962,6 +1110,7 @@ int main(int argc, char **argv)
     irq_y_tiempo();
     cuadros_y_volcado(argv[1]);
     sonido(argv[1]);
+    estado();
     video(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

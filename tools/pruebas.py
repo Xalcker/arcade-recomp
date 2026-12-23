@@ -19,7 +19,7 @@ import sys
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Los juegos cuyo CMakeLists.txt acepta la carpeta de ROMs con una variable del mismo nombre que la de entorno
 ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS",
-        "sf2": "CPS1_ROMS", "sf2ce": "CPS1_ROMS", "sf2hf": "CPS1_ROMS", "sfzch": "CPS1_ROMS"}
+        "sf2": "CPS1_ROMS", "sf2ce": "CPS1_ROMS", "sf2hf": "CPS1_ROMS", "sfzch": "CPS1_ROMS", "ffight": "CPS1_ROMS"}
 
 
 def correr(comando, entorno):

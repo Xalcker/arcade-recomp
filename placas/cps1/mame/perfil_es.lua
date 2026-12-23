@@ -72,6 +72,8 @@ local pasos = {}
 for _, x in ipairs(campos) do
   if x.nombre:match("moneda$") then pasos[#pasos + 1] = { x = x, bloqueo = 0 } end
   pasos[#pasos + 1] = { x = x, bloqueo = 0x0C00 }
+  -- Un campo de palanca (el «Service Mode» de ffight) queda puesto al soltarlo: otro pulso, sin anotar, lo quita
+  if x.c.toggle then pasos[#pasos + 1] = { x = x, bloqueo = 0x0C00, mudo = true } end
 end
 
 local function foto()
@@ -107,7 +109,9 @@ emu.register_frame_done(function()
           cambios[#cambios + 1] = string.format("%06x:%04x>%04x", 0x800000 + 2 * i, reposo[i], ahora[i])
         end
       end
-      f:write(string.format("boton %s %04x %s\n", paso.x.nombre, paso.bloqueo, table.concat(cambios, " ")))
+      if not paso.mudo then
+        f:write(string.format("boton %s %04x %s\n", paso.x.nombre, paso.bloqueo, table.concat(cambios, " ")))
+      end
       paso.x.c:set_value(0)
       k = k + 1
     end

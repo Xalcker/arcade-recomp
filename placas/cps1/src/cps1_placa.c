@@ -18,6 +18,7 @@ void cps1_encender(Cps1 *g, const char *set)
     memset(g->pulsado, 0, sizeof g->pulsado);
     g->monedas = g->servicio = g->prueba = 0;
     g->ctl_monedas = 0;             /* con la entrada de monedas cerrada: el juego la abre al arrancar */
+    g->monedas_abiertas = 0;
     memset(g->cps_a, 0, sizeof g->cps_a);
     memset(g->cps_b, 0, sizeof g->cps_b);
     memset(g->latch, 0, sizeof g->latch);
@@ -87,6 +88,7 @@ void cps1_cuadro_inicio(Cps1 *g)
     if (g->cuadros > 0) {           /* cada cuadro empieza en un vblank, menos el primero (que empieza en el reset) */
         cps1_video_vblank(g);
         cps1_sonido_vblank(g);
+        cps1_es_vblank(g);
         g->vblank_pendiente = 1;
         pedir_irq(g);
     }

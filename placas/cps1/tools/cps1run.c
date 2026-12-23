@@ -5,13 +5,21 @@
  *
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
- *                      [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear [--jugadores N]] [--ram-final ARCHIVO]
+ *                      [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear | --avanzar [--jugadores N]]
+ *                      [--ram-final ARCHIVO] [--anotar-ram DIR] [--estado-cargar ARCHIVO] [--estado-guardar ARCHIVO]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
  * mame/volcado_cuadros.lua): moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con una dirección o
  * un botón distinto cada 40 fotogramas, pulsado 8. --seed S cambia la secuencia de P1 (la de la ficha, la que se compara con
  * MAME, es la semilla 1, la de por defecto). --frames son fotogramas de vídeo; --dump-samples, entradas a la IRQ.
+ *
+ * --avanzar juega de verdad (G6; la de MAME está en mame/avanzar.lua) con 1 o 2 jugadores (--jugadores N). --anotar-ram DIR
+ * escribe cada cambio de un byte de la RAM de trabajo (en ffight, FF80C1 es el número de nivel).
+ *
+ * --estado-guardar ARCHIVO guarda el estado de la placa (cps1_estado.h) al terminar, y --estado-cargar ARCHIVO sigue desde
+ * uno: --frames es entonces el fotograma en el que acaba, no cuántos corre. Al guardar no se completa el audio del último
+ * cuadro, que sale en la corrida que cargue: el WAV de antes más el de después es el de una corrida entera.
  *
  *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para <juego>recomp --trace
@@ -41,6 +49,7 @@
 #include <string.h>
 
 #include "cps1_es.h"
+#include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
@@ -160,13 +169,52 @@ static void entrada_pelear(Cps1 *p, long k, unsigned seed, int n_jug)
     }
 }
 
+/* --avanzar: la entrada con que se juega de verdad un juego de caminar y pegar (G6; la repite mame/avanzar.lua). Cada jugador
+ * repite tramos de 200 fotogramas: camina a la derecha, pega, se vuelve a la izquierda y pega (golpear frena, así que caminar
+ * y pegar no se mezclan), sube o baja para alcanzar a los enemigos y salta de vez en cuando. Moneda cada 250 fotogramas y
+ * Start cada 60 (además del 120-132 de cada 500): así toma el «continue» antes de que se agote la cuenta atrás, que los golpes
+ * aceleran. El jugador 2 va 137 fotogramas desfasado */
+static void entrada_avanzar(Cps1 *p, long k, unsigned seed, int n_jug)
+{
+    cps1_pulsar_monedas(p, (u8)((1u << n_jug) - 1u), k % 250 >= 100 && k % 250 < 103);
+    for (int j = 0; j < n_jug; j++) {
+        const long f = k + 137L * j + 97L * ((long)seed - 1), c = k % 500, t = f % 200, v = f / 200 % 4;
+        u16 m = 0;
+        if ((c >= 120 && c < 133) || (k + 30L * j) % 60 < 3) m |= CPS1_START;
+        if (t < 90) m |= CPS1_DER;
+        else if (t >= 150 && t < 170) m |= CPS1_IZQ;
+        else if (f % 8 < 3) m |= CPS1_B1;
+        if (t < 30 && v < 2) m |= v ? CPS1_ARR : CPS1_ABA;
+        if (f % 900 >= 450 && f % 900 < 453) m |= CPS1_B2;
+        cps1_pulsar(p, j, 0x7FF, 0);
+        cps1_pulsar(p, j, m, 1);
+    }
+}
+
+enum { ENTRADA_FICHA, ENTRADA_PELEAR, ENTRADA_AVANZAR };
+
+/* La entrada del fotograma k según las opciones */
+static void entrada_de(Cps1 *p, long k, unsigned seed, int forma, int n_jug)
+{
+    if (forma == ENTRADA_PELEAR) entrada_pelear(p, k, seed, n_jug);
+    else if (forma == ENTRADA_AVANZAR) entrada_avanzar(p, k, seed, n_jug);
+    else entrada(p, k, seed);
+}
+
 /* Las entradas del cuadro siguiente, para una lectura que ya lo ha cruzado (Cps1.al_cruzar_cuadro) */
-static struct { long k; unsigned seed; int pelear, n_jug; } siguiente;
+static struct { long k; unsigned seed; int forma, n_jug; } siguiente;
 
 static void poner_las_siguientes(Cps1 *p)
 {
-    if (siguiente.pelear) entrada_pelear(p, siguiente.k, siguiente.seed, siguiente.n_jug);
-    else entrada(p, siguiente.k, siguiente.seed);
+    entrada_de(p, siguiente.k, siguiente.seed, siguiente.forma, siguiente.n_jug);
+}
+
+/* --anotar-ram DIR: dice en qué fotograma cambia un byte de la RAM de trabajo (para saber, por ejemplo, en qué nivel va) */
+static void anotar_ram(const Cps1 *p, long dir, int *antes, long k)
+{
+    const int ahora = p->ram[dir - 0xFF0000L];
+    if (ahora != *antes && *antes >= 0) printf("ram %06lx: fotograma %ld: %02x -> %02x\n", dir, k, (unsigned)*antes, (unsigned)ahora);
+    *antes = ahora;
 }
 
 #ifdef CPS1_CON_RECOMP
@@ -252,7 +300,8 @@ static int uso(void)
 {
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
-                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear [--jugadores N]] [--ram-final ARCHIVO]\n"
+                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO] [--pelear | --avanzar [--jugadores N]]\n"
+                    "       [--ram-final ARCHIVO] [--anotar-ram DIR] [--estado-cargar ARCHIVO] [--estado-guardar ARCHIVO]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -261,16 +310,19 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *binarios = NULL, *medir = NULL, *imagen = NULL, *traza = NULL;
-    const char *png_dir = NULL, *wav = NULL, *ram_final = NULL;
+    const char *png_dir = NULL, *wav = NULL, *ram_final = NULL, *estado_cargar = NULL, *estado_guardar = NULL;
     long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
-    int sin_entrada = 0, modo = MODO_INTERP, pelear = 0, n_jug = 1;
+    int sin_entrada = 0, modo = MODO_INTERP, pelear = 0, avanzar = 0, n_jug = 1, anotado = -1;
+    long anotar = -1;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "--sin-entrada") == 0) sin_entrada = 1;
         else if (strcmp(a, "--pelear") == 0) pelear = 1;
+        else if (strcmp(a, "--avanzar") == 0) avanzar = 1;
         else if (strcmp(a, "--jugadores") == 0 && i + 1 < argc) n_jug = (int)strtol(argv[++i], NULL, 10);
+        else if (strcmp(a, "--anotar-ram") == 0 && i + 1 < argc) anotar = strtol(argv[++i], NULL, 16);
         else if (strcmp(a, "--set") == 0 && i + 1 < argc) set = argv[++i];
         else if (strcmp(a, "--imagen") == 0 && i + 1 < argc) imagen = argv[++i];
         else if (strcmp(a, "--mode") == 0 && i + 1 < argc) {
@@ -291,6 +343,8 @@ int main(int argc, char **argv)
         else if (strcmp(a, "--cada") == 0 && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
         else if (strcmp(a, "--wav") == 0 && i + 1 < argc) wav = argv[++i];
         else if (strcmp(a, "--ram-final") == 0 && i + 1 < argc) ram_final = argv[++i];
+        else if (strcmp(a, "--estado-cargar") == 0 && i + 1 < argc) estado_cargar = argv[++i];
+        else if (strcmp(a, "--estado-guardar") == 0 && i + 1 < argc) estado_guardar = argv[++i];
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
@@ -304,8 +358,12 @@ int main(int argc, char **argv)
     }
     if (png_cada < 1) return uso();
     if (n_jug < 1 || n_jug > CPS1_JUGADORES) { fprintf(stderr, "--jugadores va de 1 a %d\n", CPS1_JUGADORES); return 2; }
-    if (n_jug > 1 && !pelear) { fprintf(stderr, "--jugadores necesita --pelear (la entrada de la ficha es la de P1)\n"); return 2; }
-    if (pelear && sin_entrada) return uso();
+    if (n_jug > 1 && !pelear && !avanzar) {
+        fprintf(stderr, "--jugadores necesita --pelear o --avanzar (la entrada de la ficha es la de P1)\n");
+        return 2;
+    }
+    if ((pelear && avanzar) || ((pelear || avanzar) && sin_entrada)) return uso();
+    if (anotar >= 0 && (anotar < 0xFF0000 || anotar > 0xFFFFFF)) { fprintf(stderr, "--anotar-ram va de FF0000 a FFFFFF\n"); return 2; }
     if (png_dir && (imagen || modo == MODO_VALIDATE)) {
         fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
         return 2;
@@ -368,8 +426,21 @@ int main(int argc, char **argv)
     if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
 #endif
 
+    if (estado_cargar) {
+        char err[1200];
+        if (cps1_estado_cargar(&g, estado_cargar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+        if (g.son) g.son->aud_leidas = g.son->aud_n;        /* el WAV empieza en este punto */
+#ifdef CPS1_CON_RECOMP
+        if (modo == MODO_VALIDATE) {
+            if (cps1_estado_cargar(&g2, estado_cargar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+            if (g2.son) g2.son->aud_leidas = g2.son->aud_n;
+        }
+#endif
+    }
+
+    const int forma = pelear ? ENTRADA_PELEAR : avanzar ? ENTRADA_AVANZAR : ENTRADA_FICHA;
     siguiente.seed = seed;
-    siguiente.pelear = pelear;
+    siguiente.forma = forma;
     siguiente.n_jug = n_jug;
     if (!sin_entrada) {
         g.al_cruzar_cuadro = poner_las_siguientes;
@@ -379,22 +450,16 @@ int main(int argc, char **argv)
     }
 
     long k;
-    for (k = 0; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
+    for (k = (long)g.cuadros; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
         siguiente.k = k;
         /* MAME pone la entrada al terminar un fotograma y se ve desde el vblank siguiente: el cuadro k (que empieza en
          * ese vblank) lleva la del fotograma k - 1 */
-        if (!sin_entrada && k > 0) {
-            if (pelear) entrada_pelear(&g, k - 1, seed, n_jug);
-            else entrada(&g, k - 1, seed);
-        }
+        if (!sin_entrada && k > 0) entrada_de(&g, k - 1, seed, forma, n_jug);
         if (modo == MODO_INTERP) cps1_cuadro(&g);
 #ifdef CPS1_CON_RECOMP
         else if (modo == MODO_RECOMP) cps1_cuadro_nativo(&g);
         else {
-            if (!sin_entrada && k > 0) {
-                if (pelear) entrada_pelear(&g2, k - 1, seed, n_jug);
-                else entrada(&g2, k - 1, seed);
-            }
+            if (!sin_entrada && k > 0) entrada_de(&g2, k - 1, seed, forma, n_jug);
             cps1_cuadro(&g);
             cps1_cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
@@ -405,12 +470,19 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        if (anotar >= 0) anotar_ram(&g, anotar, &anotado, k);
         if (im && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, im, k);
         wav_vaciar(&g);
         if (g.cpu.halted) break;
     }
     /* el sonido va un cuadro por detrás: se completa el último antes de cerrar el volcado y el WAV */
-    if (!(dump && cps1_oraculo_hecho())) cps1_sonido_hasta(&g, g.cuadros * CPS1_CICLOS_CUADRO(&g));
+    if (estado_guardar) {
+        char err[1200];
+        wav_vaciar(&g);
+        if (cps1_estado_guardar(&g, estado_guardar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+    } else if (!(dump && cps1_oraculo_hecho())) {
+        cps1_sonido_hasta(&g, g.cuadros * CPS1_CICLOS_CUADRO(&g));
+    }
     wav_vaciar(&g);
     if (wav_cerrar()) { fprintf(stderr, "no se pudo escribir %s\n", wav); return 1; }
     if (dump) cps1_oraculo_cerrar();

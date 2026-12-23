@@ -1,18 +1,19 @@
--- La entrada de prueba de CPS1 en MAME, con las mismas reglas que `<juego>run` (entrada y entrada_pelear en
--- tools/cps1run.c). La cargan volcado_cuadros.lua y captura.lua.
+-- La entrada de prueba de CPS1 en MAME, con las mismas reglas que `<juego>run` (entrada, entrada_pelear y entrada_avanzar
+-- en tools/cps1run.c). La cargan volcado_cuadros.lua y captura.lua.
 --
---   MAME_ENTRADA      ficha (por defecto: la de la ficha, P1 sola) o pelear: la regla de `<juego>run --pelear`
---   MAME_JUGADORES    N jugadores, con pelear (1; el segundo entra con su moneda y su Start)
+--   MAME_ENTRADA      ficha (por defecto: la de la ficha, P1 sola), pelear (la regla de `<juego>run --pelear`) o avanzar
+--                     (la de `<juego>run --avanzar`, en avanzar.lua)
+--   MAME_JUGADORES    N jugadores, con pelear o avanzar (1; el segundo entra con su moneda y su Start)
 --   MAME_SEMILLA      la semilla (1)
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
 --
 -- Devuelve { poner = función(k) o nil, texto = lo que dice la cabecera del volcado }. poner(k) se llama al terminar el
 -- fotograma k de vídeo, y el juego lo ve desde el vblank siguiente.
 local modo = os.getenv("MAME_ENTRADA") or "ficha"
-assert(modo == "ficha" or modo == "pelear", "MAME_ENTRADA: ficha o pelear")
+assert(modo == "ficha" or modo == "pelear" or modo == "avanzar", "MAME_ENTRADA: ficha, pelear o avanzar")
 local n_jug = tonumber(os.getenv("MAME_JUGADORES") or "1")
 assert(n_jug == 1 or n_jug == 2, "MAME_JUGADORES va de 1 a 2")
-assert(n_jug == 1 or modo == "pelear", "MAME_JUGADORES necesita MAME_ENTRADA=pelear")
+assert(n_jug == 1 or modo ~= "ficha", "MAME_JUGADORES necesita MAME_ENTRADA=pelear o avanzar")
 local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
 if (os.getenv("MAME_SIN_ENTRADA") or "0") == "1" then
   return { texto = "ninguna" }
@@ -32,14 +33,26 @@ local function campo(...)
   end
   error("no hay campo " .. table.concat({ ... }, " / "))
 end
+-- Los juegos de tres botones no tienen los de 4 a 6: las reglas los eligen igual y ahí no pulsan nada
+local function opcional(...)
+  for _, n in ipairs({ ... }) do
+    if campos[n] then return campos[n] end
+  end
+  return { set_value = function() end }
+end
+
+if modo == "avanzar" then
+  local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
+  return { poner = dofile(aqui .. "avanzar.lua")(campos), texto = "avanzar" }
+end
 
 -- Los diez controles de un jugador, en el orden de los bits de cps1.h: derecha, izquierda, abajo, arriba y botones 1 a 6
 local function controles(j)
   local p = "P" .. j .. " "
   return { campo(p .. "Right"), campo(p .. "Left"), campo(p .. "Down"), campo(p .. "Up"),
            campo(p .. "Jab Punch", p .. "Button 1"), campo(p .. "Strong Punch", p .. "Button 2"),
-           campo(p .. "Fierce Punch", p .. "Button 3"), campo(p .. "Short Kick", p .. "Button 4"),
-           campo(p .. "Forward Kick", p .. "Button 5"), campo(p .. "Roundhouse Kick", p .. "Button 6") }
+           campo(p .. "Fierce Punch", p .. "Button 3"), opcional(p .. "Short Kick", p .. "Button 4"),
+           opcional(p .. "Forward Kick", p .. "Button 5"), opcional(p .. "Roundhouse Kick", p .. "Button 6") }
 end
 
 local jugadores = {}

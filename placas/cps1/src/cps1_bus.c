@@ -46,11 +46,14 @@ uint16_t m68k_peek16(struct M68K_HOST *g, uint32_t addr) { return leer16(g, addr
 
 /*
  * Las entradas cambian justo en el vblank. Una lectura de la E/S cuyo ciclo de bus empieza después, dentro de la
- * instrucción que cruza el fin del cuadro, ya ve las del siguiente, como en MAME (medido en una partida de sf2hf).
+ * instrucción que cruza el fin del cuadro, ya ve las del siguiente, como en MAME (medido en una partida de sf2hf). La moneda
+ * que entra ahí se ve según cómo esté abierta su entrada en ese vblank.
  */
 static void cruzar_cuadro(Cps1 *g)
 {
-    if (g->al_cruzar_cuadro && g->cyc - 4u >= g->cuadro_ini + CPS1_CICLOS_CUADRO(g)) g->al_cruzar_cuadro(g);
+    if (!g->al_cruzar_cuadro || g->cyc - 4u < g->cuadro_ini + CPS1_CICLOS_CUADRO(g)) return;
+    g->al_cruzar_cuadro(g);
+    cps1_es_vblank(g);
 }
 
 uint16_t m68k_fetch(struct M68K_HOST *g, uint32_t addr)

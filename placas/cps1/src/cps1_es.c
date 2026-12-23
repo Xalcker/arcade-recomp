@@ -18,6 +18,10 @@
 #define DIP(a, b, c)    { a, b, c }
 #define NORMAL          DIP(0xFF, 0xFC, 0x9F)
 #define JAPON           DIP(0xFF, 0xF4, 0x9F)
+#define FINAL_FIGHT     DIP(0xFF, 0xF4, 0x9F)
+
+/* Final Fight: los tres botones van en IN1, así que no hay IN2. El registro de identificación cambia con la tirada del CPS-B */
+#define FF(reg, id)     { 0x140, 0, CUADRADO, reg, id, 0, CPS1_IN2_NADA, 0x18, 0x00, 0, 0, FINAL_FIGHT, 0x180 }
 
 /* Las placas de Capcom: botones 4 a 6 en el CPS-B, IN0 y los DIP solo en el byte alto */
 #define CAPCOM(reg, id, dips)   { 0x140, 0, CUADRADO, reg, id, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, dips, 0x180 }
@@ -66,6 +70,14 @@ static const Fila FILAS[] = {
 
     /* CPS Changer */
     { "sfzch sfach sfzbch", { 0x140, 0, MUL, CPS1_SIN, 0, 0, CPS1_IN2_NADA, 0x18, 0x00, 0, 1, DIP(0xFF, 0xFF, 0xFF), 0x180 } },
+
+    /* ffight: la identificación del CPS-B de cada tirada (CPS-B-01 a CPS-B-05) */
+    { "ffight ffighta ffightu ffightu1 ffightj", FF(0x20, 0x0004) },
+    /* CPS-B-01 no tiene identificación: MAME contesta 0 en el registro 0 */
+    { "ffightua ffightj1 ffightjh", FF(0x00, 0x0000) },
+    { "ffightj2", FF(0x20, 0x0002) },
+    { "ffightub ffightj3", FF(0x24, 0x0003) },
+    { "ffightuc ffightj4", FF(0x20, 0x0005) },
 };
 
 /* 1 si `nombre` es uno de los de la lista separada por espacios */
@@ -118,6 +130,8 @@ void cps1_pulsar_monedas(Cps1 *g, u8 monedas, int pulsado)
     else g->monedas &= (u8)~monedas;
 }
 
+void cps1_es_vblank(Cps1 *g) { g->monedas_abiertas = g->ctl_monedas; }
+
 /* Las palabras de entradas son activas en bajo */
 static u16 palabra(const Cps1Placa *p, u8 v) { return (u16)(v << 8 | (p->doble ? v : 0xFF)); }
 
@@ -131,7 +145,7 @@ static u16 in0(const Cps1 *g)
             if (g->pulsado[j] & CPS1_B5) v |= 0x01u << j;
             if (g->pulsado[j] & CPS1_B6) v |= 0x40u << j;
             if (g->monedas & (1u << j)) v |= 0x04u << j;            /* Select */
-        } else if ((g->monedas & (1u << j)) && (g->ctl_monedas & (0x04u << j))) {
+        } else if ((g->monedas & (1u << j)) && (g->monedas_abiertas & (0x04u << j))) {
             v |= 0x01u << j;                                        /* con la entrada cerrada la moneda no se ve */
         }
     }

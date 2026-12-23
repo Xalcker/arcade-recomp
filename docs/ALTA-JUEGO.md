@@ -16,12 +16,14 @@ nuevo, y mejor si ese juego es de otra familia de hardware (TMNT es de la misma 
 6. **Si una compuerta no se cumple, se acota y se explica** (qué difiere, desde cuándo, por qué) y se anota. Se sigue solo
    con una explicación escrita, como se hizo con los issues 1 a 4 de Simpsons.
 7. **No se descarga nada** (herramientas, ROMs, pruebas) sin pedir permiso con nombre, origen y tamaño.
+8. **Antes de escribir un núcleo o un recompilador, se busca si ya hay uno con licencia MIT** que podamos usar. La búsqueda
+   se hace al empezar cada alta o mudanza, sin esperar a que se pida, y se anota qué se encontró y con qué licencia.
 
 ## Qué necesita el flujo de ti
 
 - El nombre del set padre en MAME (por ejemplo `ssriders`) y qué clones se quieren soportar.
 - Las ROMs en una carpeta fuera del repo (el flujo comprueba CRC y SHA-1 contra `mame -listxml`).
-- Confirmar cuándo una divergencia queda «acotada» y se puede seguir.
+- Al final, jugar y aceptar o rechazar juntas las divergencias «acotadas» que quedaron por aceptar (ver «De corrido»).
 
 Todo lo demás lo hace el flujo y lo deja escrito.
 
@@ -91,6 +93,29 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 | **G5 Sonido** | CPU de sonido y chips | Escrituras a chips: `comparar`. Audio: `oraculo.py audio` | Mismas escrituras en orden y valor; audio con correlación y niveles dentro de lo medido en Sunset (mediana 0,96; nivel 1,01) |
 | **G6 Partida** | Todos los sets, jugadores, récords | Corrida larga con entrada de prueba sin reinicios del watchdog | Cada set arranca con su EEPROM y el primer nivel se puede jugar |
 | **G7 Cierre** | Guardado de estado, entrada en el launcher, pruebas, README | `python tools/pruebas.py` sin fallos (con el repo público, además el CI verde en Linux y Windows); prueba de guardar y cargar | La carga de un estado da lo mismo que seguir sin cargar; el juego aparece en el launcher |
+
+### De corrido: cuándo se fusiona y cuándo se para
+
+Las compuertas se corren una tras otra sin pedir confirmación (lo decidiste el 22 de diciembre de 2026). Cada una lleva su
+rama y su PR; se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
+
+- cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
+- `validar_juego.py` no da errores;
+- `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y
+  no se ve si un cambio común alteró otro juego).
+
+**Solo se para a preguntarte si:**
+
+- una diferencia toca el estado del juego, la imagen o el audio fuera de tolerancia (en audio, las cifras de G5);
+- hay que descargar algo;
+- un cambio en `nucleos/`, `placas/` o `frontal/` altera las salidas de otro juego;
+- entraría código GPL u otra licencia restrictiva.
+
+Antes de acotar una diferencia se prueban los arreglos ya conocidos (los apartados «en la práctica»; con un 68000, las tres
+cosas de tiempo de «G2 en la práctica (lo que salió con CPS1)»). Lo que quede acotado sin preguntarte, como una diferencia
+que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`.
+
+Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechazas juntas las que estén por aceptar.
 
 ### G1 en la práctica (lo que salió con TMNT2)
 
@@ -314,8 +339,9 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 
 ### G6 en la práctica (lo que salió con CPS1)
 
-- **La entrada de juego va en un solo sitio de cada lado:** `<juego>run --pelear [--jugadores N]` y `mame/entrada.lua`
-  (`MAME_ENTRADA=pelear`), que cargan el volcado y las capturas. `--seed` cambia sus tiempos, y con ellos la partida.
+- **La entrada de juego va en un solo sitio de cada lado:** `<juego>run` (`--pelear` para los de lucha, `--avanzar` para los de
+  caminar y pegar, las dos con `--jugadores N`) y `mame/entrada.lua` (`MAME_ENTRADA=pelear` o `avanzar`), que cargan el volcado y
+  las capturas. `--seed` cambia sus tiempos, y con ellos la partida.
 - **Mide el menú antes de escribir la entrada.** La selección de luchador aparece de 70 a 100 fotogramas después de Start: mover el
   cursor antes no hace nada (salía siempre Ryu) y caminar durante la selección lo mueve de más. La regla deja de pegar y de andar en
   ese tramo.
@@ -334,6 +360,8 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
   cruza el vblank, y una lectura de los controles cuyo ciclo de bus caía detrás todavía veía las del cuadro anterior. En una
   partida de `sf2hf` se notaba en 4 fotogramas de 36 000, siempre en el bit de un botón y corregido al siguiente. Ahora la
   lectura que cruza el fin del cuadro pide las entradas nuevas (`Cps1.al_cruzar_cuadro`).
+- **Un puntero nuevo en `Cps1` se apunta también en `cps1_estado.c`:** el estado guardado copia la estructura y aparta los
+  punteros uno por uno. Sin eso la dirección de una función acaba en el archivo y se restaura al cargar.
 - **MAME cuenta el tiempo en attosegundos enteros por ciclo:** a 12 MHz el 68000 pierde 1/3 de attosegundo por ciclo, y a los
   pocos minutos la muestra de la RAM del Z80 que hace MAME cae unas milésimas de ciclo antes que la exacta. Si la exacta pasa de
   un ciclo entero por menos que eso, MAME está en el anterior (3 fotogramas de unas 144 000 en partidas largas). La foto del
@@ -455,7 +483,8 @@ Un archivo por juego, `juegos/<id>/ESTADO.md`. Una fila por compuerta.
 | G1 CPU y ROM | en curso | | | | |
 ```
 
-Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada y aceptada por ti).
+Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada por ti o «por aceptar»
+hasta la revisión final).
 
 ## Lo que este flujo todavía no tiene
 

@@ -51,4 +51,8 @@ void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara);
 void cps1_pulsar(Cps1 *g, int jugador, u16 botones, int pulsado);
 void cps1_pulsar_monedas(Cps1 *g, u8 monedas, int pulsado);
 
+/* El vblank: desde aquí y hasta el siguiente, las monedas se ven según cómo esté abierta la entrada en este instante. MAME
+ * aplica el bloqueo al actualizar las entradas, una vez por cuadro; el juego lo abre y lo cierra a mitad de cuadro */
+void cps1_es_vblank(Cps1 *g);
+
 #endif

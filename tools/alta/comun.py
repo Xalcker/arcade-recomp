@@ -260,7 +260,7 @@ def plantilla_estado(id_):
         filas.append("| %s | %s | | | | |" % (g, "en curso" if i == 0 else "pendiente"))
     filas += [
         "",
-        "Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada y aceptada).",
+        "Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada o por aceptar).",
         "Una compuerta cerrada lleva evidencia (comando y resultado), fecha (AAAA-MM-DD) y PR. Ver docs/ALTA-JUEGO.md.",
         "",
     ]
