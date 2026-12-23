@@ -1,0 +1,32 @@
+# Generador de código del 68000: procedencia
+
+El recompilador estático del 68000 como núcleo común: lo que no depende de la placa (descubrimiento del código, tablas de
+saltos, anclas de estados, partición en funciones y emisión de C). Cada placa pone un `M68kGenPlaca` (`m68k_gen.h`) con las
+direcciones que usa, sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h` con las macros de salida
+del código generado. Lo usa CPS1 (`placas/cps1/tools/cps1recomp.c`).
+
+## De dónde sale
+
+| Archivo | Qué es | Origen |
+|---|---|---|
+| `m68k_gen.c` | El generador | Port de `juegos/tmnt2/tools/tmnt2recomp.c` de este repo (commit `f0eb3fc`, blob `ce0f1794bd0c2c0786b0d774a3a7b20333c57597`), que lo es de `ssrecomp` (Sunset Riders) y este de `gen/src/genrecomp/genrecomp.c` de [retrorecomp](https://github.com/Xalcker/retrorecomp) |
+| `m68k_gen.h`, `test_m68k_gen.py`, `pruebas/` | La interfaz con la placa y las pruebas | Escritos aquí |
+
+Comparte con los demás recompiladores del repo `nucleos/m68k/m68k_recomp.h` (las ayudas del análisis) y `m68k_ops.h` (lo que
+hace cada instrucción en el código generado), que son copia de retrorecomp y no se tocan.
+
+Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.
+
+## Lo que cambia respecto al de TMNT2
+
+Son cosas que pidió CPS1, sin direcciones fijas:
+
+- La placa dice la dirección más baja donde puede haber código (`codigo_desde`): `sf2ce` usa el hueco de los vectores 48-63.
+- Una tabla de desplazamientos puede tener registros de dos palabras (desplazamiento y dato).
+- El destino de una rama hereda las instrucciones de antes de la rama, para reconocer una tabla que se carga antes del salto.
+- Una tabla de punteros puede empezar con hasta dos entradas sin usar.
+- Una ranura marcada solo porque otra tabla apuntó ahí no corta una tabla.
+- Rutinas que el programa arma en RAM (`copias`): la placa las reconoce, se traducen en su dirección de RAM y el despachador
+  solo las usa mientras la memoria tenga esos bytes; si no, las hace el intérprete.
+
+`juegos/tmnt2` y `juegos/ssriders` siguen con su propio recompilador: se pasan a este cuando se unifique su placa.

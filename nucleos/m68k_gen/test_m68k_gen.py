@@ -1,0 +1,95 @@
+"""Pruebas del generador de código del 68000, con una placa de mentira y el programa inventado de pruebas/programa.py.
+
+    python -m unittest discover -s nucleos/m68k_gen
+
+Hace falta clang, gcc o cc (sin compilador se saltan). No usan ninguna ROM. Que el código generado se comporte como el
+intérprete se prueba con una placa de verdad (placas/cps1/tests/test_cps1_recomp.py).
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+M68K = os.path.join(os.path.dirname(AQUI), "m68k")
+sys.path.insert(0, os.path.join(AQUI, "pruebas"))
+import programa  # noqa: E402
+
+ARCHIVOS = ["code_%02d.c" % i for i in range(32)] + ["dispatch.c", "prueba_gen.h"]
+
+
+def ejecutar(*cmd):
+    return subprocess.run([str(c) for c in cmd], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+
+
+class Generador(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
+        if not cc:
+            raise unittest.SkipTest("sin compilador de C")
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.exe = os.path.join(cls.dir.name, "pruebagen" + (".exe" if os.name == "nt" else ""))
+        cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-o", cls.exe]
+        for d in (AQUI, M68K, os.path.join(M68K, "pruebas")):
+            cmd += ["-I", d]
+        cmd += [os.path.join(AQUI, "pruebas", "placa_prueba.c"), os.path.join(AQUI, "m68k_gen.c"),
+                os.path.join(M68K, "m68k_dis.c"), os.path.join(M68K, "m68k.c")]
+        c = ejecutar(*cmd)
+        if c.returncode != 0:
+            raise AssertionError(c.stderr)
+        cls.imagen = os.path.join(cls.dir.name, "programa.bin")
+        with open(cls.imagen, "wb") as f:
+            f.write(programa.programa())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def generar(self, nombre, *extra):
+        destino = os.path.join(self.dir.name, nombre)
+        r = ejecutar(self.exe, "--imagen", self.imagen, "-o", destino, *extra)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        textos = {}
+        for n in sorted(os.listdir(destino)):
+            with open(os.path.join(destino, n), encoding="utf-8") as f:
+                textos[n] = f.read()
+        return r.stdout, textos
+
+    def test_encuentra_el_codigo_de_cada_caso(self):
+        salida, textos = self.generar("a")
+        self.assertEqual(sorted(textos), sorted(ARCHIVOS))
+        etiquetas = {int(x, 16) for t in textos.values() for x in re.findall(r"^L_([0-9A-F]{6}):", t, re.MULTILINE)}
+        for nombre, direccion in programa.DESTINOS.items():
+            with self.subTest(caso=nombre):
+                self.assertIn(direccion, etiquetas, "$%06X" % direccion)
+        self.assertEqual(salida.count("código que el programa arma en RAM"), 2, salida)
+        despacho = textos["dispatch.c"]
+        self.assertIn("en_copia_0", despacho)
+        self.assertIn("en_copia_1", despacho)
+        self.assertNotIn("en_copia_2", despacho)
+        self.assertIn("pc >= 0x%Xu && !en_copia_0(g, pc) && !en_copia_1(g, pc)" % programa.TAM, despacho)
+
+    def test_es_determinista(self):
+        self.assertEqual(self.generar("b")[1], self.generar("c")[1])
+
+    def test_sin_las_heuristicas_de_tablas_faltan_los_destinos(self):
+        _, textos = self.generar("d", "--no-tables", "--no-spec")
+        todo = "".join(textos.values())
+        for nombre in ("pares 1", "punteros 2", "tabla de Z, entrada 1"):
+            self.assertNotIn("L_%06X:" % programa.DESTINOS[nombre], todo, nombre)
+
+    def test_errores(self):
+        self.assertEqual(ejecutar(self.exe).returncode, 2)
+        self.assertEqual(ejecutar(self.exe, "--imagen", self.imagen).returncode, 2)
+        self.assertEqual(ejecutar(self.exe, "--imagen", self.imagen, "-o", self.dir.name, "--no-existe").returncode, 2)
+        r = ejecutar(self.exe, "--imagen", os.path.join(self.dir.name, "no-esta.bin"), "-o", os.path.join(self.dir.name, "e"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("pruebagen:", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

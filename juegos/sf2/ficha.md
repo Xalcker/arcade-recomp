@@ -1405,4 +1405,5 @@ deja fuera 0xFFFF00-0xFFFFFF: lo que guarda depende de la instrucción exacta en
 | Chips de vídeo y de E/S | Falta. Candidato: `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `cps1_v.cpp` de MAME (Paul Leaman) | BSD-3-Clause (la de MAME) | se fija en G4 |
 | Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
+| Recompilador del 68000 | `nucleos/m68k_gen` (port del de TMNT2; ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |
 | Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

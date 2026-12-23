@@ -108,6 +108,8 @@ typedef struct Cps1 {
     int  vblank_pendiente;      /* el vblank de este cuadro llegó y el 68000 todavía no lo ha visto */
     u32  est_irq, est_irq_ack;  /* estadística: IRQ pedidas y atendidas */
 
+    u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
+
     void (*al_atender)(struct Cps1 *g, int nivel);  /* NULL; para medir en qué ciclo se atiende cada IRQ */
 } Cps1;
 
