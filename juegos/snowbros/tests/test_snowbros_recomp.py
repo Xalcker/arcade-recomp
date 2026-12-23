@@ -22,8 +22,8 @@ import sys
 import tempfile
 import unittest
 
-from test_snowbros import (FUENTES, INCLUIR, JUEGO, ORACULO, RAIZ, SETS, compilador, correr_mame, ejecutar, mame_y_carpeta,
-                           roms)
+from test_snowbros import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, ZRAM_DISTINTA, comparar_con_sonido, compilador, correr_mame,
+                           ejecutar, mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
 M68K_DIS = os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")
@@ -207,10 +207,7 @@ class ConRoms(Base):
             ref = os.path.join(tmp, "mame.txt")
             correr_mame(self, mame, rompath, "snowbros", "volcado_cuadros.lua", tmp,
                         {"MAME_VOLCADO": ref, "MAME_IRQS": "6000"})
-            c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", ref, b], capture_output=True, encoding="utf-8",
-                               errors="replace")
-            self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
-            self.assertIn("6000 con todos los hashes iguales", c.stdout)
+            comparar_con_sonido(self, ref, b, 6000, ZRAM_DISTINTA["snowbros"])
 
 
 if __name__ == "__main__":
