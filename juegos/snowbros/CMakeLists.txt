@@ -23,17 +23,24 @@ set(NUCLEOS "${RAIZ}/nucleos")
 add_library(snowbros_core STATIC
   src/snowbros_bus.c
   src/snowbros_load.c
+  src/snowbros_oraculo.c
+  src/snowbros_placa.c
   ${NUCLEOS}/crc32/crc32.c
   ${NUCLEOS}/m68k/m68k.c
   ${NUCLEOS}/m68k/m68k_dis.c
+  ${NUCLEOS}/m68k_irq/m68k_irq.c
   ${NUCLEOS}/sha1/sha1.c)
 target_include_directories(snowbros_core PUBLIC
   src
   ${NUCLEOS}/crc32
   ${NUCLEOS}/m68k
+  ${NUCLEOS}/m68k_irq
   ${NUCLEOS}/sha1)
 
 add_executable(snowbroscheck tools/snowbroscheck.c)
 target_link_libraries(snowbroscheck PRIVATE snowbros_core)
+
+add_executable(snowbrosrun tools/snowbrosrun.c)
+target_link_libraries(snowbrosrun PRIVATE snowbros_core)
 
 enable_testing()

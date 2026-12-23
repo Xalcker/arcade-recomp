@@ -19,9 +19,9 @@ const char *snowbros_nombre_de_set(int i);
  * impares */
 void snowbros_entrelazar(Snowbros *g, const u8 *par, const u8 *impar);
 
-/* Carga un set entero: el programa del 68000 (g->rom), el del Z80 (g->zrom) y los gráficos (g->gfx). Todo se comprueba con
- * tamaño, CRC-32 y SHA-1 de MAME. 0 si va bien; si no, 1 y un mensaje en err (y lo que se hubiera cargado de ese archivo no
- * se toca). */
+/* Carga un set entero: el programa del 68000 (g->rom), el del Z80 (g->zrom) y los gráficos (g->gfx), y pone los interruptores
+ * DIP de fábrica del set (g->dip_a, g->dip_b). Todo se comprueba con tamaño, CRC-32 y SHA-1 de MAME. 0 si va bien; si no, 1
+ * y un mensaje en err (y lo que se hubiera cargado de ese archivo no se toca). */
 int snowbros_cargar_set(Snowbros *g, const char *carpeta, const char *set, char *err, size_t errn);
 
 /* Carga una imagen cruda del programa del 68000 (en el orden del bus, de 8 bytes a SB_ROM_TAM) en g->rom, sin comprobar nada
