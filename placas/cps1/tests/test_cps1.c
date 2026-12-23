@@ -15,6 +15,7 @@
 #endif
 
 #include "cps1_es.h"
+#include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
@@ -652,6 +653,82 @@ static void sonido(const char *dir)
     sonido_volcado(dir);
 }
 
+/* --- Estado guardado (cps1_estado.h) --- */
+
+/* Guarda el estado actual en un búfer nuevo (lo suelta quien llama) */
+static u8 *foto_estado(u32 programa, size_t *n)
+{
+    const size_t cabe = cps1_estado_tam(&g);
+    u8 *b = malloc(cabe);
+    *n = b ? cps1_estado_escribir(&g, programa, b, cabe) : 0;
+    OK(*n > 0 && *n <= cabe);
+    return b;
+}
+
+static void estado(void)
+{
+    /* DI ; LD SP,$D800 ; bucle: LD A,($F008) ; LD HL,$D000 ; ADD A,(HL) ; INC A ; LD (HL),A ; JR bucle */
+    static const u8 P[] = { 0xF3, 0x31, 0x00, 0xD8, 0x3A, 0x08, 0xF0, 0x21, 0x00, 0xD0, 0x86, 0x3C, 0x77, 0x18, 0xF5 };
+    char err[200];
+    sonar(P, sizeof P);
+    g.ext = calloc(1, CPS1_EXT_TAM + CPS1_EXT2_TAM);       /* como en los piratas con RAM extra */
+    OK(g.ext != NULL);
+    if (!g.ext) return;
+    g.ram[0x1234] = 0x56;
+    g.vram[0x2FFFF] = 0x78;
+    g.ext[CPS1_EXT_TAM] = 0x9A;
+    g.cpu.d[3] = 0x11223344;
+    g.cyc = 100000;
+    cps1_sonido_latch(&g, 0, 5);
+    cps1_sonido_hasta(&g, 500000);
+
+    const u32 programa = cps1_estado_programa(&g);
+    size_t n0, n1, n2;
+    u8 *antes = foto_estado(programa, &n0);
+
+    /* sigue y apunta dónde llega */
+    cps1_sonido_hasta(&g, 900000);
+    const u8 z1 = g.son->zram[0];
+    u8 *despues = foto_estado(programa, &n1);
+    g.ram[0x1234] = 0;
+    g.vram[0x2FFFF] = 0;
+    g.ext[CPS1_EXT_TAM] = 0;
+    g.cpu.d[3] = 0;
+
+    /* cargar devuelve todo, sin tocar los punteros ni las ROM */
+    const Cps1Sonido *son = g.son;
+    const struct Cps1Placa *placa = g.placa;
+    u8 *ext = g.ext;
+    g.rom[0x100] = 0xAB;
+    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 0);
+    OK(g.son == son && g.placa == placa && g.ext == ext && g.rom[0x100] == 0xAB && g.zrom[0] == P[0]);
+    OK(g.ram[0x1234] == 0x56 && g.vram[0x2FFFF] == 0x78 && g.ext[CPS1_EXT_TAM] == 0x9A && g.cpu.d[3] == 0x11223344);
+    u8 *otra = foto_estado(programa, &n2);
+    OK(n2 == n0 && !memcmp(otra, antes, n0));
+    free(otra);
+
+    /* y seguir desde ahí es como haber seguido */
+    cps1_sonido_hasta(&g, 900000);
+    OK(g.son->zram[0] == z1);
+    otra = foto_estado(programa, &n2);
+    OK(n2 == n1 && !memcmp(otra, despues, n1));
+
+    /* una carga que falla no toca la placa */
+    g.ram[0x1234] = 0x77;
+    OK(cps1_estado_leer(&g, programa ^ 1u, antes, n0, err, sizeof err) == 1);
+    OK(cps1_estado_leer(&g, programa, antes, n0 - 1, err, sizeof err) == 1);
+    antes[n0 - 1] ^= 1;
+    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 1);
+    OK(g.ram[0x1234] == 0x77);
+
+    free(antes);
+    free(despues);
+    free(otra);
+    free(g.ext);
+    g.ext = NULL;
+    cps1_sonido_destruir(&g);
+}
+
 /* --- Vídeo (cps1_video.h): gráficos y RAM de vídeo inventados --- */
 
 #define GFX_TAM 0x600000u           /* como los de sf2 */
@@ -919,6 +996,7 @@ int main(int argc, char **argv)
     irq_y_tiempo();
     cuadros_y_volcado(argv[1]);
     sonido(argv[1]);
+    estado();
     video(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

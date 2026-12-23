@@ -6,6 +6,7 @@
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
  *                      [--png CARPETA [--cada N]] [--wav ARCHIVO] [--avanzar [--jugadores N]] [--anotar-ram DIR]
+ *                      [--estado-cargar ARCHIVO] [--estado-guardar ARCHIVO]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
@@ -15,6 +16,10 @@
  *
  * --avanzar juega de verdad (G6; la de MAME está en mame/avanzar.lua) con 1 o 2 jugadores (--jugadores N). --anotar-ram DIR
  * escribe cada cambio de un byte de la RAM de trabajo (en ffight, FF80C1 es el número de nivel).
+ *
+ * --estado-guardar ARCHIVO guarda el estado de la placa (cps1_estado.h) al terminar, y --estado-cargar ARCHIVO sigue desde
+ * uno: --frames es entonces el fotograma en el que acaba, no cuántos corre. Al guardar no se completa el audio del último
+ * cuadro, que sale en la corrida que cargue: el WAV de antes más el de después es el de una corrida entera.
  *
  *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para <juego>recomp --trace
@@ -40,6 +45,7 @@
 #include <string.h>
 
 #include "cps1_es.h"
+#include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
@@ -252,6 +258,7 @@ static int uso(void)
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
                     "       [--png CARPETA [--cada N]] [--wav ARCHIVO] [--avanzar [--jugadores N]] [--anotar-ram DIR]\n"
+                    "       [--estado-cargar ARCHIVO] [--estado-guardar ARCHIVO]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -260,7 +267,7 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *binarios = NULL, *medir = NULL, *imagen = NULL, *traza = NULL;
-    const char *png_dir = NULL, *wav = NULL;
+    const char *png_dir = NULL, *wav = NULL, *estado_cargar = NULL, *estado_guardar = NULL;
     long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
     int sin_entrada = 0, modo = MODO_INTERP, avanzar = 0, n_jug = 1, anotado = -1;
@@ -291,6 +298,8 @@ int main(int argc, char **argv)
         else if (strcmp(a, "--png") == 0 && i + 1 < argc) png_dir = argv[++i];
         else if (strcmp(a, "--cada") == 0 && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
         else if (strcmp(a, "--wav") == 0 && i + 1 < argc) wav = argv[++i];
+        else if (strcmp(a, "--estado-cargar") == 0 && i + 1 < argc) estado_cargar = argv[++i];
+        else if (strcmp(a, "--estado-guardar") == 0 && i + 1 < argc) estado_guardar = argv[++i];
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
@@ -368,8 +377,20 @@ int main(int argc, char **argv)
     if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
 #endif
 
+    if (estado_cargar) {
+        char err[1200];
+        if (cps1_estado_cargar(&g, estado_cargar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+        if (g.son) g.son->aud_leidas = g.son->aud_n;        /* el WAV empieza en este punto */
+#ifdef CPS1_CON_RECOMP
+        if (modo == MODO_VALIDATE) {
+            if (cps1_estado_cargar(&g2, estado_cargar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+            if (g2.son) g2.son->aud_leidas = g2.son->aud_n;
+        }
+#endif
+    }
+
     long k;
-    for (k = 0; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
+    for (k = (long)g.cuadros; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
         /* MAME pone la entrada al terminar un fotograma y se ve desde el vblank siguiente: el cuadro k (que empieza en
          * ese vblank) lleva la del fotograma k - 1 */
         if (!sin_entrada && k > 0) entrada_de(&g, k - 1, seed, avanzar, n_jug);
@@ -394,7 +415,13 @@ int main(int argc, char **argv)
         if (g.cpu.halted) break;
     }
     /* el sonido va un cuadro por detrás: se completa el último antes de cerrar el volcado y el WAV */
-    if (!(dump && cps1_oraculo_hecho())) cps1_sonido_hasta(&g, g.cuadros * CPS1_CICLOS_CUADRO(&g));
+    if (estado_guardar) {
+        char err[1200];
+        wav_vaciar(&g);
+        if (cps1_estado_guardar(&g, estado_guardar, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+    } else if (!(dump && cps1_oraculo_hecho())) {
+        cps1_sonido_hasta(&g, g.cuadros * CPS1_CICLOS_CUADRO(&g));
+    }
     wav_vaciar(&g);
     if (wav_cerrar()) { fprintf(stderr, "no se pudo escribir %s\n", wav); return 1; }
     if (dump) cps1_oraculo_cerrar();

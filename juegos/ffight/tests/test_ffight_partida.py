@@ -1,4 +1,5 @@
 """G6: jugando de verdad (`ffightrun --avanzar`) todos los sets pasan el nivel 1 y la partida del set padre es la de MAME.
+G7: cargar un estado en plena partida da lo mismo que seguir, y el driver de la ventana común hace lo mismo.
 
     python -m unittest discover -s juegos/ffight/tests -p "test_*.py"
 
@@ -10,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+import wave
 
 JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAIZ = os.path.dirname(os.path.dirname(JUEGO))
@@ -54,6 +56,44 @@ class Partida(unittest.TestCase):
             with self.subTest(set=s):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertIn(": 00 -> 01\n", r.stdout)
+
+    def test_cargar_un_estado_da_lo_mismo_que_seguir(self):
+        def leer(ruta):
+            with open(ruta, "rb") as f:
+                return f.read()
+
+        def pcm(ruta):
+            with wave.open(ruta) as w:
+                return w.readframes(w.getnframes())
+
+        with tempfile.TemporaryDirectory() as d:
+            def r(nombre):
+                return os.path.join(d, nombre)
+
+            def correr(*args):
+                p = self.jugar("ffight", *args)
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+            # el corte cae en plena partida; al guardar no se completa el audio del último cuadro
+            correr("--frames", "6000", "--wav", r("entero.wav"))
+            correr("--frames", "6000", "--wav", r("x.wav"), "--estado-guardar", r("entero.est"))
+            correr("--frames", "5003", "--wav", r("antes.wav"), "--estado-guardar", r("corte.est"))
+            correr("--frames", "6000", "--wav", r("despues.wav"), "--estado-cargar", r("corte.est"))
+            correr("--frames", "6000", "--wav", r("y.wav"), "--estado-cargar", r("corte.est"),
+                   "--estado-guardar", r("cargado.est"))
+            self.assertEqual(leer(r("cargado.est")), leer(r("entero.est")))
+            self.assertEqual(pcm(r("antes.wav")) + pcm(r("despues.wav")), pcm(r("entero.wav")))
+
+    def test_el_driver_de_la_ventana(self):
+        frontal = os.path.join(RAIZ, "frontal")
+        exe = os.path.join(self.dir.name, "test_driver" + (".exe" if os.name == "nt" else ""))
+        placa.compilar(placa.compilador(), exe, [
+            os.path.join(placa.PLACA, "tests", "test_driver.c"), os.path.join(placa.PLACA, "src", "cps1_driver.c"),
+            os.path.join(JUEGO, "driver.c"), os.path.join(JUEGO, "src", "ffight_sets.c"),
+            "-I", frontal, '-DCPS1_SET_RECOMP="ffight"'])
+        r = placa.ejecutar([exe, os.path.join(self.roms, "ffight")], timeout=900)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("test_driver: ok", r.stdout)
 
     def test_la_partida_es_la_de_mame(self):
         mame = os.environ.get("MAME_EXE")
