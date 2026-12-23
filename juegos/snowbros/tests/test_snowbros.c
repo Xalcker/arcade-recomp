@@ -15,6 +15,7 @@
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#include "snowbros_video.h"
 
 static Snowbros g;     /* 600 KB: no cabe en la pila */
 
@@ -298,6 +299,132 @@ static void t_oraculo(const char *carpeta)
     CHECK(strchr(texto, '\r') == NULL, "finales de línea LF");
 }
 
+static u8 rgb[SB_ANCHO * SB_ALTO * 3];
+
+/* Escribe un sprite de 8 bytes: atributos (paleta y bits), x, y, código bajo y el byte 7 (código alto y volteos) */
+static void sprite(int n, u8 atrib, u8 x, u8 y, u8 codigo, u8 alto)
+{
+    u8 *s = g.spr_vblank + n * 8;
+    s[3] = atrib; s[4] = x; s[5] = y; s[6] = codigo; s[7] = alto;
+}
+
+/* La pluma de un píxel de la imagen: la paleta de t_video pone rojo = los 5 bits bajos y verde = los 3 altos */
+static int pluma(int x, int y)
+{
+    const u8 *p = rgb + (y * SB_ANCHO + x) * 3;
+    return (p[0] >> 3) | (p[1] >> 3) << 5;
+}
+
+static void pixel_de_tile(u32 tile, int x, int y, u8 color)
+{
+    u8 *p = g.gfx + tile * 128u + ((y >> 3) * 2 + (x >> 3)) * 32 + (y & 7) * 4 + (x & 7) / 2;
+    *p = (u8)(x & 1 ? (*p & 0xF0) | color : (*p & 0x0F) | color << 4);
+}
+
+static void dibujar(void) { snowbros_video_dibujar(&g, rgb); }
+
+static void t_video(void)
+{
+    memset(&g, 0, sizeof g);
+    g.volteo = 0x80;                                    /* sin voltear */
+    for (int i = 0; i < 256; i++) {
+        u16 v = (u16)((i & 31) | (i >> 5) << 5);
+        g.pal[i * 2] = (u8)(v >> 8);
+        g.pal[i * 2 + 1] = (u8)v;
+        g.pal_escrita[i] = 1;
+    }
+    pixel_de_tile(1, 0, 0, 1);                          /* una marca en cada cuadrante y en el píxel de al lado y el de abajo */
+    pixel_de_tile(1, 8, 0, 2);
+    pixel_de_tile(1, 0, 8, 3);
+    pixel_de_tile(1, 8, 8, 4);
+    pixel_de_tile(1, 1, 0, 5);
+    pixel_de_tile(1, 0, 1, 6);
+    pixel_de_tile(0x101, 0, 0, 7);
+
+    dibujar();
+    CHECK(pluma(0, 0) == 0xF0 && pluma(255, 223) == 0xF0, "lo que ningún sprite tapa es la pluma 0xF0: %02x", pluma(0, 0));
+
+    sprite(0, 0x20, 10, 21, 1, 0);                      /* paleta 2; la línea 21 es la 5 de la imagen */
+    dibujar();
+    CHECK(pluma(10, 5) == 0x21 && pluma(18, 5) == 0x22 && pluma(10, 13) == 0x23 && pluma(18, 13) == 0x24,
+          "los cuatro cuadrantes: %02x %02x %02x %02x", pluma(10, 5), pluma(18, 5), pluma(10, 13), pluma(18, 13));
+    CHECK(pluma(11, 5) == 0x25 && pluma(10, 6) == 0x26, "dos píxeles por byte, el izquierdo arriba: %02x %02x", pluma(11, 5),
+          pluma(10, 6));
+    CHECK(pluma(12, 5) == 0xF0 && pluma(9, 5) == 0xF0, "el color 0 es transparente");
+
+    sprite(0, 0x20, 10, 21, 1, 0x80);                   /* volteo horizontal */
+    dibujar();
+    CHECK(pluma(25, 5) == 0x21 && pluma(17, 5) == 0x22 && pluma(24, 5) == 0x25, "volteo horizontal");
+    sprite(0, 0x20, 10, 21, 1, 0x40);                   /* volteo vertical */
+    dibujar();
+    CHECK(pluma(10, 20) == 0x21 && pluma(10, 12) == 0x23 && pluma(10, 19) == 0x26, "volteo vertical");
+
+    sprite(0, 0x20, 10, 21, 1, 0x01);                   /* código 0x101: los bits altos van en el byte 7 */
+    dibujar();
+    CHECK(pluma(10, 5) == 0x27, "código alto: %02x", pluma(10, 5));
+
+    sprite(0, 0x20, 10, 21, 1, 0);
+    sprite(1, 0x34, 20, 30, 1, 0);                      /* bit 2: relativo al anterior */
+    dibujar();
+    CHECK(pluma(30, 35) == 0x31, "posición relativa: %02x", pluma(30, 35));
+    sprite(1, 0x37, 0xF8, 0xF0, 1, 0);                  /* relativo y negativo: -8 y -16 */
+    dibujar();
+    CHECK(pluma(2, 0) == 0xF0 && pluma(10, 5) == 0x21 && pluma(2, 13 - 16 + 3) == 0xF0, "relativo negativo");
+
+    memset(g.spr_vblank, 0, sizeof g.spr_vblank);
+    sprite(0, 0x21, 0xF8, 21, 1, 0);                    /* x = -8: se ve desde la columna 8 del tile */
+    dibujar();
+    CHECK(pluma(0, 5) == 0x22 && pluma(0, 13) == 0x24, "x negativa: %02x %02x", pluma(0, 5), pluma(0, 13));
+    sprite(0, 0x20, 0xFF, 21, 1, 0);                    /* x = 255: solo su primera columna */
+    dibujar();
+    CHECK(pluma(255, 5) == 0x21, "x al borde: %02x", pluma(255, 5));
+    sprite(0, 0x20, 10, 8, 1, 0);                       /* y = 8: la línea 16 es la primera visible; se ve la fila 8 */
+    dibujar();
+    CHECK(pluma(10, 0) == 0x23, "recorte por arriba: %02x", pluma(10, 0));
+
+    sprite(0, 0x20, 10, 21, 1, 0);
+    g.volteo = 0;                                       /* pantalla volteada: x = 240 - x, y = 240 - y y los volteos */
+    dibujar();
+    CHECK(pluma(245, 218) == 0x21 && pluma(237, 218) == 0x22 && pluma(245, 210) == 0x23, "pantalla volteada: %02x %02x %02x",
+          pluma(245, 218), pluma(237, 218), pluma(245, 210));
+
+    g.volteo = 0x80;
+    g.pal[0xF0 * 2] = 0x7F; g.pal[0xF0 * 2 + 1] = 0xFF;    /* xBGR de 5 bits: blanco */
+    memset(g.spr_vblank, 0, sizeof g.spr_vblank);
+    dibujar();
+    CHECK(rgb[0] == 0xFF && rgb[1] == 0xFF && rgb[2] == 0xFF, "blanco es FF FF FF");
+    g.pal[0xF0 * 2] = 0x00; g.pal[0xF0 * 2 + 1] = 0x10;    /* rojo 16: 16 << 3 | 16 >> 2 */
+    dibujar();
+    CHECK(rgb[0] == 0x84 && rgb[1] == 0 && rgb[2] == 0, "rojo 16: %02x %02x %02x", rgb[0], rgb[1], rgb[2]);
+    g.pal_escrita[0xF0] = 0;                                /* sin escribir: el color inicial de MAME */
+    dibujar();
+    CHECK(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0, "la pluma 0xF0 empieza en negro: %02x %02x %02x", rgb[0], rgb[1], rgb[2]);
+    g.pal_escrita[0x25] = 0;
+    sprite(0, 0x20, 10, 21, 1, 0);
+    dibujar();
+    CHECK(rgb[(5 * SB_ANCHO + 11) * 3] == 0xFF && rgb[(5 * SB_ANCHO + 11) * 3 + 1] == 0 && rgb[(5 * SB_ANCHO + 11) * 3 + 2] == 0xFF,
+          "la 0x25 sin escribir es magenta (rojo y azul)");
+
+    memset(&g, 0, sizeof g);                                /* el bus anota qué entradas se escribieron */
+    m68k_wr16(&g, SB_PAL_BASE + 4, 0x1234);
+    m68k_wr8(&g, SB_PAL_BASE + 7, 0x56);
+    CHECK(g.pal_escrita[2] == 1 && g.pal_escrita[3] == 1 && g.pal_escrita[1] == 0 && g.pal_escrita[4] == 0,
+          "solo las entradas escritas");
+}
+
+/* La imagen sale de la copia que se hizo al empezar el vblank, no de la RAM de sprites de ahora */
+static void t_vblank_de_sprites(void)
+{
+    programa_irq(0);
+    g.spr[3] = 0x20; g.spr[6] = 1;
+    snowbros_cuadro(&g);
+    CHECK(g.spr_vblank[3] == 0x20 && g.spr_vblank[6] == 1, "al empezar el cuadro se copia la RAM de sprites");
+    g.spr[3] = 0x70;
+    CHECK(g.spr_vblank[3] == 0x20, "y la copia no cambia con la RAM");
+    snowbros_cuadro(&g);
+    CHECK(g.spr_vblank[3] == 0x70, "hasta el vblank siguiente");
+}
+
 int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
@@ -310,6 +437,8 @@ int main(int argc, char **argv)
     t_irq();
     t_watchdog();
     t_oraculo(carpeta);
+    t_video();
+    t_vblank_de_sprites();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

@@ -21,6 +21,12 @@ static u8 *celda(Snowbros *g, uint32_t a)
     return NULL;
 }
 
+/* Una escritura en la paleta: el vídeo necesita saber qué entradas se escribieron alguna vez */
+static void anotar_paleta(Snowbros *g, uint32_t a)
+{
+    if (a - SB_PAL_BASE < SB_PAL_TAM) g->pal_escrita[(a - SB_PAL_BASE) >> 1] = 1;
+}
+
 static void sin_dispositivo(Snowbros *g, uint32_t a)
 {
     g->unmapped++;
@@ -127,7 +133,7 @@ void m68k_wr8(Snowbros *g, uint32_t a, uint8_t v)
     a &= 0xFFFFFFu;
     if (a < SB_ROM_TAM) return;                /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (p) { *p = v; return; }
+    if (p) { *p = v; anotar_paleta(g, a); return; }
     escribir_es(g, a, (u16)((a & 1) ? v : v << 8), (u16)((a & 1) ? 0x00FFu : 0xFF00u));
 }
 
@@ -137,7 +143,7 @@ void m68k_wr16(Snowbros *g, uint32_t a, uint16_t v)
     a &= 0xFFFFFFu;
     if (a < SB_ROM_TAM) return;                /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; return; }
+    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; anotar_paleta(g, a); return; }
     escribir_es(g, a, v, 0xFFFFu);
 }
 

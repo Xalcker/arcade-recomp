@@ -19,13 +19,15 @@ void snowbros_encender(Snowbros *g)
 {
     memset(g->ram, 0, sizeof g->ram);
     memset(g->pal, 0, sizeof g->pal);
+    memset(g->pal_escrita, 0, sizeof g->pal_escrita);
     memset(g->spr, 0, sizeof g->spr);
+    memset(g->spr_vblank, 0, sizeof g->spr_vblank);
     memset(g->exc_count, 0, sizeof g->exc_count);
     memset(g->irq_por_nivel, 0, sizeof g->irq_por_nivel);
     g->p1 = g->p2 = g->monedas = g->start = g->tilt = 0;
     g->latch_z80 = 0;
     g->latch_68k = 3;           /* en G2 no hay Z80: lo que escribe al arrancar (medido en MAME) */
-    g->volteo = 0;
+    g->volteo = 0x80;           /* sin voltear: el juego escribe 0x8000 al arrancar */
     g->cyc = 0;
     g->jb = NULL;
     g->unmapped = 0;
@@ -145,6 +147,7 @@ void snowbros_cuadro_inicio(Snowbros *g)
 {
     g->fin_cuadro = snowbros_ciclo_de(g->cuadros + 1, 0);
     g->evento = 0;
+    memcpy(g->spr_vblank, g->spr, sizeof g->spr);      /* el Pandora dibuja al empezar el vblank */
     if (g->cuadros > 0) {       /* cada fotograma empieza en un vblank, menos el primero (que empieza en el reset) */
         pedir(g, 2, snowbros_ciclo_de(g->cuadros, 0));
         actualizar_ipl(g);

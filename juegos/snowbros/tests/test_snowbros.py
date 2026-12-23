@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de Snow Bros.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque) y G4 (vídeo) de Snow Bros.
 
     python -m unittest discover -s juegos/snowbros/tests -p "test_*.py"
 
@@ -35,12 +35,15 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
-                                                   "snowbros_oraculo.c")] + [
+                                                   "snowbros_oraculo.c", "snowbros_video.c")] + [
+    os.path.join(RAIZ, "nucleos", "png", "png.c"),
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
     os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
-           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32")]
+           os.path.join(RAIZ, "nucleos", "png"), os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
+sys.path.insert(0, os.path.dirname(ORACULO))
+import oraculo  # noqa: E402
 SETS = ("snowbros", "snowbrosa", "snowbrosb", "snowbrosc", "snowbrosd", "snowbrosj")
 # Direcciones sin dispositivo que se leen en MAME y en snowbroscheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = "040000,080000,104000,400002,500006,c00000,fffffe"
@@ -350,6 +353,48 @@ class ArranqueConMame(Programas):
             self.assertEqual(len(a), len(b))
             # El toque, 4 más aquí (MAME da la hora al empezar el acceso); el PC de cada uno es el de su instrucción
             self.assertEqual({int(y[1]) - int(x[1]) for x, y in zip(a, b)}, {4})
+
+
+class VideoConMame(Programas):
+    """G4: las capturas de MAME (captura.lua) contra las de `snowbrosrun --png`, píxel a píxel."""
+
+    def comparar_capturas(self, s, frames, cada, guion=None, opciones=()):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
+            os.makedirs(ref)
+            os.makedirs(nuestro)
+            if guion is None:
+                guion = os.path.join(JUEGO, "mame", "captura.lua")
+            m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
+                                "-skip_gameinfo", "-seconds_to_run", "400", "-snapshot_directory", ref,
+                                "-autoboot_script", guion], cwd=tmp, capture_output=True, encoding="utf-8",
+                               errors="replace", timeout=600,
+                               env=dict(os.environ, MAME_CADA=str(cada), MAME_CUADROS=str(frames - 1)))
+            self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
+            r = ejecutar(self.corre, carpeta, "--set", s, "--frames", frames, "--png", nuestro, "--cada", cada, *opciones)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            res = oraculo.imagenes(os.path.join(ref, s), nuestro, cada)
+            self.assertEqual(len(res["capturas"]), frames // cada)
+            self.assertTrue(res["iguales"], [(c["archivo"], c["distintos"]) for c in res["capturas"] if c["distintos"]][:8]
+                            or res["errores"])
+
+    def test_las_capturas_de_cada_set_son_las_de_mame(self):
+        for s in SETS:
+            with self.subTest(set=s):
+                self.comparar_capturas(s, 3000, 100)
+
+    def test_un_fotograma_tras_otro_es_el_de_mame(self):
+        self.comparar_capturas("snowbros", 600, 1)
+
+    def test_la_pantalla_volteada_es_la_de_mame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            guion = os.path.join(tmp, "volteada.lua")
+            captura = os.path.join(JUEGO, "mame", "captura.lua").replace(os.sep, "/")
+            with open(guion, "w", encoding="utf-8", newline="\n") as f:
+                f.write("for _, c in pairs(manager.machine.ioport.ports[':DSW1'].fields) do\n"
+                        "  if c.mask == 0x02 then c.user_value = 0 end\nend\ndofile([[%s]])\n" % captura)
+            self.comparar_capturas("snowbros", 3000, 100, guion, ("--dsw1", "FC"))
 
 
 class SingleStepTests(unittest.TestCase):
