@@ -102,7 +102,8 @@ clones en `<padre>/<clon>/`, como están hoy.
 
 ## Lo que cambia en las compuertas
 
-- **G1** incluye `juego.json` y el driver.
+- **G1** incluye `juego.json` y el driver. Mientras `arcade` no exista, ningún juego lleva `juego.json` y el driver de la ventana
+  puede entrar en G7.
 - **G7** pasa de «entrada en el launcher» a «aparece en `arcade`, se prepara y se abre con la ventana común».
 
 ## Orden de trabajo
