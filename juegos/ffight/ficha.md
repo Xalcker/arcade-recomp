@@ -428,9 +428,23 @@ Final Fight (USA 900613)
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 10000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+- Reloj efectivo del bus: 10 MHz, el del 68000 (`cps1_10MHz` en `cps1.cpp`, igual que `sf2`). Cada acceso al bus cuenta 4 ciclos, y el mapa de MAME no declara estados de espera. Un cuadro son 167 680 ciclos (262 líneas de 512 píxeles a 8 MHz). La comparación de ciclos contra MAME va en G2.
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el `main_map` de `cps1.cpp` de MAME 0.289, leído como datos (no se copia código). Es el de la placa común `placas/cps1`, el mismo de `sf2`. Las direcciones sin dispositivo se leen como 0 (medido en MAME en los 13 sets: 0x400000, 0x7FFFFE, 0x800200, 0x8FFFFE, 0x930000, 0xA00000, 0xF00000 y 0xFEFFFE, en palabra y en byte).
+
+  | Direcciones | Qué es (según MAME) | Compuerta |
+  |---|---|---|
+  | 0x000000-0x3FFFFF | ROM; lo que no tiene chip se lee como 0. La región que arma el cargador es, byte a byte, la de MAME | G1 |
+  | 0x800000-0x800007 | Entradas de P1 y P2 (joystick y botones 1-3) | G2 |
+  | 0x800018-0x80001F | Monedas, servicio y Start; interruptores DIP A, B y C | G2 |
+  | 0x800030-0x800037 | Contadores y bloqueo de monedas | G2 |
+  | 0x800100-0x80013F | CPS-A (solo escritura) | G2 |
+  | 0x800140-0x80017F | CPS-B: identificación y prioridades; cambia según la placa | G2 |
+  | 0x800180-0x80018F | Latches de sonido 1 y 2 | G5 |
+  | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 |
+  | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 |
+
+  El CPS-B de cada tirada contesta distinto en su identificación (tabla en `placas/cps1/src/cps1_es.c`): CPS-B-04 (registro 0x20: 0x0004) en `ffight`, `ffighta`, `ffightu`, `ffightu1` y `ffightj`; CPS-B-01 (sin identificación; el registro 0 se lee 0) en `ffightua`, `ffightj1` y `ffightjh`; CPS-B-02 (0x20: 0x0002) en `ffightj2`; CPS-B-03 (0x24: 0x0003) en `ffightub` y `ffightj3`; CPS-B-05 (0x20: 0x0005) en `ffightuc` y `ffightj4`. Ninguno tiene multiplicador ni botones en IN2.
+- Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). En la ROM de cada set: SSP de reset 0x00FF1000 en los 13; el PC de reset va de 0x05E7AC a 0x06118C según el set; la IRQ apunta a 0x00053E (0x000532 en `ffightjh`). Se pide al empezar el vblank (línea 240).
 
 ## CPU de sonido y chips
 
@@ -438,7 +452,21 @@ Final Fight (USA 900613)
 - YM2151 OPM (`2151`, audio): 3579545 Hz.
 - OKI MSM6295 ADPCM (`oki`, audio): 1000000 Hz.
 - Dispositivos según MAME: `m68000`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `okim6295`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido y de los chips: el `sub_map` de `cps1.cpp` de MAME 0.289, leído como datos. La placa es `placas/cps1/src/cps1_sonido.c`, la de `sf2`.
+
+  | Direcciones del Z80 | Qué es |
+  |---|---|
+  | 0x0000-0x7FFF | ROM (primeros 32 KiB del programa) |
+  | 0x8000-0xBFFF | Banco de ROM, dos bancos de 16 KiB |
+  | 0xD000-0xD7FF | RAM, 2 KiB |
+  | 0xF000-0xF001 | YM2151 |
+  | 0xF002 | OKI MSM6295 |
+  | 0xF004 | Selección de banco |
+  | 0xF006 | Pin 7 del OKI |
+  | 0xF008 | Latch 1 (comando del 68000) |
+  | 0xF00A | Latch 2 |
+
+  El Z80 va detrás del 68000 y se le alcanza una vez por cuadro. El YM2151 saca una muestra cada 64 ciclos (55 930 Hz, como MAME) y el OKI una cada 132 de su reloj (7575 Hz, con el pin 7 alto); las dos salidas se mezclan a 48 000 Hz en un altavoz mono como en MAME 0.289 (`nucleos/remuestreo`), con ganancia 0,35 por canal del YM2151 y 0,30 del OKI.
 
 ## Vídeo
 
@@ -491,9 +519,15 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| OKI MSM6295 ADPCM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| CPU principal (Motorola MC68000) | `nucleos/m68k` (copia del de `Xalcker/retrorecomp`; ver su `PROCEDENCIA.md`) | MIT | retrorecomp `5ba5ae2` |
+| Zilog Z80 | `nucleos/z80` (de `Xalcker/retrorecomp`), sin cambios | MIT | la de su `PROCEDENCIA.md` |
+| YM2151 OPM | `nucleos/ym2151` (port a C de ymfm, de Aaron Giles), con los temporizadores en `opm_temporizadores.c` | BSD-3-Clause | la de su `PROCEDENCIA.md` |
+| OKI MSM6295 ADPCM | `nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
+| Mezcla de audio | `nucleos/remuestreo`: port a C del remuestreador «lofi» de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
+| Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
+| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman), con las tablas CPS-B-01 a CPS-B-05 y los mapeadores S224B y S222B para `ffight` | BSD-3-Clause (la de MAME) | MAME 0.289 (`cps1_v.cpp`); SF2Recomp `446be88` |
+| Capturas PNG | `nucleos/png` y `placas/cps1/mame/captura.lua` | MIT | este repo |
+| Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
+| E/S, IRQ de vblank y volcado | `placas/cps1/src/`; la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
+| Recompilador del 68000 | `nucleos/m68k_gen` (ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |
+| Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

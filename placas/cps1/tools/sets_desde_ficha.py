@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Genera juegos/<id>/src/<id>_sets.c, la tabla del cargador de CPS1, desde juegos/<id>/ficha.md.
 
-    python placas/cps1/tools/sets_desde_ficha.py sf2 sf2ce sf2hf sfzch
-    python placas/cps1/tools/sets_desde_ficha.py --comprobar sf2 sf2ce sf2hf sfzch
+    python placas/cps1/tools/sets_desde_ficha.py sf2 sf2ce sf2hf sfzch ffight
+    python placas/cps1/tools/sets_desde_ficha.py --comprobar sf2 sf2ce sf2hf sfzch ffight
 
 La ficha es la fuente única de nombres, tamaños, CRC-32, SHA-1 y desplazamientos. Aquí va solo lo que la ficha no trae: cómo
 entra cada archivo en su región. Lo normal se deduce de los desplazamientos; lo que algunos piratas hacen distinto está
@@ -18,8 +18,9 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 REGIONES = {"maincpu": "CPS1_REG_PROG", "gfx": "CPS1_REG_GFX", "audiocpu": "CPS1_REG_Z80", "oki": "CPS1_REG_OKI"}
-GFX_TAM = {"sf2": 0x600000, "sf2ce": 0x600000, "sf2hf": 0x600000, "sfzch": 0x800000}
-MHZ = {"sf2": 10, "sf2ce": 12, "sf2hf": 12, "sfzch": 12}      # reloj del 68000 de todos los sets del juego (MAME)
+GFX_TAM = {"sf2": 0x600000, "sf2ce": 0x600000, "sf2hf": 0x600000, "sfzch": 0x800000, "ffight": 0x200000}
+# reloj del 68000 de todos los sets del juego (MAME). En ffight, ffightae iría a 12 MHz, pero es un hackeo y no está en la ficha
+MHZ = {"sf2": 10, "sf2ce": 12, "sf2hf": 12, "sfzch": 12, "ffight": 10}
 # Archivos de maincpu que MAME carga sin intercambiar los bytes (ROM_LOAD16_WORD)
 SIN_INTERCAMBIO = {("sf2rb", "sf2d__23.rom"), ("sf2rb", "sf2d__22.rom")}
 

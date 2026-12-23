@@ -165,6 +165,9 @@ static int perfil(const char *ruta, const char *set)
         const char *n = NORMAL[i];
         if (placa.placa->changer && n[0] != 'p') continue;
         if (placa.placa->changer && n[1] == 'r') continue;          /* «prueba» */
+        /* Sin IN2, el set tiene tres botones: los juegos como ffight no tienen B4 a B6 */
+        if (!placa.placa->changer && placa.placa->in2_forma == CPS1_IN2_NADA && n[0] == 'p' && n[3] == 'b' && n[4] >= '4')
+            continue;
         int es_moneda = strstr(n, "moneda") != NULL;
         for (int paso = es_moneda ? 0 : 1; paso < 2; paso++) {
             unsigned bloqueo = paso ? 0x0C00u : 0u;

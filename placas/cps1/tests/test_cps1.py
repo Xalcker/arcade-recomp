@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo) y G5 (sonido) de la placa CPS1, común a sf2, sf2ce, sf2hf y sfzch.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo) y G5 (sonido) de la placa CPS1, común a sf2, sf2ce, sf2hf, sfzch y ffight.
 
     python -m unittest discover -s placas/cps1/tests -p "test_*.py"
 
@@ -6,7 +6,7 @@ Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las compr
 carga, cargador con un juego inventado, bus, 68000, E/S, IRQ, volcado, sonido y dibujo) y que las tablas de sets y de vídeo
 están al día con las fichas. Con variables de entorno, además:
 
-  CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/ y sfzch/ (cada una con sus clones en subcarpetas): carga y
+  CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/, sfzch/ y ffight/ (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
   MAME_EXE       (con CPS1_ROMS) compara, set por set, con MAME 0.289: las regiones del cargador
                  (`mame/volcar_regiones.lua`), qué direcciones son RAM, unas lecturas de direcciones sin dispositivo, lo que
@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import comun  # noqa: E402
 import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
-JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch")
+JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch", "ffight")
 GENERADOR = os.path.join(PLACA, "tools", "sets_desde_ficha.py")
 LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
 # Direcciones sin dispositivo ni efectos, fuera de la E/S

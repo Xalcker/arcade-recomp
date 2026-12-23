@@ -325,6 +325,23 @@ static void entradas_y_registros(void)
     placa_de("sf2bhh");
     cps1_encender(&g, "sf2bhh");
     OK(m68k_rd8(&g, 0x201201) == 0x02 && m68k_rd8(&g, 0x281201) == 0x40);
+
+    /* ffight: la identificación de cada tirada del CPS-B, tres botones, sin IN2 y sus interruptores */
+    static const struct { const char *set; u32 reg; u16 id; } FFIGHT[] = {
+        { "ffight", 0x20, 0x0004 },   { "ffighta", 0x20, 0x0004 },  { "ffightu", 0x20, 0x0004 },
+        { "ffightu1", 0x20, 0x0004 }, { "ffightua", 0x00, 0x0000 }, { "ffightub", 0x24, 0x0003 },
+        { "ffightuc", 0x20, 0x0005 }, { "ffightj", 0x20, 0x0004 },  { "ffightj1", 0x00, 0x0000 },
+        { "ffightj2", 0x20, 0x0002 }, { "ffightj3", 0x24, 0x0003 }, { "ffightj4", 0x20, 0x0005 },
+        { "ffightjh", 0x00, 0x0000 },
+    };
+    for (size_t i = 0; i < sizeof FFIGHT / sizeof FFIGHT[0]; i++) {
+        placa_de(FFIGHT[i].set);
+        OK(es(0x140 + FFIGHT[i].reg) == FFIGHT[i].id);
+        OK(es(0x1A) == 0xFFFF && es(0x1C) == 0xF4FF && es(0x1E) == 0x9FFF);
+        cps1_pulsar(&g, 0, CPS1_B3 | CPS1_B4, 1);
+        OK(es(0x00) == 0xFFBF && es(0x176) == 0xFFFF);
+        cps1_pulsar(&g, 0, CPS1_B3 | CPS1_B4, 0);
+    }
 }
 
 /* --- IRQ de vblank y tiempo (cps1_placa.h) --- */
@@ -490,6 +507,9 @@ static void sonido_latches_y_bancos(void)
     g.cyc = 200000;
     cps1_sonido_latch(&g, 0, 0x12);
     cps1_sonido_latch(&g, 1, 0x34);
+    /* La escritura cuenta desde que empieza su ciclo de bus, como en MAME: 4 ciclos del 68000 antes. 199 996 del 68000 son el
+     * 71 589 del Z80 (200 000 serían el 71 590) */
+    OK(g.son->cola[g.son->cola_ini].t == 71589u);
     cps1_sonido_hasta(&g, 199000);
     OK(g.son->zram[0] == 0 && g.son->zram[1] == 0);
     cps1_sonido_hasta(&g, 201000);
@@ -690,6 +710,7 @@ static void video(const char *dir)
     pen_en(0x500000, 0, 7);                             /* SCROLL1, código 0x4000: mitad izquierda y derecha */
     pen_en(0x500000, 8, 9);
     pen_en(0x540000, 0, 5);                             /* SCROLL2, código 0x2800 */
+    pen_en(0x110000, 0, 3);                             /* SCROLL1 de ffight, código 0x4400 */
 
     escena("sf2");
     im = cps1_imagen_crear(&g);
@@ -830,6 +851,31 @@ static void video(const char *dir)
     g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0x02);
     dibujar();
     OK(en(12, 0) == 0x237 && en(0, 0) != 0x237);
+
+    /* ffight: cada tirada del CPS-B tiene el control de capas y el de la paleta en otro sitio. El código 0x4400 es el primero
+     * de SCROLL1 en S224B y en S222B */
+    static const struct { const char *set; u8 capas, paleta; u16 scroll1; } FFIGHT[] = {
+        { "ffight", 0x2E, 0x2A, 0x02 },   { "ffighta", 0x2E, 0x2A, 0x02 },  { "ffightu", 0x2E, 0x2A, 0x02 },
+        { "ffightu1", 0x2E, 0x2A, 0x02 }, { "ffightua", 0x26, 0x30, 0x02 }, { "ffightub", 0x30, 0x26, 0x20 },
+        { "ffightuc", 0x28, 0x32, 0x02 }, { "ffightj", 0x2E, 0x2A, 0x02 },  { "ffightj1", 0x26, 0x30, 0x02 },
+        { "ffightj2", 0x2C, 0x22, 0x02 }, { "ffightj3", 0x30, 0x26, 0x20 }, { "ffightj4", 0x28, 0x32, 0x02 },
+        { "ffightjh", 0x26, 0x30, 0x02 },
+    };
+    for (size_t i = 0; i < sizeof FFIGHT / sizeof FFIGHT[0]; i++) {
+        escena(FFIGHT[i].set);
+        vram(258 * 4, 0x4400);
+        vram(258 * 4 + 2, 3);
+        g.cps_b[FFIGHT[i].capas / 2] = capas(0, 2, 3, 1, FFIGHT[i].scroll1);
+        dibujar();
+        OK(en(0, 0) == 0x233);
+        g.cps_b[FFIGHT[i].capas / 2] = capas(0, 2, 3, 1, 0);
+        dibujar();
+        OK(en(0, 0) == 0xBFF);
+        g.cps_b[FFIGHT[i].paleta / 2] = 0x01;
+        vram(0x14000, 0x1234);
+        m68k_wr16(&g, 0x80010A, 0x9140);
+        OK(g.paleta[0] == 0x1234);
+    }
 
     /* Las ventanas de más a los registros del CPS-A */
     escena("sf2m3");

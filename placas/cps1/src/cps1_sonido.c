@@ -12,6 +12,7 @@
 #define MEZCLAS_HZ 50u              /* MAME mezcla 50 veces por segundo */
 #define BLOQUE_MAX (CPS1_AUD_HZ / MEZCLAS_HZ + 1u)
 #define MARGEN_VBLANK 256u          /* ciclos del 68000: más que la instrucción más larga del Z80 */
+#define CPS1_ESCRITURA_ADELANTO 4u  /* un ciclo de bus del 68000 (ver cps1_sonido_latch) */
 
 int cps1_sonido_crear(Cps1 *g)
 {
@@ -319,7 +320,10 @@ void cps1_sonido_latch(Cps1 *g, int cual, u8 dato)
         sucesos(g, s->cola[s->cola_ini].t);
     }
     u32 i = (s->cola_ini + s->cola_n) % CPS1_LATCH_COLA;
-    s->cola[i].t = ciclo_z80(s, g->cyc);
+    /* MAME aplica la escritura al empezar su ciclo de bus, 4 ciclos del 68000 antes del instante que lleva g->cyc (medido en
+     * ffight, sf2 y sf2ce). Sin eso, el Z80 que lee el latch en ese mismo instante ve el comando viejo y lo atiende una
+     * interrupción del YM2151 más tarde (ffightj, segundo 35) */
+    s->cola[i].t = ciclo_z80(s, g->cyc - CPS1_ESCRITURA_ADELANTO);
     s->cola[i].cual = (u8)cual;
     s->cola[i].dato = dato;
     s->cola_n++;
