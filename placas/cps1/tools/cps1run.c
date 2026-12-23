@@ -5,7 +5,7 @@
  *
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
- *                      [--png CARPETA [--cada N]]
+ *                      [--png CARPETA [--cada N]] [--wav ARCHIVO]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
@@ -24,7 +24,10 @@
  * terminar el fotograma k, que es la captura k de mame/captura.lua (se compara con tools/oraculo/oraculo.py imagenes). La
  * carpeta debe existir.
  *
- * --binarios CARPETA escribe además la RAM y la RAM de vídeo enteras de cada muestra (el MAME_BINARIOS=1 de
+ * --wav ARCHIVO guarda el audio (G5): 16 bits, 48000 Hz, el altavoz mono en los dos canales. Se compara con el de MAME
+ * (`mame -wavwrite`).
+ *
+ * --binarios CARPETA escribe además la RAM, la RAM de vídeo y la RAM del Z80 enteras de cada muestra (el MAME_BINARIOS=1 de
  * volcado_cuadros.lua), para ver qué bytes se separan de MAME. --medir-irq ARCHIVO anota el ciclo y el PC con que el 68000
  * empieza a atender cada IRQ (G2.2; mame/medir_irq.lua anota lo mismo).
  */
@@ -37,6 +40,7 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_sonido.h"
 #include "cps1_video.h"
 #include "png.h"
 #ifdef CPS1_CON_RECOMP
@@ -67,6 +71,50 @@ static int guardar_png(const char *carpeta, const Cps1 *p, Cps1Imagen *im, long 
     if (!png_escribir_rgb(ruta, im->rgb, CPS1_ANCHO, CPS1_ALTO)) return 0;
     fprintf(stderr, "no se pudo escribir %s\n", ruta);
     return 1;
+}
+
+/* --wav: WAV estéreo de 16 bits a CPS1_AUD_HZ */
+static FILE *wav_f;
+static u32 wav_muestras;
+
+static void wav_u32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+static void wav_cabecera(u8 h[44], u32 muestras)
+{
+    memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
+    wav_u32(h + 4, 36u + muestras * 4u);
+    wav_u32(h + 24, CPS1_AUD_HZ);
+    wav_u32(h + 28, CPS1_AUD_HZ * 4u);
+    memcpy(h + 32, "\x04\0\x10\0data", 8);
+    wav_u32(h + 40, muestras * 4u);
+}
+
+static void wav_vaciar(Cps1 *p)
+{
+    int16_t m[2 * 1024];
+    size_t n;
+    while (wav_f && (n = cps1_sonido_audio(p, m, 1024)) > 0) {
+        u8 b[4 * 1024];
+        for (size_t i = 0; i < 2 * n; i++) {
+            b[2 * i] = (u8)m[i];
+            b[2 * i + 1] = (u8)((u16)m[i] >> 8);
+        }
+        fwrite(b, 4, n, wav_f);
+        wav_muestras += (u32)n;
+    }
+}
+
+/* 0 si va bien */
+static int wav_cerrar(void)
+{
+    if (!wav_f) return 0;
+    u8 h[44];
+    wav_cabecera(h, wav_muestras);
+    int mal = fseek(wav_f, 0, SEEK_SET) || fwrite(h, 1, sizeof h, wav_f) != sizeof h;
+    mal |= ferror(wav_f) != 0;
+    mal |= fclose(wav_f) != 0;
+    wav_f = NULL;
+    return mal;
 }
 
 /* La entrada de prueba en el fotograma k (la repite volcado_cuadros.lua) */
@@ -103,6 +151,13 @@ static const char *comparar(const Cps1 *a, const Cps1 *b)
     if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo ||
         memcmp(a->exc_count, b->exc_count, sizeof a->exc_count))
         return "accesos sin dispositivo o excepciones";
+    if (a->son && b->son) {
+        const Cps1Sonido *x = a->son, *y = b->son;
+        if (x->zreloj != y->zreloj || x->z80.pc != y->z80.pc || x->z80.sp != y->z80.sp || x->ym_n != y->ym_n ||
+            x->oki_n != y->oki_n || x->aud_n != y->aud_n || memcmp(x->zram, y->zram, sizeof x->zram) ||
+            memcmp(x->salida, y->salida, sizeof x->salida))
+            return "sonido";
+    }
     return NULL;
 }
 
@@ -156,7 +211,7 @@ static int uso(void)
 {
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
-                    "       [--png CARPETA [--cada N]]\n"
+                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -165,7 +220,7 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *dump = NULL, *binarios = NULL, *medir = NULL, *imagen = NULL, *traza = NULL;
-    const char *png_dir = NULL;
+    const char *png_dir = NULL, *wav = NULL;
     long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
     int sin_entrada = 0, modo = MODO_INTERP;
@@ -191,6 +246,7 @@ int main(int argc, char **argv)
         else if (strcmp(a, "--medir-irq") == 0 && i + 1 < argc) medir = argv[++i];
         else if (strcmp(a, "--png") == 0 && i + 1 < argc) png_dir = argv[++i];
         else if (strcmp(a, "--cada") == 0 && i + 1 < argc) png_cada = strtol(argv[++i], NULL, 10);
+        else if (strcmp(a, "--wav") == 0 && i + 1 < argc) wav = argv[++i];
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
@@ -205,6 +261,10 @@ int main(int argc, char **argv)
     if (png_cada < 1) return uso();
     if (png_dir && (imagen || modo == MODO_VALIDATE)) {
         fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
+        return 2;
+    }
+    if (wav && (imagen || modo == MODO_VALIDATE)) {
+        fprintf(stderr, "--wav necesita el sonido de un set y no va con --imagen ni con --mode validate\n");
         return 2;
     }
     if (frames < 0) frames = muestras > 0 ? 4 * muestras + 1000 : 600;      /* al arrancar hay fotogramas sin IRQ */
@@ -235,6 +295,15 @@ int main(int argc, char **argv)
         if (!im) { fprintf(stderr, "sin memoria para la imagen\n"); return 1; }
     }
     int png_mal = 0;
+    if (wav) {
+        u8 h[44];
+        wav_cabecera(h, 0);
+        wav_f = fopen(wav, "wb");
+        if (!wav_f || fwrite(h, 1, sizeof h, wav_f) != sizeof h) {
+            fprintf(stderr, "no se pudo escribir %s\n", wav);
+            return 1;
+        }
+    }
     if (dump) {
         if (cps1_oraculo_abrir(&g, dump, cps1_juego.id, set, (uint64_t)(muestras > 0 ? muestras : 0))) {
             fprintf(stderr, "no se pudo escribir %s\n", dump);
@@ -273,8 +342,13 @@ int main(int argc, char **argv)
         }
 #endif
         if (im && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, im, k);
+        wav_vaciar(&g);
         if (g.cpu.halted) break;
     }
+    /* el sonido va un cuadro por detrás: se completa el último antes de cerrar el volcado y el WAV */
+    if (!(dump && cps1_oraculo_hecho())) cps1_sonido_hasta(&g, g.cuadros * CPS1_CICLOS_CUADRO(&g));
+    wav_vaciar(&g);
+    if (wav_cerrar()) { fprintf(stderr, "no se pudo escribir %s\n", wav); return 1; }
     if (dump) cps1_oraculo_cerrar();
     if (medida_irq) fclose(medida_irq);
     if (t && escribir_traza(traza, t)) return 1;

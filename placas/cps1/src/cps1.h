@@ -10,8 +10,8 @@
  * Dos piratas (sf2m10 y sf2ceupl) tienen además RAM en 0xE00000-0xEFFFFF y en 0xFEFF00-0xFEFFFF, sin espejos (medido
  * en MAME).
  *
- * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El dibujo del CPS-A y el CPS-B está en cps1_video.h. El
- * Z80, el YM2151 y el OKI (G5) no están todavía: lo que el juego les escribe se guarda.
+ * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El dibujo del CPS-A y el CPS-B está en cps1_video.h, y
+ * el sonido (Z80, YM2151 y OKI), en cps1_sonido.h.
  */
 #ifndef CPS1_H
 #define CPS1_H
@@ -70,6 +70,7 @@ enum {
 
 struct Cps1Placa;               /* cps1_es.h */
 struct Cps1VideoCfg;            /* cps1_video.h */
+struct Cps1Sonido;              /* cps1_sonido.h */
 
 typedef struct Cps1 {
     M68k cpu;                   /* registros del 68000 */
@@ -107,6 +108,8 @@ typedef struct Cps1 {
     const struct Cps1VideoCfg *video;   /* lo pone el cargador; NULL: no se dibuja ni se copia la paleta */
     u16  paleta[CPS1_PALETA_TAM];       /* la del CPS-B: se copia de la RAM de vídeo al escribir su base */
     u16  obj[CPS1_OBJ_PALABRAS];        /* la tabla de sprites copiada en el último vblank */
+
+    struct Cps1Sonido *son;     /* cps1_sonido.h; lo reserva el cargador. NULL: sin sonido */
 
     /* Tiempo (cps1_placa.h) */
     u64  cuadro_ini;            /* ciclo nominal en que empezó el cuadro actual */

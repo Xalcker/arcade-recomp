@@ -18,6 +18,7 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_sonido.h"
 #include "cps1_video.h"
 #include "crc32.h"
 #include "png.h"
@@ -460,6 +461,169 @@ static void cuadros_y_volcado(const char *dir)
     OK(strstr(volcado, "ram_alta_sin_pila") == NULL);
 }
 
+/* --- Sonido (cps1_sonido.h): programas inventados para el Z80 --- */
+
+static int16_t muestras[2 * 16384];
+
+/* Una placa de 10 MHz con sonido y `programa` en la ROM del Z80 */
+static void sonar(const u8 *programa, size_t n)
+{
+    placa_de("sf2");
+    OK(cps1_sonido_crear(&g) == 0);
+    memcpy(g.zrom, programa, n);
+    cps1_sonido_encender(&g);
+}
+
+static void sonido_latches_y_bancos(void)
+{
+    /* DI ; LD SP,$D800 ; IM 1 ; LD A,1 ; LD ($F004),A ; LD A,($8000) ; LD ($D002),A
+     * bucle: LD A,($F008) ; LD ($D000),A ; LD A,($F00A) ; LD ($D001),A ; JR bucle */
+    static const u8 P[] = { 0xF3, 0x31, 0x00, 0xD8, 0xED, 0x56, 0x3E, 0x01, 0x32, 0x04, 0xF0, 0x3A, 0x00, 0x80, 0x32, 0x02, 0xD0,
+                            0x3A, 0x08, 0xF0, 0x32, 0x00, 0xD0, 0x3A, 0x0A, 0xF0, 0x32, 0x01, 0xD0, 0x18, 0xF2 };
+    sonar(P, sizeof P);
+    g.zrom[0x10000] = 0x11;                     /* banco 0 */
+    g.zrom[0x14000] = 0x5A;                     /* banco 1 */
+    cps1_sonido_hasta(&g, 100000);
+    OK(g.son->zram[2] == 0x5A && g.son->zram[0] == 0);
+
+    /* Lo que el 68000 escribe llega al Z80 en su instante, ni antes */
+    g.cyc = 200000;
+    cps1_sonido_latch(&g, 0, 0x12);
+    cps1_sonido_latch(&g, 1, 0x34);
+    cps1_sonido_hasta(&g, 199000);
+    OK(g.son->zram[0] == 0 && g.son->zram[1] == 0);
+    cps1_sonido_hasta(&g, 201000);
+    OK(g.son->zram[0] == 0x12 && g.son->zram[1] == 0x34);
+
+    /* Por el bus: 0x800180 y 0x800188, el byte bajo de una palabra o de un byte impar */
+    g.cyc = 300000;
+    m68k_wr16(&g, 0x800180, 0xAB77);
+    m68k_wr8(&g, 0x800189, 0x55);
+    cps1_sonido_hasta(&g, 301000);
+    OK(g.son->zram[0] == 0x77 && g.son->zram[1] == 0x55);
+    OK(g.latch[0] == 0x77 && g.latch[1] == 0x55);
+    OK(g.son->est_sin_dispositivo == 0);
+    g.cyc = 400000;
+    m68k_wr8(&g, 0x800188, 0x99);               /* el latch 2 no toma el byte alto */
+    m68k_wr8(&g, 0x800180, 0x44);               /* el 1 sí */
+    OK(g.latch[0] == 0x44 && g.latch[1] == 0x55);
+    cps1_sonido_destruir(&g);
+
+    /* Cuatro piratas los tienen 0x10 más arriba, y en el sitio de siempre no hay nada */
+    placa_de("sf2m3");
+    m68k_wr16(&g, 0x800190, 0x00F0);
+    m68k_wr16(&g, 0x800198, 0x0021);
+    m68k_wr16(&g, 0x800180, 0x0012);
+    m68k_wr16(&g, 0x800188, 0x0034);
+    OK(g.latch[0] == 0xF0 && g.latch[1] == 0x21);
+}
+
+/* Con el set solo cargado, sin encender la placa (como sf2check), lo que el 68000 escribe en los latches no rompe nada */
+static void sonido_sin_encender(void)
+{
+    placa_de("sf2");
+    OK(cps1_sonido_crear(&g) == 0);
+    m68k_wr16(&g, 0x800180, 0x0001);
+    OK(g.latch[0] == 0x01);
+    cps1_sonido_destruir(&g);
+}
+
+static void sonido_foto(void)
+{
+    /* LD A,$AA ; LD ($D000),A ; JR al mismo sitio. La escritura empieza en el ciclo 17 del Z80 (el 48 del 68000) */
+    static const u8 P[] = { 0x3E, 0xAA, 0x32, 0x00, 0xD0, 0x18, 0xFE };
+    sonar(P, sizeof P);
+    cps1_sonido_foto(&g, 48);                   /* antes de la escritura: la instrucción está a medias */
+    OK(g.son->zram[0] == 0xAA && g.son->zram_foto[0] == 0);
+    cps1_sonido_encender(&g);
+    cps1_sonido_foto(&g, 51);
+    OK(g.son->zram_foto[0] == 0xAA);
+    cps1_sonido_destruir(&g);
+}
+
+static void sonido_temporizador(void)
+{
+    /* DI ; LD SP,$D800 ; IM 1 ; YM $12 = 0 (B cada 262 144 ciclos) ; YM $14 = $2A ; EI ; JR al mismo sitio.
+     * En $38: cuenta en $D000 y borra el indicador de B */
+    static const u8 P[] = { 0xF3, 0x31, 0x00, 0xD8, 0xED, 0x56,
+                            0x3E, 0x12, 0x32, 0x00, 0xF0, 0x3E, 0x00, 0x32, 0x01, 0xF0,
+                            0x3E, 0x14, 0x32, 0x00, 0xF0, 0x3E, 0x2A, 0x32, 0x01, 0xF0,
+                            0xFB, 0x18, 0xFE };
+    static const u8 IRQ[] = { 0xF5, 0x21, 0x00, 0xD0, 0x34, 0x3E, 0x2A, 0x32, 0x01, 0xF0, 0xF1, 0xFB, 0xC9 };
+    sonar(P, sizeof P);
+    memcpy(g.zrom + 0x38, IRQ, sizeof IRQ);
+    cps1_sonido_hasta(&g, 10000000);            /* un segundo: 3 579 545 ciclos del Z80, 13 periodos de B */
+    OK(g.son->zram[0] == 13 && g.son->est_irq == 13);
+    cps1_sonido_destruir(&g);
+}
+
+static void sonido_oki(void)
+{
+    /* LD A,$81 ; LD ($F002),A ; LD A,$10 ; LD ($F002),A ; LD A,($F002) ; LD ($D000),A ; JR al mismo sitio */
+    static const u8 P[] = { 0x3E, 0x81, 0x32, 0x02, 0xF0, 0x3E, 0x10, 0x32, 0x02, 0xF0, 0x3A, 0x02, 0xF0, 0x32, 0x00, 0xD0,
+                            0x18, 0xFE };
+    static const u8 FRASE_1[] = { 0x00, 0x04, 0x00, 0x00, 0x07, 0xFF };
+    sonar(P, sizeof P);
+    memcpy(g.oki + 8, FRASE_1, sizeof FRASE_1);
+    memset(g.oki + 0x400, 0x77, 0x400);         /* sube hasta el tope y ahí se queda: 2048 muestras a 7575 Hz */
+    size_t total = 0;
+    int en_01s = 0, en_05s = -1, lados = 1, primera = -1;
+    for (u64 k = 1; k <= 51; k++) {             /* de 20 ms en 20 ms; la vuelta 51 cierra la mezcla del primer segundo */
+        cps1_sonido_hasta(&g, k * 200000u);
+        size_t n = cps1_sonido_audio(&g, muestras, 16384);
+        for (size_t i = 0; i < n; i++) {
+            lados &= muestras[2 * i] == muestras[2 * i + 1];
+            if (primera < 0) primera = muestras[2 * i];
+            if (total + i == 4800) en_01s = muestras[2 * i];
+            if (total + i == 24000) en_05s = muestras[2 * i];
+        }
+        total += n;
+    }
+    OK(g.son->zram[0] == 0xF1);
+    OK(total == 48001u && lados && primera == 0);   /* 50 mezclas; la k-ésima llega hasta la muestra k x 960 */
+    OK(en_01s >= 9824 && en_01s <= 9826);       /* 0,30 x 2047/2048 del fondo de escala */
+    OK(en_05s == 0);
+    OK(cps1_sonido_audio(&g, muestras, 16384) == 0);
+    cps1_sonido_destruir(&g);
+}
+
+/* El volcado con sonido: la región de la RAM del Z80 y lo que el Z80 escribe en los chips */
+static void sonido_volcado(const char *dir)
+{
+    /* LD A,1 ; LD ($F004),A ; JR al mismo sitio */
+    static const u8 P[] = { 0x3E, 0x01, 0x32, 0x04, 0xF0, 0x18, 0xFE };
+    char ruta[1024];
+    snprintf(ruta, sizeof ruta, "%s/sonido.txt", dir);
+    arrancar(0x00FF8000, EN_BUCLE, sizeof EN_BUCLE, CUENTA, sizeof CUENTA);
+    OK(cps1_sonido_crear(&g) == 0);
+    memcpy(g.zrom, P, sizeof P);
+    cps1_sonido_encender(&g);
+    OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 1) == 0);
+    for (int i = 0; i < 3; i++) cps1_cuadro(&g);
+    cps1_oraculo_cerrar();
+    FILE *f = fopen(ruta, "rb");
+    OK(f != NULL);
+    size_t n = f ? fread(volcado, 1, sizeof volcado - 1, f) : 0;
+    volcado[n] = 0;
+    if (f) fclose(f);
+    OK(strstr(volcado, "# region zram audio d000 800\n") != NULL);
+    OK(strstr(volcado, "# observa W audio f000 f00f\n") != NULL);
+    OK(strstr(volcado, "W 0 audio f004 01\n") != NULL);
+    char *h1 = strstr(volcado, "\nH 1 ");
+    OK(h1 != NULL && strncmp(h1 + 14, "002d0001 08000001 7f000001 ", 27) == 0);     /* la RAM del Z80, a ceros, tras la de vídeo */
+    cps1_sonido_destruir(&g);
+}
+
+static void sonido(const char *dir)
+{
+    sonido_latches_y_bancos();
+    sonido_sin_encender();
+    sonido_foto();
+    sonido_temporizador();
+    sonido_oki();
+    sonido_volcado(dir);
+}
+
 /* --- Vídeo (cps1_video.h): gráficos y RAM de vídeo inventados --- */
 
 #define GFX_TAM 0x600000u           /* como los de sf2 */
@@ -700,6 +864,7 @@ int main(int argc, char **argv)
     entradas_y_registros();
     irq_y_tiempo();
     cuadros_y_volcado(argv[1]);
+    sonido(argv[1]);
     video(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

@@ -8,6 +8,7 @@
 
 #include "cps1_es.h"
 #include "cps1_load.h"
+#include "cps1_sonido.h"
 #include "cps1_video.h"
 #include "crc32.h"
 #include "sha1.h"
@@ -164,7 +165,11 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     g->linea = 64u * (u32)j->mhz;           /* una línea dura 64 µs */
     g->gfx = calloc(s->gfx_tam, 1);
     if (s->ram_extra) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
-    if (!g->gfx || (s->ram_extra && !g->ext)) { snprintf(err, errn, "sin memoria"); cps1_liberar(g); return 1; }
+    if (!g->gfx || (s->ram_extra && !g->ext) || cps1_sonido_crear(g)) {
+        snprintf(err, errn, "sin memoria");
+        cps1_liberar(g);
+        return 1;
+    }
     g->gfx_tam = s->gfx_tam;
     memset(g->rom, 0, sizeof g->rom);
     memset(g->zrom, 0, sizeof g->zrom);
@@ -220,6 +225,7 @@ void cps1_liberar(Cps1 *g)
 {
     free(g->gfx);
     free(g->ext);
+    cps1_sonido_destruir(g);
     g->gfx = NULL;
     g->gfx_tam = 0;
     g->ext = NULL;

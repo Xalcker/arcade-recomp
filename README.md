@@ -42,7 +42,7 @@ python -m unittest discover -s nucleos/k053260 -p "test_*.py"
 
 Con `SUNSET_ROOT` y `SIMPSONS_ROOT` apuntando a los repos de los juegos, esas pruebas comprueban además que el núcleo da lo mismo que la copia de cada uno (`tools/inventario/k260_equivalencia.py`), que cada juego lleva una copia idéntica del núcleo y que el adaptador de Simpsons hace lo mismo que su copia propia de antes (`tools/inventario/k053260_adaptador.py`).
 
-[`nucleos/ym2151/`](nucleos/ym2151/PROCEDENCIA.md): el YM2151 (OPM, síntesis FM de 8 canales con 4 operadores), copia del port a C de ymfm (el núcleo de MAME 0.289) que ya tenía Sunset Riders, con el respaldo de MSVC de la copia de Simpsons. Solo el generador de sonido: los timers A y B, el estado y el ocupado van en el sonido de cada juego. Lleva el aviso BSD-3-Clause de ymfm (Aaron Giles) y su procedencia anotada; lo usa TMNT2 desde G5. Sin ROM de ningún juego, una prueba fija su salida (300 000 muestras con escrituras al azar, el hash que da ymfm):
+[`nucleos/ym2151/`](nucleos/ym2151/PROCEDENCIA.md): el YM2151 (OPM, síntesis FM de 8 canales con 4 operadores), copia del port a C de ymfm (el núcleo de MAME 0.289) que ya tenía Sunset Riders, con el respaldo de MSVC de la copia de Simpsons. `opm.c` es solo el generador de sonido; los timers A y B, el estado y el ocupado están en `opm_temporizadores.c` para CPS1, y TMNT2, Sunset Riders y Simpsons todavía llevan los suyos. Lleva el aviso BSD-3-Clause de ymfm (Aaron Giles) y su procedencia anotada. Sin ROM de ningún juego, una prueba fija su salida (300 000 muestras con escrituras al azar, el hash que da ymfm):
 
 ```powershell
 python -m unittest discover -s nucleos/ym2151 -p "test_*.py"
@@ -124,7 +124,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación) y **G4** (vídeo): el juego corre sin ventana con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289 y sus capturas son idénticas píxel a píxel; todavía no hay sonido ni se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo) y **G5** (sonido): el juego corre sin ventana con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra; todavía no se pueden jugar. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
@@ -166,6 +166,16 @@ El vídeo (CPS-A y CPS-B) está en `placas/cps1/src/cps1_video.c`, port de `cps1
 ```powershell
 build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --png CARPETA --cada 100
 ```
+
+El sonido (Z80, YM2151 y OKI MSM6295) está en `placas/cps1/src/cps1_sonido.c`. Con `--wav` se guarda el audio a 48 000 Hz, que sale igual, muestra a muestra, al que graba MAME con `-wavwrite`:
+
+```powershell
+build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --wav audio.wav
+```
+
+[`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md): el OKI MSM6295 (cuatro voces ADPCM), port a C de MAME (BSD-3-Clause).
+
+[`nucleos/remuestreo/`](nucleos/remuestreo/PROCEDENCIA.md): el remuestreador con el que MAME mezcla los chips, port a C (BSD-3-Clause).
 
 [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md): en qué momento el 68000 decide si atiende una interrupción, instrucción por instrucción, como MAME (datos de su microcódigo, BSD-3-Clause). Lo usa CPS1; el núcleo `m68k` no cambia.
 

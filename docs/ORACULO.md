@@ -25,6 +25,11 @@ arranque pueden pasar fotogramas de vídeo sin cuadro.
   guardar su memoria y solo entonces seguir, y resumir esa copia en el cuadro de la IRQ siguiente. Medido en Sunset Riders
   contra MAME (6000 cuadros, mismo timer del YM2151): `zram` difiere en 286 cuadros si se toma en el ciclo de la entrada a
   la IRQ y en 138 si se toma en el del vblank. En Simpsons no se ha comprobado.
+- **El instante depende del driver: hay que medirlo.** En CPS1, MAME deja al Z80 donde estaba cuando el 68000 termina su
+  reconocimiento de la IRQ, no en el vblank: en `sf2` (3000 fotogramas) la RAM del Z80 difiere en 287 cuadros si se toma en
+  el vblank y en ninguno si se toma al terminar el reconocimiento, sin las escrituras que la instrucción en curso haga
+  después. Lo que el Z80 escribe en los chips desde ese instante ya es del cuadro siguiente. Antes de fijar la regla en una
+  placa nueva, barrer el instante y quedarse con el que deje la diferencia en cero.
 - **Eventos antes de la primera IRQ** llevan cuadro 0.
 - Un evento que ocurre entre la entrada `n` y la entrada `n+1` lleva el cuadro `n`.
 - El número de fotogramas de vídeo de MAME solo se anota en el pie, para comprobar. Nunca se compara.
@@ -187,7 +192,7 @@ de niveles y la correlación del nivel por segundo y de la envolvente de 10 ms (
 ## Qué debe cumplir un emisor
 
 1. Primera línea `# oraculo 1`, `juego`, `emisor`, `hash`, las `region` y las `observa` antes del primer registro.
-2. Escribir `H` en el punto de muestra definido arriba (la memoria de otra CPU, en el instante del vblank) y contar los
+2. Escribir `H` en el punto de muestra definido arriba (la memoria de otra CPU, en el instante que corresponda, ver arriba) y contar los
    cuadros desde 1.
 3. Anotar exactamente los accesos de cada `observa`, con el ancho real del acceso de la CPU, y respetar `primeras`.
 4. Escribir el pie `# fin` al terminar, también si el programa termina por error.

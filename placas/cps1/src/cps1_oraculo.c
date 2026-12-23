@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "cps1_oraculo.h"
+#include "cps1_sonido.h"
 
 #define LECTURAS_MAX 256u       /* «primeras 256» lecturas de la E/S: el estado inicial */
 
@@ -28,6 +29,8 @@ static uint64_t maximo;         /* 0 = sin límite */
 static int hecho;
 static int irq_pendiente;
 static unsigned lecturas;
+static struct { u16 a; u8 dato; } luego[2];     /* escrituras del Z80 del cuadro que va a empezar (una instrucción) */
+static int n_luego;
 static const char *dir_binarios;
 
 static uint32_t adler32(const u8 *b, size_t n)
@@ -81,17 +84,20 @@ int cps1_oraculo_abrir(Cps1 *g, const char *ruta, const char *juego, const char 
     maximo = max_cuadros;
     hecho = 0;
     irq_pendiente = 0;
+    n_luego = 0;
     lecturas = 0;
     cps1_oraculo_activo = 1;
     fprintf(f, "# oraculo 1\n# juego %s\n# set %s\n# emisor recomp %srun\n# irq main %06x\n# hash adler32\n", juego, set,
             juego, (unsigned)rom32(g, 4u * (VEC_AUTO1 + 1)));
     fprintf(f, "# region ram main %06x %x\n# region video main %06x %x\n", CPS1_RAM_BASE, CPS1_RAM_TAM, CPS1_VRAM_BASE,
             CPS1_VRAM_TAM);
+    if (g->son) fprintf(f, "# region zram audio d000 %x\n", CPS1_ZRAM_TAM);
     tramos_sin_pila(g);
     for (int i = 0; i < n_tramos; i++)
         fprintf(f, "# region %s main %06x %x\n", nombre_tramo[i], (unsigned)sin_pila[i].dir, (unsigned)sin_pila[i].tam);
     fprintf(f, "# entrada moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha\n");
     fprintf(f, "# observa W main 800000 8001ff\n# observa R main 800000 8001ff primeras %u\n", LECTURAS_MAX);
+    if (g->son) fprintf(f, "# observa W audio f000 f00f\n");
     return 0;
 }
 
@@ -118,6 +124,7 @@ static void escribir_binario(const Cps1 *g)
     if (!b) return;
     fwrite(g->ram, 1, sizeof g->ram, b);
     fwrite(g->vram, 1, sizeof g->vram, b);
+    if (g->son) fwrite(g->son->zram_foto, 1, sizeof g->son->zram_foto, b);
     fclose(b);
 }
 
@@ -135,10 +142,23 @@ void cps1_oraculo_despues(Cps1 *g)
     cuadros++;
     fprintf(f, "H %llu %08x %08x", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
             (unsigned)adler32(g->vram, sizeof g->vram));
+    if (g->son) fprintf(f, " %08x", (unsigned)adler32(g->son->zram_foto, sizeof g->son->zram_foto));
     for (int i = 0; i < n_tramos; i++)
         fprintf(f, " %08x", (unsigned)adler32(g->ram + (sin_pila[i].dir - CPS1_RAM_BASE), sin_pila[i].tam));
     fputc('\n', f);
+    for (int i = 0; i < n_luego; i++) cps1_oraculo_audio(g, luego[i].a, luego[i].dato, 0);
+    n_luego = 0;
     if (dir_binarios) escribir_binario(g);
+}
+
+void cps1_oraculo_audio(Cps1 *g, u16 a, u8 dato, int siguiente)
+{
+    if (g != placa || hecho) return;
+    if (siguiente) {
+        if (n_luego < 2) { luego[n_luego].a = a; luego[n_luego++].dato = dato; }
+        return;
+    }
+    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, a, dato);
 }
 
 static void suceso(char tipo, u32 a, u16 dato, int bytes)

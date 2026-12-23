@@ -133,7 +133,7 @@ Street Fighter II': Hyper Fighting (USA 921209)
   | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 (hecha) |
   | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 (hecha) |
 
-  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME. Los latches de sonido solo guardan lo escrito hasta G5. Lo que no tiene dispositivo se lee como 0.
+  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME. Lo que el 68000 escribe en los latches llega al Z80 en su instante (`cps1_sonido.c`); el latch 2 solo toma el byte bajo. Lo que no tiene dispositivo se lee como 0.
 - Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x01D1E0; SSP y PC de reset, 0x00000000 y 0x0B91E4. Se pide al empezar el vblank (línea 240).
 
 ## CPU de sonido y chips
@@ -142,7 +142,7 @@ Street Fighter II': Hyper Fighting (USA 921209)
 - YM2151 OPM (`2151`, audio): 3579545 Hz.
 - OKI MSM6295 ADPCM (`oki`, audio): 1000000 Hz.
 - Dispositivos según MAME: `m68000`, `z80`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `okim6295`.
-- Mapa de memoria de la CPU de sonido y de los chips: el `sub_map` de `cps1.cpp` de MAME 0.289, leído como datos (se conecta en G5).
+- Mapa de memoria de la CPU de sonido y de los chips: el `sub_map` de `cps1.cpp` de MAME 0.289, leído como datos. La placa es `placas/cps1/src/cps1_sonido.c`.
 
   | Direcciones del Z80 | Qué es |
   |---|---|
@@ -155,6 +155,8 @@ Street Fighter II': Hyper Fighting (USA 921209)
   | 0xF006 | Pin 7 del OKI |
   | 0xF008 | Latch 1 (comando del 68000) |
   | 0xF00A | Latch 2 |
+
+  El Z80 va detrás del 68000 y se le alcanza una vez por cuadro. El YM2151 saca una muestra cada 64 ciclos (55 930 Hz, como MAME) y el OKI una cada 132 de su reloj (7575 Hz, con el pin 7 alto); las dos salidas se mezclan a 48 000 Hz en un altavoz mono como en MAME 0.289 (`nucleos/remuestreo`), con ganancia 0,35 por canal del YM2151 y 0,30 del OKI.
 
 ## Vídeo
 
@@ -207,19 +209,24 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 - ram main ff0000 10000
 - video main 900000 30000
+- zram audio d000 800
 - ram_baja_sin_pila main ff0000 ff00
 
 La pila de supervisor nace en 0x1000000 (el SSP inicial de la ROM es 0) y en MAME no bajó de 0xFFFFA6 en 3000 fotogramas. Se
 deja fuera 0xFFFF00-0xFFFFFF: lo que guarda depende de la instrucción exacta en la que llega la IRQ.
+
+La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 
 ## Procedencia
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | `nucleos/m68k` (copia del de `Xalcker/retrorecomp`; ver su `PROCEDENCIA.md`) | MIT | retrorecomp `5ba5ae2` |
-| Zilog Z80 | `nucleos/z80` (de `Xalcker/retrorecomp`); se conecta en G5 | MIT | la de su `PROCEDENCIA.md` |
-| YM2151 OPM | `nucleos/ym2151` (port a C de ymfm, de Aaron Giles); se conecta en G5 | BSD-3-Clause | la de su `PROCEDENCIA.md` |
-| OKI MSM6295 ADPCM | Falta en `nucleos/`. Candidato: `runtime/oki6295.c` de `Xalcker/SF2Recomp` (mismo titular), que sigue a `okim6295.cpp` y `okiadpcm.cpp` de MAME | BSD-3-Clause (la de MAME) | se fija en G5 |
+| Zilog Z80 | `nucleos/z80` (de `Xalcker/retrorecomp`), sin cambios | MIT | la de su `PROCEDENCIA.md` |
+| YM2151 OPM | `nucleos/ym2151` (port a C de ymfm, de Aaron Giles), con los temporizadores en `opm_temporizadores.c` | BSD-3-Clause | la de su `PROCEDENCIA.md` |
+| OKI MSM6295 ADPCM | `nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
+| Mezcla de audio | `nucleos/remuestreo`: port a C del remuestreador «lofi» de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
+| Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
 | Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
 | Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |

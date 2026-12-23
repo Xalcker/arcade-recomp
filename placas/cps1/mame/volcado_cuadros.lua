@@ -12,15 +12,17 @@
 --   MAME_JUEGO     el juego de este repo (sf2, sf2ce, sf2hf o sfzch). Obligatorio con un clon; por defecto, el set
 --   MAME_IRQS      cuadros (entradas a la IRQ) tras los que MAME sale (600)
 --   MAME_HASTA     último fotograma de vídeo; MAME sale al terminarlo aunque falten cuadros (0 = sin límite)
---   MAME_BINARIOS  1 = escribir también cuadro_NNNNN.bin con la RAM y la RAM de vídeo completas (0)
+--   MAME_BINARIOS  1 = escribir también cuadro_NNNNN.bin con la RAM, la RAM de vídeo y la RAM del Z80 completas (0)
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
 --   MAME_SEMILLA   semilla de la entrada de P1 (1)
 --
 -- Salida:
---   H cuadro ram video [tramos]  Adler-32 de la RAM de trabajo 0xFF0000-0xFFFFFF, de la RAM de vídeo 0x900000-0x92FFFF y de
---                                la RAM de trabajo sin las pilas (las regiones *_sin_pila)
+--   H cuadro ram video zram [tramos]  Adler-32 de la RAM de trabajo 0xFF0000-0xFFFFFF, de la RAM de vídeo
+--                                0x900000-0x92FFFF, de la RAM del Z80 0xD000-0xD7FF y de la RAM de trabajo sin las pilas
+--                                (las regiones *_sin_pila)
 --   W cuadro main dir valor      el 68000 escribe en la E/S (0x800000-0x8001FF)
 --   R cuadro main dir valor      el 68000 lee la E/S: las 256 primeras
+--   W cuadro audio dir valor     el Z80 escribe en el YM2151, el OKI, el banco o el pin 7 (0xF000-0xF00F)
 --
 -- Ejemplo (desde la carpeta de MAME):
 --   set MAME_SALIDA=C:\salida
@@ -41,6 +43,7 @@ local juego = os.getenv("MAME_JUEGO") or set
 
 local cpu_dev = manager.machine.devices[":maincpu"]
 local cpu = cpu_dev.spaces["program"]
+local audio = manager.machine.devices[":audiocpu"].spaces["program"]
 local pantalla = manager.machine.screens[":screen"]
 
 -- Lo que guarda la pila de supervisor depende del punto exacto donde llega la IRQ: se dejan fuera de estas regiones los 0x100
@@ -86,11 +89,11 @@ local f = assert(io.open(ruta, "wb"))
 f:write("# oraculo 1\n")
 f:write(string.format("# juego %s\n# set %s\n# emisor mame %s\n", juego, set, emu.app_version()))
 f:write(string.format("# irq main %06x\n# hash adler32\n", cpu:read_u32(0x68)))
-f:write("# region ram main ff0000 10000\n# region video main 900000 30000\n")
+f:write("# region ram main ff0000 10000\n# region video main 900000 30000\n# region zram audio d000 800\n")
 for _, t in ipairs(SIN_PILA) do f:write(string.format("# region %s main %06x %x\n", t[1], t[2], t[3])) end
 f:write("# entrada " .. (sin_entrada and "ninguna" or
   "moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha") .. "\n")
-f:write("# observa W main 800000 8001ff\n# observa R main 800000 8001ff primeras 256\n")
+f:write("# observa W main 800000 8001ff\n# observa R main 800000 8001ff primeras 256\n# observa W audio f000 f00f\n")
 
 local cuadro = 0        -- entradas a la IRQ ya tomadas
 local vblanks = 0       -- fotogramas de vídeo terminados (solo se anotan en el pie)
@@ -135,6 +138,10 @@ TAPS_VOLCADO[2] = cpu:install_read_tap(0x800000, 0x8001FF, "es_r", protegido(fun
   suceso("R", offset, data, mask)
 end))
 
+TAPS_VOLCADO[4] = audio:install_write_tap(0xF000, 0xF00F, "son_w", protegido(function(offset, data, mask)
+  if not terminado then f:write(string.format("W %d audio %04x %02x\n", cuadro, offset, data & 0xFF)) end
+end))
+
 local function leer(base, tam) return cpu:read_range(base, base + tam - 1, 8) end
 
 -- Adler-32 (el de zlib): módulo diferido cada 4096 bytes
@@ -165,7 +172,9 @@ TAPS_VOLCADO[3] = cpu:install_read_tap(0x68, 0x69, "irq2", protegido(function(of
   cuadro = cuadro + 1
   local ram = leer(0xFF0000, 0x10000)
   local video = leer(0x900000, 0x30000)
-  local linea = { string.format("H %d %08x %08x", cuadro, adler32(ram), adler32(video)) }
+  -- La RAM del Z80: MAME junta las dos CPU en el reconocimiento de la IRQ, y aquí se ve como estaba en ese instante
+  local zram = audio:read_range(0xD000, 0xD7FF, 8)
+  local linea = { string.format("H %d %08x %08x %08x", cuadro, adler32(ram), adler32(video), adler32(zram)) }
   for _, t in ipairs(SIN_PILA) do
     local ini = t[2] - 0xFF0000 + 1
     linea[#linea + 1] = string.format("%08x", adler32(ram:sub(ini, ini + t[3] - 1)))
@@ -173,7 +182,7 @@ TAPS_VOLCADO[3] = cpu:install_read_tap(0x68, 0x69, "irq2", protegido(function(of
   f:write(table.concat(linea, " ") .. "\n")
   if binarios then
     local b = assert(io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb"))
-    b:write(ram, video)
+    b:write(ram, video, zram)
     b:close()
   end
 end))

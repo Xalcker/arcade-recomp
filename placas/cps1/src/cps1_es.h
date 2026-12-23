@@ -32,6 +32,7 @@ typedef struct Cps1Placa {
     u8  doble;              /* IN0 y los interruptores repiten el byte en las dos mitades (si no, la baja se lee FF) */
     u8  changer;            /* CPS Changer: Select en vez de monedas, B5 y B6 en IN0 y B4 en IN1 */
     u8  dip[3];             /* interruptores A, B y C por omisión */
+    u16 latch;              /* dónde está el latch de sonido 1, desde 0x800000 (el 2, 8 más allá) */
 } Cps1Placa;
 
 /* El perfil de un set, o NULL si no está en la tabla */
