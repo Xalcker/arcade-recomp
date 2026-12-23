@@ -1,0 +1,53 @@
+/*
+ * La E/S de CPS1 (0x800000-0x8001FF): entradas, interruptores, monedas, registros del CPS-A y del CPS-B y latches de sonido.
+ *
+ * Cada set tiene su perfil: el CPS-B de cada tirada de la placa contesta con registros distintos, y muchos piratas mueven
+ * las entradas. Los perfiles se midieron en MAME 0.289 con placas/cps1/mame/perfil_es.lua (lo que contesta cada palabra y en
+ * qué bit aparece cada botón), sin leer su código; la prueba repite la comparación en todos los sets.
+ */
+#ifndef CPS1_ES_H
+#define CPS1_ES_H
+
+#include "cps1.h"
+
+#define CPS1_SIN 0xFF       /* en mul y en id_reg: la placa no lo tiene */
+
+enum {
+    CPS1_IN2_NADA,          /* los botones 4 a 6 no van en IN2 */
+    CPS1_IN2_BAJO,          /* en el byte bajo; el alto se lee 00 */
+    CPS1_IN2_ALTO,          /* en el byte alto; el bajo se lee FF */
+    CPS1_IN2_DOBLE          /* repetidos en los dos bytes */
+};
+
+typedef struct Cps1Placa {
+    u16 cpsb;               /* dónde empiezan los 32 registros del CPS-B, desde 0x800000 */
+    u16 cpsb_espejo;        /* otra ventana a los mismos registros, o 0 */
+    u8  mul[4];             /* multiplicador: factor, factor, mitad baja y mitad alta (desplazamientos en el CPS-B) */
+    u8  id_reg;             /* registro de identificación y lo que contesta */
+    u16 id;
+    u16 in2;                /* dónde están los botones 4 a 6, desde 0x800000 */
+    u8  in2_forma;          /* CPS1_IN2_* */
+    u8  in0;                /* monedas y Start; los tres interruptores van en las palabras siguientes */
+    u8  in1;                /* mandos: 0x00 (repetido hasta 0x07) o 0x10 */
+    u8  doble;              /* IN0 y los interruptores repiten el byte en las dos mitades (si no, la baja se lee FF) */
+    u8  changer;            /* CPS Changer: Select en vez de monedas, B5 y B6 en IN0 y B4 en IN1 */
+    u8  dip[3];             /* interruptores A, B y C por omisión */
+} Cps1Placa;
+
+/* El perfil de un set, o NULL si no está en la tabla */
+const Cps1Placa *cps1_es_placa(const char *set);
+
+/* Escribe en la ventana de ROM las lecturas fijas de los chips de protección que tienen algunos piratas */
+void cps1_es_proteger(Cps1 *g, const char *set);
+
+/* La palabra en 0x800000 + desp (desp par y menor que CPS1_ES_TAM). Sin perfil, 0 */
+u16 cps1_es_leer(const Cps1 *g, u32 desp);
+
+/* Escribe en 0x800000 + desp los bytes de dato que diga la máscara (0xFF00 el par, 0x00FF el impar) */
+void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara);
+
+/* Las entradas. `botones` es una máscara de CPS1_DER...; los jugadores, 0 y 1 */
+void cps1_pulsar(Cps1 *g, int jugador, u16 botones, int pulsado);
+void cps1_pulsar_monedas(Cps1 *g, u8 monedas, int pulsado);
+
+#endif

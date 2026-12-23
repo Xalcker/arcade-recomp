@@ -19,6 +19,7 @@ import comun  # noqa: E402
 
 REGIONES = {"maincpu": "CPS1_REG_PROG", "gfx": "CPS1_REG_GFX", "audiocpu": "CPS1_REG_Z80", "oki": "CPS1_REG_OKI"}
 GFX_TAM = {"sf2": 0x600000, "sf2ce": 0x600000, "sf2hf": 0x600000, "sfzch": 0x800000}
+MHZ = {"sf2": 10, "sf2ce": 12, "sf2hf": 12, "sfzch": 12}      # reloj del 68000 de todos los sets del juego (MAME)
 # Archivos de maincpu que MAME carga sin intercambiar los bytes (ROM_LOAD16_WORD)
 SIN_INTERCAMBIO = {("sf2rb", "sf2d__23.rom"), ("sf2rb", "sf2d__22.rom")}
 
@@ -153,7 +154,7 @@ def generar(juego):
             cadena(s), ident(s), ident(s), ident(s), GFX_TAM[juego], sin_volcado, s in RAM_EXTRA))
     out.append("};")
     out.append("")
-    out.append("const Cps1Juego cps1_juego = { %s, sets, (int)(sizeof sets / sizeof sets[0]) };" % cadena(juego))
+    out.append("const Cps1Juego cps1_juego = { %s, sets, (int)(sizeof sets / sizeof sets[0]), %d };" % (cadena(juego), MHZ[juego]))
     out.append("")
     return "\n".join(out)
 

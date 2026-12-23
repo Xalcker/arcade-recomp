@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cps1_es.h"
 #include "cps1_load.h"
 #include "crc32.h"
 #include "sha1.h"
@@ -137,6 +138,12 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     }
 
     cps1_liberar(g);
+    g->placa = cps1_es_placa(set);
+    if (!g->placa) {
+        snprintf(err, errn, "%s: no tiene perfil de E/S (placas/cps1/src/cps1_es.c)", set);
+        return 1;
+    }
+    g->linea = 64u * (u32)j->mhz;           /* una línea dura 64 µs */
     g->gfx = calloc(s->gfx_tam, 1);
     if (s->ram_extra) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
     if (!g->gfx || (s->ram_extra && !g->ext)) { snprintf(err, errn, "sin memoria"); cps1_liberar(g); return 1; }
