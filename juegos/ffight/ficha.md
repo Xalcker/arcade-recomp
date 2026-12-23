@@ -503,6 +503,10 @@ Final Fight (USA 900613)
 - Jugadores: 2; monedas: 2; servicio: no.
 - Control `joy`, 8 vías, 3 botones: jugadores 1, 2.
 - Entrada de prueba del oráculo: va por fotograma de vídeo, no por cuadro. En cada 500: moneda 1 en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 fotogramas, un control pulsado durante los 8 primeros: el de índice ((k/40)·7 + semilla) mod 10 en la lista derecha, izquierda, abajo, arriba y botones 1 a 6, con k el fotograma y semilla 1. `ffight` solo tiene tres botones: cuando tocan los botones 4 a 6 no se pulsa nada, ni aquí ni en MAME. MAME pone la entrada al terminar un fotograma y el juego la ve desde el vblank siguiente (`ffightrun` hace lo mismo).
+- Partida (G6): la entrada de la ficha no pasa de los primeros enemigos, porque golpear frena. `ffightrun --avanzar` (y `mame/avanzar.lua` con `MAME_ENTRADA=avanzar`) alterna tramos de caminar y de pegar, sube o baja, salta, mete monedas y pulsa Start a menudo para tomar el «continue»; con 1 o 2 jugadores (`--jugadores`, `MAME_JUGADORES`).
+- Número de nivel en la RAM: `0xFF80C1`, 0 en el primero y 1 desde el segundo (medido: constante en 33 volcados del nivel 1 y en 21 del 2, y cambia justo después del mapa entre niveles).
+- Récords: sin EEPROM ni NVRAM, la placa los pierde al apagarse; aquí tampoco se guardan.
+- Bloqueo de monedas (`0x800030`, bits 10 y 11): MAME decide si la moneda se ve con el estado que hay al actualizar las entradas, en el vblank, no con el del momento de la lectura. La placa hace lo mismo; antes, una partida larga difería de MAME 18 cuadros en `ffight` y 24 en `ffightj1` (desde el cuadro 16 989, cuando el juego cierra la entrada).
 
 ## Cuadro del oráculo
 

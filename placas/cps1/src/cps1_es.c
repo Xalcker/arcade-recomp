@@ -130,6 +130,8 @@ void cps1_pulsar_monedas(Cps1 *g, u8 monedas, int pulsado)
     else g->monedas &= (u8)~monedas;
 }
 
+void cps1_es_vblank(Cps1 *g) { g->monedas_abiertas = g->ctl_monedas; }
+
 /* Las palabras de entradas son activas en bajo */
 static u16 palabra(const Cps1Placa *p, u8 v) { return (u16)(v << 8 | (p->doble ? v : 0xFF)); }
 
@@ -143,7 +145,7 @@ static u16 in0(const Cps1 *g)
             if (g->pulsado[j] & CPS1_B5) v |= 0x01u << j;
             if (g->pulsado[j] & CPS1_B6) v |= 0x40u << j;
             if (g->monedas & (1u << j)) v |= 0x04u << j;            /* Select */
-        } else if ((g->monedas & (1u << j)) && (g->ctl_monedas & (0x04u << j))) {
+        } else if ((g->monedas & (1u << j)) && (g->monedas_abiertas & (0x04u << j))) {
             v |= 0x01u << j;                                        /* con la entrada cerrada la moneda no se ve */
         }
     }

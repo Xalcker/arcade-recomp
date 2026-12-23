@@ -173,6 +173,7 @@ static int perfil(const char *ruta, const char *set)
             unsigned bloqueo = paso ? 0x0C00u : 0u;
             u16 reposo[256];
             m68k_wr16(&placa, 0x800030, (u16)bloqueo);
+            cps1_es_vblank(&placa);                             /* como en MAME, el bloqueo cuenta desde el vblank */
             for (int k = 0; k < 256; k++) reposo[k] = m68k_rd16(&placa, 0x800000u + 2u * (u32)k);
             boton(n, 1);
             fprintf(f, "boton %s %04x ", n, bloqueo);

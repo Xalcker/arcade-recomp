@@ -100,6 +100,7 @@ typedef struct Cps1 {
     u8   monedas;               /* bit j: la moneda j está entrando */
     u8   servicio, prueba;
     u8   ctl_monedas;           /* byte alto de 0x800030: contadores (bits 0-1) y entrada de monedas abierta (bits 2-3) */
+    u8   monedas_abiertas;      /* ctl_monedas en el último vblank: ahí decide MAME si la moneda que entra se ve */
     u16  cps_a[0x20];
     u16  cps_b[0x20];
     u8   latch[2];              /* órdenes para el Z80 (0x800181 y 0x800189) */

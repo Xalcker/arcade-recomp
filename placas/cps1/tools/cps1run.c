@@ -5,13 +5,16 @@
  *
  *   <juego>run CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                      [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]
- *                      [--png CARPETA [--cada N]] [--wav ARCHIVO]
+ *                      [--png CARPETA [--cada N]] [--wav ARCHIVO] [--avanzar [--jugadores N]] [--anotar-ram DIR]
  *   <juego>run --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre; los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
  * mame/volcado_cuadros.lua): moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con una dirección o
  * un botón distinto cada 40 fotogramas, pulsado 8. --seed S cambia la secuencia de P1 (la de la ficha, la que se compara con
  * MAME, es la semilla 1, la de por defecto). --frames son fotogramas de vídeo; --dump-samples, entradas a la IRQ.
+ *
+ * --avanzar juega de verdad (G6; la de MAME está en mame/avanzar.lua) con 1 o 2 jugadores (--jugadores N). --anotar-ram DIR
+ * escribe cada cambio de un byte de la RAM de trabajo (en ffight, FF80C1 es el número de nivel).
  *
  *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para <juego>recomp --trace
@@ -128,6 +131,43 @@ static void entrada(Cps1 *p, long k, unsigned seed)
     if (k % 40 < 8) cps1_pulsar(p, 0, TECLAS[((unsigned)(k / 40) * 7u + seed) % 10u], 1);
 }
 
+/* --avanzar: la entrada con que se juega de verdad un juego de caminar y pegar (G6; la repite mame/avanzar.lua). Cada jugador
+ * repite tramos de 200 fotogramas: camina a la derecha, pega, se vuelve a la izquierda y pega (golpear frena, así que caminar
+ * y pegar no se mezclan), sube o baja para alcanzar a los enemigos y salta de vez en cuando. Moneda cada 250 fotogramas y
+ * Start cada 60 (además del 120-132 de cada 500): así toma el «continue» antes de que se agote la cuenta atrás, que los golpes
+ * aceleran. El jugador 2 va 137 fotogramas desfasado */
+static void entrada_avanzar(Cps1 *p, long k, unsigned seed, int n_jug)
+{
+    cps1_pulsar_monedas(p, (u8)((1u << n_jug) - 1u), k % 250 >= 100 && k % 250 < 103);
+    for (int j = 0; j < n_jug; j++) {
+        const long f = k + 137L * j + 97L * ((long)seed - 1), c = k % 500, t = f % 200, v = f / 200 % 4;
+        u16 m = 0;
+        if ((c >= 120 && c < 133) || (k + 30L * j) % 60 < 3) m |= CPS1_START;
+        if (t < 90) m |= CPS1_DER;
+        else if (t >= 150 && t < 170) m |= CPS1_IZQ;
+        else if (f % 8 < 3) m |= CPS1_B1;
+        if (t < 30 && v < 2) m |= v ? CPS1_ARR : CPS1_ABA;
+        if (f % 900 >= 450 && f % 900 < 453) m |= CPS1_B2;
+        cps1_pulsar(p, j, 0x7FF, 0);
+        cps1_pulsar(p, j, m, 1);
+    }
+}
+
+/* La entrada del fotograma k según las opciones */
+static void entrada_de(Cps1 *p, long k, unsigned seed, int avanzar, int n_jug)
+{
+    if (avanzar) entrada_avanzar(p, k, seed, n_jug);
+    else entrada(p, k, seed);
+}
+
+/* --anotar-ram DIR: dice en qué fotograma cambia un byte de la RAM de trabajo (para saber, por ejemplo, en qué nivel va) */
+static void anotar_ram(const Cps1 *p, long dir, int *antes, long k)
+{
+    const int ahora = p->ram[dir - 0xFF0000L];
+    if (ahora != *antes && *antes >= 0) printf("ram %06lx: fotograma %ld: %02x -> %02x\n", dir, k, (unsigned)*antes, (unsigned)ahora);
+    *antes = ahora;
+}
+
 #ifdef CPS1_CON_RECOMP
 /* Lo que tiene que ser igual en las dos corridas, fotograma a fotograma. NULL si lo es; si no, qué difiere */
 static const char *comparar(const Cps1 *a, const Cps1 *b)
@@ -211,7 +251,7 @@ static int uso(void)
 {
     fprintf(stderr, "uso: %srun CARPETA [--set S] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-irq ARCHIVO]\n"
-                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO]\n"
+                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO] [--avanzar [--jugadores N]] [--anotar-ram DIR]\n"
                     "     %srun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n",
             cps1_juego.id, cps1_juego.id);
     return 2;
@@ -223,11 +263,15 @@ int main(int argc, char **argv)
     const char *png_dir = NULL, *wav = NULL;
     long frames = -1, muestras = 0, png_cada = 250;
     unsigned seed = 1;
-    int sin_entrada = 0, modo = MODO_INTERP;
+    int sin_entrada = 0, modo = MODO_INTERP, avanzar = 0, n_jug = 1, anotado = -1;
+    long anotar = -1;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "--sin-entrada") == 0) sin_entrada = 1;
+        else if (strcmp(a, "--avanzar") == 0) avanzar = 1;
+        else if (strcmp(a, "--jugadores") == 0 && i + 1 < argc) n_jug = (int)strtol(argv[++i], NULL, 10);
+        else if (strcmp(a, "--anotar-ram") == 0 && i + 1 < argc) anotar = strtol(argv[++i], NULL, 16);
         else if (strcmp(a, "--set") == 0 && i + 1 < argc) set = argv[++i];
         else if (strcmp(a, "--imagen") == 0 && i + 1 < argc) imagen = argv[++i];
         else if (strcmp(a, "--mode") == 0 && i + 1 < argc) {
@@ -259,6 +303,9 @@ int main(int argc, char **argv)
         return 2;
     }
     if (png_cada < 1) return uso();
+    if (n_jug < 1 || n_jug > CPS1_JUGADORES) { fprintf(stderr, "--jugadores va de 1 a %d\n", CPS1_JUGADORES); return 2; }
+    if ((n_jug > 1 && !avanzar) || (avanzar && sin_entrada)) return uso();
+    if (anotar >= 0 && (anotar < 0xFF0000 || anotar > 0xFFFFFF)) { fprintf(stderr, "--anotar-ram va de FF0000 a FFFFFF\n"); return 2; }
     if (png_dir && (imagen || modo == MODO_VALIDATE)) {
         fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
         return 2;
@@ -325,12 +372,12 @@ int main(int argc, char **argv)
     for (k = 0; k < frames && !(dump && cps1_oraculo_hecho()); k++) {
         /* MAME pone la entrada al terminar un fotograma y se ve desde el vblank siguiente: el cuadro k (que empieza en
          * ese vblank) lleva la del fotograma k - 1 */
-        if (!sin_entrada && k > 0) entrada(&g, k - 1, seed);
+        if (!sin_entrada && k > 0) entrada_de(&g, k - 1, seed, avanzar, n_jug);
         if (modo == MODO_INTERP) cps1_cuadro(&g);
 #ifdef CPS1_CON_RECOMP
         else if (modo == MODO_RECOMP) cps1_cuadro_nativo(&g);
         else {
-            if (!sin_entrada && k > 0) entrada(&g2, k - 1, seed);
+            if (!sin_entrada && k > 0) entrada_de(&g2, k - 1, seed, avanzar, n_jug);
             cps1_cuadro(&g);
             cps1_cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
@@ -341,6 +388,7 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        if (anotar >= 0) anotar_ram(&g, anotar, &anotado, k);
         if (im && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, im, k);
         wav_vaciar(&g);
         if (g.cpu.halted) break;

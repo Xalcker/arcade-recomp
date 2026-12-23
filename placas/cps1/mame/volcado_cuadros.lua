@@ -15,6 +15,8 @@
 --   MAME_BINARIOS  1 = escribir también cuadro_NNNNN.bin con la RAM, la RAM de vídeo y la RAM del Z80 completas (0)
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
 --   MAME_SEMILLA   semilla de la entrada de P1 (1)
+--   MAME_ENTRADA   avanzar = jugar de verdad, como `<juego>run --avanzar` (mame/avanzar.lua; MAME_JUGADORES). Por defecto, la
+--                  entrada de la ficha
 --
 -- Salida:
 --   H cuadro ram video zram [tramos]  Adler-32 de la RAM de trabajo 0xFF0000-0xFFFFFF, de la RAM de vídeo
@@ -82,7 +84,12 @@ local function opcional(...)
   return { set_value = function() end }
 end
 local moneda, start, teclas
-if not sin_entrada then
+local avanzar                    -- MAME_ENTRADA=avanzar: función(k) que pone las entradas
+if not sin_entrada and os.getenv("MAME_ENTRADA") == "avanzar" then
+  local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
+  avanzar = dofile(aqui .. "avanzar.lua")(campos)
+end
+if not sin_entrada and not avanzar then
   moneda = campo("Coin 1", "P1 Select")
   start = campo("1 Player Start")
   teclas = { campo("P1 Right"), campo("P1 Left"), campo("P1 Down"), campo("P1 Up"),
@@ -98,7 +105,7 @@ f:write(string.format("# juego %s\n# set %s\n# emisor mame %s\n", juego, set, em
 f:write(string.format("# irq main %06x\n# hash adler32\n", cpu:read_u32(0x68)))
 f:write("# region ram main ff0000 10000\n# region video main 900000 30000\n# region zram audio d000 800\n")
 for _, t in ipairs(SIN_PILA) do f:write(string.format("# region %s main %06x %x\n", t[1], t[2], t[3])) end
-f:write("# entrada " .. (sin_entrada and "ninguna" or
+f:write("# entrada " .. (sin_entrada and "ninguna" or avanzar and "avanzar" or
   "moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha") .. "\n")
 f:write("# observa W main 800000 8001ff\n# observa R main 800000 8001ff primeras 256\n# observa W audio f000 f00f\n")
 
@@ -197,7 +204,9 @@ end))
 local function paso()
   local k = pantalla:frame_number()
   vblanks = vblanks + 1
-  if not sin_entrada then
+  if avanzar then
+    avanzar(k)
+  elseif not sin_entrada then
     -- la entrada que verá el fotograma siguiente: la regla de `<juego>run` (entrada en cps1run.c)
     moneda:set_value((k % 500 >= 100 and k % 500 < 103) and 1 or 0)
     start:set_value((k % 500 >= 130 and k % 500 < 133) and 1 or 0)
