@@ -29,21 +29,31 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_load.c"
     "${CPS1_DIR}/src/cps1_oraculo.c"
     "${CPS1_DIR}/src/cps1_placa.c"
+    "${CPS1_DIR}/src/cps1_sonido.c"
     "${CPS1_DIR}/src/cps1_video.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c"
     "${NUCLEOS}/crc32/crc32.c"
     "${NUCLEOS}/m68k/m68k.c"
     "${NUCLEOS}/m68k/m68k_dis.c"
     "${NUCLEOS}/m68k_irq/m68k_irq.c"
+    "${NUCLEOS}/okim6295/okim6295.c"
     "${NUCLEOS}/png/png.c"
-    "${NUCLEOS}/sha1/sha1.c")
+    "${NUCLEOS}/remuestreo/lofi.c"
+    "${NUCLEOS}/sha1/sha1.c"
+    "${NUCLEOS}/ym2151/opm.c"
+    "${NUCLEOS}/ym2151/opm_temporizadores.c"
+    "${NUCLEOS}/z80/z80.c")
   target_include_directories(${id}_core PUBLIC
     "${CPS1_DIR}/src"
     "${NUCLEOS}/crc32"
     "${NUCLEOS}/m68k"
     "${NUCLEOS}/m68k_irq"
+    "${NUCLEOS}/okim6295"
     "${NUCLEOS}/png"
-    "${NUCLEOS}/sha1")
+    "${NUCLEOS}/remuestreo"
+    "${NUCLEOS}/sha1"
+    "${NUCLEOS}/ym2151"
+    "${NUCLEOS}/z80")
 
   add_executable(${id}check "${CPS1_DIR}/tools/cps1check.c")
   target_link_libraries(${id}check PRIVATE ${id}_core)

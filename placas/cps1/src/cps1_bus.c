@@ -8,6 +8,7 @@
 #include "cps1.h"
 #include "cps1_es.h"
 #include "cps1_oraculo.h"
+#include "cps1_sonido.h"
 
 /* La RAM que hay en `a`, o NULL */
 static u8 *ram(const Cps1 *g, u32 a)
@@ -106,9 +107,13 @@ void m68k_reset_line(struct M68K_HOST *g) { (void)g; }
  */
 void m68k_int_ack(struct M68K_HOST *g, int level)
 {
-    g->cyc = (g->cyc + 23u) / 10u * 10u + 35u - 44u;
+    u64 fin_iack = (g->cyc + 23u) / 10u * 10u;
+    g->cyc = fin_iack + 35u - 44u;
     g->cpu.ipl = 0;
     g->est_irq_ack++;
     if (g->al_atender) g->al_atender(g, level);
-    if (cps1_oraculo_activo) cps1_oraculo_irq(g, level);
+    if (cps1_oraculo_activo) {
+        cps1_sonido_foto(g, fin_iack);
+        cps1_oraculo_irq(g, level);
+    }
 }

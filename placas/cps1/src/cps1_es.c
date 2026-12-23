@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "cps1_es.h"
+#include "cps1_sonido.h"
 #include "cps1_video.h"
 
 /* --- Perfiles --- */
@@ -19,10 +20,10 @@
 #define JAPON           DIP(0xFF, 0xF4, 0x9F)
 
 /* Las placas de Capcom: botones 4 a 6 en el CPS-B, IN0 y los DIP solo en el byte alto */
-#define CAPCOM(reg, id, dips)   { 0x140, 0, CUADRADO, reg, id, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, dips }
-#define CAPCOM_CE(dips)         { 0x140, 0, MUL, CPS1_SIN, 0, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, dips }
+#define CAPCOM(reg, id, dips)   { 0x140, 0, CUADRADO, reg, id, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, dips, 0x180 }
+#define CAPCOM_CE(dips)         { 0x140, 0, MUL, CPS1_SIN, 0, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, dips, 0x180 }
 /* Los piratas con las patadas en el byte alto de IN2 y las entradas repetidas en los dos bytes */
-#define PIRATA(mul, reg, id, dips)  { 0x140, 0, mul, reg, id, 0x176, CPS1_IN2_ALTO, 0x18, 0x00, 1, 0, dips }
+#define PIRATA(mul, reg, id, dips)  { 0x140, 0, mul, reg, id, 0x176, CPS1_IN2_ALTO, 0x18, 0x00, 1, 0, dips, 0x180 }
 
 typedef struct {
     const char *sets;       /* separados por espacios */
@@ -43,9 +44,9 @@ static const Fila FILAS[] = {
     { "sf2j sf2jh", CAPCOM(0x2E, 0x0403, JAPON) },
     { "sf2 sf2ug", CAPCOM(0x32, 0x0401, NORMAL) },
     /* Con el CPS-B en 0x8001C0 */
-    { "sf2ee sf2ue", { 0x1C0, 0, CUADRADO, 0x10, 0x0408, 0x1FC, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, NORMAL } },
+    { "sf2ee sf2ue", { 0x1C0, 0, CUADRADO, 0x10, 0x0408, 0x1FC, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, NORMAL, 0x180 } },
     /* Pirata de sf2 con una segunda ventana al CPS-B */
-    { "sf2thndr sf2thndr2", { 0x140, 0x1C0, CUADRADO, 0x08, 0x0407, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, NORMAL } },
+    { "sf2thndr sf2thndr2", { 0x140, 0x1C0, CUADRADO, 0x08, 0x0407, 0x176, CPS1_IN2_BAJO, 0x18, 0x00, 0, 0, NORMAL, 0x180 } },
 
     /* sf2ce y sf2hf: CPS-B-21, con multiplicador y sin identificación */
     { "sf2ce sf2acc sf2acca sf2bhh sf2cebltw sf2ceea sf2ceec sf2ceja sf2cejb sf2cejc sf2cet sf2ceua sf2ceub sf2ceuc "
@@ -59,12 +60,12 @@ static const Fila FILAS[] = {
     { "sf2amf sf2amf2 sf2koryu sf2m5 sf2m6 sf2m7 sf2yyc", PIRATA(MUL, CPS1_SIN, 0, NORMAL) },
     { "sf2m2", PIRATA(MUL, CPS1_SIN, 0, DIP(0xFF, 0xEC, 0x9F)) },
 
-    /* Piratas que mueven las entradas y no tienen CPS-B legible */
+    /* Piratas que mueven las entradas y los latches de sonido y no tienen CPS-B legible */
     { "sf2level sf2m3 sf2m8 sf2re",
-      { 0x140, 0, SIN_MUL, CPS1_SIN, 0, 0x186, CPS1_IN2_DOBLE, 0x28, 0x10, 1, 0, NORMAL } },
+      { 0x140, 0, SIN_MUL, CPS1_SIN, 0, 0x186, CPS1_IN2_DOBLE, 0x28, 0x10, 1, 0, NORMAL, 0x190 } },
 
     /* CPS Changer */
-    { "sfzch sfach sfzbch", { 0x140, 0, MUL, CPS1_SIN, 0, 0, CPS1_IN2_NADA, 0x18, 0x00, 0, 1, DIP(0xFF, 0xFF, 0xFF) } },
+    { "sfzch sfach sfzbch", { 0x140, 0, MUL, CPS1_SIN, 0, 0, CPS1_IN2_NADA, 0x18, 0x00, 0, 1, DIP(0xFF, 0xFF, 0xFF), 0x180 } },
 };
 
 /* 1 si `nombre` es uno de los de la lista separada por espacios */
@@ -204,6 +205,14 @@ static void cps_a_escribir(Cps1 *g, u32 reg, u16 dato, u16 mascara)
     if (reg == CPSA_PALETA) cps1_video_paleta(g);
 }
 
+/* Como en MAME: el latch 1 toma el byte bajo si se accede y si no el alto; el 2, solo el bajo */
+static void latch_escribir(Cps1 *g, int cual, u16 dato, u16 mascara)
+{
+    if (cual && !(mascara & 0x00FF)) return;
+    g->latch[cual] = (u8)(mascara & 0x00FF ? dato : dato >> 8);
+    cps1_sonido_latch(g, cual, g->latch[cual]);
+}
+
 void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
 {
     const Cps1Placa *p = g->placa;
@@ -213,7 +222,7 @@ void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
     if (reg >= 0) combinar(&g->cps_b[reg / 2], dato, mascara);
     else if (desp >= 0x30 && desp < 0x38) { if (mascara & 0xFF00) g->ctl_monedas = (u8)(dato >> 8); }
     else if (desp >= 0x100 && desp < 0x140) cps_a_escribir(g, (desp - 0x100) / 2, dato, mascara);
-    else if (desp >= 0x180 && desp < 0x190) g->latch[desp >= 0x188] = (u8)(mascara & 0x00FF ? dato : dato >> 8);
+    else if (desp >= p->latch && desp < p->latch + 0x10u) latch_escribir(g, desp >= p->latch + 8u, dato, mascara);
     /* algunos piratas escriben los registros de vídeo en otras direcciones */
     else if (v && desp >= v->cpsa2 && desp < (u32)v->cpsa2 + v->cpsa2_tam)
         cps_a_escribir(g, (desp - v->cpsa2) / 2, dato, mascara);

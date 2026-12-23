@@ -41,6 +41,15 @@ class Nucleo(unittest.TestCase):
         self.assertIn("214283 con sonido", r.stdout)
         self.assertIn("opm: ok", r.stdout)
 
+    def test_temporizadores(self):
+        exe = os.path.join(self.dir.name, "test_opm_temporizadores" + (".exe" if os.name == "nt" else ""))
+        subprocess.run([self.cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-o", exe]
+                       + [os.path.join(AQUI, n) for n in ("test_opm_temporizadores.c", "opm_temporizadores.c", "opm.c")],
+                       check=True)
+        r = subprocess.run([exe], capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("opm_temporizadores: ok", r.stdout)
+
 
 class Licencia(unittest.TestCase):
     """El aviso BSD-3-Clause de ymfm tiene que seguir completo en los dos archivos que lo llevan."""

@@ -273,6 +273,24 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 - **Lo que este juego ejerce y Sunset no:** el ADPCM del K053260 (el registro 0x2A recibe 0x40, la voz 2 en ADPCM, 151 veces en 6000
   cuadros): el audio sale dentro de lo medido en Sunset con ese camino incluido, aunque no se separó cuánto aporta.
 
+### G5 en la práctica (lo que salió con CPS1)
+
+- **Núcleos:** el Z80 y el generador del YM2151 ya estaban; se añadieron `nucleos/okim6295` y `nucleos/remuestreo` (ports de MAME,
+  BSD-3-Clause, porque no apareció ninguno MIT del chip) y los temporizadores del YM2151 (`nucleos/ym2151/opm_temporizadores.c`).
+  La placa (`placas/cps1/src/cps1_sonido.c`) es común a los cuatro juegos.
+- **Se puede pedir audio idéntico, no parecido.** Hace falta generar cada chip a la misma frecuencia que MAME (YM2151 a 55 930 Hz,
+  entera; OKI a 7575 Hz), sacar sus muestras hasta el instante de cada acceso, inclusive, y mezclar en los mismos bloques de
+  MAME (50 por segundo) con su remuestreador. Con eso el WAV sale muestra a muestra igual al de `mame -wavwrite` y no hacen falta
+  correlaciones. En CPS1 con MAME 0.289 el WAV sale idéntico con y sin `-sound none` (medido).
+- **El Z80 puede ir detrás del 68000** y alcanzarlo una vez por cuadro: basta con que cada escritura en los latches lleve su
+  instante. El reloj del Z80 sale del del 68000 con enteros (ciclos × 3 579 545 / reloj).
+- **La RAM del Z80 no se muestrea donde en TMNT2** (ver `docs/ORACULO.md`): aquí MAME junta las CPU al reconocer la IRQ. Se
+  encontró barriendo el instante. El avance del Z80 en el vblank tiene que quedarse un poco antes, para que la instrucción que
+  cruza ese instante se ejecute cuando ya se sabe cuál es; si no, alguna escritura suelta cae en el cuadro contiguo y
+  `oraculo.py comparar` la cuenta.
+- **Comparar el sonido en todos los sets, no solo en el padre.** Cuatro piratas (`sf2level`, `sf2m3`, `sf2m8`, `sf2re`) tienen
+  los latches en 0x800190 y 0x800198: lo que escribe el 68000 salía igual que en MAME y solo divergía el Z80.
+
 ### G6 en la práctica (lo que salió con TMNT2)
 
 - **Hay que jugar de verdad, no solo arrancar:** la entrada al azar se quedaba en la primera pantalla. Una que camina y ataca
