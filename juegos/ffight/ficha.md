@@ -472,12 +472,14 @@ Final Fight (USA 900613)
 
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+- Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
+- Dibujo (`placas/cps1/src/cps1_video.h`): el de la placa común, el mismo de `sf2`. Dónde tiene cada tirada del CPS-B el control de capas, las prioridades y la paleta está en la tabla de `cps1_video.c`, y el reparto de tiles lo da el mapeador S224B (sets de fuera de Japón y `ffightjh`) o S222B (sets de Japón).
 
 ## Almacenamiento
 
 - Sin EEPROM ni NVRAM según MAME.
-- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
+- Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E): A 0xFF, B 0xF4 y C 0x9F, los mismos en los 13 sets.
 - Interruptores DIP:
   - Coin A (por omisión: 1 Coin/1 Credit)
   - Coin B (por omisión: 1 Coin/1 Credit)
@@ -500,12 +502,12 @@ Final Fight (USA 900613)
 
 - Jugadores: 2; monedas: 2; servicio: no.
 - Control `joy`, 8 vías, 3 botones: jugadores 1, 2.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Entrada de prueba del oráculo: va por fotograma de vídeo, no por cuadro. En cada 500: moneda 1 en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 fotogramas, un control pulsado durante los 8 primeros: el de índice ((k/40)·7 + semilla) mod 10 en la lista derecha, izquierda, abajo, arriba y botones 1 a 6, con k el fotograma y semilla 1. `ffight` solo tiene tres botones: cuando tocan los botones 4 a 6 no se pulsa nada, ni aquí ni en MAME. MAME pone la entrada al terminar un fotograma y el juego la ve desde el vblank siguiente (`ffightrun` hace lo mismo).
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: la de vblank, nivel 2 (autovector 26, vector en 0x68). Los fotogramas en los que el juego la tiene enmascarada no cuentan.
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, cuando el 68000 lee el vector; en `ffightrun`, al terminar la entrada a la interrupción.
 
 ## Regiones del oráculo
 
@@ -513,7 +515,23 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- ram main ff0000 10000
+- video main 900000 30000
+- zram audio d000 800
+- ram_baja_sin_pila main ff0000 f00
+- ram_alta_sin_pila main ff1000 f000
+
+El juego corre sus tareas en modo usuario, así que hay dos clases de pila (medido con el intérprete, que coincide con MAME
+cuadro a cuadro, en 6000 fotogramas con la entrada de prueba):
+
+- La de supervisor nace en 0xFF1000 (el SSP inicial de la ROM) y no bajó de 0xFF0FB6. Es donde apila la IRQ, así que se deja
+  fuera 0xFF0F00-0xFF0FFF.
+- Las de usuario están entre 0xFF0740 y 0xFF0F00. La IRQ no apila en ellas y quedan dentro de `ram_baja_sin_pila`.
+
+La RAM entera (`ram`) también coincide con MAME en todos los cuadros comparados, pilas incluidas.
+
+La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota
+además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 
 ## Procedencia
 
