@@ -26,6 +26,7 @@ function(cps1_juego id)
   add_library(${id}_core STATIC
     "${CPS1_DIR}/src/cps1_bus.c"
     "${CPS1_DIR}/src/cps1_es.c"
+    "${CPS1_DIR}/src/cps1_estado.c"
     "${CPS1_DIR}/src/cps1_load.c"
     "${CPS1_DIR}/src/cps1_oraculo.c"
     "${CPS1_DIR}/src/cps1_placa.c"
@@ -33,6 +34,7 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_video.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c"
     "${NUCLEOS}/crc32/crc32.c"
+    "${NUCLEOS}/estado/estado.c"
     "${NUCLEOS}/m68k/m68k.c"
     "${NUCLEOS}/m68k/m68k_dis.c"
     "${NUCLEOS}/m68k_irq/m68k_irq.c"
@@ -46,6 +48,7 @@ function(cps1_juego id)
   target_include_directories(${id}_core PUBLIC
     "${CPS1_DIR}/src"
     "${NUCLEOS}/crc32"
+    "${NUCLEOS}/estado"
     "${NUCLEOS}/m68k"
     "${NUCLEOS}/m68k_irq"
     "${NUCLEOS}/okim6295"
@@ -68,8 +71,26 @@ function(cps1_juego id)
   add_executable(${id}run "${CPS1_DIR}/tools/cps1run.c")
   target_link_libraries(${id}run PRIVATE ${id}_core)
 
+  set(programas ${id}run)
+  set(set_ ${id})
+  # El juego con la ventana común (frontal, sobre SDL3): juegos/<id>/driver.c es lo único que pone cada juego
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/driver.c")
+    include("${RAIZ}/frontal/frontal.cmake")
+    if(TARGET arcade_frontal)
+      arcade_juego(${id} driver.c "${CPS1_DIR}/src/cps1_driver.c")
+      target_link_libraries(${id} PRIVATE ${id}_core)
+      list(APPEND programas ${id})
+    endif()
+  endif()
+
   if(CPS1_ROMS)
-    cps1_recompilado(${id})
+    cps1_recompilado(${id} ${programas})
+    if(CPS1_SET)
+      set(set_ "${CPS1_SET}")
+    endif()
+  endif()
+  if(TARGET ${id} AND TARGET arcade_frontal)
+    target_compile_definitions(${id} PRIVATE CPS1_SET_RECOMP="${set_}")
   endif()
 
   # Sin ROM solo se puede listar la tabla de sets; el cargador y el bus se prueban en placas/cps1/tests
@@ -116,8 +137,11 @@ function(cps1_recompilado id)
   set_source_files_properties(${GEN_SRC} PROPERTIES COMPILE_OPTIONS
     "-O1;-Wno-unused-label;-Wno-unused-function;-Wno-unused-variable;-Wno-unused-parameter")
 
-  target_compile_definitions(${id}run PRIVATE CPS1_CON_RECOMP CPS1_SET_RECOMP="${set_}")
-  target_link_libraries(${id}run PRIVATE ${id}_recompilado)
+  foreach(p ${ARGN})
+    target_compile_definitions(${p} PRIVATE CPS1_CON_RECOMP)
+    target_link_libraries(${p} PRIVATE ${id}_recompilado)
+  endforeach()
+  target_compile_definitions(${id}run PRIVATE CPS1_SET_RECOMP="${set_}")
 endfunction()
 
 set(CPS1_ROMS "" CACHE PATH "Carpeta que contiene sf2/, sf2ce/...: con ella se genera el código recompilado")
