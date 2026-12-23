@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "snowbros_oraculo.h"
+#include "snowbros_sonido.h"
 
 #define LECTURAS_MAX 64u        /* «primeras 64» lecturas de los puertos: el estado inicial */
 
@@ -57,9 +58,11 @@ int snowbros_oraculo_abrir(Snowbros *g, const char *ruta, const char *set, u64 m
             set, (unsigned)vector);
     fprintf(f, "# region ram main %06x %x\n# region pal main %06x %x\n# region spr main %06x %x\n", SB_RAM_BASE, SB_RAM_TAM,
             SB_PAL_BASE, SB_PAL_TAM, SB_SPR_BASE, SB_SPR_VENTANA);
+    fprintf(f, "# region zram audio %04x %x\n", SB_ZRAM_BASE, SB_ZRAM_TAM);
     fprintf(f, "# region ram_sin_pila main %06x %x\n", SB_RAM_BASE, SB_PILA_DESDE - SB_RAM_BASE);
     fprintf(f, "# entrada moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha\n");
     fprintf(f, "# observa W main 300000 300001\n# observa W main 400000 400001\n# observa W main 800000 a00001\n");
+    fprintf(f, "# observa W audio 0002 0004\n");
     fprintf(f, "# observa R main 300000 300001\n# observa R main 500000 500005 primeras %u\n", LECTURAS_MAX);
     return 0;
 }
@@ -90,12 +93,17 @@ void snowbros_oraculo_despues(Snowbros *g)
     irq_pendiente = 0;
     if (hecho) return;
     if (maximo && cuadros >= maximo) { hecho = 1; return; }
+    /* Antes de contar el cuadro (lo que el Z80 escribió hasta aquí es del anterior) se le lleva casi al instante en que se pidió
+     * la IRQ, que es donde está el de MAME cuando el 68000 lee el vector. MAME puede pararlo a media instrucción y aquí las
+     * instrucciones son enteras: quedarse 16 ciclos del 68000 antes es lo que menos difiere (barrido de -24 a +16 en 3000
+     * cuadros: 122 con la RAM del Z80 distinta, todo en su pila; sin restar, 503) */
+    snowbros_sonido_hasta(g, g->irq_ciclo[4] - 16);
     cuadros++;
     u8 spr[SB_SPR_VENTANA];
     ventana_sprites(g, spr);
-    fprintf(f, "H %llu %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
+    fprintf(f, "H %llu %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
             (unsigned)adler32(g->pal, sizeof g->pal), (unsigned)adler32(spr, sizeof spr),
-            (unsigned)adler32(g->ram, SB_PILA_DESDE - SB_RAM_BASE));
+            (unsigned)adler32(g->zram, sizeof g->zram), (unsigned)adler32(g->ram, SB_PILA_DESDE - SB_RAM_BASE));
     if (dir_binarios) {
         char ruta[600];
         snprintf(ruta, sizeof ruta, "%s/cuadro_%05llu.bin", dir_binarios, (unsigned long long)cuadros);
@@ -104,6 +112,7 @@ void snowbros_oraculo_despues(Snowbros *g)
         fwrite(g->ram, 1, sizeof g->ram, b);
         fwrite(g->pal, 1, sizeof g->pal, b);
         fwrite(spr, 1, sizeof spr, b);
+        fwrite(g->zram, 1, sizeof g->zram, b);
         fclose(b);
     }
 }
@@ -112,6 +121,12 @@ static void suceso(char tipo, u32 a, u16 dato, int bytes)
 {
     if (bytes == 2) fprintf(f, "%c %llu main %06x %04x\n", tipo, (unsigned long long)cuadros, (unsigned)a, (unsigned)dato);
     else fprintf(f, "%c %llu main %06x %02x\n", tipo, (unsigned long long)cuadros, (unsigned)a, (unsigned)(dato & 0xFF));
+}
+
+void snowbros_oraculo_z80(Snowbros *g, u16 puerto, u8 v)
+{
+    if (g != placa || hecho) return;
+    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)puerto, (unsigned)v);
 }
 
 void snowbros_oraculo_lectura(Snowbros *g, u32 a, u16 valor, int bytes)

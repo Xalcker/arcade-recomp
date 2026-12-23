@@ -123,8 +123,14 @@ static const char *comparar(const Snowbros *a, const Snowbros *b)
     if (memcmp(a->ram, b->ram, sizeof a->ram)) return "RAM";
     if (memcmp(a->pal, b->pal, sizeof a->pal) || memcmp(a->pal_escrita, b->pal_escrita, sizeof a->pal_escrita)) return "paleta";
     if (memcmp(a->spr, b->spr, sizeof a->spr)) return "sprites";
+    if (memcmp(a->zram, b->zram, sizeof a->zram) || a->zt != b->zt || a->z80.pc != b->z80.pc || a->z80.sp != b->z80.sp ||
+        a->z80.a != b->z80.a || a->z80.f != b->z80.f || a->z80.nmi != b->z80.nmi || a->z80.iff1 != b->z80.iff1)
+        return "Z80";
+    if (memcmp(a->opl_reg, b->opl_reg, sizeof a->opl_reg) || a->opl.estado != b->opl.estado || a->opl.t1 != b->opl.t1)
+        return "YM3812";
     if (a->unmapped != b->unmapped) return "accesos sin dispositivo";
-    if (a->latch_z80 != b->latch_z80 || a->volteo != b->volteo) return "latch o volteo";
+    if (a->latch_z80 != b->latch_z80 || a->latch_68k != b->latch_68k || a->latch_pendiente != b->latch_pendiente || a->volteo != b->volteo)
+        return "latch o volteo";
     if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini) return "IRQ";
     if (a->entradas != b->entradas || a->cuadros != b->cuadros) return "cuadro o entradas a IRQ";
     if (a->wd_ini != b->wd_ini || a->wd_armado != b->wd_armado || a->wd_reinicios != b->wd_reinicios) return "perro guardián";
