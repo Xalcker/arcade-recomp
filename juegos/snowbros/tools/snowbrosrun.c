@@ -1,13 +1,23 @@
 /*
- * snowbrosrun: corre Snow Bros con el intérprete (G2) y escribe el volcado por cuadro del oráculo. Mismo papel que tmnt2run.
+ * snowbrosrun: corre Snow Bros con el intérprete (G2), con el código recompilado (G3) o con los dos a la vez, y escribe el
+ * volcado por cuadro del oráculo. Mismo papel que tmnt2run.
  *
- *   snowbrosrun CARPETA [--set NOMBRE] [--frames N] [--seed S] [--sin-entrada] [--dump-frames ARCHIVO] [--dump-samples N]
- *                       [--binarios CARPETA] [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]
+ *   snowbrosrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
+ *                       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]
+ *                       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]
+ *   snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre (snowbros); los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
  * mame/volcado_cuadros.lua), por fotograma k contado desde 0: moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los
  * 330-332, y P1 con un mando distinto cada 40 fotogramas, pulsado los 8 primeros (bits 0-6: arriba, abajo, izquierda,
  * derecha, B1, B2 y B3; el valor 7 no pulsa nada). --seed S cambia la secuencia de mandos (la de la ficha es la semilla 1).
+ *
+ *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
+ *                     instrucción de ROM ejecutada) para snowbrosrecomp --trace
+ *   --mode recomp     el código generado por snowbrosrecomp; da la métrica y el criterio de G3 (0 instrucciones interpretadas).
+ *                     Solo está en un snowbrosrun compilado con el código generado de ese set (SNOWBROS_ROMS en CMake)
+ *   --mode validate   los dos a la vez, fotograma a fotograma: se detiene en la primera diferencia (registros, memorias,
+ *                     registros de la placa y ciclos)
  *
  * --dump-frames escribe el volcado (formato v1, docs/ORACULO.md) y --dump-samples N lo corta tras N entradas a la IRQ de
  * nivel 4. --binarios CARPETA escribe además la RAM, la paleta y los sprites de cada muestra. --medir-watchdog anota cada toque
@@ -21,8 +31,19 @@
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#ifdef SNOWBROS_CON_RECOMP
+#include "snowbros_recomp.h"
+#ifndef SNOWBROS_SET_RECOMP
+#define SNOWBROS_SET_RECOMP "snowbros"
+#endif
+#endif
+
+enum { MODO_INTERP, MODO_RECOMP, MODO_VALIDATE };
 
 static Snowbros g;         /* 600 KB: no cabe en la pila */
+#ifdef SNOWBROS_CON_RECOMP
+static Snowbros g2;        /* el código recompilado, con --mode validate (g es el intérprete) */
+#endif
 
 static FILE *medida_wd, *medida_irq;
 static long toques, vectores;
@@ -46,13 +67,13 @@ static void al_leer_vector(Snowbros *p, int nivel)
     fprintf(medida_irq, "%ld %d %llu %06X\n", ++vectores, nivel, (unsigned long long)p->cyc, (unsigned)(pc & 0xFFFFFFu));
 }
 
-static void entrada(long k, unsigned seed)
+static void entrada(Snowbros *p, long k, unsigned seed)
 {
     u8 monedas = (u8)((k % 500 >= 300 && k % 500 < 303) ? 1 : 0);
     u8 start = (u8)((k % 500 >= 330 && k % 500 < 333) ? 1 : 0);
     unsigned b = (unsigned)((k / 40) * 7 + seed) % 8u;
     u8 p1 = (u8)((k % 40 < 8 && b < 7) ? 1u << b : 0);
-    snowbros_entradas(&g, p1, 0, monedas, start);
+    snowbros_entradas(p, p1, 0, monedas, start);
 }
 
 /* La pila más baja que se vio: la de supervisor (A7 en modo supervisor) y la de usuario, dentro de la RAM */
@@ -70,33 +91,94 @@ static int despues_con_pila(Snowbros *p)
 /* Como snowbros_cuadro, mirando las pilas tras cada instrucción */
 static void cuadro_con_pila(void)
 {
-    u64 antes = g.cuadros;
-    g.fin_cuadro = snowbros_ciclo_de(g.cuadros + 1, 0);
     snowbros_cuadro_inicio(&g);
     m68k_run(&g, despues_con_pila);
-    g.cuadros = antes + 1;
+    g.cuadros++;
+}
+
+#ifdef SNOWBROS_CON_RECOMP
+/* NULL si los dos caminos van iguales; si no, qué difiere */
+static const char *comparar(const Snowbros *a, const Snowbros *b)
+{
+    if (a->cyc != b->cyc) return "ciclos";
+    if (memcmp(a->cpu.d, b->cpu.d, sizeof a->cpu.d) || memcmp(a->cpu.a, b->cpu.a, sizeof a->cpu.a) || a->cpu.osp != b->cpu.osp)
+        return "registros";
+    if (a->cpu.pc != b->cpu.pc || m68k_get_sr(&a->cpu) != m68k_get_sr(&b->cpu)) return "PC o SR";
+    if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
+        return "líneas del 68000";
+    if (memcmp(a->ram, b->ram, sizeof a->ram)) return "RAM";
+    if (memcmp(a->pal, b->pal, sizeof a->pal)) return "paleta";
+    if (memcmp(a->spr, b->spr, sizeof a->spr)) return "sprites";
+    if (a->unmapped != b->unmapped) return "accesos sin dispositivo";
+    if (a->latch_z80 != b->latch_z80 || a->volteo != b->volteo) return "latch o volteo";
+    if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini) return "IRQ";
+    if (a->entradas != b->entradas || a->cuadros != b->cuadros) return "cuadro o entradas a IRQ";
+    if (a->wd_ini != b->wd_ini || a->wd_armado != b->wd_armado || a->wd_reinicios != b->wd_reinicios) return "perro guardián";
+    return NULL;
+}
+
+/* La métrica y el criterio de G3 */
+static int criterio_g3(const Snowbros *p)
+{
+    metrica_imprimir(&metrica, p->cyc);
+    metrica_imprimir_motivos(&metrica);
+    int ok = metrica.ins_int == 0;
+    printf("criterio de G3 (0 instrucciones interpretadas fuera del código generado): %s (%llu interpretadas, %llu nativas)\n",
+           ok ? "OK" : "PENDIENTE", metrica.ins_int, metrica.ins_nat);
+    if (metrica.motivo[MOTIVO_FALTA]) printf("primer código que falta: %06lX\n", metrica.falta_pc);
+    return ok;
+}
+#endif
+
+/* La traza de código para snowbrosrecomp --trace: una línea BB:DDDDDD por instrucción de ROM ejecutada */
+static int escribir_traza(const char *ruta, const u32 *t)
+{
+    FILE *f = fopen(ruta, "wb");
+    if (!f) { fprintf(stderr, "no se pudo crear %s\n", ruta); return 1; }
+    size_t n = 0;
+    for (u32 i = 0; i < SB_ROM_TAM / 2; i++)
+        if (t[i]) {
+            u32 pc = t[i] & 0x7FFFFFFFu;
+            fprintf(f, "%02X:%06X\n", (unsigned)(pc >> 19), (unsigned)pc);
+            n++;
+        }
+    fclose(f);
+    printf("traza: %zu instrucciones de la ROM en %s\n", n, ruta);
+    return 0;
 }
 
 static int uso(void)
 {
-    fprintf(stderr, "uso: snowbrosrun CARPETA [--set NOMBRE] [--frames N] [--seed S] [--sin-entrada] [--dump-frames ARCHIVO] "
-                    "[--dump-samples N] [--binarios CARPETA] [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] "
-                    "[--ram-final ARCHIVO]\n");
+    fprintf(stderr, "uso: snowbrosrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] "
+                    "[--sin-entrada]\n"
+                    "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]\n"
+                    "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]\n"
+                    "     snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
 
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = NULL, *volcado = NULL, *binarios = NULL, *wd = NULL, *irq = NULL, *ram_final = NULL;
+    const char *imagen = NULL, *traza = NULL;
     long frames = 600, muestras = 0;
     unsigned seed = 1;
-    int sin_entrada = 0, pila = 0;
+    int sin_entrada = 0, pila = 0, modo = MODO_INTERP;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         int hay = i + 1 < argc;
         if (!strcmp(a, "--set") && hay) set = argv[++i];
+        else if (!strcmp(a, "--imagen") && hay) imagen = argv[++i];
+        else if (!strcmp(a, "--mode") && hay) {
+            const char *m = argv[++i];
+            if (!strcmp(m, "interp")) modo = MODO_INTERP;
+            else if (!strcmp(m, "recomp")) modo = MODO_RECOMP;
+            else if (!strcmp(m, "validate")) modo = MODO_VALIDATE;
+            else return uso();
+        }
         else if (!strcmp(a, "--frames") && hay) frames = strtol(argv[++i], NULL, 10);
         else if (!strcmp(a, "--seed") && hay) seed = (unsigned)strtoul(argv[++i], NULL, 10);
+        else if (!strcmp(a, "--trace") && hay) traza = argv[++i];
         else if (!strcmp(a, "--dump-frames") && hay) volcado = argv[++i];
         else if (!strcmp(a, "--dump-samples") && hay) muestras = strtol(argv[++i], NULL, 10);
         else if (!strcmp(a, "--binarios") && hay) binarios = argv[++i];
@@ -108,11 +190,41 @@ int main(int argc, char **argv)
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
-    if (!carpeta || frames <= 0 || muestras < 0) return uso();
-    if (!set) set = snowbros_nombre_de_set(0);
+    if ((!carpeta) == (!imagen) || frames <= 0 || muestras < 0) return uso();
+    if (!set) set = imagen ? "imagen" : snowbros_nombre_de_set(0);
+    if (traza && modo != MODO_INTERP) { fprintf(stderr, "--trace es del intérprete (--mode interp)\n"); return 2; }
+    if (modo == MODO_VALIDATE && (volcado || irq || wd || pila)) {
+        fprintf(stderr, "--dump-frames, --medir-irq, --medir-watchdog y --pila no van con --mode validate\n");
+        return 2;
+    }
+    if (modo != MODO_INTERP && pila) { fprintf(stderr, "--pila es del intérprete\n"); return 2; }
+#ifndef SNOWBROS_CON_RECOMP
+    if (modo != MODO_INTERP) {
+        fprintf(stderr, "este snowbrosrun no trae el código recompilado (compila con -DSNOWBROS_ROMS=...)\n");
+        return 2;
+    }
+#else
+    if (modo != MODO_INTERP && !imagen && strcmp(set, SNOWBROS_SET_RECOMP) != 0) {
+        fprintf(stderr, "este snowbrosrun trae el código recompilado de %s, no de %s\n", SNOWBROS_SET_RECOMP, set);
+        return 2;
+    }
+#endif
 
     char err[512] = "";
-    if (snowbros_cargar_set(&g, carpeta, set, err, sizeof err)) { printf("%s: FALLA: %s\n", set, err); return 1; }
+    if (imagen ? snowbros_cargar_imagen(&g, imagen, err, sizeof err) : snowbros_cargar_set(&g, carpeta, set, err, sizeof err)) {
+        printf("%s: FALLA: %s\n", set, err);
+        return 1;
+    }
+#ifdef SNOWBROS_CON_RECOMP
+    if (modo == MODO_VALIDATE) {
+        if (imagen ? snowbros_cargar_imagen(&g2, imagen, err, sizeof err)
+                   : snowbros_cargar_set(&g2, carpeta, set, err, sizeof err)) {
+            printf("%s: FALLA: %s\n", set, err);
+            return 1;
+        }
+        snowbros_encender(&g2);
+    }
+#endif
     if (wd) {
         medida_wd = fopen(wd, "wb");
         if (!medida_wd) { fprintf(stderr, "no se pudo crear %s\n", wd); return 1; }
@@ -129,17 +241,45 @@ int main(int argc, char **argv)
         return 1;
     }
     if (binarios) snowbros_oraculo_binarios(binarios);
+    u32 *t = NULL;
+    if (traza) {
+        t = calloc(SB_ROM_TAM / 2, sizeof *t);
+        if (!t) { fprintf(stderr, "sin memoria\n"); return 1; }
+        g.trace = t;
+    }
+#ifdef SNOWBROS_CON_RECOMP
+    if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
+#endif
 
     long k;
     for (k = 0; k < frames && !g.cpu.halted; k++) {
-        if (!sin_entrada) entrada(k, seed);
-        if (pila) cuadro_con_pila();
-        else snowbros_cuadro(&g);
+        if (!sin_entrada) entrada(&g, k, seed);
+        if (modo == MODO_INTERP) {
+            if (pila) cuadro_con_pila();
+            else snowbros_cuadro(&g);
+        }
+#ifdef SNOWBROS_CON_RECOMP
+        else if (modo == MODO_RECOMP) snowbros_cuadro_nativo(&g);
+        else {
+            if (!sin_entrada) entrada(&g2, k, seed);
+            snowbros_cuadro(&g);
+            snowbros_cuadro_nativo(&g2);
+            const char *d = comparar(&g, &g2);
+            if (d) {
+                printf("DIFERENCIA en el fotograma %ld: %s (intérprete PC=%06X, recompilado PC=%06X)\n", k, d,
+                       (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)(g2.cpu.pc & 0xFFFFFFu));
+                return 1;
+            }
+        }
+#endif
         if (volcado && snowbros_oraculo_hecho()) { k++; break; }
     }
     if (volcado) snowbros_oraculo_cerrar();
     if (medida_wd) fclose(medida_wd);
     if (medida_irq) fclose(medida_irq);
+    if (t && escribir_traza(traza, t)) return 1;
+    free(t);
+    g.trace = NULL;
 
     printf("%s: %ld fotogramas, %llu ciclos, PC=%06X detenido=%d sin_dispositivo=%lu ultima_sin_dispositivo=%06X "
            "reinicios_watchdog=%lu\n", set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), g.cpu.halted,
@@ -156,5 +296,12 @@ int main(int argc, char **argv)
         fwrite(g.ram, 1, sizeof g.ram, f);
         fclose(f);
     }
-    return g.cpu.halted ? 1 : 0;
+    int bien = !g.cpu.halted;
+#ifdef SNOWBROS_CON_RECOMP
+    if (modo == MODO_VALIDATE && bien)
+        printf("sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, memorias, placa y "
+               "ciclos iguales\n", k);
+    if (modo != MODO_INTERP && !criterio_g3(modo == MODO_VALIDATE ? &g2 : &g)) bien = 0;
+#endif
+    return bien ? 0 : 1;
 }

@@ -4,8 +4,8 @@
     python tools/pruebas.py
 
 Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS,
-SIMPSONS_ROMS, CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan (ver el README de cada juego, y la
-cabecera de placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
+SIMPSONS_ROMS, CPS1_ROMS, SNOWBROS_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan (ver el README de
+cada juego, y la cabecera de placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
 """
@@ -19,7 +19,8 @@ import sys
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Los juegos cuyo CMakeLists.txt acepta la carpeta de ROMs con una variable del mismo nombre que la de entorno
 ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS",
-        "sf2": "CPS1_ROMS", "sf2ce": "CPS1_ROMS", "sf2hf": "CPS1_ROMS", "sfzch": "CPS1_ROMS", "ffight": "CPS1_ROMS"}
+        "sf2": "CPS1_ROMS", "sf2ce": "CPS1_ROMS", "sf2hf": "CPS1_ROMS", "sfzch": "CPS1_ROMS", "ffight": "CPS1_ROMS",
+        "snowbros": "SNOWBROS_ROMS"}
 
 
 def correr(comando, entorno):
