@@ -104,6 +104,12 @@ rama y su PR; se hace commit, push y fusión a `main`, y se sigue con la siguien
 - `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y
   no se ve si un cambio común alteró otro juego).
 
+**Qué corrida sirve.** Con las ROM de CPS1 y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas. Una corrida vale
+para una compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo muestra `ESTADO.md` o la
+ficha sin cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide
+otra corrida. Para seguir trabajando mientras corre, se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a
+la vez.
+
 **Solo se para a preguntarte si:**
 
 - una diferencia toca el estado del juego, la imagen o el audio fuera de tolerancia (en audio, las cifras de G5);
@@ -113,7 +119,8 @@ rama y su PR; se hace commit, push y fusión a `main`, y se sigue con la siguien
 
 Antes de acotar una diferencia se prueban los arreglos ya conocidos (los apartados «en la práctica»; con un 68000, las tres
 cosas de tiempo de «G2 en la práctica (lo que salió con CPS1)»). Lo que quede acotado sin preguntarte, como una diferencia
-que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`.
+que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`. Mientras no exista el launcher (`arcade`), toda
+G7 queda `acotada` por ese punto: el juego se abre con la ventana común.
 
 Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechazas juntas las que estén por aceptar.
 
@@ -402,6 +409,20 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
    silencio; MAME 0.289 se cuelga con `-seconds_to_run` mayor de 120.
 5. Copiar código de MAME «por comodidad». El port de `k053260.cpp` de Sunset es una excepción aceptada y anotada en el plan (BSD-3-Clause con su aviso), no un precedente.
 6. Cambiar el modelo de ciclos sin volver a fijar las huellas de referencia: se hace en un PR aparte y se anota.
+7. Aplicar al leer lo que MAME aplica al actualizar las entradas. MAME muestrea los controles una vez por cuadro, en el vblank, y
+   ahí decide también si el bloqueo de monedas deja ver la moneda. La placa CPS1 lo miraba al leer: en una partida larga de Final
+   Fight la RAM difería unos 20 cuadros y luego volvía a coincidir. Una diferencia corta que se arregla sola puede ser el instante
+   de un muestreo.
+
+## Un juego nuevo en una placa que ya existe (lo que salió con Final Fight)
+
+- **Antes de tocar `placas/`,** revisa los PR y las ramas abiertas. Si otra sesión trabaja en la misma placa, deja dicho qué
+  archivos vas a cambiar; quien fusione después trae `main` a su rama y resuelve. Final Fight y los SF2 cambiaron a la vez
+  `cps1run.c` y los scripts de MAME.
+- **Cada cambio común se comprueba en todos los sets de los otros juegos,** comparando sus salidas antes y después, sin MAME: en
+  CPS1, el WAV y el volcado de 3000 fotogramas de los 81 sets de los SF2 y `sfzch`.
+- **Los scripts de MAME y el perfil de E/S de la placa pueden suponer los controles de los juegos que ya están.** En CPS1 daban por
+  hechos seis botones y un interruptor de prueba que no es de palanca; `ffight` tiene tres botones y el interruptor de palanca.
 
 ## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
 
