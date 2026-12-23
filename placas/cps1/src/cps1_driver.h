@@ -31,11 +31,16 @@ size_t cps1_drv_nv(const void *m, uint8_t *dst, size_t max);
 int cps1_drv_servicio(void *m);
 const char *cps1_drv_error(const void *m);
 
-#define CPS1_ARCADE_JUEGO(id_, botones_) \
+#define CPS1_ARCADE_(id_, botones_, servicio_) \
     const ArcadeJuego arcade_juego = { \
         id_, CPS1_SET_RECOMP, CPS1_ANCHO, CPS1_ALTO, CPS1_CUADROS_POR_SEGUNDO, (int)CPS1_AUD_HZ, \
         cps1_drv_abrir, cps1_drv_cerrar, cps1_drv_recompilado, cps1_drv_encender, cps1_drv_reiniciar, cps1_drv_cuadro, \
         cps1_drv_imagen, cps1_drv_audio, cps1_drv_estado_tam, cps1_drv_estado_guardar, cps1_drv_estado_cargar, cps1_drv_nv, \
-        .servicio = cps1_drv_servicio, .error = cps1_drv_error, .botones = botones_ }
+        .servicio = servicio_, .error = cps1_drv_error, .botones = botones_ }
+
+#define CPS1_ARCADE_JUEGO(id_, botones_) CPS1_ARCADE_(id_, botones_, cps1_drv_servicio)
+
+/* El CPS Changer no tiene interruptor de prueba (F2 no hace nada) y su «moneda» es el botón Select */
+#define CPS1_ARCADE_JUEGO_CHANGER(id_, botones_) CPS1_ARCADE_(id_, botones_, NULL)
 
 #endif
