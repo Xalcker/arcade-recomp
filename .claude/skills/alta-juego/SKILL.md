@@ -24,14 +24,16 @@ Responde en español neutro de México, con tuteo.
 
 - **Una compuerta a la vez, en orden** (G4 y G5 pueden ir en paralelo). No empieces la siguiente sin la evidencia de la
   anterior escrita en `ESTADO.md`.
-- **Cada compuerta, una rama y un PR pequeño.** Nunca en `main`. No hagas commit ni push sin que el usuario lo pida.
+- **Cada compuerta, una rama y un PR pequeño.** Nunca directo en `main`. Cuando la compuerta pasa, haz commit, push y
+  fusión sin preguntar y sigue con la siguiente; cuándo pasa y cuándo parar está en «De corrido» de `docs/ALTA-JUEGO.md`.
 - **Evidencia, no opinión:** guarda el comando exacto y su resultado. Un volcado se valida con `oraculo.py validar` y se
   compara con `oraculo.py comparar`.
 - **Antes de cerrar una compuerta** corre `python tools/alta/validar_juego.py juegos/<id>` (con `--roms`, `--mame` y
   `--volcado` cuando apliquen). Si da errores, la compuerta no se marca `hecha` ni `acotada`. Los `POR COMPLETAR` de la
   ficha se rellenan con datos medidos, nunca inventados.
-- **Si algo no se cumple,** no lo ocultes ni lo maquilles: describe qué difiere, desde qué cuadro y la causa que mediste, y
-  pregunta al usuario si lo da por «acotado». No sigas con una divergencia sin explicar.
+- **Si algo no se cumple,** no lo ocultes ni lo maquilles: describe qué difiere, desde qué cuadro y la causa que mediste.
+  Si cae en una parada de «De corrido», pregunta al usuario si lo da por «acotado»; si no, márcalo `acotada`, escribe «por
+  aceptar» y sigue. No sigas con una divergencia sin explicar.
 - **Congruencia con los demás juegos:** antes de inventar una opción, un nombre o una región, mira cómo lo hacen
   `simpsons` y `ssriders`. Usa los mismos nombres de opciones de línea de comandos y el mismo formato de oráculo.
 - **MAME** es referencia de datos y comportamiento. No copies su código. Anota la procedencia y la licencia de cada
@@ -42,7 +44,7 @@ Responde en español neutro de México, con tuteo.
 
 ## Qué entregas al terminar cada compuerta
 
-1. El código o los documentos de esa compuerta, en una rama nueva.
+1. El código o los documentos de esa compuerta, en una rama nueva, con su PR fusionado si pasó.
 2. La fila de la compuerta en `juegos/<id>/ESTADO.md` con estado, evidencia, fecha y lo que quede pendiente o acotado.
 3. Un resumen corto al usuario: qué quedó hecho, qué falló y qué no pudiste verificar.
 
