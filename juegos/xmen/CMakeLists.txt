@@ -4,6 +4,12 @@
 #   cmake --build build/xmen
 #   build/xmen/xmencheck RUTA/roms/xmen --todos
 #   build/xmen/xmenrun RUTA/roms/xmen --dump-frames volcado.txt
+#
+# Con el código recompilado (G3), desde tus ROM:
+#
+#   cmake -S juegos/xmen -B build/xmen -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DXMEN_ROMS=RUTA/roms/xmen
+#   cmake --build build/xmen
+#   build/xmen/xmenrun RUTA/roms/xmen --mode validate --frames 3000
 cmake_minimum_required(VERSION 3.20)
 project(xmen C)
 
@@ -49,5 +55,57 @@ target_include_directories(xmen_core PUBLIC
 add_executable(xmencheck tools/xmencheck.c)
 target_link_libraries(xmencheck PRIVATE xmen_core)
 
+# El recompilador del 68000 (G3): el generador común con lo de la placa
+add_executable(xmenrecomp tools/xmenrecomp.c ${NUCLEOS}/m68k_gen/m68k_gen.c)
+target_include_directories(xmenrecomp PRIVATE ${NUCLEOS}/m68k_gen)
+target_link_libraries(xmenrecomp PRIVATE xmen_core)
+
 add_executable(xmenrun tools/xmenrun.c)
 target_link_libraries(xmenrun PRIVATE xmen_core)
+set(PROGRAMAS xmenrun)
+
+set(XMEN_ROMS "" CACHE PATH "Carpeta del set padre (xmen): con ella se genera el código recompilado")
+set(XMEN_SET "xmen" CACHE STRING "Set del que se genera el código recompilado")
+set(XMEN_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de xmenrun --trace) para el descubrimiento")
+
+# El código recompilado de un set, generado durante el build desde las ROM del usuario; queda en la carpeta del build
+if(XMEN_ROMS)
+  if(NOT IS_DIRECTORY "${XMEN_ROMS}")
+    message(FATAL_ERROR "XMEN_ROMS debe ser la carpeta del set padre: no existe ${XMEN_ROMS}")
+  endif()
+  set(GEN_DIR "${CMAKE_BINARY_DIR}/gen")
+  set(GEN_SRC "${GEN_DIR}/dispatch.c")
+  # Mismo número que M68K_GEN_ARCHIVOS en nucleos/m68k_gen/m68k_gen.h
+  foreach(nn RANGE 0 31)
+    if(nn LESS 10)
+      list(APPEND GEN_SRC "${GEN_DIR}/code_0${nn}.c")
+    else()
+      list(APPEND GEN_SRC "${GEN_DIR}/code_${nn}.c")
+    endif()
+  endforeach()
+
+  file(GLOB TRAZAS "${XMEN_TRAZAS_DIR}/*.trace")
+  set(TRAZAS_ARGS)
+  foreach(t ${TRAZAS})
+    list(APPEND TRAZAS_ARGS --trace "${t}")
+  endforeach()
+
+  add_custom_command(
+    OUTPUT ${GEN_SRC} "${GEN_DIR}/xmen_gen.h"
+    COMMAND xmenrecomp "${XMEN_ROMS}" --set "${XMEN_SET}" -o "${GEN_DIR}" ${TRAZAS_ARGS}
+    DEPENDS xmenrecomp ${TRAZAS}
+    COMMENT "xmenrecomp: generando el código de ${XMEN_SET}"
+    VERBATIM)
+
+  add_library(xmen_recompilado STATIC src/xmen_recomp.c ${GEN_SRC})
+  target_include_directories(xmen_recompilado PUBLIC "${GEN_DIR}")
+  target_link_libraries(xmen_recompilado PUBLIC xmen_core)
+  # El código generado, optimizado aunque el build sea Debug; los avisos de etiquetas y funciones sin usar son esperables
+  set_source_files_properties(${GEN_SRC} PROPERTIES COMPILE_OPTIONS
+    "-O1;-Wno-unused-label;-Wno-unused-function;-Wno-unused-variable;-Wno-unused-parameter")
+
+  foreach(p ${PROGRAMAS})
+    target_compile_definitions(${p} PRIVATE XMEN_CON_RECOMP XMEN_SET_RECOMP="${XMEN_SET}")
+    target_link_libraries(${p} PRIVATE xmen_recompilado)
+  endforeach()
+endif()
