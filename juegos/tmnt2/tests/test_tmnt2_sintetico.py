@@ -15,7 +15,7 @@ import struct
 import tempfile
 import unittest
 
-from test_tmnt2 import JUEGO, RAIZ, compilador, compilar, ejecutar, python_oraculo
+from test_tmnt2 import TMNT2RECOMP, TMNT2RUN, compilador, compilar, ejecutar, python_oraculo
 from test_tmnt2_recomp import compilar_generado
 
 TABLA = 0x800
@@ -119,8 +119,8 @@ class Sintetico(unittest.TestCase):
             f.write(imagen())
         generador = os.path.join(cls.dir.name, "tmnt2recomp" + ext)
         cls.interprete = os.path.join(cls.dir.name, "tmnt2run" + ext)
-        compilar(cls.cc, generador, os.path.join(JUEGO, "tools", "tmnt2recomp.c"), [os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")])
-        compilar(cls.cc, cls.interprete, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        compilar(cls.cc, generador, TMNT2RECOMP)
+        compilar(cls.cc, cls.interprete, TMNT2RUN)
         gen = os.path.join(cls.dir.name, "gen")
         cls.generacion = ejecutar(generador, "--imagen", cls.imagen, "-o", gen, "-v")
         assert cls.generacion.returncode == 0, cls.generacion.stdout + cls.generacion.stderr

@@ -11,17 +11,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "ss.h"
-#include "ss_io.h"
-#include "ss_load.h"
-#include "ss_placa.h"
+#include "kt2_io.h"
+#include "kt2_load.h"
+#include "kt2_placa.h"
 
 /* Contador de créditos del juego: lo sube cada moneda (medido en F2; ver docs/PLAN.md) */
 #define SS_CREDITOS_RAM 0x104044u
 
-static Ss placa;    /* 768 KB de ROM y otros tantos de memoria de dispositivos: static para no llenar la pila */
+static Kt2 placa;    /* 768 KB de ROM y otros tantos de memoria de dispositivos: static para no llenar la pila */
 
-static void imprime_eeprom(const Ss *g)
+static void imprime_eeprom(const Kt2 *g)
 {
     printf("EEPROM (128 bytes, tras la corrida):\n");
     for (int i = 0; i < ER5911_CELDAS; i += 16) {
@@ -40,31 +39,31 @@ int main(int argc, char **argv)
     long cuadros = argc > 2 ? strtol(argv[2], NULL, 10) : 600;
 
     char err[256];
-    if (ss_cargar_programa(&placa, argv[1], err, sizeof err) != 0) {
+    if (kt2_cargar_programa(&placa, argv[1], err, sizeof err) != 0) {
         fprintf(stderr, "FALLA: %s\n", err);
         return 1;
     }
     puts("programa: 4 archivos con CRC-32 y SHA-1 de MAME: OK");
-    if (ss_cargar_sonido(&placa, argv[1], err, sizeof err) != 0) {
+    if (kt2_cargar_sonido(&placa, argv[1], err, sizeof err) != 0) {
         fprintf(stderr, "FALLA: %s\n", err);
         return 1;
     }
     puts("sonido: 064e01.2f con CRC-32 y SHA-1 de MAME: OK");
 
-    u8 eeprom[128];              /* la imagen de fábrica sale de tu ROM (ss_load.c): sin ella, el juego no arranca */
+    u8 eeprom[128];              /* la imagen de fábrica sale de tu ROM (kt2_sets.c): sin ella, el juego no arranca */
     if (ss_eeprom_de_fabrica(&placa, eeprom) != 0) {
         fprintf(stderr, "FALLA: la ROM no tiene la imagen de fábrica de la EEPROM esperada (otra revisión)\n");
         return 1;
     }
     puts("EEPROM: imagen de fábrica calculada desde la ROM");
-    ss_encender(&placa, eeprom);
+    kt2_encender(&placa, eeprom);
     printf("encendido: SSP=%08lX PC=%08lX\n", (unsigned long)placa.cpu.a[7], (unsigned long)placa.cpu.pc);
-    if (placa.cpu.pc >= SS_ROM_SIZE) {
+    if (placa.cpu.pc >= KT2_ROM_TAM) {
         fprintf(stderr, "FALLA: el PC inicial cae fuera de la ROM\n");
         return 1;
     }
 
-    for (long k = 0; k < cuadros; k++) ss_cuadro(&placa);
+    for (long k = 0; k < cuadros; k++) kt2_cuadro(&placa);
 
     printf("%lu cuadros, %llu ciclos (%.2f s de juego a 16 MHz); PC=%08lX\n", (unsigned long)placa.cuadros,
            (unsigned long long)placa.cyc, (double)placa.cyc / 16000000.0, (unsigned long)placa.cpu.pc);
@@ -100,12 +99,12 @@ int main(int argc, char **argv)
      * lógica de créditos del juego corre: el contador de créditos (RAM 0x104044) sube con una moneda. Eso prueba
      * la lógica, no la imagen de la pantalla: la pantalla se mira con el vídeo en F4. */
     int ok_bus = placa.est_prot_desconocida == 0 && placa.est_wd_reset == 0 && placa.est_irq > 0;
-    u8 creditos_antes = placa.ram[SS_CREDITOS_RAM - SS_RAM_BASE];
-    ss_pulsar_monedas(&placa, 0x01, 1);
-    for (int k = 0; k < 3; k++) ss_cuadro(&placa);
-    ss_pulsar_monedas(&placa, 0x01, 0);
-    for (int k = 0; k < 120; k++) ss_cuadro(&placa);
-    u8 creditos_despues = placa.ram[SS_CREDITOS_RAM - SS_RAM_BASE];
+    u8 creditos_antes = placa.ram[SS_CREDITOS_RAM - KT2_RAM_BASE];
+    kt2_pulsar_monedas(&placa, 0x01, 1);
+    for (int k = 0; k < 3; k++) kt2_cuadro(&placa);
+    kt2_pulsar_monedas(&placa, 0x01, 0);
+    for (int k = 0; k < 120; k++) kt2_cuadro(&placa);
+    u8 creditos_despues = placa.ram[SS_CREDITOS_RAM - KT2_RAM_BASE];
     int ok_creditos = creditos_despues == (u8)(creditos_antes + 1);
     printf("créditos: contador en 0x%06lX %u -> %u tras una moneda: %s\n", (unsigned long)SS_CREDITOS_RAM,
            creditos_antes, creditos_despues, ok_creditos ? "sube" : "no sube");

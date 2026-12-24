@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "kt2_driver.c"
 #include "../driver.c"
 
 static int fallos = 0;
@@ -27,7 +28,7 @@ int main(void)
     m.g.monedas = 0x20;          /* un botón de servicio pulsado por otro lado: no es de los controles */
 
     /* tmnt2: cuatro jugadores sin Start; el tercer botón no existe */
-    CHECK(tmnt2_controles_de_set("tmnt2", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("tmnt2", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x11);
     CHECK(m.g.pulsado[1] == 0x26);
@@ -36,13 +37,13 @@ int main(void)
     CHECK(m.g.monedas == 0x2F);
 
     /* tmnt2a: con Start */
-    CHECK(tmnt2_controles_de_set("tmnt2a", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("tmnt2a", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x91);
     CHECK(m.g.pulsado[2] == 0x88);
 
     /* tmnt22pu: dos jugadores; lo de los otros dos y sus monedas no llega */
-    CHECK(tmnt2_controles_de_set("tmnt22pu", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("tmnt22pu", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x91);
     CHECK(m.g.pulsado[2] == 0 && m.g.pulsado[3] == 0);
@@ -54,8 +55,8 @@ int main(void)
     CHECK(m.g.pulsado[0] == 0 && m.g.pulsado[1] == 0 && m.g.monedas == 0x20);
 
     CHECK(strcmp(arcade_juego.id, "tmnt2") == 0);
-    CHECK(arcade_juego.ancho == TMNT2_ANCHO && arcade_juego.alto == TMNT2_ALTO);
-    CHECK(arcade_juego.estado_tam(&m) == tmnt2_estado_tam());
+    CHECK(arcade_juego.ancho == KT2_ANCHO && arcade_juego.alto == KT2_ALTO);
+    CHECK(arcade_juego.estado_tam(&m) == kt2_estado_tam());
 
     if (fallos) { fprintf(stderr, "test_driver: %d fallos\n", fallos); return 1; }
     puts("test_driver: PASS");

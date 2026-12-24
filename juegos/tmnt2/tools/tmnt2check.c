@@ -16,10 +16,10 @@
 #include <string.h>
 
 #include "sha1.h"
-#include "tmnt2_load.h"
-#include "tmnt2_placa.h"
+#include "kt2_load.h"
+#include "kt2_placa.h"
 
-static Tmnt2 g;     /* 3 MB: no cabe en la pila */
+static Kt2 g;     /* 3 MB: no cabe en la pila */
 
 static int uso(void)
 {
@@ -56,7 +56,7 @@ static int comprobar(const char *carpeta, const char *set, long instrucciones, c
     char err[512] = "";
     u8 eeprom[128];
     memset(&g, 0, sizeof g);
-    if (tmnt2_cargar_set(&g, carpeta, set, eeprom, err, sizeof err) || tmnt2_verificar_graficos(carpeta, set, err, sizeof err)) {
+    if (kt2_cargar_set(&g, carpeta, set, eeprom, err, sizeof err) || kt2_verificar_graficos(carpeta, set, err, sizeof err)) {
         printf("%s: FALLA: %s\n", set, err);
         return 1;
     }
@@ -65,7 +65,7 @@ static int comprobar(const char *carpeta, const char *set, long instrucciones, c
     printf("%s: 13 archivos verificados (tamaño, CRC-32 y SHA-1)\n", set);
     printf("%s: rom68k sha1 %s\n", set, hex);
 
-    tmnt2_encender(&g, eeprom);
+    kt2_encender(&g, eeprom);
     printf("%s: reset SSP=%06X PC=%06X ciclos=%llu\n", set, g.cpu.a[7] & 0xFFFFFFu, g.cpu.pc & 0xFFFFFFu, (unsigned long long)g.cyc);
 
     if (instrucciones > 0) {
@@ -97,12 +97,12 @@ int main(int argc, char **argv)
         else return uso();
     }
     if (!carpeta || (todos && set) || (todos && volcar_rom)) return uso();
-    if (!todos && !set) set = tmnt2_nombre_de_set(0);
+    if (!todos && !set) set = kt2_nombre_de_set(0);
 
     int malos = 0;
     if (todos) {
-        for (int i = 0; i < tmnt2_num_sets(); i++) malos += comprobar(carpeta, tmnt2_nombre_de_set(i), instrucciones, NULL, leer);
-        printf("%d de %d sets coinciden\n", tmnt2_num_sets() - malos, tmnt2_num_sets());
+        for (int i = 0; i < kt2_num_sets(); i++) malos += comprobar(carpeta, kt2_nombre_de_set(i), instrucciones, NULL, leer);
+        printf("%d de %d sets coinciden\n", kt2_num_sets() - malos, kt2_num_sets());
     } else {
         malos = comprobar(carpeta, set, instrucciones, volcar_rom, leer);
     }

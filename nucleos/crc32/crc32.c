@@ -1,6 +1,6 @@
 /*
- * CRC-32 estándar (polinomio 0xEDB88320), de ocho en ocho bytes con tablas. Es el de juegos/tmnt2/src/tmnt2_load.c (mismo
- * titular y licencia), puesto en común para no tener una copia más; TMNT2 y Sunset todavía usan la suya.
+ * CRC-32 estándar (polinomio 0xEDB88320), de ocho en ocho bytes con tablas. Es el que tenía el cargador de TMNT2 (mismo
+ * titular y licencia), puesto en común para no tener una copia más.
  */
 #include "crc32.h"
 

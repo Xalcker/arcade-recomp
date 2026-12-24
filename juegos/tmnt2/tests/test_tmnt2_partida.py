@@ -16,7 +16,7 @@ import sys
 import tempfile
 import unittest
 
-from test_tmnt2 import JUEGO, SETS, compilador, compilar, ejecutar, python_oraculo, roms
+from test_tmnt2 import JUEGO, TMNT2RUN, SETS, compilador, compilar, ejecutar, python_oraculo, roms
 
 JUGADORES = {"tmnt2": 4, "tmht22pe": 2, "tmht24pe": 4, "tmnt22pu": 2, "tmnt24pu": 4, "tmnt2a": 4, "tmnt2o": 4}
 REINICIOS = re.compile(r"toques al watchdog: \d+, reinicios por watchdog: (\d+)")
@@ -37,7 +37,7 @@ class Partida(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         cls.exe = os.path.join(cls.dir.name, "tmnt2run" + (".exe" if os.name == "nt" else ""))
-        compilar(cls.cc, cls.exe, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        compilar(cls.cc, cls.exe, TMNT2RUN)
 
     @classmethod
     def tearDownClass(cls):

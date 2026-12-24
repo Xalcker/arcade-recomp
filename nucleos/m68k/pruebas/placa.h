@@ -1,5 +1,5 @@
 /*
- * La «placa» más pequeña que el núcleo común del 68000 acepta (lo que hacen ss.h en Sunset y gen.h en GENRecomp): los tipos
+ * La «placa» más pequeña que el núcleo común del 68000 acepta (lo que hacen kt2.h en placas/konami-tmnt2 y gen.h en GENRecomp): los tipos
  * cortos, los vectores de excepción, el estado con los campos que usa el núcleo (cpu, cyc, jb, exc_count y trace) y
  * m68k_idle en línea. El bus (m68k_fetch, m68k_rd8...) lo pone cada programa de prueba.
  * No forma parte del núcleo.

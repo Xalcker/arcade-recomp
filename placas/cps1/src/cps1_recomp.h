@@ -1,6 +1,6 @@
 /*
  * Lo que el código generado por <juego>recomp (cps1_gen.h, code_NN.c, dispatch.c) necesita de la placa: el tipo de función
- * generada, las macros de salida de cada instrucción (AFTER y LEAVE) y los despachadores. Mismo contrato que tmnt2_recomp.h:
+ * generada, las macros de salida de cada instrucción (AFTER y LEAVE) y los despachadores. Mismo contrato que kt2_recomp.h (placas/konami-tmnt2):
  *
  *   - cps1_despues se llama después de cada instrucción, igual en el intérprete (m68k_run) y en el código generado (AFTER);
  *     así la IRQ de vblank y la muestra del oráculo caen en la misma instrucción en los dos caminos. Como mira el PC de la

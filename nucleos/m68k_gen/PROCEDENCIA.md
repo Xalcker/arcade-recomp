@@ -3,7 +3,8 @@
 El recompilador estático del 68000 como núcleo común: lo que no depende de la placa (descubrimiento del código, tablas de
 saltos, anclas de estados, partición en funciones y emisión de C). Cada placa pone un `M68kGenPlaca` (`m68k_gen.h`) con las
 direcciones que usa, sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h` con las macros de salida
-del código generado. Lo usa CPS1 (`placas/cps1/tools/cps1recomp.c`).
+del código generado. Lo usan CPS1 (`placas/cps1/tools/cps1recomp.c`) y la placa de TMNT2 y Sunset Riders
+(`placas/konami-tmnt2/tools/kt2recomp.c`).
 
 ## De dónde sale
 
@@ -29,4 +30,6 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 - Rutinas que el programa arma en RAM (`copias`): la placa las reconoce, se traducen en su dirección de RAM y el despachador
   solo las usa mientras la memoria tenga esos bytes; si no, las hace el intérprete.
 
-`juegos/tmnt2` y `juegos/ssriders` siguen con su propio recompilador: se pasan a este cuando se unifique su placa.
+Desde el 23 de diciembre de 2026 TMNT2 y Sunset Riders usan este generador (`placas/konami-tmnt2/tools/kt2recomp.c`); sus
+recompiladores propios se borraron. Con sus ROM, las salidas y las cuentas de instrucciones nativas e interpretadas son las
+mismas que antes del cambio.
