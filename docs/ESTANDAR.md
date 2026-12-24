@@ -37,7 +37,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `frontal/`, la biblioteca común | La ventana con SDL3 (escala, 4:3, pantalla completa); el audio y su remuestreo; teclado y mandos, con remapeo; el menú del juego; estados por ranura y rebobinado; pausa y avance rápido; dónde se guardan EEPROM, estados y configuración; la línea de comandos y el modo sin ventana para el oráculo. Pone el `main` de cada juego |
 | `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
-| `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf y sfzch). Cada juego pone su tabla de sets y lo que le sea propio |
+| `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio |
 
 No se repiten núcleos ni placas, como en MAME: una CPU o un chip tiene un solo núcleo en `nucleos/`, y lo que le falte se le
 agrega ahí.
@@ -76,8 +76,8 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
 - `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
 - El código generado y los ejecutables nunca se versionan.
 - Sin ROM un juego compila igual, con el intérprete, para que las pruebas corran en cualquier equipo.
-- Como cada juego es su propio programa, no chocan los nombres de función que hoy repiten TMNT2 y Sunset (los de los núcleos y los
-  `f_001234` del código recompilado).
+- Como cada juego es su propio programa, no chocan los nombres de función que repiten varios juegos (los de los núcleos, los de su
+  placa y los `f_001234` del código recompilado).
 
 ## Las carpetas
 

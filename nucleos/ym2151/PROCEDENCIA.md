@@ -34,9 +34,9 @@ Desde el 22 de diciembre de 2026, con G5 de Street Fighter II, esos temporizador
 
 ## Quién lo usa
 
-- **TMNT2** (`juegos/tmnt2/src/tmnt2_sonido.c`), desde G5.
+- **TMNT2** (`placas/konami-tmnt2/src/kt2_sonido.c`), desde G5.
 - **Street Fighter II, Champion Edition, Hyper Fighting y Street Fighter Zero del CPS Changer** (`placas/cps1/src/cps1_sonido.c`), desde G5: el generador y los temporizadores.
-- **Sunset Riders** (`juegos/ssriders/src/ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
+- **Sunset Riders** (el mismo `kt2_sonido.c`; antes, su `ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
 - **The Simpsons** (`juegos/simpsons/`), desde el 22 de diciembre de 2026, cuando entró al repo: su `src/sound/opm.c` (idéntico a este) se borró; el adaptador de su placa es `src/sound/ym2151.c`.
 
 ## Pruebas

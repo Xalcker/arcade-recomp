@@ -20,7 +20,7 @@ SHA-1 (FIPS 180-1) de arcade-recomp, traído el 20 de diciembre de 2026. Es una 
 
 ## Qué es
 
-Una sola función, `sha1_hex(datos, largo, salida)`: el SHA-1 como 40 dígitos hexadecimales en minúsculas. No es criptografía para proteger nada: solo identifica archivos de ROM. Lo usa el cargador de sets (`juegos/tmnt2/src/tmnt2_load.c`) y lo usa Sunset (`ss_load.c`, con su propia copia).
+Una sola función, `sha1_hex(datos, largo, salida)`: el SHA-1 como 40 dígitos hexadecimales en minúsculas. No es criptografía para proteger nada: solo identifica archivos de ROM. Lo usa el cargador de sets de TMNT2 y Sunset Riders (`placas/konami-tmnt2/src/kt2_load.c`).
 
 ## Pruebas
 

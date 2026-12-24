@@ -248,7 +248,7 @@ Sunset Riders (4 Players ver UDA)
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 16000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
 - Reloj efectivo del bus: 16 MHz (32 MHz / 2). Cada acceso al bus cuenta 4 ciclos del 68000, sin estados de espera (no se verificaron contra la placa real).
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF (`src/ss_bus.c`).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF (`placas/konami-tmnt2/src/kt2_bus.c`).
 
   | Direcciones | Qué es |
   |---|---|
@@ -288,14 +288,14 @@ Sunset Riders (4 Players ver UDA)
   | 0xFA00-0xFA2F | K053260 |
   | 0xFC00 | Rearme del NMI (baja la línea y la bloquea 4 T) |
 
-- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; 55930 muestras por segundo (`src/ss_sonido.c`).
+- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; 55930 muestras por segundo (`placas/konami-tmnt2/src/kt2_sonido.c`).
 
 ## Vídeo
 
 - Pantalla `screen`: raster, 288x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 16 a 304, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: la 240, al empezar el vblank. El cuadro dura 270 336 ciclos del 68000 (264 líneas de 1024) y el primer vblank cae a un periodo del reset.
-- Chips: K052109 (tiles), K053244/K053245 (sprites), K053251 (prioridad) y paleta de 2048 colores con sombras, resaltes y atenuación (`src/ss_video.c`).
+- Chips: K052109 (tiles), K053244/K053245 (sprites), K053251 (prioridad) y paleta de 2048 colores con sombras, resaltes y atenuación (`placas/konami-tmnt2/src/kt2_video.c`).
 
 ## Almacenamiento
 
@@ -338,5 +338,5 @@ Las dos pilas tienen 0x200 bytes cada una: la de usuario termina en 0x104C00 y l
 | Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm que salió de este juego | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
 | Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME, que salió de este juego | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
-| Chips de vídeo y de E/S | Código propio (`src/ss_io.c`, `ss_video.c`, `ss_prot.c`, `ss_sonido.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | MAME 0.289 como referencia |
-| Cargador de sets y EEPROM | Código propio (`src/ss_load.c`); la EEPROM es [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) y el SHA-1, [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) | MIT | `sunsetriders-arcade-recomp` `e3d0c8d` |
+| Chips de vídeo y de E/S | Código propio (`placas/konami-tmnt2/src/kt2_io.c`, `kt2_video.c` y `kt2_sonido.c`; la protección, en `juegos/ssriders/src/ss_prot.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | MAME 0.289 como referencia |
+| Cargador de sets y EEPROM | Código propio (`placas/konami-tmnt2/src/kt2_load.c`; las tablas de este juego, en `src/kt2_sets.c`); la EEPROM es [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) y el SHA-1, [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) | MIT | `sunsetriders-arcade-recomp` `e3d0c8d` |

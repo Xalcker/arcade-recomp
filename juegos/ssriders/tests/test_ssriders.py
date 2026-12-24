@@ -36,14 +36,14 @@ def tabla(texto, declaracion):
 
 def cargador():
     """(sets del programa y la EEPROM en el orden del cargador, archivos comunes, programa del Z80 de ssriderseaa)."""
-    carga, video = leer("src", "ss_load.c"), leer("src", "ss_video.c")
-    cuerpo = carga.split("static const SetRom sets[", 1)[1].split("\n};", 1)[0]
+    carga = leer("src", "kt2_sets.c")
+    cuerpo = carga.split("static const Kt2Set sets[", 1)[1].split("\n};", 1)[0]
     trozos = re.split(r'\{\s*"(ssriders[a-z]*)",', cuerpo)[1:]
     sets = {nombre: filas(resto) for nombre, resto in zip(trozos[0::2], trozos[1::2])}
-    z80 = tabla(carga, "static const Archivo audio_comun = ")
-    z80_eaa = tabla(carga, "static const Archivo audio_eaa = ")
-    graficos = tabla(video, "static const Arch rom_tiles[2] = ") + tabla(video, "static const Arch rom_sprites[2] = ")
-    muestras = tabla(carga, "static const Archivo muestras_k053260 = ")
+    z80 = tabla(carga, "static const Kt2Archivo audio_comun = ")
+    z80_eaa = tabla(carga, "static const Kt2Archivo audio_eaa = ")
+    graficos = tabla(carga, "static const Kt2Archivo rom_tiles[2] = ") + tabla(carga, "static const Kt2Archivo rom_sprites[2] = ")
+    muestras = tabla(carga, "static const Kt2Archivo muestras_k053260 = ")
     return sets, z80 + graficos + muestras, z80_eaa
 
 
