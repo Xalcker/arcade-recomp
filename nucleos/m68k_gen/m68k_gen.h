@@ -7,7 +7,8 @@
  *   <programa> --imagen ARCHIVO -o <carpeta de salida> ...   (una imagen cruda del programa, sin ROM de ningún juego)
  *
  * Escribe en la carpeta de salida: <prefijo>_gen.h, dispatch.c y M68K_GEN_ARCHIVOS archivos code_NN.c (algunos pueden quedar
- * casi vacíos). El código generado incluye <prefijo>_recomp.h, que es de la placa y define:
+ * casi vacíos); el que sale igual que el que ya estaba no se toca y conserva su fecha. El código generado incluye
+ * <prefijo>_recomp.h, que es de la placa y define:
  *
  *   - RecompFn (int (*)(<tipo> *g)) y las macros AFTER(npc) y LEAVE(pc) del fin de cada instrucción;
  *   - RecompFn ram_lookup(<tipo> *g, u32 pc), para un PC fuera del programa;
@@ -21,7 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Archivos code_NN.c que se escriben: fijos, para que quien compila sepa sus nombres */
+/* Archivos code_NN.c que se escriben: fijos, para que quien compila sepa sus nombres (nucleos/nucleos.cmake lee este número) */
 #define M68K_GEN_ARCHIVOS 32
 #define M68K_GEN_COPIAS 8
 
