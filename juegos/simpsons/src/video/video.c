@@ -4,8 +4,7 @@
  *   máscara de prioridad -> paleta xBGR555 con sombras.
  */
 #include "video.h"
-#include "k052109.h"
-#include "k053247.h"
+#include "chips.h"
 #include <string.h>
 
 #define BUF_W 320 /* ancho del búfer interno con la pantalla original */
@@ -92,14 +91,13 @@ static void render(uint32_t *out, const uint8_t *pal, int extra)
         lbase[i] = mix->palidx[2 + i];
         lpri[i] = mix->regs[2 + i];
     }
-    /* konami_sortlayers3: mayor valor (menor prioridad) primero */
-#define SWAP(a, b) \
-    if (lpri[a] < lpri[b]) { int t = lpri[a]; lpri[a] = lpri[b]; lpri[b] = t; \
-                             t = layer[a]; layer[a] = layer[b]; layer[b] = t; }
-    SWAP(0, 1)
-    SWAP(0, 2)
-    SWAP(1, 2)
-#undef SWAP
+    /* mayor valor (menor prioridad) primero */
+    k053251_ordenar3(layer, lpri);
+
+    K052109 *k = &g_k052109;
+    const K052109Vista tiles = { k->ram, k->bankreg, &k->scroll, k->rom, k->rom_mask, simpsons_tile, k->ram[0x1E80] & 1 };
+    /* columnas del búfer que son la imagen original (el resto son márgenes de la pantalla ancha) */
+    const int cx0 = extra + SCREEN_X0, cx1 = cx0 + SCREEN_W;
 
     int y0 = SCREEN_Y0, y1 = SCREEN_Y0 + SCREEN_H;
     for (int y = y0; y < y1; y++) {
@@ -114,10 +112,13 @@ static void render(uint32_t *out, const uint8_t *pal, int extra)
             /* la capa fija (marcador y textos) fuera del área original solo tiene basura:
              * se dibuja únicamente sobre las 288 columnas visibles originales (en las 16
              * ocultas de cada lado el juego pone tiles negros) */
-            k052109_draw(0, s_pens + extra + SCREEN_X0, s_prio + extra + SCREEN_X0, bw, y0, y1, SCREEN_W,
-                         lbase[0], pbits[i], -SCREEN_X0);
+            k052109_dibujar(&tiles, 0, s_pens + extra + SCREEN_X0, s_prio + extra + SCREEN_X0, bw, y0, y1, SCREEN_W,
+                            lbase[0], pbits[i], -SCREEN_X0, NULL, 0, 0);
         else
-            k052109_draw(layer[i], s_pens, s_prio, bw, y0, y1, bw, lbase[layer[i]], pbits[i], extra);
+            /* pantalla ancha: fuera de las columnas originales no se dibujan los tiles que el juego no escribió en esta
+             * escena (son restos de la escena anterior) */
+            k052109_dibujar(&tiles, layer[i], s_pens, s_prio, bw, y0, y1, bw, lbase[layer[i]], pbits[i], extra,
+                            layer[i] != 0 && extra > 0 ? simpsons_sombra(layer[i]) : NULL, cx0, cx1);
     }
 
     SpriteCtx sc;
@@ -125,7 +126,7 @@ static void render(uint32_t *out, const uint8_t *pal, int extra)
     sc.layerpri[0] = lpri[0];
     sc.layerpri[1] = lpri[1];
     sc.layerpri[2] = lpri[2];
-    k053247_draw(s_pens, s_prio, bw, 0, bw, y0, y1, &sc, extra);
+    k053247_draw(&g_k053247, s_pens, s_prio, bw, 0, bw, y0, y1, simpsons_sprite, &sc, extra);
 
     for (int y = 0; y < SCREEN_H; y++) {
         const uint16_t *p = s_pens + (y + y0) * bw;

@@ -1,12 +1,14 @@
 /*
  * Vídeo de la placa konami-tmnt2 (ver kt2_video.h). Formatos y reglas de MAME: tmnt2.cpp (callbacks y mezcla), k052109.cpp,
- * k053244_k053245.cpp y k053251.cpp, escritos aquí de nuevo. Entre TMNT2 y Sunset Riders cambian el área visible (KT2_X0 y
+ * k053244_k053245.cpp y k053251.cpp, escritos aquí de nuevo. El K052109 y el K053251 son los de nucleos/; el K053245, de aquí. Entre TMNT2 y Sunset Riders cambian el área visible (KT2_X0 y
  * KT2_ANCHO), el tamaño de la región de sprites y cómo se toma el píxel de un sprite volteado (KT2_VOLTEO_EN_DESTINO).
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "k052109.h"
+#include "k053251.h"
 #include "kt2_load.h"
 #include "kt2_video.h"
 
@@ -24,6 +26,7 @@
 
 struct Kt2Video {
     u8  *tiles;                 /* N_TILES x 64 píxeles de 4 bits (un píxel por byte) */
+    u8  *rom_tiles;             /* la región de tiles tal como está en la ROM: la lee el K052109 */
     u8  *sprites;               /* N_SPRITES x 256 píxeles */
     u8  k_ini[0x4000];          /* K052109 al empezar el cuadro (de aquí sale el scroll) */
     u8  k_vbl[0x4000];          /* K052109 al empezar el vblank */
@@ -48,6 +51,7 @@ void kt2_video_libre(Kt2Video *v)
 {
     if (!v) return;
     free(v->tiles);
+    free(v->rom_tiles);
     free(v->sprites);
     free(v);
 }
@@ -82,10 +86,12 @@ int kt2_video_cargar(Kt2Video *v, const char *carpeta, const char *set, char *er
                     sprites[c * 256 + (size_t)y * 16 + (size_t)x] = pixel4(rs + b, x & 7);
                 }
         free(v->tiles);
+        free(v->rom_tiles);
         free(v->sprites);
         v->tiles = tiles;
+        v->rom_tiles = rt;
         v->sprites = sprites;
-        tiles = sprites = NULL;
+        tiles = sprites = rt = NULL;
     }
     free(rt); free(rs); free(tiles); free(sprites);
     return malo;
@@ -128,95 +134,34 @@ void kt2_video_vblank(Kt2 *g)
     v->valido = 1;
 }
 
-/* ---------- K053251: bases de color y prioridades ---------- */
-
-enum { CI0, CI1, CI2, CI3, CI4 };
-
-static int ci_color(const Kt2Video *v, int ci)
-{
-    int r9 = v->p51[9] & 0x3F, r10 = v->p51[10] & 0x3F;
-    switch (ci) {
-    case CI0: return 32 * (r9 & 3);
-    case CI1: return 32 * ((r9 >> 2) & 3);
-    case CI2: return 32 * ((r9 >> 4) & 3);
-    case CI3: return 16 * (r10 & 7);
-    default:  return 16 * ((r10 >> 3) & 7);
-    }
-}
-
-static int ci_pri(const Kt2Video *v, int ci) { return v->p51[ci & 15] & 0x3F; }
-
 /* Registro r del K053244: se guarda en el byte 2 * (r & ~1) + (r & 1) (A1 no está conectado; ver kt2_io.c) */
 static int reg44(const Kt2Video *v, int r) { return v->r44[2 * (r & ~1) + (r & 1)]; }
 
-/* ---------- K052109: tiles ---------- */
+/* ---------- K052109: tiles (nucleos/k052109) ---------- */
 
-typedef struct {
-    u32 codigo;
-    int color;      /* número de color de 16 pens, ya con la base del K053251 */
-    int flipy;
-} Tile;
-
-static Tile info_tile(const Kt2Video *v, int capa, int idx, int base_color)
+/* El tile_callback de TMNT2 y Sunset Riders (tmnt2.cpp) */
+static void kt2_tile(int capa, int banco, int color, uint8_t codigo_bajo, uint32_t *codigo, int *colsel)
 {
-    static const int cram[3] = { 0x0000, 0x0800, 0x1000 }, vram[3] = { 0x2000, 0x2800, 0x3000 };
-    const u8 *k = v->k_vbl;
-    int orig = k[cram[capa] + idx];
-    int banco = k[0x1D80 + (((orig & 0x0C) >> 2) >= 2 ? 0x180 : 0)];            /* 0x1D80 (bancos 0, 1) o 0x1F00 (2, 3) */
-    int b = ((orig & 0x0C) >> 2);
-    int nib = (b & 1) ? (banco >> 4) & 15 : banco & 15;
-    int color = orig;
-    if (!(k[0x1C00] & 0x40)) color = (color & 0xF3) | ((nib & 3) << 2);
-    int bank = nib >> 2;
-    Tile t;
-    t.flipy = (color & 2) && (k[0x1E80] & 4);
-    t.codigo = (u32)k[vram[capa] + idx];
-    t.codigo |= (u32)(((color & 0x03) << 8) | ((color & 0x10) << 6) | ((color & 0x0C) << 9) | (bank << 13));
-    t.codigo &= N_TILES - 1;
-    t.color = base_color + ((color & 0xE0) >> 5);
-    return t;
+    (void)capa;
+    *codigo = (uint32_t)(codigo_bajo | ((color & 0x03) << 8) | ((color & 0x10) << 6) | ((color & 0x0C) << 9) | (banco << 13));
+    *colsel = (color & 0xE0) >> 5;
 }
 
+/* El scroll sale de la copia del principio del cuadro (k_ini) y el resto de la del vblank (k_vbl) */
 static void dibujar_capa(Kt2Video *v, int capa, int base_color, u8 prioridad, unsigned *nimp)
 {
-    const u8 *ini = v->k_ini;
+    K052109Scroll scroll;
+    u8 bancos[4];
+    k052109_leer_scroll(v->k_ini, &scroll);
+    k052109_leer_bancos(v->k_vbl, bancos);
     if (v->k_vbl[0x1E80] & 1 && nimp) (*nimp)++;                  /* imagen volteada: no se dibuja */
-    int rows = 1, cols = 1, mixto = 0;
-    const u8 *sxr = NULL, *syr = NULL;
-    int dx = -96;
-    if (capa > 0) {
-        int tm = capa - 1, ctrl = (ini[0x1C80] >> (tm * 3)) & 7, mask = tm ? 0x2000 : 0;
-        static const int filas[4] = { 1, 1, 32, 256 };
-        rows = filas[ctrl & 3];
-        cols = (ctrl & 4) ? 64 : 1;
-        sxr = ini + (0x1A00 | mask);
-        syr = ini + (0x1800 | mask);
-        dx = -90;
-        mixto = rows > 1 && cols > 1;
-        if (mixto && nimp) (*nimp)++;                              /* scroll por filas y columnas a la vez */
+    if (capa > 0 && scroll.mode_row[capa - 1] && scroll.mode_col[capa - 1]) {
+        if (nimp) (*nimp)++;                                       /* scroll por filas y columnas a la vez */
+        scroll.mode_col[capa - 1] = 0;
     }
-    int xs = 0, ys = 0;
-    if (capa > 0) { xs = sxr[0] + 256 * sxr[1]; ys = syr[12]; }
-    for (int sy = Y0; sy < Y0 + KT2_ALTO; sy++) {
-        int xl = xs;
-        if (capa > 0 && rows > 1) {
-            int off = (sy & 255) & (rows == 256 ? 0xFF : 0xF8);
-            xl = sxr[2 * off] + 256 * sxr[2 * off + 1];
-        }
-        for (int sx = X0; sx < X0 + KT2_ANCHO; sx++) {
-            int mx = (sx - dx + xl) & 511, yl = ys;
-            if (capa > 0 && cols > 1 && !mixto) yl = syr[((mx >> 3) - (xs >> 3)) & 63];
-            int my = (sy + yl) & 255;
-            Tile t = info_tile(v, capa, (my >> 3) * 64 + (mx >> 3), base_color);
-            int py = my & 7;
-            if (t.flipy) py = 7 - py;
-            u8 p = v->tiles[(size_t)t.codigo * 64 + (size_t)py * 8 + (size_t)(mx & 7)];
-            if (!p) continue;
-            size_t i = (size_t)sy * TOTAL_ANCHO + (size_t)sx;
-            v->pen[i] = (u16)(t.color * 16 + p);
-            v->pri[i] = prioridad;
-        }
-    }
+    const K052109Vista vista = { v->k_vbl, bancos, &scroll, v->rom_tiles, KT2_TILES_TAM - 1u, kt2_tile, 0 };
+    k052109_dibujar(&vista, capa, v->pen + X0, v->pri + X0, TOTAL_ANCHO, Y0, Y0 + KT2_ALTO, KT2_ANCHO, base_color, prioridad,
+                    -X0, NULL, 0, 0);
 }
 
 /* ---------- K053245: sprites ---------- */
@@ -348,22 +293,14 @@ int kt2_video_dibujar(const Kt2Video *cv, u8 *rgb, unsigned *nimp)
     Kt2Video *v = (Kt2Video *)cv;           /* el dibujo usa los búferes internos del propio renderizador */
     if (!v->valido || !v->tiles) return 0;
 
-    static const int ci_capa[3] = { CI2, CI4, CI3 };
+    static const int ci_capa[3] = { K053251_CI2, K053251_CI4, K053251_CI3 };
     int base_capa[3], pri_capa[3], capa[3] = { 0, 1, 2 };
-    int bg = ci_color(v, CI0), base_spr = ci_color(v, CI1);
+    int bg = k053251_base_de_color(v->p51, K053251_CI0), base_spr = k053251_base_de_color(v->p51, K053251_CI1);
     for (int i = 0; i < 3; i++) {
-        base_capa[i] = ci_color(v, ci_capa[i]);
-        pri_capa[i] = ci_pri(v, ci_capa[i]);
+        base_capa[i] = k053251_base_de_color(v->p51, ci_capa[i]);
+        pri_capa[i] = k053251_prioridad(v->p51, ci_capa[i]);
     }
-    /* konami_sortlayers3: el orden de las comparaciones es (0,1), (0,2), (1,2); intercambia si pri[A] < pri[B] */
-    static const int par[3][2] = { { 0, 1 }, { 0, 2 }, { 1, 2 } };
-    for (int k = 0; k < 3; k++) {
-        int a = par[k][0], b = par[k][1];
-        if (pri_capa[a] < pri_capa[b]) {
-            int t = pri_capa[a]; pri_capa[a] = pri_capa[b]; pri_capa[b] = t;
-            t = capa[a]; capa[a] = capa[b]; capa[b] = t;
-        }
-    }
+    k053251_ordenar3(capa, pri_capa);
 
     for (size_t i = 0; i < (size_t)TOTAL_ANCHO * TOTAL_ALTO; i++) { v->pen[i] = (u16)(16 * bg); v->pri[i] = 0; }
     static const u8 prio_dibujo[3] = { 1, 2, 4 };
@@ -371,7 +308,7 @@ int kt2_video_dibujar(const Kt2Video *cv, u8 *rgb, unsigned *nimp)
     dibujar_sprites(v, base_spr, pri_capa, nimp);
 
     /* Atenuación (tmnt2.cpp: ssriders_state::screen_update): qué bloques de 256 pens se oscurecen y cuánto */
-    int enable = ci_pri(v, 5), dimpal = 0;
+    int enable = k053251_prioridad(v->p51, 5), dimpal = 0;
     int dim_c = v->c200 & 0x18, dim_v = (v->c300 & 0x70) >> 4;
     if (enable != 0x3E) {
         dimpal |= 1 << ((base_capa[1] >> 4) & 7);

@@ -1,16 +1,10 @@
-/*
- * Konami K053246/K053247 (sprites con zoom) y K053251 (codificador de
- * prioridades). Implementación propia según el modelo de MAME.
- */
+/* Konami K053246/K053247 (ver k053247.h). Sale de juegos/simpsons/src/video/k053247.c (mismo titular y licencia). */
 #include "k053247.h"
+
 #include <string.h>
 
-K053247 g_k053247;
-K053251 g_k053251;
-
-void k053247_reset(void)
+void k053247_reset(K053247 *k)
 {
-    K053247 *k = &g_k053247;
     const uint8_t *rom = k->rom;
     uint32_t mask = k->rom_mask;
     int dx = k->dx, dy = k->dy;
@@ -21,28 +15,26 @@ void k053247_reset(void)
     k->dy = dy;
 }
 
-void k053246_write(int off, uint8_t v)
+void k053246_write(K053247 *k, int off, uint8_t v)
 {
-    g_k053247.regs[off & 7] = v;
+    k->regs[off & 7] = v;
 }
 
-uint8_t k053246_read(int off)
+uint8_t k053246_read(const K053247 *k, int off)
 {
-    K053247 *k = &g_k053247;
     if (!k->objcha || !k->rom)
         return 0;
     uint32_t a = ((uint32_t)k->regs[6] << 17) | ((uint32_t)k->regs[7] << 9) | ((uint32_t)k->regs[4] << 1);
     return k->rom[(a | ((off & 1) ^ 1)) & k->rom_mask];
 }
 
-int k053246_irq_enabled(void)
+int k053246_irq_enabled(const K053247 *k)
 {
-    return (g_k053247.regs[5] & 0x10) != 0;
+    return (k->regs[5] & 0x10) != 0;
 }
 
-void k053247_dma(const uint8_t *spriteram)
+void k053247_dma(K053247 *k, const uint8_t *spriteram)
 {
-    K053247 *k = &g_k053247;
     int dst = 0;
     for (int i = 0; i < 256; i++) {
         const uint8_t *s = spriteram + i * 16;
@@ -119,10 +111,9 @@ static int recip(int raw)
 static const int XO[8] = { 0, 1, 4, 5, 16, 17, 20, 21 };
 static const int YO[8] = { 0, 2, 8, 10, 32, 34, 40, 42 };
 
-void k053247_draw(uint16_t *pens, uint8_t *prio, int stride, int cx0, int cx1,
-                  int cy0, int cy1, const SpriteCtx *ctx, int xshift)
+void k053247_draw(const K053247 *k, uint16_t *pens, uint8_t *prio, int stride, int cx0, int cx1, int cy0, int cy1,
+                  K053247Sprite sprite, const void *ctx, int xshift)
 {
-    K053247 *k = &g_k053247;
     int list[256], n = 0;
     if (!k->rom)
         return;
@@ -147,27 +138,18 @@ void k053247_draw(uint16_t *pens, uint8_t *prio, int stride, int cx0, int cx1,
         int attr = w[6];
         int shadow = (attr >> 10) & 3;
 
-        /* callback de The Simpsons */
-        int pri = (attr & 0x0F80) >> 6;
         uint32_t pmask;
-        if (pri <= ctx->layerpri[2]) pmask = 0;
-        else if (pri <= ctx->layerpri[1]) pmask = 0xF0;
-        else if (pri <= ctx->layerpri[0]) pmask = 0xFC;
-        else pmask = 0xFE;
-        int color = ctx->colorbase + (attr & 0x1F);
+        int color;
+        sprite(ctx, attr, &pmask, &color);
 
         int ox = w[3] & 0x3FF;
         int oy = w[2] & 0x3FF;
         int zy = w[4] & 0x3FF;
-        int zoomy = recip(zy), zoomx, zx;
-        if (!(w[0] & 0x4000)) {
-            zx = w[5] & 0x3FF;
-            zoomx = recip(zx);
-        } else {
+        int zoomy = recip(zy), zoomx;
+        if (!(w[0] & 0x4000))
+            zoomx = recip(w[5] & 0x3FF);
+        else
             zoomx = zoomy;
-            zx = zy;
-        }
-        (void)zx;
         int flipx = (w[0] & 0x1000) != 0;
         int flipy = (w[0] & 0x2000) != 0;
         int mirrorx = (attr & 0x4000) != 0;
@@ -240,30 +222,4 @@ void k053247_draw(uint16_t *pens, uint8_t *prio, int stride, int cx0, int cx1,
             }
         }
     }
-}
-
-/* ---------------- K053251 ---------------- */
-
-static void k053251_recalc(void)
-{
-    K053251 *k = &g_k053251;
-    k->palidx[0] = 32 * (k->regs[9] & 3);
-    k->palidx[1] = 32 * ((k->regs[9] >> 2) & 3);
-    k->palidx[2] = 32 * ((k->regs[9] >> 4) & 3);
-    k->palidx[3] = 16 * (k->regs[10] & 7);
-    k->palidx[4] = 16 * ((k->regs[10] >> 3) & 7);
-}
-
-void k053251_reset(void)
-{
-    memset(&g_k053251, 0, sizeof(g_k053251));
-    k053251_recalc();
-}
-
-void k053251_write(int off, uint8_t v)
-{
-    off &= 15;
-    g_k053251.regs[off] = v & 0x3F;
-    if (off == 9 || off == 10)
-        k053251_recalc();
 }

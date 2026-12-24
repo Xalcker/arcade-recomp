@@ -39,11 +39,12 @@ PLACA = os.path.join(RAIZ, "placas", "konami-tmnt2")
 FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", "kt2_io.c", "kt2_load.c", "kt2_oraculo.c", "kt2_placa.c",
                                                    "kt2_sonido.c", "kt2_video.c")] + [
     os.path.join(JUEGO, "src", n) for n in ("kt2_formato.c", "kt2_sets.c", "tmnt2_prot.c")] + [
-    os.path.join(NUCLEOS, *n.split("/")) for n in ("crc32/crc32.c", "er5911/eeprom_er5911.c", "estado/estado.c", "k053260/k260.c",
+    os.path.join(NUCLEOS, *n.split("/")) for n in ("crc32/crc32.c", "er5911/eeprom_er5911.c", "estado/estado.c", "k052109/k052109.c",
+                                                  "k053251/k053251.c", "k053260/k260.c",
                                                   "m68k/m68k.c", "m68k/m68k_dis.c", "png/png.c", "sha1/sha1.c", "ym2151/opm.c",
                                                   "z80/z80.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(PLACA, "src"), os.path.join(PLACA, "tools")] + [
-    os.path.join(NUCLEOS, n) for n in ("crc32", "er5911", "estado", "k053260", "m68k", "m68k_gen", "png", "sha1", "ym2151", "z80")]
+    os.path.join(NUCLEOS, n) for n in ("crc32", "er5911", "estado", "k052109", "k053251", "k053260", "m68k", "m68k_gen", "png", "sha1", "ym2151", "z80")]
 # Los programas que llevan algo de la placa además de FUENTES
 TMNT2RUN = [os.path.join(JUEGO, "tools", "tmnt2run.c"), os.path.join(PLACA, "tools", "kt2_diag.c")]
 TMNT2RECOMP = [os.path.join(PLACA, "tools", "kt2recomp.c"), os.path.join(NUCLEOS, "m68k_gen", "m68k_gen.c")]
