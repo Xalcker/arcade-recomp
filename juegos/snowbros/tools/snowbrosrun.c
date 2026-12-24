@@ -5,12 +5,15 @@
  *   snowbrosrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada]
  *                       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]
  *                       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--wav ARCHIVO]
+ *                       [--avanzar [--jugadores N]]
  *   snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre (snowbros); los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
  * mame/volcado_cuadros.lua), por fotograma k contado desde 0: moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los
  * 330-332, y P1 con un mando distinto cada 40 fotogramas, pulsado los 8 primeros (bits 0-6: arriba, abajo, izquierda,
  * derecha, B1, B2 y B3; el valor 7 no pulsa nada). --seed S cambia la secuencia de mandos (la de la ficha es la semilla 1).
+ * --avanzar (G6) juega de verdad: camina de un lado al otro, salta y dispara sin parar; con --jugadores 2 entra también P2.
+ * Es la misma regla que mame/entrada.lua con MAME_ENTRADA=avanzar.
  *
  *   --mode interp    el intérprete del 68000 (por defecto); con --trace ARCHIVO escribe la traza de código (BB:DDDDDD por
  *                     instrucción de ROM ejecutada) para snowbrosrecomp --trace
@@ -132,6 +135,22 @@ static void entrada(Snowbros *p, long k, unsigned seed)
     snowbros_entradas(p, p1, 0, monedas, start);
 }
 
+/* --avanzar: por fotograma k; el jugador j (0 o 1) mete su moneda y su start y camina 90 fotogramas a cada lado, salta cada 48 y
+ * dispara 4 de cada 8. Los desfases hacen que los dos jugadores no vayan juntos */
+static void entrada_avanzar(Snowbros *p, long k, unsigned seed, int jugadores)
+{
+    u8 mando[2] = {0, 0}, monedas = 0, start = 0;
+    for (int j = 0; j < jugadores; j++) {
+        long f = k % 500, h = k + (long)seed * 17 + j * 53;
+        if (f >= 300 + 12 * j && f < 303 + 12 * j) monedas |= (u8)(1u << j);
+        if (f >= 330 + 12 * j && f < 333 + 12 * j) start |= (u8)(1u << j);
+        mando[j] = (u8)((h / 90) % 2 ? 0x04 : 0x08);            /* izquierda o derecha */
+        if (h % 48 < 6) mando[j] |= 0x20;                       /* B2: saltar */
+        if (h % 8 < 4) mando[j] |= 0x10;                        /* B1: disparar */
+    }
+    snowbros_entradas(p, mando[0], mando[1], monedas, start);
+}
+
 /* La pila más baja que se vio: la de supervisor (A7 en modo supervisor) y la de usuario, dentro de la RAM */
 static u32 min_ssp = 0xFFFFFFFFu, min_usp = 0xFFFFFFFFu;
 static int despues_con_pila(Snowbros *p)
@@ -218,7 +237,7 @@ static int uso(void)
                     "[--sin-entrada]\n"
                     "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]\n"
                     "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--png CARPETA [--cada N]]\n"
-                    "       [--dsw1 HEX] [--dsw2 HEX] [--wav ARCHIVO]\n"
+                    "       [--dsw1 HEX] [--dsw2 HEX] [--wav ARCHIVO] [--avanzar [--jugadores N]]\n"
                     "     snowbrosrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
@@ -232,6 +251,7 @@ int main(int argc, char **argv)
     unsigned seed = 1;
     int sin_entrada = 0, pila = 0, modo = MODO_INTERP;
     long dsw1 = -1, dsw2 = -1;
+    int avanzar = 0, jugadores = 1;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         int hay = i + 1 < argc;
@@ -259,11 +279,14 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--dsw1") && hay) dsw1 = strtol(argv[++i], NULL, 16) & 0xFF;
         else if (!strcmp(a, "--dsw2") && hay) dsw2 = strtol(argv[++i], NULL, 16) & 0xFF;
         else if (!strcmp(a, "--sin-entrada")) sin_entrada = 1;
+        else if (!strcmp(a, "--avanzar")) avanzar = 1;
+        else if (!strcmp(a, "--jugadores") && hay) jugadores = atoi(argv[++i]);
         else if (!strcmp(a, "--pila")) pila = 1;
         else if (a[0] != '-' && !carpeta) carpeta = a;
         else return uso();
     }
     if ((!carpeta) == (!imagen) || frames <= 0 || muestras < 0 || png_cada < 1) return uso();
+    if (jugadores < 1 || jugadores > 2 || (jugadores > 1 && !avanzar) || (avanzar && sin_entrada)) return uso();
     if (png_dir && (imagen || modo == MODO_VALIDATE)) {
         fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
         return 2;
@@ -339,7 +362,8 @@ int main(int argc, char **argv)
 
     long k;
     for (k = 0; k < frames && !g.cpu.halted; k++) {
-        if (!sin_entrada) entrada(&g, k, seed);
+        if (avanzar) entrada_avanzar(&g, k, seed, jugadores);
+        else if (!sin_entrada) entrada(&g, k, seed);
         if (modo == MODO_INTERP) {
             if (pila) cuadro_con_pila();
             else snowbros_cuadro(&g);
@@ -347,7 +371,8 @@ int main(int argc, char **argv)
 #ifdef SNOWBROS_CON_RECOMP
         else if (modo == MODO_RECOMP) snowbros_cuadro_nativo(&g);
         else {
-            if (!sin_entrada) entrada(&g2, k, seed);
+            if (avanzar) entrada_avanzar(&g2, k, seed, jugadores);
+            else if (!sin_entrada) entrada(&g2, k, seed);
             snowbros_cuadro(&g);
             snowbros_cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);

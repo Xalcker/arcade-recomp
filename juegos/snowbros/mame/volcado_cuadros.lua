@@ -9,8 +9,7 @@
 --   MAME_VOLCADO      archivo del volcado (por defecto MAME_SALIDA/volcado.txt)
 --   MAME_IRQS         cuadros (entradas a la IRQ) tras los que MAME sale (1500)
 --   MAME_BINARIOS     1 = escribir también cuadro_NNNNN.bin con la RAM, la paleta y los sprites (0)
---   MAME_SIN_ENTRADA  1 = no tocar las entradas (sin monedas ni botones) (0)
---   MAME_SEMILLA      semilla de la entrada (1)
+--   MAME_SIN_ENTRADA, MAME_ENTRADA, MAME_JUGADORES, MAME_SEMILLA   la entrada de prueba (ver entrada.lua)
 --
 -- Ejemplo (el padre y los clones, en subcarpetas, como en las pruebas):
 --   mame snowbros -rompath "RUTA/roms/snowbros;RUTA/roms" -autoboot_script volcado_cuadros.lua -video none -sound none
@@ -22,21 +21,10 @@ local salida = os.getenv("MAME_SALIDA") or "."
 local ruta = os.getenv("MAME_VOLCADO") or (salida .. "/volcado.txt")
 local max_irqs = tonumber(os.getenv("MAME_IRQS") or "1500")
 local binarios = (os.getenv("MAME_BINARIOS") or "0") == "1"
-local sin_entrada = (os.getenv("MAME_SIN_ENTRADA") or "0") == "1"
-local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
 
 local maquina = manager.machine
-local ports = maquina.ioport.ports
-local function campo(puerto, mascara)
-  for _, f in pairs(ports[puerto].fields) do
-    if f.mask == mascara then return f end
-  end
-end
-local moneda = campo(":SYSTEM", 0x0400)
-local start = campo(":SYSTEM", 0x0100)
-local p1 = {}                               -- arriba, abajo, izquierda, derecha, B1, B2 y B3 (bits 8-14 de DSW1)
-for b = 0, 6 do p1[b] = campo(":DSW1", 0x100 << b) end
-
+-- La entrada de prueba: entrada.lua, junto a este script
+local entrada = dofile((debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or "") .. "entrada.lua")
 local pantalla = maquina.screens[":screen"]
 local cpu_dev = maquina.devices[":maincpu"]
 local cpu = cpu_dev.spaces["program"]
@@ -53,8 +41,7 @@ f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "snowbr
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x70) << 16) | cpu:read_u16(0x72)))
 f:write("# region ram main 100000 4000\n# region pal main 600000 200\n# region spr main 700000 2000\n")
 f:write("# region zram audio 8000 800\n# region ram_sin_pila main 100000 3e00\n")
-f:write("# entrada " .. (sin_entrada and "ninguna" or
-  "moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha") .. "\n")
+f:write("# entrada " .. entrada.texto .. "\n")
 f:write("# observa W main 300000 300001\n# observa W main 400000 400001\n# observa W main 800000 a00001\n")
 f:write("# observa W audio 0002 0004\n")
 f:write("# observa R main 300000 300001\n# observa R main 500000 500005 primeras 64\n")
@@ -170,19 +157,11 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
   end
 end))
 
--- La entrada de la ficha (la misma que entrada() de tools/snowbrosrun.c): k es el fotograma, contado desde 0
-local function entrada(k)
-  moneda:set_value((k % 500 >= 300 and k % 500 < 303) and 1 or 0)
-  start:set_value((k % 500 >= 330 and k % 500 < 333) and 1 or 0)
-  local b = ((k // 40) * 7 + semilla) % 8
-  for i = 0, 6 do p1[i]:set_value((k % 40 < 8 and i == b) and 1 or 0) end
-end
-
 emu.register_frame_done(function()
   local ok, e = pcall(function()
     vblanks = vblanks + 1
     -- MAME llama a frame_done al empezar el vblank: lo que se ponga aquí lo ve el fotograma siguiente
-    if not sin_entrada then entrada(pantalla:frame_number() + 1) end
+    if entrada.poner then entrada.poner(pantalla:frame_number() + 1) end
   end)
   if not ok then print("ERROR", e) end
 end)
