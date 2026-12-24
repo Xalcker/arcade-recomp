@@ -10,7 +10,8 @@ entorno, además:
   XMEN_ROMS  carpeta del set padre `xmen` (los clones, en subcarpetas con su nombre): comprueba los 11 sets con el cargador (143
              archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, que el 68000 corre
              3 000 000 de instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción, que cada set
-             arranca con un volcado válido y determinista y que una partida larga no reinicia el perro guardián.
+             arranca con un volcado válido y determinista y que una partida larga no reinicia el perro guardián, y
+             que cada set juega con todos sus jugadores (G6).
   MAME_EXE   (con XMEN_ROMS, y con la carpeta llamada `xmen`) ejecuta MAME 0.289 con `mame/volcar_programa.lua`: compara, set
              por set, la ventana de ROM del 68000 (1 MB) y unas lecturas sin dispositivo, y en el padre además las regiones del
              Z80, de gráficos y de muestras. También compara el volcado del oráculo de cada set (volcado_cuadros.lua) y los
@@ -377,21 +378,34 @@ class ArranqueConRoms(Programas):
         self.assertIn("reinicios del perro guardián: 0;", r.stdout)
         self.assertNotIn("excepciones del vector", r.stdout)
 
+    def test_cada_set_juega_con_todos_sus_jugadores_sin_reinicios(self):
+        """G6: cada set arranca con su EEPROM de fábrica y la partida automática corre con todos sus jugadores"""
+        carpeta = roms()
+        for s in SETS:
+            with self.subTest(set=s):
+                jugadores = 2 if s.startswith("xmen2p") else 4
+                r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 12000, "--avanzar", "--jugadores", jugadores)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("reinicios del perro guardián: 0;", r.stdout)
+                self.assertNotIn("excepciones del vector", r.stdout)
+                self.assertRegex(r.stdout, r"IRQ: nivel 3 (\d{5}), nivel 5 \1;")
+
 
 class ArranqueConMame(Programas):
-    def comparar_volcado(self, s, cuadros, avanzar=False):
-        """G3 y G5: el volcado y el audio de una corrida son los de MAME"""
+    def comparar_volcado(self, s, cuadros, avanzar=False, jugadores=1):
+        """G3, G5 y G6: el volcado y el audio de una corrida son los de MAME"""
         carpeta, mame, rompath = mame_y_carpeta(self)
         with tempfile.TemporaryDirectory() as tmp:
             ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
             suyo, mio = os.path.join(tmp, "mame.wav"), os.path.join(tmp, "nuestro.wav")
             entorno = {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)}
             if avanzar:
-                entorno["MAME_ENTRADA"] = "avanzar"
+                entorno.update(MAME_ENTRADA="avanzar", MAME_JUGADORES=str(jugadores))
             correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, entorno, ["-wavwrite", suyo])
             # el arranque dura hasta el fotograma 896; a partir de ahí, una entrada a la IRQ por fotograma
             r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 1200, "--dump-frames", nuestro,
-                         "--dump-samples", cuadros, "--wav", mio, *(["--avanzar"] if avanzar else []), timeout=900)
+                         "--dump-samples", cuadros, "--wav", mio,
+                         *(["--avanzar", "--jugadores", jugadores] if avanzar else []), timeout=900)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             comparar_todo(self, ref, nuestro, cuadros)
             self.assertEqual(audio_distinto(suyo, mio), "")
@@ -401,6 +415,9 @@ class ArranqueConMame(Programas):
 
     def test_una_partida_avanzando_es_la_de_mame(self):
         self.comparar_volcado("xmen", 6000, avanzar=True)
+
+    def test_una_partida_de_cuatro_es_la_de_mame(self):
+        self.comparar_volcado("xmen", 6000, avanzar=True, jugadores=4)
 
     def test_el_volcado_de_cada_clon_es_el_de_mame(self):
         for s in SETS[1:]:
