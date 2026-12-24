@@ -27,7 +27,7 @@ void xmen_oraculo_despues(Xmen *g);
 /* Lo que el 68000 lee y escribe en la E/S; el volcado se queda solo con las direcciones que se observan */
 void xmen_oraculo_lectura(Xmen *g, u32 a, u16 valor, int bytes);
 void xmen_oraculo_escritura(Xmen *g, u32 dir, u16 dato, u16 mascara);
-/* Una escritura del Z80 en el ciclo T t */
+/* Una escritura del Z80 a un chip en su ciclo T t */
 void xmen_oraculo_audio(Xmen *g, u16 dir, u8 dato, u64 t);
 /* El Z80 está al día con el vblank: se guarda su RAM para la muestra */
 void xmen_oraculo_vblank(Xmen *g);

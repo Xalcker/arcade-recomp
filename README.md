@@ -126,6 +126,16 @@ python -m unittest discover -s nucleos/er5911 -p "test_*.py"
 python -m unittest discover -s nucleos/k052109 -p "test_*.py"
 ```
 
+[`nucleos/k054539/`](nucleos/k054539/PROCEDENCIA.md) y [`nucleos/k054321/`](nucleos/k054321/PROCEDENCIA.md): el chip de sonido PCM de 8 canales de Konami y el enlace que pone el volumen y los latches entre el 68000 y el Z80, portados de MAME (BSD-3-Clause, con su aviso). Los usa X-Men. Pruebas, sin ROM:
+
+```powershell
+python -m unittest discover -s nucleos/k054539 -p "test_*.py"
+```
+
+```powershell
+python -m unittest discover -s nucleos/k054321 -p "test_*.py"
+```
+
 [`nucleos/sha1/`](nucleos/sha1/PROCEDENCIA.md): el SHA-1 que comprueba las ROM, copia **sin cambios** de `shared/` de [retrorecomp](https://github.com/Xalcker/retrorecomp) (MIT, mismo titular), idéntica a la que lleva Sunset. Pruebas: los vectores del estándar y 305 entradas contra `hashlib`.
 
 ```powershell

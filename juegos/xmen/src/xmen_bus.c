@@ -80,7 +80,7 @@ static u16 leer_es(Xmen *g, uint32_t a)
     case 0x108050: return 0;                        /* K054321: ocupado */
     case 0x108054:
         xmen_sonido_hasta(g, g->cyc > 4 ? g->cyc - 4 : 0);    /* antes, el Z80 hasta el instante de la lectura */
-        return g->latch_68k;
+        return k321_principal_leer(&g->son.k321, 10);
     case 0x10A000: return g->p2p4;
     case 0x10A002: return g->p1p3;
     case 0x10A004: return puerto_eeprom(g);
@@ -144,6 +144,8 @@ static void control(Xmen *g, u16 v, u16 mascara)
         g->k053247.objcha = (u8)((v >> 9) & 1);
         /* el bit 10 pide la IRQ del Z80 en su flanco de subida */
         if (~antes & g->control & 0x0400u) xmen_sonido_aviso(g, XM_AVISO_IRQ, 0);
+        /* el bit 11 a 0 calla la salida */
+        if ((antes ^ g->control) & 0x0800u) xmen_sonido_aviso(g, XM_AVISO_MUDO, !(g->control & 0x0800u));
     }
 }
 
@@ -171,13 +173,9 @@ static void escribir_es(Xmen *g, uint32_t a, u16 v, u16 mascara)
     }
     switch (dir) {
     case 0x108000: control(g, v, mascara); return;
-    case 0x108040: case 0x108044: case 0x108046: case 0x108048: return;   /* K054321: en G5 */
-    case 0x10804C: case 0x10804E:
-        if (mascara & 0x00FFu) {
-            const int cual = (int)((dir - 0x10804Cu) >> 1);
-            g->latch_z80[cual] = (u8)v;
-            xmen_sonido_aviso(g, cual ? XM_AVISO_LATCH1 : XM_AVISO_LATCH0, (u8)v);
-        }
+    /* K054321 (bytes impares): canales, volumen y latches */
+    case 0x108040: case 0x108044: case 0x108046: case 0x108048: case 0x10804C: case 0x10804E:
+        if (mascara & 0x00FFu) xmen_sonido_aviso(g, (int)((dir - 0x108040u) >> 1), (u8)v);
         return;
     case 0x10A000: xmen_perro(g); return;
     default: sin_dispositivo(g, a); return;

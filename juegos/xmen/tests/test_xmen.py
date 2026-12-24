@@ -19,6 +19,7 @@ entorno, además:
   SST_M68K   carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
              contra el núcleo común con la cabecera de la placa de X-Men (`tools/inventario/m68k_sst.py --host`).
 """
+import array
 import json
 import os
 import re
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
@@ -38,7 +40,7 @@ import oraculo  # noqa: E402
 
 NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
            "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
-           "z80/z80.c")
+           "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
                                                    "xmen_video.c", "xmen_sonido.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
@@ -58,7 +60,7 @@ def compilar(cc, salida, principal):
     cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in INCLUIR:
         cmd += ["-I", d]
-    cmd += ["-o", salida, principal] + FUENTES
+    cmd += ["-o", salida, principal] + FUENTES + ([] if os.name == "nt" else ["-lm"])
     c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
@@ -288,29 +290,67 @@ def mame_y_carpeta(prueba):
     return carpeta, mame, rompath
 
 
-def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno):
+def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno, extra=()):
     """MAME con un guion, en una carpeta vacía: la EEPROM sale de la imagen de fábrica del set"""
     m = subprocess.run([mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle",
                         "-skip_gameinfo", "-autoboot_delay", "0", "-seconds_to_run", "600", "-autoboot_script",
-                        os.path.join(JUEGO, "mame", guion)], cwd=tmp, env=dict(os.environ, **entorno), capture_output=True,
-                       encoding="utf-8", errors="replace", timeout=900)
+                        os.path.join(JUEGO, "mame", guion), *extra], cwd=tmp, env=dict(os.environ, **entorno),
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=900)
     prueba.assertEqual(m.returncode, 0, m.stdout + m.stderr)
 
 
-def comparar_principal(prueba, ref, nuestro, cuadros):
-    """El 68000 igual que en MAME: su memoria y lo que observa. Las del Z80 (zram y los flujos «audio») van con el sonido"""
-    c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, nuestro], capture_output=True,
-                       encoding="utf-8", errors="replace")
+def sin_el_ultimo_cuadro_del_z80(ruta, cuadros):
+    """MAME cierra su volcado al entrar el 68000 en la última IRQ, antes de que el Z80 corra esa rebanada: las escrituras del
+    Z80 del último cuadro no se comparan"""
+    copia = ruta + ".z80"
+    marca = "W %d audio " % cuadros
+    with open(ruta, encoding="utf-8") as f, open(copia, "w", encoding="utf-8", newline="\n") as g:
+        g.writelines(x for x in f if not x.startswith(marca))
+    return copia
+
+
+def comparar_todo(prueba, ref, nuestro, cuadros):
+    """Los dos volcados del oráculo sin ninguna diferencia: memorias (incluida la RAM del Z80) y lo que observan el 68000 y el
+    Z80 (las escrituras al K054539, al YM2151, al latch y al banco)"""
+    c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", sin_el_ultimo_cuadro_del_z80(ref, cuadros),
+                        sin_el_ultimo_cuadro_del_z80(nuestro, cuadros)], capture_output=True, encoding="utf-8",
+                       errors="replace")
     prueba.assertIn(c.returncode, (0, 1), c.stdout[-4000:] + c.stderr)
     j = json.loads(c.stdout)
     prueba.assertEqual(j["errores"], [])
-    prueba.assertEqual({x["region"]: x["distintos"] for x in j["regiones"] if x["region"] != "zram"},
-                       {"ram": 0, "ram2": 0, "pal": 0, "ram_sin_pila": 0})
+    prueba.assertEqual({x["region"]: x["distintos"] for x in j["regiones"]},
+                       {"ram": 0, "ram2": 0, "pal": 0, "zram": 0, "ram_sin_pila": 0})
     prueba.assertEqual(j["cuadros_comunes"], cuadros)
-    principal = [f for f in j["flujos"] if " audio " not in f["flujo"]]
-    for f in principal:
+    for f in j["flujos"]:
         prueba.assertEqual((f["distintos"], f["eventos_a"]), (0, f["eventos_b"]), f["flujo"])
-    prueba.assertGreater(sum(f["eventos_a"] for f in principal), 2000)
+    prueba.assertGreater(sum(f["eventos_a"] for f in j["flujos"] if " audio " not in f["flujo"]), 2000)
+    prueba.assertGreater(sum(f["eventos_a"] for f in j["flujos"] if " audio " in f["flujo"]), 2000)
+
+
+def audio_distinto(suyo, nuestro):
+    """'' si nuestro WAV es el de MAME muestra a muestra; si no, por qué. MAME 0.289 pierde parte de una mezcla cuando el juego
+    reprograma el volumen del K054321, antes del primer sonido (medido: grabando hasta 15,13 s el WAV mide exacto y hasta
+    15,141 s le faltan 388 muestras), así que se alinean por la primera muestra que suena"""
+    def leer(ruta):
+        with wave.open(ruta, "rb") as w:
+            if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, 48000):
+                raise AssertionError("%s no es un WAV estéreo de 16 bits a 48000 Hz" % ruta)
+            return array.array("h", w.readframes(w.getnframes()))
+    a, b = leer(suyo), leer(nuestro)
+    pa = next((i // 2 for i, v in enumerate(a) if v), None)
+    pb = next((i // 2 for i, v in enumerate(b) if v), None)
+    if pa is None:
+        return "audio: MAME grabó silencio"
+    if pb is None or not 0 <= pb - pa < 960:            # menos de una mezcla
+        return "audio: el primer sonido de MAME está en la muestra %s y el nuestro en %s" % (pa, pb)
+    resto_a, resto_b = a[2 * pa:], b[2 * pb:2 * pb + len(a) - 2 * pa]
+    if len(resto_b) != len(resto_a):
+        return "audio: MAME tiene %d muestras desde el primer sonido y nosotros %d" % (len(resto_a) // 2, len(resto_b) // 2)
+    if resto_a != resto_b:
+        i = next(i for i in range(len(resto_a)) if resto_a[i] != resto_b[i])
+        return "audio distinto desde la muestra %d de MAME (%.3f s): MAME %d, nosotros %d" % (
+            pa + i // 2, (pa + i // 2) / 48000, resto_a[i], resto_b[i])
+    return ""
 
 
 class ArranqueConRoms(Programas):
@@ -339,19 +379,28 @@ class ArranqueConRoms(Programas):
 
 
 class ArranqueConMame(Programas):
-    def comparar_volcado(self, s, cuadros):
+    def comparar_volcado(self, s, cuadros, avanzar=False):
+        """G3 y G5: el volcado y el audio de una corrida son los de MAME"""
         carpeta, mame, rompath = mame_y_carpeta(self)
         with tempfile.TemporaryDirectory() as tmp:
             ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
-            correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)})
+            suyo, mio = os.path.join(tmp, "mame.wav"), os.path.join(tmp, "nuestro.wav")
+            entorno = {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)}
+            if avanzar:
+                entorno["MAME_ENTRADA"] = "avanzar"
+            correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, entorno, ["-wavwrite", suyo])
             # el arranque dura hasta el fotograma 896; a partir de ahí, una entrada a la IRQ por fotograma
             r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 1200, "--dump-frames", nuestro,
-                         "--dump-samples", cuadros)
+                         "--dump-samples", cuadros, "--wav", mio, *(["--avanzar"] if avanzar else []), timeout=900)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            comparar_principal(self, ref, nuestro, cuadros)
+            comparar_todo(self, ref, nuestro, cuadros)
+            self.assertEqual(audio_distinto(suyo, mio), "")
 
     def test_el_volcado_del_padre_es_el_de_mame(self):
         self.comparar_volcado("xmen", 3000)
+
+    def test_una_partida_avanzando_es_la_de_mame(self):
+        self.comparar_volcado("xmen", 6000, avanzar=True)
 
     def test_el_volcado_de_cada_clon_es_el_de_mame(self):
         for s in SETS[1:]:

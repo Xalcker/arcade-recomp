@@ -3,7 +3,7 @@
  * cuadro del oráculo. Mismo papel que tmnt2run y snowbrosrun.
  *
  *   xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada] [--prueba]
- *                   [--nvram ARCHIVO]
+ *                   [--avanzar [--jugadores N]] [--nvram ARCHIVO] [--wav ARCHIVO]
  *                   [--trace ARCHIVO]
  *                   [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-watchdog ARCHIVO]
  *                   [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--png CARPETA [--cada N]]
@@ -15,6 +15,10 @@
  * derecha, B1, B2 y B3; el valor 7 no pulsa nada). --seed S cambia la secuencia de mandos (la de la ficha es la semilla 1).
  * --prueba deja puesto el interruptor de prueba en vez de jugar: el menú de prueba, con derecha en los fotogramas 100-103
  * de cada 300 y B1 en los 200-203 (en MAME, MAME_PRUEBA=1).
+ * --avanzar juega para pasar el nivel: cada jugador (--jugadores, de 1 a 4; el jugador j va 12·j fotogramas después) mete su
+ * moneda y su Start cada 600 fotogramas (300 y 330) y camina hacia la derecha, sube y baja un poco, golpea y salta (en
+ * MAME, MAME_ENTRADA=avanzar y MAME_JUGADORES).
+ * --wav ARCHIVO guarda el audio (G5): estéreo de 16 bits a 48000 Hz. Se compara con el de MAME (`mame -wavwrite`).
  *
  * La EEPROM sale de fábrica (la imagen del set) o de --nvram. --dump-frames escribe el volcado (formato v1,
  * docs/ORACULO.md) y --dump-samples N lo corta tras N entradas a la IRQ de nivel 3. --binarios CARPETA escribe además las
@@ -73,6 +77,28 @@ static void al_leer_vector(Xmen *p, int nivel)
 
 /* La entrada de la ficha, por fotograma k. Los puertos son activos bajos */
 static int en_prueba;  /* --prueba */
+static int avanzar;    /* --avanzar */
+static int jugadores = 1;
+
+/* La entrada de --avanzar (la misma de mame/entrada.lua) */
+static void entrada_avanzar(Xmen *p, long k)
+{
+    u16 p1p3 = 0, p2p4 = 0, start = 0;
+    for (int j = 0; j < jugadores; j++) {
+        const long t = k - 12 * j, f = (k + 30 * j) % 240;
+        const unsigned dir = f < 150 ? 0x08u : f < 180 ? 0x09u : f < 210 ? 0x0Au : 0x04u;
+        const unsigned moneda = t >= 0 && t % 600 >= 300 && t % 600 < 303 ? 0x80u : 0u;
+        const unsigned m = dir | (k % 10 < 4 ? 0x10u : 0u) | (k % 90 < 4 ? 0x20u : 0u) | (k % 137 < 4 ? 0x40u : 0u) | moneda;
+        const u16 bits = (u16)(m << (j >= 2 ? 8 : 0));
+        if (j & 1) p2p4 |= bits;
+        else p1p3 |= bits;
+        if (t >= 0 && t % 600 >= 330 && t % 600 < 333) start |= (u16)(0x100u << j);
+    }
+    xmen_puertos_en_reposo(p);
+    p->p1p3 = (u16)~p1p3;
+    p->p2p4 = (u16)~p2p4;
+    p->eeprom_puerto = (u16)(0xFFFFu & ~start);
+}
 
 static void entrada(Xmen *p, long k, unsigned seed)
 {
@@ -85,6 +111,10 @@ static void entrada(Xmen *p, long k, unsigned seed)
         p1 = k % 300 >= 100 && k % 300 < 104 ? 0x08 : k % 300 >= 200 && k % 300 < 204 ? 0x10 : 0;
         p->p1p3 = (u16)(0xFFFFu & ~p1);
         p->eeprom_puerto = (u16)(0xFFFFu & ~0x4000u);
+        return;
+    }
+    if (avanzar) {
+        entrada_avanzar(p, k);
         return;
     }
     p->p1p3 = (u16)(0xFFFFu & ~(p1 | (moneda ? 0x80u : 0)));
@@ -115,9 +145,9 @@ static const char *comparar(const Xmen *a, const Xmen *b)
     if (memcmp(a->ee.datos, b->ee.datos, sizeof a->ee.datos) || a->ee.estado != b->ee.estado || a->ee.cs != b->ee.cs ||
         a->ee.clk != b->ee.clk || a->ee.di != b->ee.di || a->ee.do_linea != b->ee.do_linea || a->ee_listo_en != b->ee_listo_en)
         return "EEPROM";
-    if (a->p1p3 != b->p1p3 || a->p2p4 != b->p2p4 || a->eeprom_puerto != b->eeprom_puerto || a->control != b->control ||
-        a->latch_z80[0] != b->latch_z80[0] || a->latch_z80[1] != b->latch_z80[1] || a->latch_68k != b->latch_68k)
-        return "puertos, control o latches";
+    if (a->p1p3 != b->p1p3 || a->p2p4 != b->p2p4 || a->eeprom_puerto != b->eeprom_puerto || a->control != b->control)
+        return "puertos o control";
+    if (memcmp(&a->son, &b->son, sizeof a->son)) return "sonido";
     if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo) return "accesos sin dispositivo";
     if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini || a->evento != b->evento)
         return "IRQ";
@@ -199,14 +229,48 @@ static int guardar_png(const char *carpeta, const Xmen *p, long k)
     return 1;
 }
 
+/* --wav: WAV estéreo de 16 bits a XM_AUD_HZ */
+static FILE *wav_f;
+static u32 wav_muestras;
+
+static void wav_u32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+
+static void wav_vaciar(Xmen *p)
+{
+    int16_t m[2 * 1024];
+    size_t n;
+    while (wav_f && (n = xmen_sonido_audio(p, m, 1024)) > 0) {
+        u8 b[4 * 1024];
+        for (size_t i = 0; i < 2 * n; i++) {
+            b[2 * i] = (u8)m[i];
+            b[2 * i + 1] = (u8)((u16)m[i] >> 8);
+        }
+        fwrite(b, 4, n, wav_f);
+        wav_muestras += (u32)n;
+    }
+}
+
+/* La cabecera: al abrir, en blanco; al cerrar, con el tamaño. 0 si va bien */
+static int wav_cabecera(void)
+{
+    u8 h[44];
+    memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
+    wav_u32(h + 4, 36u + wav_muestras * 4u);
+    wav_u32(h + 24, XM_AUD_HZ);
+    wav_u32(h + 28, XM_AUD_HZ * 4u);
+    memcpy(h + 32, "\x04\0\x10\0data", 8);
+    wav_u32(h + 40, wav_muestras * 4u);
+    return fseek(wav_f, 0, SEEK_SET) || fwrite(h, 1, sizeof h, wav_f) != sizeof h;
+}
+
 static int uso(void)
 {
     fprintf(stderr, "uso: xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S]\n"
-                    "       [--sin-entrada] [--prueba] [--nvram ARCHIVO] [--trace ARCHIVO] [--dump-frames ARCHIVO]\n"
+                    "       [--sin-entrada] [--prueba] [--avanzar [--jugadores N]] [--nvram ARCHIVO] [--trace ARCHIVO] [--dump-frames ARCHIVO]\n"
                     "       [--dump-samples N]\n"
                     "       [--binarios CARPETA]\n"
                     "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]\n"
-                    "       [--png CARPETA [--cada N]]\n"
+                    "       [--png CARPETA [--cada N]] [--wav ARCHIVO]\n"
                     "     xmenrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
@@ -214,7 +278,8 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = "xmen", *imagen = NULL, *volcado = NULL, *binarios = NULL, *traza = NULL,
-               *ram_final = NULL, *nvram = NULL, *ruta_wd = NULL, *ruta_irq = NULL, *png_dir = NULL;
+               *ram_final = NULL, *nvram = NULL, *ruta_wd = NULL, *ruta_irq = NULL, *png_dir = NULL,
+               *wav = NULL;
     long frames = 1500, muestras = 0, png_cada = 250;
     int png_mal = 0;
     unsigned seed = 1;
@@ -225,6 +290,8 @@ int main(int argc, char **argv)
         const char *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (strcmp(a, "--sin-entrada") == 0) sin_entrada = 1;
         else if (strcmp(a, "--prueba") == 0) en_prueba = 1;
+        else if (strcmp(a, "--avanzar") == 0) avanzar = 1;
+        else if (strcmp(a, "--jugadores") == 0 && i + 1 < argc) jugadores = atoi(argv[++i]);
         else if (strcmp(a, "--pila") == 0) pila = 1;
         else if (a[0] == '-' && a[1] == '-') {
             if (!v) return uso();
@@ -248,6 +315,7 @@ int main(int argc, char **argv)
             else if (strcmp(a, "--ram-final") == 0) ram_final = v;
             else if (strcmp(a, "--png") == 0) png_dir = v;
             else if (strcmp(a, "--cada") == 0) png_cada = strtol(v, NULL, 10);
+            else if (strcmp(a, "--wav") == 0) wav = v;
             else return uso();
             i++;
         } else if (!carpeta) carpeta = a;
@@ -259,8 +327,8 @@ int main(int argc, char **argv)
         return 2;
     }
     if (modo != MODO_INTERP && (traza || pila)) { fprintf(stderr, "--trace y --pila son del intérprete\n"); return 2; }
-    if (modo == MODO_VALIDATE && (volcado || ruta_wd || ruta_irq || binarios)) {
-        fprintf(stderr, "--dump-frames, --binarios, --medir-irq y --medir-watchdog no van con --mode validate\n");
+    if (modo == MODO_VALIDATE && (volcado || ruta_wd || ruta_irq || binarios || wav)) {
+        fprintf(stderr, "--dump-frames, --binarios, --medir-irq, --medir-watchdog y --wav no van con --mode validate\n");
         return 2;
     }
 #ifndef XMEN_CON_RECOMP
@@ -305,6 +373,10 @@ int main(int argc, char **argv)
         g.al_leer_vector = al_leer_vector;
     }
     if (binarios) xmen_oraculo_binarios(binarios);
+    if (wav) {
+        wav_f = fopen(wav, "wb");
+        if (!wav_f || wav_cabecera()) { fprintf(stderr, "no se pudo crear %s\n", wav); return 1; }
+    }
     if (volcado && xmen_oraculo_abrir(&g, volcado, imagen ? "imagen" : set, (u64)muestras)) {
         fprintf(stderr, "no se pudo crear %s\n", volcado);
         return 1;
@@ -335,9 +407,14 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        wav_vaciar(&g);
         if (png_dir && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, k);
     }
     xmen_oraculo_cerrar();
+    if (wav_f) {
+        const int mal = wav_cabecera();
+        if (fclose(wav_f) || mal) { fprintf(stderr, "no se pudo escribir %s\n", wav); return 1; }
+    }
     if (medida_wd) fclose(medida_wd);
     if (medida_irq) fclose(medida_irq);
 

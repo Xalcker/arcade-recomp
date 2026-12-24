@@ -19,7 +19,12 @@ static int irq_pendiente;
 static unsigned lecturas;
 static const char *dir_binarios;
 static u8 zram_vblank[XM_ZRAM_TAM];    /* RAM del Z80 al empezar el último vblank */
-static u64 entrada_t;                  /* ciclo T del Z80 de la última entrada anotada */
+static int vblank_sin_contar;          /* hubo vblank y el 68000 todavía no ha entrado a su IRQ */
+static u64 vblank_ciclo;               /* el ciclo del 68000 de ese vblank */
+#define EN_ESPERA 512u
+#define UNA_LINEA 1024u                 /* ciclos del 68000: el turno más largo de MAME en esta placa (su temporizador por línea) */
+static struct { u16 dir; u8 dato; } espera[EN_ESPERA];     /* las del Z80 desde el vblank, hasta saber de qué cuadro son */
+static u32 en_espera;
 
 static uint32_t adler32(const u8 *b, size_t n)
 {
@@ -46,7 +51,8 @@ int xmen_oraculo_abrir(Xmen *g, const char *ruta, const char *set, u64 max_cuadr
     hecho = 0;
     irq_pendiente = 0;
     lecturas = 0;
-    entrada_t = 0;
+    vblank_sin_contar = 0;
+    en_espera = 0;
     memcpy(zram_vblank, g->son.ram, sizeof zram_vblank);
     xmen_oraculo_activo = 1;
     u32 vector = (u32)g->rom[0x6C] << 24 | (u32)g->rom[0x6D] << 16 | (u32)g->rom[0x6E] << 8 | g->rom[0x6F];
@@ -85,21 +91,34 @@ void xmen_oraculo_irq(Xmen *g, int nivel)
     if (g == placa && nivel == 3) irq_pendiente = 1;
 }
 
+static void audio(u16 dir, u8 dato)
+{
+    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)dir, (unsigned)dato);
+}
+
+/* Escribe lo guardado con la cuenta de cuadros actual */
+static void soltar_espera(void)
+{
+    for (u32 i = 0; i < en_espera; i++) audio(espera[i].dir, espera[i].dato);
+    en_espera = 0;
+    vblank_sin_contar = 0;
+}
+
 void xmen_oraculo_despues(Xmen *g)
 {
     if (g != placa || !irq_pendiente) return;
     irq_pendiente = 0;
     if (hecho) return;
-    xmen_sonido_hasta(g, g->cyc);       /* lo que el Z80 escribió antes de esta entrada es del cuadro anterior */
-    entrada_t = g->cyc / 2u;
     if (maximo && cuadros >= maximo) {      /* la entrada que ya no se anota: con ella quedan las escrituras del último cuadro */
         hecho = 1;
         return;
     }
+    if (vblank_sin_contar && g->cyc - vblank_ciclo >= UNA_LINEA) soltar_espera();    /* entró tarde: eran del anterior */
     cuadros++;
     fprintf(f, "H %llu %08x %08x %08x %08x %08x\n", (unsigned long long)cuadros, (unsigned)adler32(g->ram, sizeof g->ram),
             (unsigned)adler32(g->ram2, sizeof g->ram2), (unsigned)adler32(g->pal, sizeof g->pal),
             (unsigned)adler32(zram_vblank, sizeof zram_vblank), (unsigned)adler32(g->ram, XM_PILA_DESDE - XM_RAM_BASE));
+    soltar_espera();
     if (dir_binarios) {
         char ruta[600];
         snprintf(ruta, sizeof ruta, "%s/cuadro_%05llu.bin", dir_binarios, (unsigned long long)cuadros);
@@ -141,14 +160,31 @@ void xmen_oraculo_escritura(Xmen *g, u32 dir, u16 dato, u16 mascara)
     else suceso('W', dir, (u16)(dato >> 8), 1);
 }
 
+/* MAME ejecuta en cada turno el 68000 y después el Z80, que puede parar a media instrucción: lo que el Z80 escribe desde el
+ * instante del vblank ya se cuenta en el cuadro nuevo si el 68000 entra a su IRQ dentro de ese turno. Se guarda hasta saberlo,
+ * porque en el volcado los cuadros no retroceden. t: el ciclo T de la escritura */
 void xmen_oraculo_audio(Xmen *g, u16 dir, u8 dato, u64 t)
 {
     if (g != placa || hecho) return;
-    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)(cuadros && t < entrada_t ? cuadros - 1u : cuadros),
-            (unsigned)dir, (unsigned)dato);
+    if (t >= g->fin_cuadro / 2u && !(vblank_sin_contar && vblank_ciclo == g->fin_cuadro)) {    /* ya pasó el próximo vblank */
+        soltar_espera();
+        vblank_sin_contar = 1;
+        vblank_ciclo = g->fin_cuadro;
+    }
+    if (vblank_sin_contar && (g->cyc - vblank_ciclo >= UNA_LINEA || en_espera == EN_ESPERA)) soltar_espera();
+    if (!vblank_sin_contar) {
+        audio(dir, dato);
+    } else {
+        espera[en_espera].dir = dir;
+        espera[en_espera++].dato = dato;
+    }
 }
 
 void xmen_oraculo_vblank(Xmen *g)
 {
-    if (g == placa) memcpy(zram_vblank, g->son.ram, sizeof zram_vblank);
+    if (g != placa) return;
+    if (vblank_ciclo != g->fin_cuadro) soltar_espera();     /* quedaban de un vblank al que el 68000 no entró */
+    xmen_sonido_foto(g, g->fin_cuadro, zram_vblank);
+    vblank_sin_contar = 1;
+    vblank_ciclo = g->fin_cuadro;
 }

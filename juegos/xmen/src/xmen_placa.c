@@ -47,8 +47,6 @@ void xmen_encender(Xmen *g, const u8 *nv)
     er5911_init(&g->ee, nv ? nv : g->nv_fabrica);
     g->control = 0;
     g->ee_listo_en = 0;
-    g->latch_z80[0] = g->latch_z80[1] = 0;
-    g->latch_68k = 0;
     xmen_sonido_encender(g);
     g->cyc = 0;
     g->jb = NULL;
@@ -134,10 +132,7 @@ int xmen_despues(Xmen *g)
         xmen_reiniciar(g);
     }
     if (g->cyc < g->fin_cuadro) return 0;
-    if (xmen_oraculo_activo) {
-        xmen_sonido_hasta(g, g->fin_cuadro);     /* la RAM del Z80 del oráculo es la del instante del vblank */
-        xmen_oraculo_vblank(g);
-    }
+    if (xmen_oraculo_activo) xmen_oraculo_vblank(g);     /* la RAM del Z80 del oráculo es la del instante del vblank */
     xmen_sonido_hasta(g, g->cyc);     /* al acabar el fotograma, el Z80 queda al día */
     return 1;
 }

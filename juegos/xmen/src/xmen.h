@@ -84,10 +84,8 @@ typedef struct Xmen {
     u16  eeprom_puerto;         /* 0x10A004: start y servicio; los bits 6 y 7 salen de la EEPROM */
     u16  control;               /* último valor escrito en 0x108000 */
     u64  ee_listo_en;           /* la EEPROM está escribiendo (RDY a 0) hasta este ciclo */
-    u8   latch_z80[2];          /* 0x10804C y 0x10804E: lo que el 68000 deja para el Z80 */
-    u8   latch_68k;             /* 0x108054: lo que el Z80 deja para el 68000 */
 
-    XmenSonido son;             /* Z80, YM2151, latches y K054539 (xmen_sonido.c) */
+    XmenSonido son;             /* Z80, YM2151, K054539 y K054321 (xmen_sonido.c) */
 
     /* Chips (nucleos/) */
     K052109 k052109;            /* tiles; su RAM es la ventana de 0x18C000 */
