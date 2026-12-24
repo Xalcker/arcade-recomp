@@ -11,9 +11,6 @@
 
 #define LINEA_0 24u     /* la línea 0 de la pantalla, contada desde el vblank */
 
-/* La respuesta del Z80 que el 68000 lee al arrancar (medida en MAME, fotograma 188). El Z80 entra en G5 */
-#define RESPUESTA_Z80 0x0Fu
-
 static void chips_a_cero(Xmen *g)
 {
     k052109_reset(&g->k052109);
@@ -50,8 +47,7 @@ void xmen_encender(Xmen *g, const u8 *nv)
     er5911_init(&g->ee, nv ? nv : g->nv_fabrica);
     g->control = 0;
     g->ee_listo_en = 0;
-    g->latch_z80[0] = g->latch_z80[1] = 0;
-    g->latch_68k = RESPUESTA_Z80;
+    xmen_sonido_encender(g);
     g->cyc = 0;
     g->jb = NULL;
     g->unmapped = 0;
@@ -74,6 +70,7 @@ void xmen_encender(Xmen *g, const u8 *nv)
 void xmen_reiniciar(Xmen *g)
 {
     chips_a_cero(g);
+    xmen_sonido_reiniciar(g);
     er5911_reset(&g->ee);
     empezar_cpu(g);
 }
@@ -134,7 +131,10 @@ int xmen_despues(Xmen *g)
         g->reinicio_wd = 1;
         xmen_reiniciar(g);
     }
-    return g->cyc >= g->fin_cuadro;
+    if (g->cyc < g->fin_cuadro) return 0;
+    if (xmen_oraculo_activo) xmen_oraculo_vblank(g);     /* la RAM del Z80 del oráculo es la del instante del vblank */
+    xmen_sonido_hasta(g, g->cyc);     /* al acabar el fotograma, el Z80 queda al día */
+    return 1;
 }
 
 /* El 68000 atiende la IRQ por autovector: espera al reloj E, que va a la décima parte del reloj. La línea se suelta al

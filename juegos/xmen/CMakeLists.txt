@@ -32,17 +32,24 @@ add_library(xmen_core STATIC
   src/xmen_load.c
   src/xmen_oraculo.c
   src/xmen_placa.c
+  src/xmen_sonido.c
   src/xmen_video.c
   ${NUCLEOS}/crc32/crc32.c
   ${NUCLEOS}/er5911/eeprom_er5911.c
   ${NUCLEOS}/k052109/k052109.c
   ${NUCLEOS}/k053247/k053247.c
   ${NUCLEOS}/k053251/k053251.c
+  ${NUCLEOS}/k054321/k321.c
+  ${NUCLEOS}/k054539/k539.c
   ${NUCLEOS}/m68k/m68k.c
   ${NUCLEOS}/m68k/m68k_dis.c
   ${NUCLEOS}/m68k_irq/m68k_irq.c
   ${NUCLEOS}/png/png.c
-  ${NUCLEOS}/sha1/sha1.c)
+  ${NUCLEOS}/remuestreo/lofi.c
+  ${NUCLEOS}/sha1/sha1.c
+  ${NUCLEOS}/ym2151/opm.c
+  ${NUCLEOS}/ym2151/opm_temporizadores.c
+  ${NUCLEOS}/z80/z80.c)
 target_include_directories(xmen_core PUBLIC
   src
   ${NUCLEOS}/crc32
@@ -50,10 +57,18 @@ target_include_directories(xmen_core PUBLIC
   ${NUCLEOS}/k052109
   ${NUCLEOS}/k053247
   ${NUCLEOS}/k053251
+  ${NUCLEOS}/k054321
+  ${NUCLEOS}/k054539
   ${NUCLEOS}/m68k
   ${NUCLEOS}/m68k_irq
   ${NUCLEOS}/png
-  ${NUCLEOS}/sha1)
+  ${NUCLEOS}/remuestreo
+  ${NUCLEOS}/sha1
+  ${NUCLEOS}/ym2151
+  ${NUCLEOS}/z80)
+if(UNIX)
+  target_link_libraries(xmen_core PUBLIC m)    # los chips de sonido usan pow y sqrt
+endif()
 
 add_executable(xmencheck tools/xmencheck.c)
 target_link_libraries(xmencheck PRIVATE xmen_core)

@@ -248,10 +248,10 @@ X-Men (4 Players ver UEB)
   | 0x104000-0x104FFF | RAM de paleta, 4 KB | G1 (hecha) |
   | 0x108000-0x108001 | Registro de control (escritura) | G2 |
   | 0x108020-0x108027 | Registros del K053246 (escritura, por bytes) | G2 y G4 |
-  | 0x108040-0x108049 | K054321: activar, reiniciar y subir el volumen | G5 |
-  | 0x10804C y 0x10804E | Latches de sonido hacia el Z80 (byte bajo) | G2 y G5 |
-  | 0x108050 | K054321: ocupado (lectura) | G5 |
-  | 0x108054 | Latch de sonido que deja el Z80 (lectura, byte bajo) | G2 y G5 |
+  | 0x108040-0x108049 | K054321: activar, reiniciar y subir el volumen | G5 (hecha) |
+  | 0x10804C y 0x10804E | Latches de sonido hacia el Z80 (byte bajo) | G2 y G5 (hecha) |
+  | 0x108050 | K054321: ocupado (lectura) | G5 (hecha) |
+  | 0x108054 | Latch de sonido que deja el Z80 (lectura, byte bajo) | G2 y G5 (hecha) |
   | 0x108060-0x10807F | Registros del K053251 (escritura, byte bajo) | G4 |
   | 0x10A000-0x10A001 | Lectura: puerto de los jugadores 2 y 4. Escritura: perro guardián | G2 |
   | 0x10A002-0x10A003 | Puerto de los jugadores 1 y 3 | G2 |
@@ -275,16 +275,22 @@ X-Men (4 Players ver UEB)
 
   | Del Z80 | Qué es | Compuerta |
   |---|---|---|
-  | 0x0000-0x7FFF | ROM (`065-a01.6f`, la misma en los 11 sets) | G1 (cargada), G5 |
-  | 0x8000-0xBFFF | ROM con banco | G5 |
-  | 0xC000-0xDFFF | RAM, 8 KB | G5 |
-  | 0xE000-0xE22F | K054539 | G5 |
-  | 0xE800-0xE801 (espejo en 0xEC00) | YM2151 | G5 |
-  | 0xF000 | Latch hacia el 68000 (escritura) | G5 |
-  | 0xF002 y 0xF003 | Latches que dejó el 68000 (lectura) | G5 |
-  | 0xF800 | Banco de ROM (escritura) | G5 |
+  | 0x0000-0x7FFF | ROM (`065-a01.6f`, la misma en los 11 sets) | G1 (cargada), G5 (hecha) |
+  | 0x8000-0xBFFF | ROM con banco | G5 (hecha) |
+  | 0xC000-0xDFFF | RAM, 8 KB | G5 (hecha) |
+  | 0xE000-0xE22F | K054539 | G5 (hecha) |
+  | 0xE800-0xE801 (espejo en 0xEC00) | YM2151 | G5 (hecha) |
+  | 0xF000 | Latch hacia el 68000 (escritura) | G5 (hecha) |
+  | 0xF002 y 0xF003 | Latches que dejó el 68000 (lectura) | G5 (hecha) |
+  | 0xF800 | Banco de ROM (escritura) | G5 (hecha) |
 
-  Las fuentes de las interrupciones del Z80 se miden en G5.
+  Las escrituras a 0x108000-0x108001 con el bit 10 en su flanco de subida piden la IRQ del Z80 (de retención, `HOLD_LINE` en
+  MAME) y el bit 11 a 0 calla la salida. El NMI no se usa: MAME no conecta el temporizador del K054539.
+
+- **Audio (G5):** estéreo a 48 000 Hz como MAME. El YM2151 (62 500 Hz) pasa por el remuestreador `lofi` y entra a 0,20; la salida
+  0 de cada chip va al canal derecho y la 1 al izquierdo; el K054321 pone el volumen de cada canal (`2^((v - 40) / 10)`). El WAV
+  es el de MAME muestra a muestra, salvo que MAME pierde 388 muestras al reprogramarse el volumen (t = 15,13 s), antes del
+  primer sonido.
 
 ## Vídeo
 
@@ -340,7 +346,11 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - ram main 110000 4000
 - ram2 main 101000 1000
 - pal main 104000 1000
+- zram audio c000 2000
 - ram_sin_pila main 110000 3d00
+
+`zram` (G5) es la RAM del Z80, 8 KB, la del instante del vblank y no la de la lectura del vector: entre los dos el Z80 sigue
+corriendo.
 
 Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja hasta 0x113DCA; la de supervisor nace en
 0x114000 y baja hasta 0x113FB2. La región sin pila acaba en 0x113D00.
@@ -352,15 +362,16 @@ Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios; el recompilador es [`nucleos/m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md) | MIT (retrorecomp y este repo, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; este repo (G1) |
 | Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md) de este repo | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | El de este repo |
-| Konami 054539 ADPCM | No hay núcleo MIT: se porta a C `src/devices/sound/k054539.cpp` de MAME a `nucleos/k054539` (G5), con su aviso | BSD-3-Clause (MAME) | `mame0289` |
-| Chips de vídeo y de E/S | [`nucleos/k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251`](../../nucleos/k053251/PROCEDENCIA.md) de este repo; el K054321 es código propio. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
+| Konami 054539 ADPCM | [`nucleos/k054539`](../../nucleos/k054539/PROCEDENCIA.md): no hay núcleo MIT, es un port a C de `src/devices/sound/k054539.cpp` de MAME, con su aviso | BSD-3-Clause (MAME) | `mame0289` |
+| Chips de vídeo | [`nucleos/k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251`](../../nucleos/k053251/PROCEDENCIA.md) de este repo. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
+| K054321 (volumen y latches) | [`nucleos/k054321`](../../nucleos/k054321/PROCEDENCIA.md), port de `src/devices/sound/k054321.cpp` de MAME, con su aviso | BSD-3-Clause (MAME) | `mame0289` |
 | Cargador de sets y EEPROM | Cargador propio (`src/xmen_load.c`, con el patrón de `snowbros_load.c`), [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. EEPROM: [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) (G2) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); er5911 de Sunset `86f05bd` |
 
 **Búsqueda de código con licencia MIT antes de escribir núcleos (2026-12-23).**
 - **K054539:** no apareció ningún núcleo MIT (búsqueda de repos y de código en GitHub y búsqueda web). Lo que hay son MAME y sus
   forks y ports (BSD-3-Clause, `src/devices/sound/k054539.cpp`), reproductores VGM que solo leen la cabecera, y FPGA en Verilog
   sin licencia declarada o GPL (`jotego/jtcores`).
-- **K054321:** no apareció nada; es un enlace de latches y un volumen, y va como código propio.
+- **K054321:** no apareció nada; es un enlace de latches y un volumen, y va como port del de MAME (BSD-3-Clause).
 - **K052109, K053246/K053247 y K053251:** no apareció ninguno MIT (`RndMnkIII/k052109_verilog` es Verilog sin licencia). Ya estaban
   en este repo y pasaron a `nucleos/` en lugar de copiarse.
 - **Recompilador de X-Men:** no apareció ninguno MIT. El del 68000 es `nucleos/m68k_gen`, de este repo.
