@@ -30,8 +30,7 @@
 #include <time.h>
 #include "../../src/cpu/kruntime.h"
 #include "../../src/video/video.h"
-#include "../../src/video/k052109.h"
-#include "../../src/video/k053247.h"
+#include "../../src/video/chips.h"
 #include "../../src/sound/ym2151.h"
 #include "../../src/sound/k053260.h"
 #include <stdio.h>
