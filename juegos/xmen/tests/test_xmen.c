@@ -1,0 +1,211 @@
+/*
+ * Pruebas de X-Men sin ROM de ningún juego: el armado de las regiones, la lista de sets, los errores del cargador, el bus de la
+ * placa (ROM, RAM, paleta, sprites, K052109, puertos y lo que no tiene dispositivo) y el 68000 corriendo sobre ese bus. Las
+ * pruebas con tus ROM (los 11 sets, contra MAME) están en test_xmen.py.
+ *
+ *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/crc32 \
+ *         -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c ../../../nucleos/m68k/m68k.c \
+ *         ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c && ./test_xmen CARPETA_TEMPORAL
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "xmen_load.h"
+
+static Xmen g;     /* 9 MB: no cabe en la pila */
+
+static int total, fallos;
+#define CHECK(cond, ...) do {                                           \
+        total++;                                                        \
+        if (!(cond)) { fallos++; printf("FALLA l.%d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } \
+    } while (0)
+
+static void w16(u32 a, u16 v) { g.rom[a] = (u8)(v >> 8); g.rom[a + 1] = (u8)v; }
+static void w32(u32 a, u32 v) { w16(a, (u16)(v >> 16)); w16(a + 2, (u16)v); }
+
+static void t_regiones(void)
+{
+    static u8 par[0x100], impar[0x100], dst[0x200];
+    for (int i = 0; i < 0x100; i++) { par[i] = (u8)(i * 7 + 1); impar[i] = (u8)(i * 7 + 62); }
+    xmen_entrelazar(dst, par, impar, 0x100);
+    CHECK(dst[0] == par[0] && dst[1] == impar[0] && dst[2] == par[1] && dst[0x1FF] == impar[0xFF],
+          "el primer archivo aporta los bytes pares y el segundo los impares");
+
+    memset(dst, 0, sizeof dst);
+    xmen_entrelazar_palabras(dst, par, 8, 8, 2);
+    CHECK(dst[0] == 0 && dst[1] == 0 && dst[2] == par[0] && dst[3] == par[1] && dst[4] == 0 && dst[10] == par[2] &&
+              dst[11] == par[3] && dst[26] == par[6],
+          "cada archivo aporta palabras de 2 bytes en su lugar del grupo");
+}
+
+static void t_sets_y_errores(const char *carpeta)
+{
+    static const char *const esperados[] = { "xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj",
+                                             "xmenja", "xmenu", "xmenua" };
+    CHECK(xmen_num_sets() == 11, "son 11 sets, no %d", xmen_num_sets());
+    for (int i = 0; i < 11; i++) {
+        const char *n = xmen_nombre_de_set(i);
+        CHECK(n && strcmp(n, esperados[i]) == 0, "set %d: %s, no %s", i, n ? n : "(NULL)", esperados[i]);
+    }
+    CHECK(xmen_nombre_de_set(-1) == NULL && xmen_nombre_de_set(11) == NULL, "fuera de rango no hay set");
+
+    char err[512] = "";
+    CHECK(xmen_cargar_set(&g, carpeta, "xmen6p", err, sizeof err) == 1 && strstr(err, "set desconocido: xmen6p"),
+          "los de 6 jugadores no son un set: «%s»", err);
+    memset(g.rom, 0x55, sizeof g.rom);
+    err[0] = 0;
+    CHECK(xmen_cargar_set(&g, "no_existe", "xmen", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
+          "sin carpeta: «%s»", err);
+    CHECK(g.rom[0] == 0x55 && g.rom[XM_ROM_TAM - 1] == 0x55, "y no se toca la ROM que hubiera");
+}
+
+static void t_imagen(const char *carpeta)
+{
+    char ruta[1024], err[512] = "";
+    snprintf(ruta, sizeof ruta, "%s/imagen.bin", carpeta);
+    static const u8 ocho[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+
+    FILE *f = fopen(ruta, "wb");
+    CHECK(f != NULL, "no se pudo escribir %s", ruta);
+    if (!f) return;
+    fwrite(ocho, 1, 8, f);
+    fclose(f);
+    memset(&g, 0xAA, sizeof g);
+    CHECK(xmen_cargar_imagen(&g, ruta, err, sizeof err) == 0, "imagen de 8 bytes: «%s»", err);
+    CHECK(g.rom[0] == 1 && g.rom[7] == 8 && g.rom[8] == 0 && g.zrom[0] == 0 && g.pcm[XM_PCM_TAM - 1] == 0,
+          "la imagen va al principio y lo demás queda en 0");
+    CHECK(g.nv_fabrica[0] == 0xFF && g.nv_fabrica[XM_NV_TAM - 1] == 0xFF, "con la EEPROM borrada");
+
+    f = fopen(ruta, "wb");
+    if (!f) return;
+    fwrite(ocho, 1, 7, f);
+    fclose(f);
+    CHECK(xmen_cargar_imagen(&g, ruta, err, sizeof err) == 1 && strstr(err, "de 8 a"), "7 bytes no llegan: «%s»", err);
+    CHECK(xmen_cargar_imagen(&g, "no_existe", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"), "sin archivo: «%s»", err);
+    remove(ruta);
+}
+
+static void t_bus(void)
+{
+    memset(&g, 0, sizeof g);
+    xmen_puertos_en_reposo(&g);
+    w16(0, 0x1234);
+    w16(XM_ROM_TAM - 2, 0xBEEF);
+
+    g.cyc = 0;
+    CHECK(m68k_fetch(&g, 0) == 0x1234 && g.cyc == 4, "buscar una instrucción cuesta 4 ciclos");
+    CHECK(m68k_rd16(&g, XM_ROM_TAM - 2) == 0xBEEF && g.cyc == 8, "leer la última palabra de la ROM");
+    CHECK(m68k_rd8(&g, 0) == 0x12 && m68k_rd8(&g, 1) == 0x34 && g.cyc == 16, "y byte a byte");
+    CHECK(m68k_rd16(&g, 0x1000000) == 0x1234, "el bus es de 24 bits");
+
+    m68k_wr16(&g, 0, 0xFFFF);
+    m68k_wr8(&g, 1, 0xFF);
+    CHECK(g.rom[0] == 0x12 && g.rom[1] == 0x34, "la ROM no se escribe");
+    CHECK(g.unmapped == 0, "y escribir en ella no cuenta como sin dispositivo");
+
+    static const struct { u32 base, tam; const char *nombre; } mem[] = {
+        { XM_RAM_BASE, XM_RAM_TAM, "RAM" }, { XM_SPR_BASE, XM_SPR_TAM, "sprites" },
+        { XM_RAM2_BASE, XM_RAM2_TAM, "RAM de 0x101000" }, { XM_PAL_BASE, XM_PAL_TAM, "paleta" },
+    };
+    for (size_t i = 0; i < sizeof mem / sizeof mem[0]; i++) {
+        m68k_wr16(&g, mem[i].base, (u16)(0xA500 + i));
+        m68k_wr8(&g, mem[i].base + mem[i].tam - 1, (u8)(0x70 + i));
+        CHECK(m68k_rd16(&g, mem[i].base) == 0xA500 + i && m68k_rd8(&g, mem[i].base + mem[i].tam - 1) == 0x70 + i, "%s: %04x",
+              mem[i].nombre, m68k_rd16(&g, mem[i].base));
+    }
+    CHECK(g.unmapped == 0, "sin contarlo");
+
+    /* El K052109: solo el byte bajo (dirección impar) */
+    m68k_wr16(&g, XM_TILES_BASE + 0x20, 0x1234);
+    CHECK(g.k052109[0x10] == 0x34 && m68k_rd16(&g, XM_TILES_BASE + 0x20) == 0x0034, "una palabra guarda el byte bajo");
+    CHECK(m68k_rd8(&g, XM_TILES_BASE + 0x21) == 0x34 && m68k_rd8(&g, XM_TILES_BASE + 0x20) == 0, "el par se lee como 0");
+    m68k_wr8(&g, XM_TILES_BASE + 0x24, 0xAB);
+    CHECK(g.k052109[0x12] == 0, "un byte par no escribe");
+    m68k_wr8(&g, XM_TILES_BASE + XM_TILES_VENTANA - 1, 0xCD);
+    CHECK(g.k052109[XM_K052109_TAM - 1] == 0xCD && g.unmapped == 0, "la ventana acaba en 0x197FFF");
+
+    static const u32 huecos[] = { 0x105000, 0x10C000, 0x114000, 0x180000, 0x18BFFE, 0x198000, 0x200000, 0xFFFFFE };
+    for (size_t i = 0; i < sizeof huecos / sizeof huecos[0]; i++) {
+        u32 antes = g.unmapped;
+        CHECK(m68k_rd16(&g, huecos[i]) == 0 && m68k_rd8(&g, huecos[i]) == 0 && m68k_fetch(&g, huecos[i]) == 0,
+              "%06x sin dispositivo se lee como 0", (unsigned)huecos[i]);
+        CHECK(g.unmapped == antes + 3 && g.ult_sin_dispositivo == huecos[i], "y se cuenta (%06x)", (unsigned)huecos[i]);
+        m68k_wr16(&g, huecos[i], 0x1234);
+        m68k_wr8(&g, huecos[i], 0x56);
+        CHECK(g.unmapped == antes + 5, "las escrituras también (%06x)", (unsigned)huecos[i]);
+    }
+    /* Lo que solo se escribe se lee como 0 */
+    static const u32 escritura[] = { 0x108000, 0x108020, 0x108040, 0x108060 };
+    for (size_t i = 0; i < sizeof escritura / sizeof escritura[0]; i++)
+        CHECK(m68k_rd16(&g, escritura[i]) == 0, "%06x se lee como 0", (unsigned)escritura[i]);
+
+    g.cyc = 0;
+    g.unmapped = 0;
+    CHECK(m68k_peek16(&g, XM_RAM_BASE) == 0xA500 && m68k_peek16(&g, 0x10A000) == 0 && g.cyc == 0 && g.unmapped == 0,
+          "mirar la memoria no cuesta ciclos, no toca la E/S ni cuenta");
+}
+
+static void t_es(void)
+{
+    memset(&g, 0, sizeof g);
+    xmen_puertos_en_reposo(&g);
+    CHECK(m68k_rd16(&g, 0x10A000) == 0xFFFF && m68k_rd16(&g, 0x10A002) == 0xFFFF && m68k_rd16(&g, 0x10A004) == 0xFFFF,
+          "en reposo todos los puertos dan 1");
+    g.p1p3 = 0x1234;
+    CHECK(m68k_rd16(&g, 0x10A002) == 0x1234 && m68k_rd8(&g, 0x10A002) == 0x12 && m68k_rd8(&g, 0x10A003) == 0x34, "byte a byte");
+
+    g.latch_68k = 0x5A;
+    CHECK(m68k_rd16(&g, 0x108054) == 0x005A && m68k_rd8(&g, 0x108055) == 0x5A, "el latch del Z80, en el byte bajo");
+    m68k_wr16(&g, 0x10804C, 0xAB12);
+    m68k_wr8(&g, 0x10804F, 0x34);
+    CHECK(g.latch_z80[0] == 0x12 && g.latch_z80[1] == 0x34, "los latches hacia el Z80, en el byte bajo");
+    m68k_wr8(&g, 0x10804C, 0x77);
+    CHECK(g.latch_z80[0] == 0x12, "un byte en la dirección par no llega");
+
+    m68k_wr16(&g, 0x108000, 0x1234);
+    CHECK(g.control == 0x1234, "el registro de control");
+    m68k_wr16(&g, 0x108020, 0x1122);
+    m68k_wr8(&g, 0x108027, 0x88);
+    CHECK(g.k053246[0] == 0x11 && g.k053246[1] == 0x22 && g.k053246[7] == 0x88 && g.k053246[6] == 0,
+          "K053246: cada byte es un registro");
+    m68k_wr16(&g, 0x108062, 0xFFC5);
+    CHECK(g.k053251[1] == 0x05, "K053251: un registro por palabra, los 6 bits bajos: %02x", g.k053251[1]);
+    CHECK(g.unmapped == 0, "todo tiene dispositivo");
+}
+
+/* El 68000 sobre este bus: reset, un ADDQ en la RAM y lo que no tiene dispositivo */
+static void t_cpu(void)
+{
+    memset(&g, 0, sizeof g);
+    xmen_puertos_en_reposo(&g);
+    w32(0, XM_RAM_BASE + XM_RAM_TAM);        /* SSP */
+    w32(4, 0x200);                           /* PC */
+    w16(0x200, 0x7000);                      /* moveq #0,d0 */
+    w16(0x202, 0x5280);                      /* addq.l #1,d0 */
+    w16(0x204, 0x33C0);                      /* move.w d0,$110000.l */
+    w32(0x206, XM_RAM_BASE);
+    w16(0x20A, 0x3239);                      /* move.w $114000.l,d1 (sin dispositivo) */
+    w32(0x20C, 0x114000);
+    w16(0x210, 0x4E72);                      /* stop #$2700 */
+    w16(0x212, 0x2700);
+    m68k_reset(&g);
+    CHECK(g.cpu.a[7] == XM_RAM_BASE + XM_RAM_TAM && g.cpu.pc == 0x200, "reset: SSP y PC de los vectores");
+    for (int i = 0; i < 6 && !g.cpu.stopped; i++) m68k_step(&g);
+    CHECK(g.cpu.stopped, "el programa llega al STOP");
+    CHECK(g.ram[1] == 1 && (g.cpu.d[1] & 0xFFFF) == 0, "escribió en la RAM y leyó 0 sin dispositivo");
+    CHECK(g.unmapped == 1, "una lectura sin dispositivo: %u", (unsigned)g.unmapped);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2) { fprintf(stderr, "uso: test_xmen CARPETA_TEMPORAL\n"); return 2; }
+    t_regiones();
+    t_sets_y_errores(argv[1]);
+    t_imagen(argv[1]);
+    t_bus();
+    t_es();
+    t_cpu();
+    printf("%d comprobaciones, %d fallos\n", total, fallos);
+    return fallos ? 1 : 0;
+}
