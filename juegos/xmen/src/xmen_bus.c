@@ -1,0 +1,142 @@
+/*
+ * Bus del 68000 de X-Men. Lo llama el núcleo (nucleos/m68k); cada acceso cuesta 4 ciclos.
+ *
+ * Memorias: ROM (0x000000-0x0FFFFF, solo lectura), RAM de sprites (0x100000-0x100FFF), RAM (0x101000-0x101FFF), paleta
+ * (0x104000-0x104FFF), RAM de trabajo (0x110000-0x113FFF) y la RAM del K052109 (los bytes impares de 0x18C000-0x197FFF).
+ * E/S: 0x108000 control, 0x108020 K053246, 0x108040-0x108055 K054321 y latches, 0x108060 K053251, 0x10A000-0x10A005 puertos
+ * (0x10A000 escrito es el perro guardián) y 0x10A00C la lectura de la ROM de sprites. Lo que no tiene dispositivo se lee
+ * como 0, como en MAME (medido con mame0289, ver ficha.md).
+ *
+ * En G1 la E/S solo guarda lo que se escribe y devuelve los puertos en reposo; su comportamiento entra en G2.
+ */
+#include "xmen.h"
+
+static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
+
+/* Dónde cae una dirección de memoria normal (16 bits), o NULL si no hay */
+static u8 *celda(Xmen *g, uint32_t a)
+{
+    if (a < XM_ROM_TAM) return &g->rom[a];
+    if (a - XM_RAM_BASE < XM_RAM_TAM) return &g->ram[a - XM_RAM_BASE];
+    if (a - XM_SPR_BASE < XM_SPR_TAM) return &g->spr[a - XM_SPR_BASE];
+    if (a - XM_RAM2_BASE < XM_RAM2_TAM) return &g->ram2[a - XM_RAM2_BASE];
+    if (a - XM_PAL_BASE < XM_PAL_TAM) return &g->pal[a - XM_PAL_BASE];
+    return NULL;
+}
+
+static void sin_dispositivo(Xmen *g, uint32_t a)
+{
+    g->unmapped++;
+    g->ult_sin_dispositivo = a;
+}
+
+void xmen_puertos_en_reposo(Xmen *g)
+{
+    g->p1p3 = 0xFFFF;
+    g->p2p4 = 0xFFFF;
+    g->eeprom_puerto = 0xFFFF;
+}
+
+/* Lo que se lee de la E/S como palabra. Lo que es solo de escritura da 0 y se cuenta como sin dispositivo */
+static u16 leer_es(Xmen *g, uint32_t a)
+{
+    uint32_t dir = a & ~1u;
+    if (dir - XM_TILES_BASE < XM_TILES_VENTANA) return g->k052109[(dir - XM_TILES_BASE) >> 1];
+    switch (dir) {
+    case 0x108050: return 0;                       /* K054321: ocupado */
+    case 0x108054: return g->latch_68k;
+    case 0x10A000: return g->p2p4;
+    case 0x10A002: return g->p1p3;
+    case 0x10A004: return g->eeprom_puerto;
+    case 0x10A00C: return 0;                       /* ROM de sprites: en G2 */
+    default: sin_dispositivo(g, a); return 0;
+    }
+}
+
+uint16_t m68k_fetch(Xmen *g, uint32_t a)
+{
+    g->cyc += 4;
+    a &= 0xFFFFFFu;
+    u8 *p = celda(g, a);
+    if (!p) return leer_es(g, a);
+    return be16(p);
+}
+
+uint8_t m68k_rd8(Xmen *g, uint32_t a)
+{
+    g->cyc += 4;
+    a &= 0xFFFFFFu;
+    u8 *p = celda(g, a);
+    if (p) return *p;
+    u16 w = leer_es(g, a);
+    return (u8)((a & 1) ? w : w >> 8);
+}
+
+uint16_t m68k_rd16(Xmen *g, uint32_t a)
+{
+    g->cyc += 4;
+    a &= 0xFFFFFFu;
+    u8 *p = celda(g, a);
+    if (p) return be16(p);
+    return leer_es(g, a);
+}
+
+/* Lo que se escribe en la E/S, con la máscara del bus: 0xFFFF una palabra, 0xFF00 el byte par y 0x00FF el impar */
+static void escribir_es(Xmen *g, uint32_t a, u16 v, u16 mascara)
+{
+    uint32_t dir = a & ~1u;
+    if (dir - XM_TILES_BASE < XM_TILES_VENTANA) {   /* el K052109 solo está en el byte bajo */
+        if (mascara & 0x00FFu) g->k052109[(dir - XM_TILES_BASE) >> 1] = (u8)v;
+        return;
+    }
+    if (dir - 0x108020u < 8u) {                     /* K053246: cada byte es un registro */
+        if (mascara & 0xFF00u) g->k053246[dir - 0x108020u] = (u8)(v >> 8);
+        if (mascara & 0x00FFu) g->k053246[dir - 0x108020u + 1] = (u8)v;
+        return;
+    }
+    if (dir - 0x108060u < 0x20u) {                  /* K053251: un registro por palabra, en el byte bajo */
+        if (mascara & 0x00FFu) g->k053251[(dir - 0x108060u) >> 1] = (u8)(v & 0x3F);
+        return;
+    }
+    switch (dir) {
+    case 0x108000: g->control = v; return;
+    case 0x108040: case 0x108044: case 0x108046: case 0x108048: return;   /* K054321: en G5 */
+    case 0x10804C: if (mascara & 0x00FFu) g->latch_z80[0] = (u8)v; return;
+    case 0x10804E: if (mascara & 0x00FFu) g->latch_z80[1] = (u8)v; return;
+    case 0x10A000: return;                          /* perro guardián: en G2 */
+    default: sin_dispositivo(g, a); return;
+    }
+}
+
+void m68k_wr8(Xmen *g, uint32_t a, uint8_t v)
+{
+    g->cyc += 4;
+    a &= 0xFFFFFFu;
+    if (a < XM_ROM_TAM) return;                /* la ROM no se escribe */
+    u8 *p = celda(g, a);
+    if (p) { *p = v; return; }
+    escribir_es(g, a, (u16)((a & 1) ? v : v << 8), (u16)((a & 1) ? 0x00FFu : 0xFF00u));
+}
+
+void m68k_wr16(Xmen *g, uint32_t a, uint16_t v)
+{
+    g->cyc += 4;
+    a &= 0xFFFFFFu;
+    if (a < XM_ROM_TAM) return;                /* la ROM no se escribe */
+    u8 *p = celda(g, a);
+    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; return; }
+    escribir_es(g, a, v, 0xFFFFu);
+}
+
+/* Sin ciclos, sin cuenta y sin efectos: lo usa el núcleo al salir del código generado y la placa para ver el código que sigue */
+uint16_t m68k_peek16(Xmen *g, uint32_t a)
+{
+    u8 *p = celda(g, a & 0xFFFFFFu);
+    return p ? be16(p) : 0;
+}
+
+/* Instrucción RESET: en este arcade no hay un periférico que deba reiniciarse aquí (como en MAME) */
+void m68k_reset_line(Xmen *g) { (void)g; }
+
+/* El 68000 atiende una IRQ autovector. En G1 no hay ninguna fuente de IRQ; en G2 la placa la reconoce aquí */
+void m68k_int_ack(Xmen *g, int level) { (void)g; (void)level; }

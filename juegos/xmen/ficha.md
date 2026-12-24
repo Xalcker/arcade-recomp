@@ -233,9 +233,36 @@ X-Men (4 Players ver UEB)
 
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 16000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
+- Reloj efectivo del bus: 16 MHz, el que declara MAME para el dispositivo (`mame -listxml`). Cada acceso al bus cuenta 4
+  ciclos del 68000; los ciclos contra MAME se miden en G2.
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): medido en MAME 0.289 con scripts de Lua (mapa de direcciones del
+  dispositivo, accesos del programa y lecturas de prueba); el código de MAME no se copia. Las direcciones sin dispositivo y
+  las de solo escritura se leen como 0 (medido en 0x040000, 0x105000, 0x10C000, 0x114000, 0x198000, 0x200000, 0x400000,
+  0x800000 y 0xFFFFFE).
+
+  | Direcciones | Qué es | Compuerta |
+  |---|---|---|
+  | 0x000000-0x0FFFFF | ROM, 1 MB: dos archivos propios de cada set entrelazados por byte en 0x000000, un hueco de ceros desde 0x040000 y los dos comunes en 0x080000. La del cargador es, byte a byte, la que ve MAME en los 11 sets | G1 (hecha) |
+  | 0x100000-0x100FFF | RAM de sprites del K053247, 4 KB | G1 (hecha) |
+  | 0x101000-0x101FFF | RAM, 4 KB | G1 (hecha) |
+  | 0x104000-0x104FFF | RAM de paleta, 4 KB | G1 (hecha) |
+  | 0x108000-0x108001 | Registro de control (escritura) | G2 |
+  | 0x108020-0x108027 | Registros del K053246 (escritura, por bytes) | G2 y G4 |
+  | 0x108040-0x108049 | K054321: activar, reiniciar y subir el volumen | G5 |
+  | 0x10804C y 0x10804E | Latches de sonido hacia el Z80 (byte bajo) | G2 y G5 |
+  | 0x108050 | K054321: ocupado (lectura) | G5 |
+  | 0x108054 | Latch de sonido que deja el Z80 (lectura, byte bajo) | G2 y G5 |
+  | 0x108060-0x10807F | Registros del K053251 (escritura, byte bajo) | G4 |
+  | 0x10A000-0x10A001 | Lectura: puerto de los jugadores 2 y 4. Escritura: perro guardián | G2 |
+  | 0x10A002-0x10A003 | Puerto de los jugadores 1 y 3 | G2 |
+  | 0x10A004-0x10A005 | Puerto de la EEPROM: Start 1P a 4P, servicio y el dato de la ER5911 | G2 |
+  | 0x10A00C-0x10A00D | Lectura de la ROM de sprites a través del K053246 | G2 |
+  | 0x110000-0x113FFF | RAM de trabajo, 16 KB | G1 (hecha) |
+  | 0x18C000-0x197FFF | K052109, solo los bytes impares (los pares se leen como 0 y no escriben) | G1 (la RAM), G4 |
+
+- Vector y nivel de la IRQ de vídeo: dos autovectores. Nivel 3 (vector 27, dirección 0x6C) al empezar el VBlank, en la línea
+  240; nivel 5 (vector 29, dirección 0x74) en la línea 0. En el padre apuntan a 0x003072 y 0x003042. La primera llega en
+  torno al cuadro 896, después de que el programa compruebe su ROM.
 
 ## CPU de sonido y chips
 
@@ -243,13 +270,27 @@ X-Men (4 Players ver UEB)
 - YM2151 OPM (`ymsnd`, audio): 4000000 Hz.
 - Konami 054539 ADPCM (`k054539`, audio): 18432000 Hz.
 - Dispositivos según MAME: `m68000`, `timer`, `er5911_8`, `k052109`, `k053247`, `k053251`, `z80`, `k054321`, `generic_latch_8`, `generic_latch_8`, `generic_latch_8`, `ym2151`, `k054539`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido y de los chips (medido en MAME 0.289: mapa de direcciones del dispositivo; no tiene
+  espacio de puertos):
+
+  | Del Z80 | Qué es | Compuerta |
+  |---|---|---|
+  | 0x0000-0x7FFF | ROM (`065-a01.6f`, la misma en los 11 sets) | G1 (cargada), G5 |
+  | 0x8000-0xBFFF | ROM con banco | G5 |
+  | 0xC000-0xDFFF | RAM, 8 KB | G5 |
+  | 0xE000-0xE22F | K054539 | G5 |
+  | 0xE800-0xE801 (espejo en 0xEC00) | YM2151 | G5 |
+  | 0xF000 | Latch hacia el 68000 (escritura) | G5 |
+  | 0xF002 y 0xF003 | Latches que dejó el 68000 (lectura) | G5 |
+  | 0xF800 | Banco de ROM (escritura) | G5 |
+
+  Las fuentes de las interrupciones del Z80 se miden en G5.
 
 ## Vídeo
 
 - Pantalla `screen`: raster, 304x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 8 a 312, vertical visible 16 a 240.
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
+- Línea en la que se pide la IRQ de vídeo: la 240 (nivel 3, inicio del VBlank); otra de nivel 5 en la línea 0.
 
 ## Almacenamiento
 
@@ -280,12 +321,12 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Motorola MC68000) | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Zilog Z80 | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| YM2151 OPM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Konami 054539 ADPCM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Chips de vídeo y de E/S | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
-| Cargador de sets y EEPROM | POR COMPLETAR | POR COMPLETAR | POR COMPLETAR |
+| CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios; el recompilador es [`nucleos/m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md) | MIT (retrorecomp y este repo, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; este repo (G1) |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
+| YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md) de este repo | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | El de este repo |
+| Konami 054539 ADPCM | No hay núcleo MIT: se porta a C `src/devices/sound/k054539.cpp` de MAME a `nucleos/k054539` (G5), con su aviso | BSD-3-Clause (MAME) | `mame0289` |
+| Chips de vídeo y de E/S | K052109, K053246/K053247 y K053251: los de este repo (`juegos/simpsons/src/video/`), que pasan a `nucleos/` antes de usarlos; el K054321 es código propio. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
+| Cargador de sets y EEPROM | Cargador propio (`src/xmen_load.c`, con el patrón de `snowbros_load.c`), [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. EEPROM: [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) (G2) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); er5911 de Sunset `86f05bd` |
 
 **Búsqueda de código con licencia MIT antes de escribir núcleos (2026-12-23).**
 - **K054539:** no apareció ningún núcleo MIT (búsqueda de repos y de código en GitHub y búsqueda web). Lo que hay son MAME y sus
