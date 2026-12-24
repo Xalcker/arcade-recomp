@@ -472,6 +472,49 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 - **Los scripts de MAME y el perfil de E/S de la placa pueden suponer los controles de los juegos que ya están.** En CPS1 daban por
   hechos seis botones y un interruptor de prueba que no es de palanca; `ffight` tiene tres botones y el interruptor de palanca.
 
+## Un juego de una familia nueva de hardware (lo que salió con Snow Bros)
+
+- **Los núcleos que faltan se piden en G0.** La ficha ya dice qué chips hay: en G0 se mira cuáles no están en `nucleos/`, se
+  elige de dónde traerlos y, si hay que descargar, se pide permiso entonces. Snow Bros cerró G4 y se quedó parado en G5 por el
+  núcleo del YM3812: la descarga es una parada de «De corrido» y detiene también G6 y G7.
+- **Compuertas apiladas.** Mientras corre `tools/pruebas.py` se puede seguir en la compuerta siguiente sobre una rama encima de
+  la anterior. Se cierran en orden: traer `main` a la rama, escribir su fila en `ESTADO.md`, PR y fusión. La fila se escribe al
+  cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
+- **Un Z80 con puertos de E/S se calibra contra MAME.** MAME hace cada acceso a puerto 2 ciclos T antes de la marca de las
+  SingleStepTests, enciende el Z80 con IX = IY = 0xFFFF y solo la bandera Z, y aplica la escritura del 68000 al latch al
+  empezar su ciclo de bus (4 ciclos del 68000 antes de lo que lleva `g->cyc`, como en CPS1).
+- **La RAM del Z80 puede quedar idéntica; no la des por «pila que no se puede igualar».** MAME para al Z80 en la hora exacta de
+  la línea que pidió la IRQ, con su fracción y a media instrucción. La foto corre hasta ese ciclo del Z80 y deshace lo que la
+  instrucción en curso escribe después (el dato cae un T después de empezar su ciclo M). En Snow Bros se pasó de 240 cuadros
+  distintos de 6000 a ninguno. Para encontrarlo sirvió anotar las escrituras en RAM alrededor de cada muestra y buscar qué
+  instante explica la RAM de MAME: si siempre hay uno, es cuestión de tiempos; si no lo hay, el Z80 ejecutó otra cosa.
+- **`nucleos/z80` escribe `EX (SP),HL` al revés** (primero el byte bajo; el chip escribe primero el alto). Solo se nota en una
+  foto a media instrucción, y Snow Bros lo corrige en su placa.
+- **El audio puede salir igual muestra a muestra** también con un chip nuevo: se porta el núcleo que usa MAME, sus muestras se
+  generan a la frecuencia entera de MAME hasta el instante de cada escritura y se mezclan en bloques, 50 por segundo, con
+  `nucleos/remuestreo`. Si MAME usa un núcleo permisivo que no es MIT, conviene por esto sobre uno MIT distinto.
+- **La paleta que el juego no ha escrito** se ve en MAME con su color inicial, no en negro. Solo lo delató comparar un fotograma
+  tras otro durante el arranque; las capturas cada 100 salían idénticas.
+- **Con varias IRQ por cuadro,** el inicio de cada línea se redondea hacia abajo al pasarlo a ciclos de la CPU. Hacia arriba,
+  algunas IRQ entraban una instrucción más tarde que en MAME. Y cuando la línea cae en un ciclo exacto, es el ciclo anterior:
+  MAME trunca el periodo del cuadro en attosegundos y queda una pizca antes. En Snow Bros pasa cada 23 fotogramas y solo se vio
+  en una partida larga, en el fotograma 13524.
+- **Lo que MAME arma tarde:** el perro guardián de esta placa no cuenta hasta el primer toque.
+- **La partida larga encuentra lo que 6000 cuadros no.** En G6 se corrieron los 6 sets 30 000 fotogramas, con y sin
+  invulnerabilidad: salieron el redondeo de la NMI del latch (cuadro 321), el del vblank (13524) y la deriva del audio (segundo
+  431). Para hallar el primer instante distinto sirvió comparar, en orden, cada entrada a una interrupción de las dos CPU
+  (ciclo y PC apilada) y los toques al perro guardián, con un script de MAME y un registro temporal en una copia.
+- **MAME trunca los relojes a attosegundos enteros.** Un Z80 a 6 MHz tarda 166 666 666 666 as por ciclo y en 500 s una muestra
+  de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico) y se
+  conserva la emulación exacta.
+- **No juntes la matriz de partidas con `tools/pruebas.py`** en un equipo de 16 GB: MAME terminó con `std::bad_alloc` y clang
+  con `out of memory`, que parecen fallos del código y no lo son.
+- **Qué no dice «De corrido» y salió aquí:** (1) otra sesión fusionó en `main` (PR 68) mientras corrían las pruebas de G6 y
+  G7; la corrida sirvió porque en `nucleos/` solo cambiaban comentarios, y la fila lo dice. Si cambiara código que el juego
+  compila, habría que repetirla. (2) Si la suite falla solo por falta de memoria, se repiten esas pruebas solas y la fila lo
+  dice. (3) Una G6 que cumple su criterio pero deja diferencias medidas contra MAME se marcó `acotada` «por aceptar», para
+  que entren en la revisión final.
+
 ## Juntar la placa de dos juegos que ya funcionan (lo que salió con TMNT2 y Sunset Riders)
 
 - **El criterio es el de la mudanza:** antes de tocar nada, guarda las salidas de los dos desde `main` (volcados, imágenes, audio,
