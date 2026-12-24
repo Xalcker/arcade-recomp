@@ -20,6 +20,9 @@ alta X-Men: hasta entonces había dos implementaciones, la de Simpsons y la de l
 La función de tiles (como el `tile_callback` de MAME): con la capa, el banco, el color y el byte bajo del código, da el código
 del tile y su número de color. La sombra de escrituras de la pantalla ancha es de Simpsons (`juegos/simpsons/src/video/chips.c`).
 
+X-Men tiene además RAM de vídeo extra (0x4000-0x57FF) con el byte alto del código de cada tile: la vista lo recibe en
+`codigo_alto` (NULL en los demás juegos).
+
 ## Qué no modela
 
 El scroll por filas y columnas a la vez se dibuja como lo hacía Simpsons; la placa konami-tmnt2 lo cuenta como función sin

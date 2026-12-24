@@ -110,7 +110,7 @@ static void dibujar(int capa, int volteo, int xshift, const uint8_t *valido, int
 {
     memset(pens, 0, sizeof pens);
     memset(prio, 0, sizeof prio);
-    const K052109Vista v = { k.ram, k.bankreg, &k.scroll, k.rom, k.rom_mask, tile_prueba, volteo };
+    const K052109Vista v = { k.ram, k.bankreg, &k.scroll, k.rom, k.rom_mask, tile_prueba, volteo, NULL };
     k052109_dibujar(&v, capa, pens, prio, ANCHO, 0, ALTO, ANCHO, 16, 2, xshift, valido, vx0, vx1);
 }
 
@@ -154,12 +154,32 @@ static void t_dibujo(void)
     CHECK(fuera > 0, "sin máscara se dibujan todos");
 }
 
+/* X-Men: el byte alto del código sale de la RAM extra del chip (0x4000) */
+static void t_codigo_alto(void)
+{
+    preparar();
+    pintar(0x105, 0, 0, 2);
+    pintar(0x305, 0, 0, 7);
+    k.ram[0x0000 + 12] = 0x41;
+    k.ram[0x2000 + 12] = 0x05;
+    k052109_write(&k, 0x4000 + 12, 0x02);
+    k052109_latch_scroll(&k);
+    const K052109Vista v = { k.ram, k.bankreg, &k.scroll, k.rom, k.rom_mask, tile_prueba, 0, k.ram + 0x4000 };
+    memset(pens, 0, sizeof pens);
+    memset(prio, 0, sizeof prio);
+    k052109_dibujar(&v, 0, pens, prio, ANCHO, 0, ALTO, ANCHO, 16, 2, 0, NULL, 0, 0);
+    CHECK(pens[0] == (17 * 16 + 7), "con byte alto: %04x", pens[0]);
+    dibujar(0, 0, 0, NULL, 0, 0);
+    CHECK(pens[0] == (17 * 16 + 2), "sin byte alto: %04x", pens[0]);
+}
+
 int main(void)
 {
     t_registros();
     t_lectura_de_rom();
     t_scroll();
     t_dibujo();
+    t_codigo_alto();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

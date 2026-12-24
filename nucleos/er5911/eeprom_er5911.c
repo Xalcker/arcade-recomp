@@ -159,3 +159,8 @@ int er5911_rdy(const Er5911 *e)
     (void)e;
     return 1;                         /* sin tiempo de escritura modelado (ver la cabecera) */
 }
+
+int er5911_escribiendo(const Er5911 *e)
+{
+    return e->estado == S_ESPERA;
+}

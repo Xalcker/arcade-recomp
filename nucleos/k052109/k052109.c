@@ -156,6 +156,8 @@ void k052109_dibujar(const K052109Vista *v, int layer, uint16_t *pens, uint8_t *
             uint32_t code;
             tile_chip(ram, v->bankreg, attr, &color, &banco, &flipy);
             v->tile(layer, banco, color, lo, &code, &colsel);
+            if (v->codigo_alto)
+                code |= (uint32_t)v->codigo_alto[layer * 0x800 + idx] << 8;
             int r = ty & 7, cx = tx & 7;
             if (flipy)
                 r = 7 - r;

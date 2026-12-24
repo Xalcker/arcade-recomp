@@ -95,7 +95,7 @@ static void render(uint32_t *out, const uint8_t *pal, int extra)
     k053251_ordenar3(layer, lpri);
 
     K052109 *k = &g_k052109;
-    const K052109Vista tiles = { k->ram, k->bankreg, &k->scroll, k->rom, k->rom_mask, simpsons_tile, k->ram[0x1E80] & 1 };
+    const K052109Vista tiles = { k->ram, k->bankreg, &k->scroll, k->rom, k->rom_mask, simpsons_tile, k->ram[0x1E80] & 1, NULL };
     /* columnas del búfer que son la imagen original (el resto son márgenes de la pantalla ancha) */
     const int cx0 = extra + SCREEN_X0, cx1 = cx0 + SCREEN_W;
 

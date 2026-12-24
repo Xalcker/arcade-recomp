@@ -123,6 +123,14 @@ int main(void)
     cs(0);
     CHECK(leer(1) == (1 ^ 0x5A), "un CS que baja a mitad de comando lo descarta");
 
+    /* La placa que mide la escritura interna se entera de que empieza */
+    ewen();
+    inicio(); comando(1, 4);
+    for (int i = 7; i >= 0; i--) { CHECK(!er5911_escribiendo(&e), "todavía no llegó el dato entero"); pulso((0x33 >> i) & 1); }
+    CHECK(er5911_escribiendo(&e), "con el último bit empieza la escritura");
+    cs(0);
+    CHECK(!er5911_escribiendo(&e) && leer(4) == 0x33, "y al bajar CS ya no");
+
     /* Imagen nula: borrada */
     er5911_init(&e, NULL);
     t = 0;

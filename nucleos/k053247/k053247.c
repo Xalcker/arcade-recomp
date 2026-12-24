@@ -8,7 +8,9 @@ void k053247_reset(K053247 *k)
     const uint8_t *rom = k->rom;
     uint32_t mask = k->rom_mask;
     int dx = k->dx, dy = k->dy;
+    uint8_t muestreo = k->muestreo_mame;
     memset(k, 0, sizeof(*k));
+    k->muestreo_mame = muestreo;
     k->rom = rom;
     k->rom_mask = mask;
     k->dx = dx;
@@ -59,6 +61,16 @@ static inline int sprite_pen(const K053247 *k, uint32_t tile, int x, int y)
     return (n & 1) ? (b & 0x0F) : (b >> 4);
 }
 
+/* La columna (o fila) del tile que cae en el punto i de n puntos dibujados, al derecho o volteada. MAME avanza en 16.16 con
+ * el paso truncado y, volteado, recorre los mismos puntos de atrás hacia delante */
+static inline int origen(const K053247 *k, int i, int n, int volteo)
+{
+    if (k->muestreo_mame)
+        return ((volteo ? n - 1 - i : i) * ((16 << 16) / n)) >> 16;
+    int s = (i * 16) / n;
+    return volteo ? 15 - s : s;
+}
+
 static void draw_tile(const K053247 *k, uint16_t *pens, uint8_t *prio, int stride,
                       int cx0, int cx1, int cy0, int cy1,
                       uint32_t tile, int color, int flipx, int flipy,
@@ -71,18 +83,14 @@ static void draw_tile(const K053247 *k, uint16_t *pens, uint8_t *prio, int strid
         int sy = y0 + yy;
         if (sy < cy0 || sy >= cy1)
             continue;
-        int srcy = (yy * 16) / h;
-        if (flipy)
-            srcy = 15 - srcy;
+        int srcy = origen(k, yy, h, flipy);
         uint16_t *d = pens + sy * stride;
         uint8_t *pd = prio + sy * stride;
         for (int xx = 0; xx < w; xx++) {
             int sx = x0 + xx;
             if (sx < cx0 || sx >= cx1)
                 continue;
-            int srcx = (xx * 16) / w;
-            if (flipx)
-                srcx = 15 - srcx;
+            int srcx = origen(k, xx, w, flipx);
             int pen = sprite_pen(k, tile, srcx, srcy);
             if (!pen)
                 continue;

@@ -1,17 +1,21 @@
 # EEPROM ER5911 común: procedencia
 
-La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de diciembre de 2026. Es una **copia sin cambios**, byte a byte, de la que escribió Sunset Riders para su placa ([`Xalcker/sunsetriders-arcade-recomp`](https://github.com/Xalcker/sunsetriders-arcade-recomp), `src/machine/`), con el mismo titular y la misma licencia que este repo. La usan TMNT2 (`juegos/tmnt2/`) y, desde el 21 de diciembre de 2026, Sunset Riders (`juegos/ssriders/`).
+La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de diciembre de 2026. Es la que escribió Sunset Riders para su placa ([`Xalcker/sunsetriders-arcade-recomp`](https://github.com/Xalcker/sunsetriders-arcade-recomp), `src/machine/`), con el mismo titular y la misma licencia que este repo. La usan TMNT2 (`juegos/tmnt2/`) y, desde el 21 de diciembre de 2026, Sunset Riders (`juegos/ssriders/`).
 
 ## De dónde sale
 
 | Archivo | Origen | Blob de git |
 |---|---|---|
-| `eeprom_er5911.c` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.c` | `b7c2d10f27e275eb7b1c099dc7b846f3772b60f0` |
-| `eeprom_er5911.h` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.h` | `2a87932dae817d650c4d3457bc1524ed1a961104` |
+| `eeprom_er5911.c` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.c`, más `er5911_escribiendo` | `2020a55bc5c35caecac0d527d9bb35523ffca575` |
+| `eeprom_er5911.h` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.h`, más `er5911_escribiendo` | `c40e845abcba543f20cbd97dcfae22c69971abfd` |
+
+**Cambio del 23 de diciembre de 2026** (alta de X-Men): se añadió `er5911_escribiendo`, una consulta que no cambia el comportamiento
+ni el tamaño de la estructura, para que la placa que mida la escritura interna sepa cuándo empieza. Los originales de Sunset eran
+`b7c2d10f27e275eb7b1c099dc7b846f3772b60f0` (`.c`) y `2a87932dae817d650c4d3457bc1524ed1a961104` (`.h`).
 
 - **Versión:** `main` de Sunset en `86f05bd1082aa87d767168cbbb7f5b0130e11c7d` (20 de diciembre de 2026). El último commit que tocó los dos archivos es `81216bbe980850e49a340df7ddd4e5992c7f8ce5` («F2: E/S, EEPROM ER5911, watchdog, IRQ 4 y protección», 12 de diciembre de 2026).
-- **Cómo se trajo:** copia directa de los dos archivos; se comprobó que sus blobs son los de arriba.
-- **Comprobarlo:** `test_er5911.py` calcula los blobs sin git y, con `SUNSET_ROOT`, comprueba que la copia de Sunset es idéntica. También: `git hash-object --no-filters eeprom_er5911.c eeprom_er5911.h`.
+- **Cómo se trajo:** copia directa de los dos archivos; se comprobó que sus blobs eran los originales que se anotan abajo.
+- **Comprobarlo:** `test_er5911.py` calcula los blobs sin git y, con `SUNSET_ROOT`, comprueba que la copia de Sunset sigue siendo la que se trajo. También: `git hash-object --no-filters eeprom_er5911.c eeprom_er5911.h`.
 - **Cambios:** mientras Sunset vivía aparte, un cambio aquí había que copiarlo allá. Desde el 21 de diciembre de 2026 Sunset compila esta carpeta: si se cambia, se anota aquí (commit y blobs nuevos) y se corren las pruebas de los juegos que la usan. Los comentarios de los archivos dicen «Sunset Riders» porque nacieron en su repo; no se cambiaron para que los blobs sigan siendo los de arriba.
 
 ## Licencia
@@ -21,7 +25,7 @@ La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de
 ## Qué es y qué no es
 
 - **Es:** el protocolo de las tres líneas que escribe el juego (CS, CLK y DI) y las dos que lee (DO y RDY): READ, WRITE, EWEN, EWDS y ERAL, con el bloqueo tras el reinicio. El estado inicial es la imagen de 128 bytes (el `.nv` de fábrica del set) o todo `0xFF`.
-- **No modela:** el tiempo de la escritura interna (RDY vale siempre 1; MAME tampoco lo verifica aquí) ni lo que no existe en el ER5911 (la variante 01 de los dos bits altos de la dirección en la operación 00, que se cuenta como no válida). Las direcciones de 128 o más se enmascaran (MAME avisa; aquí solo se cuentan).
+- **No modela:** el tiempo de la escritura interna (RDY vale siempre 1; X-Men la mide en su placa con `er5911_escribiendo`, 1750 µs como MAME; TMNT2 y Sunset Riders siguen con la EEPROM siempre lista) ni lo que no existe en el ER5911 (la variante 01 de los dos bits altos de la dirección en la operación 00, que se cuenta como no válida). Las direcciones de 128 o más se enmascaran (MAME avisa; aquí solo se cuentan).
 - **El juego pone el cableado:** a qué puerto van las líneas (en TMNT2, DI, CS y CLK en el byte bajo de 0x1C0200 y DO y RDY en los bits 0 y 1 de 0x1C0102) y el ciclo en que cambia cada una (el bit de inicio tiene que llegar en un ciclo posterior al de la subida de CS).
 
 ## Quién lo usa

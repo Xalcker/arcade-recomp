@@ -47,4 +47,8 @@ void er5911_di(Er5911 *e, int nivel);
 int er5911_do(const Er5911 *e);    /* DO (bit 0 de 0x1C0102) */
 int er5911_rdy(const Er5911 *e);   /* RDY (bit 1 de 0x1C0102): 1 = lista */
 
+/* 1 desde que el chip recibe el último bit de una escritura (o un ERAL aceptado) hasta que CS baja. Ahí empieza la escritura
+ * interna: la placa que mida su duración (X-Men) baja su RDY desde ese momento. El núcleo no la modela */
+int er5911_escribiendo(const Er5911 *e);
+
 #endif
