@@ -750,13 +750,51 @@ static void emit_function(FILE *f, size_t idx)
     fprintf(f, "}\n\n");
 }
 
-static FILE *open_out(const char *dir, const char *name)
+/* Un archivo de salida. Se escribe aparte (<nombre>.nuevo) y solo sustituye al que había si salió distinto: el que sale igual
+ * conserva su fecha y el build no lo recompila. En binario, para que los bytes sean los mismos en todos los sistemas */
+typedef struct {
+    FILE *f;
+    char path[1024], nuevo[1040];
+} Salida;
+
+static Salida open_out(const char *dir, const char *name)
 {
-    char path[1024];
-    snprintf(path, sizeof path, "%s/%s", dir, name);
-    FILE *f = fopen(path, "w");
-    if (!f) die("no se pudo crear %s", path);
-    return f;
+    Salida s;
+    snprintf(s.path, sizeof s.path, "%s/%s", dir, name);
+    snprintf(s.nuevo, sizeof s.nuevo, "%s.nuevo", s.path);
+    s.f = fopen(s.nuevo, "wb");
+    if (!s.f) die("no se pudo crear %s", s.nuevo);
+    return s;
+}
+
+static int mismo_contenido(const char *a, const char *b)
+{
+    FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
+    int igual = fa && fb;
+    for (size_t na = 1; igual && na;) {
+        char ba[4096], bb[4096];
+        na = fread(ba, 1, sizeof ba, fa);
+        size_t nb = fread(bb, 1, sizeof bb, fb);
+        igual = na == nb && !memcmp(ba, bb, na) && !ferror(fa) && !ferror(fb);
+    }
+    if (fa) fclose(fa);
+    if (fb) fclose(fb);
+    return igual;
+}
+
+static void close_out(Salida *s)
+{
+    int mal = ferror(s->f);
+    if (fclose(s->f) != 0 || mal) {
+        remove(s->nuevo);
+        die("no se pudo escribir %s", s->nuevo);
+    }
+    if (mismo_contenido(s->nuevo, s->path)) {
+        remove(s->nuevo);
+        return;
+    }
+    remove(s->path);                    /* en Windows, rename no sustituye a un archivo que ya existe */
+    if (rename(s->nuevo, s->path) != 0) die("no se pudo crear %s", s->path);
 }
 
 static void make_dir(const char *path)
@@ -772,14 +810,15 @@ static void emit_header(const char *dir)
 {
     char nombre[64];
     snprintf(nombre, sizeof nombre, "%s_gen.h", placa->prefijo);
-    FILE *h = open_out(dir, nombre);
+    Salida s = open_out(dir, nombre);
+    FILE *h = s.f;
     /* Sin always_inline en las k_*: con ~400 instrucciones por función clang se queda sin memoria (ver m68k_ops.h) */
     fprintf(h, "/* Generado por %s: no editar. */\n#ifndef M68K_GEN_SALIDA_H\n#define M68K_GEN_SALIDA_H\n"
                "#ifndef M68K_INL\n#define M68K_INL static inline\n#endif\n"
                "#include \"m68k_ops.h\"\n#include \"%s_recomp.h\"\n\n", placa->programa, placa->prefijo);
     for (size_t i = 0; i < nfuncs; i++) fprintf(h, "int f_%06X(%s *g);\n", funcs[i].lo, placa->tipo);
     fprintf(h, "\n#endif\n");
-    fclose(h);
+    close_out(&s);
 }
 
 /* Las funciones van en M68K_GEN_ARCHIVOS archivos, en orden: el reparto es por número de funciones */
@@ -788,20 +827,22 @@ static void emit_code(const char *dir)
     for (unsigned part = 0; part < M68K_GEN_ARCHIVOS; part++) {
         char name[64];
         snprintf(name, sizeof name, "code_%02u.c", part);
-        FILE *f = open_out(dir, name);
+        Salida s = open_out(dir, name);
+        FILE *f = s.f;
         fprintf(f, "/* Generado por %s: no editar. */\n#include \"%s_gen.h\"\n\n"
                    "static const u16 noext[1] __attribute__((unused));   /* instrucciones sin palabras de extensión */\n\n",
                 placa->programa, placa->prefijo);
         size_t lo = nfuncs * part / M68K_GEN_ARCHIVOS, hi = nfuncs * (part + 1) / M68K_GEN_ARCHIVOS;
         for (size_t i = lo; i < hi; i++) emit_function(f, i);
-        fclose(f);
+        close_out(&s);
     }
 }
 
 /* El despachador: por función, su rango y la tabla de páginas de 1 KB, para encontrar la función de un PC */
 static void emit_dispatch(const char *dir)
 {
-    FILE *f = open_out(dir, "dispatch.c");
+    Salida s = open_out(dir, "dispatch.c");
+    FILE *f = s.f;
     size_t nf = nfuncs ? nfuncs : 1;
     fprintf(f, "/* Generado por %s: no editar. */\n#include \"%s_gen.h\"\n\n#define NFUNCS %zu\n\n", placa->programa,
             placa->prefijo, nfuncs);
@@ -858,7 +899,7 @@ static void emit_dispatch(const char *dir)
         fprintf(f, "    if (pc >= 0x%zXu && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
                    "        return ram_lookup(g, pc);\n", prog_size);
     fprintf(f, "    return (i < NFUNCS && f_lo[i] <= pc) ? f_fn[i] : 0;\n}\n");
-    fclose(f);
+    close_out(&s);
 }
 
 /* ------------------------------------------------------------------ */
