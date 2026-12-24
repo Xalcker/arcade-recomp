@@ -346,7 +346,11 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - ram main 110000 4000
 - ram2 main 101000 1000
 - pal main 104000 1000
+- zram audio c000 2000
 - ram_sin_pila main 110000 3d00
+
+`zram` (G5) es la RAM del Z80, 8 KB, la del instante del vblank y no la de la lectura del vector: entre los dos el Z80 sigue
+corriendo.
 
 Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja hasta 0x113DCA; la de supervisor nace en
 0x114000 y baja hasta 0x113FB2. La región sin pila acaba en 0x113D00.
