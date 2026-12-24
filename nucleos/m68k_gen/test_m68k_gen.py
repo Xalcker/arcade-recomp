@@ -79,6 +79,30 @@ class Generador(unittest.TestCase):
     def test_es_determinista(self):
         self.assertEqual(self.generar("b")[1], self.generar("c")[1])
 
+    def test_no_reescribe_lo_que_sale_igual(self):
+        """El build decide por la fecha qué recompilar: solo cambia la de los archivos que salen distintos o que faltaban"""
+        _, antes = self.generar("f")
+        ruta = {n: os.path.join(self.dir.name, "f", n) for n in antes}
+        with open(ruta["code_00.c"], "a", encoding="utf-8") as f:
+            f.write("/* de otro programa */\n")
+        with open(ruta["code_01.c"], "r+b") as f:       # mismo tamaño y otro contenido
+            f.write(b"#")
+        os.remove(ruta["dispatch.c"])
+        vieja = 1_000_000_000
+        for n in antes:
+            if n != "dispatch.c":
+                os.utime(ruta[n], (vieja, vieja))
+        _, despues = self.generar("f")
+        self.assertEqual(despues, antes)                # el mismo contenido, y ningún archivo de más
+        escritos = {n for n in antes if os.stat(ruta[n]).st_mtime != vieja}
+        self.assertEqual(escritos, {"code_00.c", "code_01.c", "dispatch.c"})
+
+    def test_mismos_bytes_en_todos_los_sistemas(self):
+        self.generar("g")
+        for n in ARCHIVOS:
+            with open(os.path.join(self.dir.name, "g", n), "rb") as f:
+                self.assertNotIn(b"\r", f.read(), n)
+
     def test_sin_las_heuristicas_de_tablas_faltan_los_destinos(self):
         _, textos = self.generar("d", "--no-tables", "--no-spec")
         todo = "".join(textos.values())

@@ -210,6 +210,10 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 - **El generador ya es un núcleo:** un juego con 68000 usa `nucleos/m68k_gen` y solo escribe su `M68kGenPlaca` (ver
   `placas/cps1/tools/cps1recomp.c`), no otra copia del recompilador.
+- **El build tampoco se copia:** `nucleos/nucleos.cmake` tiene `arcade_nucleos` (agrega los núcleos por su nombre),
+  `arcade_recompilador` (el programa que genera) y `arcade_recompilado` (la biblioteca con lo generado y los programas que la
+  usan). `juegos/snowbros/CMakeLists.txt` es el ejemplo de un juego con placa propia. Una traza nueva en su carpeta se toma en el
+  siguiente build, y un cambio en la placa no recompila el código generado que sale igual.
 - **Lo que no se encuentra suele ser una tabla mal leída, no falta de traza.** La métrica da la primera dirección que falta y una
   sonda con el intérprete, por dónde se llega. En CPS1 salieron registros de dos palabras, tablas que se cargan antes de una
   rama, punteros con entradas sin usar y una tabla vecina que se leía una entrada de más. Se arregla el análisis, sin
