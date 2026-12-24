@@ -60,6 +60,8 @@ void xmen_encender(Xmen *g, const u8 *nv)
     g->entradas = g->entradas_vistas = 0;
     g->wd_ini = 0;
     g->wd_reinicios = 0;
+    g->reinicio_wd = 0;
+    g->met_c0 = 0;
     empezar_cpu(g);
     /* MAME empieza la primera instrucción en el ciclo 34 y el núcleo cuenta 40 (el dato del manual): se ajusta para que la
      * fase con el vblank y con el reloj E sea la misma */
@@ -127,6 +129,7 @@ int xmen_despues(Xmen *g)
     if (xmen_oraculo_activo) xmen_oraculo_despues(g);
     if (g->wd_armado && g->cyc - g->wd_ini >= XM_CICLOS_WATCHDOG) {
         g->wd_reinicios++;
+        g->reinicio_wd = 1;
         xmen_reiniciar(g);
     }
     return g->cyc >= g->fin_cuadro;

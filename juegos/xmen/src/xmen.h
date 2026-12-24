@@ -101,6 +101,8 @@ typedef struct Xmen {
     u64  wd_ini;                /* ciclo del último toque al perro guardián */
     u8   wd_armado;             /* MAME lo arma con el primer toque */
     u32  wd_reinicios;          /* reinicios que provocó */
+    u8   reinicio_wd;           /* 1 si el último xmen_despues reinició el 68000 (lo mira el código recompilado) */
+    u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
 
     /* ganchos de medida (NULL si no se usan) */
     void (*al_tocar_wd)(struct Xmen *g);

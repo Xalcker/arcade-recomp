@@ -1,8 +1,9 @@
 /*
- * xmenrun: corre X-Men con el intérprete (G2) y escribe el volcado por cuadro del oráculo. Mismo papel que tmnt2run y
- * snowbrosrun.
+ * xmenrun: corre X-Men con el intérprete (G2), con el código recompilado (G3) o con los dos a la vez, y escribe el volcado por
+ * cuadro del oráculo. Mismo papel que tmnt2run y snowbrosrun.
  *
- *   xmenrun CARPETA [--set NOMBRE] [--frames N] [--seed S] [--sin-entrada] [--nvram ARCHIVO] [--trace ARCHIVO]
+ *   xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada] [--nvram ARCHIVO]
+ *                   [--trace ARCHIVO]
  *                   [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-watchdog ARCHIVO]
  *                   [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]
  *   xmenrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
@@ -17,6 +18,12 @@
  * RAM y la paleta de cada muestra. --medir-watchdog anota cada toque al perro guardián (número, ciclo, PC) y --medir-irq
  * cada IRQ atendida (número, nivel, ciclo, PC apilada), para comparar los ciclos con los de MAME (G2.2). --pila dice hasta
  * dónde bajaron las pilas del 68000 en la corrida. --trace escribe la traza de código para el recompilador (G3).
+ *
+ *   --mode interp     el intérprete del 68000 (por omisión); --trace y --pila son solo de este modo
+ *   --mode recomp     el código generado por xmenrecomp; da la métrica y el criterio de G3 (0 instrucciones interpretadas)
+ *   --mode validate   los dos a la vez, fotograma a fotograma: se detiene en la primera diferencia (registros, memorias,
+ *                     chips, EEPROM, IRQ y ciclos)
+ * Los dos últimos solo existen si se compiló con -DXMEN_ROMS=..., y solo para el set del que se generó el código.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,8 +32,16 @@
 #include "xmen_load.h"
 #include "xmen_oraculo.h"
 #include "xmen_placa.h"
+#ifdef XMEN_CON_RECOMP
+#include "xmen_recomp.h"
+#endif
+
+enum { MODO_INTERP, MODO_RECOMP, MODO_VALIDATE };
 
 static Xmen g;         /* 9 MB: no cabe en la pila */
+#ifdef XMEN_CON_RECOMP
+static Xmen g2;        /* el código recompilado, con --mode validate (g es el intérprete) */
+#endif
 
 static FILE *medida_wd, *medida_irq;
 static long toques, vectores;
@@ -51,16 +66,63 @@ static void al_leer_vector(Xmen *p, int nivel)
 }
 
 /* La entrada de la ficha, por fotograma k. Los puertos son activos bajos */
-static void entrada(long k, unsigned seed)
+static void entrada(Xmen *p, long k, unsigned seed)
 {
     int moneda = k % 500 >= 300 && k % 500 < 303;
     int start = k % 500 >= 330 && k % 500 < 333;
     unsigned b = (unsigned)((k / 40) * 7 + seed) % 8u;
     u16 p1 = (u16)((k % 40 < 8 && b < 7) ? 1u << b : 0);
-    xmen_puertos_en_reposo(&g);
-    g.p1p3 = (u16)(0xFFFFu & ~(p1 | (moneda ? 0x80u : 0)));
-    if (start) g.eeprom_puerto = (u16)(0xFFFFu & ~0x100u);
+    xmen_puertos_en_reposo(p);
+    p->p1p3 = (u16)(0xFFFFu & ~(p1 | (moneda ? 0x80u : 0)));
+    if (start) p->eeprom_puerto = (u16)(0xFFFFu & ~0x100u);
 }
+
+#ifdef XMEN_CON_RECOMP
+/* NULL si los dos caminos van iguales; si no, qué difiere */
+static const char *comparar(const Xmen *a, const Xmen *b)
+{
+    if (a->cyc != b->cyc) return "ciclos";
+    if (memcmp(a->cpu.d, b->cpu.d, sizeof a->cpu.d) || memcmp(a->cpu.a, b->cpu.a, sizeof a->cpu.a) || a->cpu.osp != b->cpu.osp)
+        return "registros";
+    if (a->cpu.pc != b->cpu.pc || m68k_get_sr(&a->cpu) != m68k_get_sr(&b->cpu)) return "PC o SR";
+    if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
+        return "líneas del 68000";
+    if (memcmp(a->ram, b->ram, sizeof a->ram) || memcmp(a->ram2, b->ram2, sizeof a->ram2)) return "RAM";
+    if (memcmp(a->pal, b->pal, sizeof a->pal)) return "paleta";
+    if (memcmp(a->spr, b->spr, sizeof a->spr)) return "RAM de sprites";
+    if (memcmp(a->k052109.ram, b->k052109.ram, sizeof a->k052109.ram) || a->k052109.romsubbank != b->k052109.romsubbank ||
+        memcmp(a->k052109.bankreg, b->k052109.bankreg, sizeof a->k052109.bankreg) || a->k052109.rmrd != b->k052109.rmrd ||
+        a->k052109.irq_enable != b->k052109.irq_enable)
+        return "K052109";
+    if (memcmp(a->k053247.regs, b->k053247.regs, sizeof a->k053247.regs) || a->k053247.objcha != b->k053247.objcha ||
+        memcmp(a->k053251.regs, b->k053251.regs, sizeof a->k053251.regs))
+        return "K053246 o K053251";
+    if (memcmp(a->ee.datos, b->ee.datos, sizeof a->ee.datos) || a->ee.estado != b->ee.estado || a->ee.cs != b->ee.cs ||
+        a->ee.clk != b->ee.clk || a->ee.di != b->ee.di || a->ee.do_linea != b->ee.do_linea)
+        return "EEPROM";
+    if (a->p1p3 != b->p1p3 || a->p2p4 != b->p2p4 || a->eeprom_puerto != b->eeprom_puerto || a->control != b->control ||
+        a->latch_z80[0] != b->latch_z80[0] || a->latch_z80[1] != b->latch_z80[1] || a->latch_68k != b->latch_68k)
+        return "puertos, control o latches";
+    if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo) return "accesos sin dispositivo";
+    if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini || a->evento != b->evento)
+        return "IRQ";
+    if (a->entradas != b->entradas || a->cuadros != b->cuadros) return "cuadro o entradas a IRQ";
+    if (a->wd_ini != b->wd_ini || a->wd_armado != b->wd_armado || a->wd_reinicios != b->wd_reinicios) return "perro guardián";
+    return NULL;
+}
+
+/* La métrica y el criterio de G3 */
+static int criterio_g3(const Xmen *p)
+{
+    metrica_imprimir(&metrica, p->cyc);
+    metrica_imprimir_motivos(&metrica);
+    int ok = metrica.ins_int == 0;
+    printf("criterio de G3 (0 instrucciones interpretadas fuera del código generado): %s (%llu interpretadas, %llu nativas)\n",
+           ok ? "OK" : "PENDIENTE", metrica.ins_int, metrica.ins_nat);
+    if (metrica.motivo[MOTIVO_FALTA]) printf("primer código que falta: %06lX\n", metrica.falta_pc);
+    return ok;
+}
+#endif
 
 /* Por dónde anduvieron las pilas dentro de la RAM: la de supervisor (A7 en modo supervisor) y la de usuario */
 static u32 min_ssp = 0xFFFFFFFFu, min_usp = 0xFFFFFFFFu, max_ssp, max_usp;
@@ -112,8 +174,9 @@ static int leer_nvram(const char *ruta, u8 *nv)
 
 static int uso(void)
 {
-    fprintf(stderr, "uso: xmenrun CARPETA [--set NOMBRE] [--frames N] [--seed S] [--sin-entrada] [--nvram ARCHIVO]\n"
-                    "       [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA]\n"
+    fprintf(stderr, "uso: xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S]\n"
+                    "       [--sin-entrada] [--nvram ARCHIVO] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N]\n"
+                    "       [--binarios CARPETA]\n"
                     "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]\n"
                     "     xmenrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
@@ -125,7 +188,7 @@ int main(int argc, char **argv)
                *ram_final = NULL, *nvram = NULL, *ruta_wd = NULL, *ruta_irq = NULL;
     long frames = 1500, muestras = 0;
     unsigned seed = 1;
-    int sin_entrada = 0, pila = 0;
+    int sin_entrada = 0, pila = 0, modo = MODO_INTERP;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -135,6 +198,12 @@ int main(int argc, char **argv)
         else if (a[0] == '-' && a[1] == '-') {
             if (!v) return uso();
             if (strcmp(a, "--set") == 0) set = v;
+            else if (strcmp(a, "--mode") == 0) {
+                if (strcmp(v, "interp") == 0) modo = MODO_INTERP;
+                else if (strcmp(v, "recomp") == 0) modo = MODO_RECOMP;
+                else if (strcmp(v, "validate") == 0) modo = MODO_VALIDATE;
+                else return uso();
+            }
             else if (strcmp(a, "--frames") == 0) frames = strtol(v, NULL, 10);
             else if (strcmp(a, "--seed") == 0) seed = (unsigned)strtoul(v, NULL, 10);
             else if (strcmp(a, "--nvram") == 0) nvram = v;
@@ -152,6 +221,22 @@ int main(int argc, char **argv)
         else return uso();
     }
     if (!carpeta == !imagen || frames <= 0) return uso();
+    if (modo != MODO_INTERP && (traza || pila)) { fprintf(stderr, "--trace y --pila son del intérprete\n"); return 2; }
+    if (modo == MODO_VALIDATE && (volcado || ruta_wd || ruta_irq || binarios)) {
+        fprintf(stderr, "--dump-frames, --binarios, --medir-irq y --medir-watchdog no van con --mode validate\n");
+        return 2;
+    }
+#ifndef XMEN_CON_RECOMP
+    if (modo != MODO_INTERP) {
+        fprintf(stderr, "este xmenrun no trae el código recompilado (compila con -DXMEN_ROMS=...)\n");
+        return 2;
+    }
+#else
+    if (modo != MODO_INTERP && !imagen && strcmp(set, XMEN_SET_RECOMP) != 0) {
+        fprintf(stderr, "este xmenrun trae el código recompilado de %s, no de %s\n", XMEN_SET_RECOMP, set);
+        return 2;
+    }
+#endif
 
     char err[512];
     if (imagen ? xmen_cargar_imagen(&g, imagen, err, sizeof err) : xmen_cargar_set(&g, carpeta, set, err, sizeof err)) {
@@ -163,6 +248,15 @@ int main(int argc, char **argv)
     static u32 trazado[XM_ROM_TAM / 2];
     if (traza) g.trace = trazado;
     xmen_encender(&g, nvram ? nv : NULL);
+#ifdef XMEN_CON_RECOMP
+    if (modo == MODO_VALIDATE) {
+        if (imagen ? xmen_cargar_imagen(&g2, imagen, err, sizeof err) : xmen_cargar_set(&g2, carpeta, set, err, sizeof err)) {
+            fprintf(stderr, "%s\n", err);
+            return 1;
+        }
+        xmen_encender(&g2, nvram ? nv : NULL);
+    }
+#endif
     if (ruta_wd) {
         medida_wd = fopen(ruta_wd, "wb");
         if (!medida_wd) { fprintf(stderr, "no se pudo crear %s\n", ruta_wd); return 1; }
@@ -179,11 +273,31 @@ int main(int argc, char **argv)
         return 1;
     }
 
+#ifdef XMEN_CON_RECOMP
+    if (modo != MODO_INTERP) metrica_reiniciar(modo == MODO_VALIDATE ? &g2 : &g);
+#endif
+
     long k;
     for (k = 0; k < frames && !g.cpu.halted && !xmen_oraculo_hecho(); k++) {
-        if (!sin_entrada) entrada(k, seed);
-        if (pila) cuadro_con_pila();
-        else xmen_cuadro(&g);
+        if (!sin_entrada) entrada(&g, k, seed);
+        if (modo == MODO_INTERP) {
+            if (pila) cuadro_con_pila();
+            else xmen_cuadro(&g);
+        }
+#ifdef XMEN_CON_RECOMP
+        else if (modo == MODO_RECOMP) xmen_cuadro_nativo(&g);
+        else {
+            if (!sin_entrada) entrada(&g2, k, seed);
+            xmen_cuadro(&g);
+            xmen_cuadro_nativo(&g2);
+            const char *d = comparar(&g, &g2);
+            if (d) {
+                printf("DIFERENCIA en el fotograma %ld: %s (intérprete PC=%06X, recompilado PC=%06X)\n", k, d,
+                       (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)(g2.cpu.pc & 0xFFFFFFu));
+                return 1;
+            }
+        }
+#endif
     }
     xmen_oraculo_cerrar();
     if (medida_wd) fclose(medida_wd);
@@ -207,5 +321,12 @@ int main(int argc, char **argv)
         fclose(f);
     }
     if (traza && escribir_traza(traza, trazado)) return 1;
-    return g.cpu.halted ? 1 : 0;
+    int bien = !g.cpu.halted;
+#ifdef XMEN_CON_RECOMP
+    if (modo == MODO_VALIDATE && bien)
+        printf("sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, memorias, chips y "
+               "ciclos iguales\n", k);
+    if (modo != MODO_INTERP && !criterio_g3(modo == MODO_VALIDATE ? &g2 : &g)) bien = 0;
+#endif
+    return bien ? 0 : 1;
 }
