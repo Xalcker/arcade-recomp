@@ -40,7 +40,7 @@ function(kt2_juego id programas)
     "${CMAKE_CURRENT_SOURCE_DIR}/src/kt2_sets.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${programas}_prot.c")
   target_include_directories(${programas}_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src" "${KT2_DIR}/src")
-  arcade_nucleos(${programas}_core crc32 er5911 estado k052109 k053251 k053260 m68k png sha1 ym2151 z80)
+  arcade_nucleos(${programas}_core crc32 er5911 estado k052109 k053251 k053260 m68k m68k_placa png sha1 ym2151 z80)
   if(UNIX)
     target_link_libraries(${programas}_core PUBLIC m)
   endif()

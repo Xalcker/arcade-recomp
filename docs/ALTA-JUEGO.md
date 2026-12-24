@@ -171,7 +171,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   siempre al pedir la palabra siguiente, y eso cambia de una instrucción a otra (`nucleos/m68k_irq`); (3) `ADDQ.L` y
   `SUBQ.L #,An` duran 8 ciclos en MAME y en el manual, y el núcleo cuenta 6. Con las tres, 3000 IRQ de cada juego caen en el
   mismo ciclo y PC que en MAME y los volcados salen idénticos, pila incluida. Otro juego con un 68000 debe probar las tres antes
-  de dar por inevitable una diferencia en el punto de la IRQ.
+  de dar por inevitable una diferencia en el punto de la IRQ. Ya están hechas en `nucleos/m68k_placa/m68k_tiempo.h`: la placa
+  pone tres campos en su estructura y llama a sus funciones (`juegos/snowbros/src/snowbros_placa.c` es el ejemplo).
 - **Comparar todos los sets, no solo el padre:** correr los 81 contra MAME tarda unos minutos y es lo que mostró que los piratas
   con chips sin volcar difieren solo porque MAME rellena el hueco con bytes suyos. Para probarlo se ponen esos mismos bytes en
   nuestra ROM y se compara otra vez.
@@ -210,6 +211,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 - **El generador ya es un núcleo:** un juego con 68000 usa `nucleos/m68k_gen` y solo escribe su `M68kGenPlaca` (ver
   `placas/cps1/tools/cps1recomp.c`), no otra copia del recompilador.
+- **Lo que corre ese código también es común:** `nucleos/m68k_placa/m68k_placa.h` tiene `AFTER`, `LEAVE` y el despachador. El
+  `<prefijo>_recomp.h` de la placa solo dice qué hace tras cada instrucción (`M68K_PLACA_DESPUES`) y lo incluye.
 - **El build tampoco se copia:** `nucleos/nucleos.cmake` tiene `arcade_nucleos` (agrega los núcleos por su nombre),
   `arcade_recompilador` (el programa que genera) y `arcade_recompilado` (la biblioteca con lo generado y los programas que la
   usan). `juegos/snowbros/CMakeLists.txt` es el ejemplo de un juego con placa propia. Una traza nueva en su carpeta se toma en el

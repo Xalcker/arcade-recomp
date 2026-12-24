@@ -1,14 +1,16 @@
 /*
  * m68k_gen: el recompilador estático del 68000, común a las placas. Lee el programa de un set y escribe C99 con una función
- * por tramo de código; cada instrucción llama a su k_* de nucleos/m68k/m68k_ops.h. Cada placa pone lo suyo en un M68kGenPlaca
- * y un programa de pocas líneas (placas/cps1/tools/cps1recomp.c). Procedencia en PROCEDENCIA.md.
+ * por tramo de código; cada instrucción llama a la de su código de operación, que es la k_* de nucleos/m68k/m68k_ops.h con el
+ * código constante. Cada placa pone lo suyo en un M68kGenPlaca y un programa de pocas líneas (placas/cps1/tools/cps1recomp.c).
+ * Procedencia en PROCEDENCIA.md.
  *
  *   <programa> <carpeta del set padre> -o <carpeta de salida> [--set NOMBRE] [--trace ARCHIVO]... [--no-tables] [--no-spec] [-v]
  *   <programa> --imagen ARCHIVO -o <carpeta de salida> ...   (una imagen cruda del programa, sin ROM de ningún juego)
  *
  * Escribe en la carpeta de salida: <prefijo>_gen.h, dispatch.c y M68K_GEN_ARCHIVOS archivos code_NN.c (algunos pueden quedar
  * casi vacíos); el que sale igual que el que ya estaba no se toca y conserva su fecha. El código generado incluye
- * <prefijo>_recomp.h, que es de la placa y define:
+ * <prefijo>_recomp.h, que es de la placa: dice qué hace tras cada instrucción e incluye nucleos/m68k_placa/m68k_placa.h, que
+ * define lo que el código generado necesita:
  *
  *   - RecompFn (int (*)(<tipo> *g)) y las macros AFTER(npc) y LEAVE(pc) del fin de cada instrucción;
  *   - RecompFn ram_lookup(<tipo> *g, u32 pc), para un PC fuera del programa;

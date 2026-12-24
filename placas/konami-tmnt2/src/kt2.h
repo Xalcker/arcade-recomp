@@ -21,6 +21,7 @@
 #include "eeprom_er5911.h"
 #include "k260.h"
 #include "m68k.h"
+#include "m68k_vectores.h"      /* VEC_AUTO1 + 3 es el nivel 4: la IRQ del K052109 (MAME: irq_handler -> M68K_IRQ_4) */
 #include "metrica.h"
 #include "opm.h"
 #include "z80.h"
@@ -29,15 +30,6 @@ typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
-
-/* Vectores de excepción del 68000 (índices en la tabla de 0x000000). El núcleo los usa, así que los define la placa. En
- * estos arcades, VEC_AUTO1 + 3 es el nivel 4: la IRQ del K052109 (MAME: irq_handler -> M68K_IRQ_4). */
-enum {
-    VEC_SSP = 0, VEC_RESET = 1, VEC_BUS = 2, VEC_ADDRESS = 3, VEC_ILLEGAL = 4, VEC_ZERODIV = 5,
-    VEC_CHK = 6, VEC_TRAPV = 7, VEC_PRIV = 8, VEC_TRACE = 9, VEC_LINEA = 10, VEC_LINEF = 11,
-    VEC_SPURIOUS = 24, VEC_AUTO1 = 25,  /* nivel n: VEC_AUTO1 + n - 1 */
-    VEC_TRAP0 = 32, VEC_COUNT = 64
-};
 
 /* RAM principal: 0x104000-0x107FFF */
 #define KT2_RAM_BASE   0x104000u

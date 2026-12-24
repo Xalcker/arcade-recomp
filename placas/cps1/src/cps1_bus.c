@@ -10,6 +10,7 @@
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
 #include "cps1_sonido.h"
+#include "m68k_tiempo.h"
 
 /* La RAM que hay en `a`, o NULL */
 static u8 *ram(const Cps1 *g, u32 a)
@@ -112,18 +113,11 @@ void m68k_wr16(struct M68K_HOST *g, uint32_t addr, uint16_t v)
 /* La instrucción RESET reinicia los periféricos: los que hay no tienen estado que reiniciar */
 void m68k_reset_line(struct M68K_HOST *g) { (void)g; }
 
-/*
- * El CPU atiende la IRQ de vblank: la placa la retira (hasta entonces queda pedida).
- *
- * El reconocimiento es por autovector (VPA) y espera al reloj E, la décima parte del reloj del 68000. Según MAME 0.289 (medido;
- * SF2Recomp, docs/DECISIONES.md D65) termina en el primer múltiplo de 10 ciclos a partir de inicio + 14, y el manejador empieza
- * 35 después: la entrada dura de 49 a 58 ciclos, no los 44 que cuenta el núcleo. Aquí, con g->cyc todavía en el inicio, se suman
- * los que faltan.
- */
+/* El CPU atiende la IRQ de vblank: la placa la retira (hasta entonces queda pedida). Es por autovector: espera al reloj E */
 void m68k_int_ack(struct M68K_HOST *g, int level)
 {
-    u64 fin_iack = (g->cyc + 23u) / 10u * 10u;
-    g->cyc = fin_iack + 35u - 44u;
+    u64 fin_iack = m68k_reloj_e(g->cyc);
+    g->cyc = m68k_ciclo_tras_iack(fin_iack);
     g->cpu.ipl = 0;
     g->est_irq_ack++;
     if (g->al_atender) g->al_atender(g, level);
