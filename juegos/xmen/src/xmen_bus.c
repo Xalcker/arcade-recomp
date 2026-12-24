@@ -7,9 +7,13 @@
  * (0x10A000 escrito es el perro guardián) y 0x10A00C la lectura de la ROM de sprites. Lo que no tiene dispositivo se lee
  * como 0, como en MAME (medido con mame0289, ver ficha.md).
  *
- * En G1 la E/S solo guarda lo que se escribe y devuelve los puertos en reposo; su comportamiento entra en G2.
+ * Registro de control (0x108000), medido en MAME 0.289: byte bajo, DI, CLK y CS de la EEPROM (bits 2, 3 y 4); byte alto, la
+ * lectura de la ROM de tiles por la RAM del K052109 (bit 8) y la de sprites por el K053246 (bit 9). El puerto 0x10A004 da en
+ * el bit 6 la salida de la EEPROM y en el 7 su línea de listo.
  */
 #include "xmen.h"
+#include "xmen_oraculo.h"
+#include "xmen_placa.h"
 
 static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
 
@@ -37,20 +41,44 @@ void xmen_puertos_en_reposo(Xmen *g)
     g->eeprom_puerto = 0xFFFF;
 }
 
+/* Provisional hasta G4, que la comprueba contra las imágenes de MAME: solo la usa la lectura de la ROM de tiles (RMRD), que
+ * el juego no hace al arrancar */
+void xmen_tile(int capa, int banco, int color, uint8_t codigo_bajo, uint32_t *codigo, int *colsel)
+{
+    (void)capa;
+    *codigo = (uint32_t)(codigo_bajo | ((color & 0x1C) << 6) | (banco << 11));
+    *colsel = color >> 5;
+}
+
+/* El puerto de la EEPROM: start, servicio y los bits que salen del chip */
+static u16 puerto_eeprom(const Xmen *g)
+{
+    return (u16)((g->eeprom_puerto & ~0x00C0u) | (er5911_do(&g->ee) ? 0x40u : 0) | (er5911_rdy(&g->ee) ? 0x80u : 0));
+}
+
 /* Lo que se lee de la E/S como palabra. Lo que es solo de escritura da 0 y se cuenta como sin dispositivo */
 static u16 leer_es(Xmen *g, uint32_t a)
 {
     uint32_t dir = a & ~1u;
-    if (dir - XM_TILES_BASE < XM_TILES_VENTANA) return g->k052109[(dir - XM_TILES_BASE) >> 1];
+    if (dir - XM_TILES_BASE < XM_TILES_VENTANA)     /* el K052109 solo está en el byte bajo (la dirección impar) */
+        return k052109_read(&g->k052109, (uint16_t)((dir - XM_TILES_BASE) >> 1), xmen_tile);
     switch (dir) {
-    case 0x108050: return 0;                       /* K054321: ocupado */
+    case 0x108050: return 0;                        /* K054321: ocupado */
     case 0x108054: return g->latch_68k;
     case 0x10A000: return g->p2p4;
     case 0x10A002: return g->p1p3;
-    case 0x10A004: return g->eeprom_puerto;
-    case 0x10A00C: return 0;                       /* ROM de sprites: en G2 */
+    case 0x10A004: return puerto_eeprom(g);
+    case 0x10A00C: return (u16)(k053246_read(&g->k053247, 0) << 8 | k053246_read(&g->k053247, 1));
     default: sin_dispositivo(g, a); return 0;
     }
+}
+
+/* Lo que lee el programa de la E/S, que además se anota en el volcado */
+static u16 leer_observado(Xmen *g, uint32_t a, int bytes)
+{
+    u16 w = leer_es(g, a);
+    if (xmen_oraculo_activo) xmen_oraculo_lectura(g, a, bytes == 2 ? w : (u16)((a & 1) ? (w & 0xFF) : (w >> 8)), bytes);
+    return w;
 }
 
 uint16_t m68k_fetch(Xmen *g, uint32_t a)
@@ -68,7 +96,7 @@ uint8_t m68k_rd8(Xmen *g, uint32_t a)
     a &= 0xFFFFFFu;
     u8 *p = celda(g, a);
     if (p) return *p;
-    u16 w = leer_es(g, a);
+    u16 w = leer_observado(g, a, 1);
     return (u8)((a & 1) ? w : w >> 8);
 }
 
@@ -77,8 +105,25 @@ uint16_t m68k_rd16(Xmen *g, uint32_t a)
     g->cyc += 4;
     a &= 0xFFFFFFu;
     u8 *p = celda(g, a);
+    /* La lectura del vector de una IRQ (0x6C o 0x74): es el punto que se mide contra MAME */
+    if (g->al_leer_vector && (a == 0x6Cu || a == 0x74u)) g->al_leer_vector(g, (int)(a - 0x60u) / 4);
     if (p) return be16(p);
-    return leer_es(g, a);
+    return leer_observado(g, a, 2);
+}
+
+/* El registro de control: la EEPROM, y las líneas de lectura de las ROM de gráficos */
+static void control(Xmen *g, u16 v, u16 mascara)
+{
+    g->control = (u16)((g->control & ~mascara) | (v & mascara));
+    if (mascara & 0x00FFu) {
+        er5911_di(&g->ee, (v >> 2) & 1);
+        er5911_cs(&g->ee, (v >> 4) & 1, g->cyc);
+        er5911_clk(&g->ee, (v >> 3) & 1, g->cyc);
+    }
+    if (mascara & 0xFF00u) {
+        g->k052109.rmrd = (u8)((v >> 8) & 1);
+        g->k053247.objcha = (u8)((v >> 9) & 1);
+    }
 }
 
 /* Lo que se escribe en la E/S, con la máscara del bus: 0xFFFF una palabra, 0xFF00 el byte par y 0x00FF el impar */
@@ -86,24 +131,29 @@ static void escribir_es(Xmen *g, uint32_t a, u16 v, u16 mascara)
 {
     uint32_t dir = a & ~1u;
     if (dir - XM_TILES_BASE < XM_TILES_VENTANA) {   /* el K052109 solo está en el byte bajo */
-        if (mascara & 0x00FFu) g->k052109[(dir - XM_TILES_BASE) >> 1] = (u8)v;
+        if (!(mascara & 0x00FFu)) return;
+        uint16_t off = (uint16_t)((dir - XM_TILES_BASE) >> 1);
+        k052109_write(&g->k052109, off, (u8)v);
+        if (off == 0x1D00u && xmen_oraculo_activo) xmen_oraculo_escritura(g, dir, v, 0x00FFu);
         return;
     }
+    if (xmen_oraculo_activo && dir != 0x10A000u) xmen_oraculo_escritura(g, dir, v, mascara);
     if (dir - 0x108020u < 8u) {                     /* K053246: cada byte es un registro */
-        if (mascara & 0xFF00u) g->k053246[dir - 0x108020u] = (u8)(v >> 8);
-        if (mascara & 0x00FFu) g->k053246[dir - 0x108020u + 1] = (u8)v;
+        int off = (int)(dir - 0x108020u);
+        if (mascara & 0xFF00u) k053246_write(&g->k053247, off, (u8)(v >> 8));
+        if (mascara & 0x00FFu) k053246_write(&g->k053247, off + 1, (u8)v);
         return;
     }
     if (dir - 0x108060u < 0x20u) {                  /* K053251: un registro por palabra, en el byte bajo */
-        if (mascara & 0x00FFu) g->k053251[(dir - 0x108060u) >> 1] = (u8)(v & 0x3F);
+        if (mascara & 0x00FFu) k053251_write(&g->k053251, (int)((dir - 0x108060u) >> 1), (u8)v);
         return;
     }
     switch (dir) {
-    case 0x108000: g->control = v; return;
+    case 0x108000: control(g, v, mascara); return;
     case 0x108040: case 0x108044: case 0x108046: case 0x108048: return;   /* K054321: en G5 */
     case 0x10804C: if (mascara & 0x00FFu) g->latch_z80[0] = (u8)v; return;
     case 0x10804E: if (mascara & 0x00FFu) g->latch_z80[1] = (u8)v; return;
-    case 0x10A000: return;                          /* perro guardián: en G2 */
+    case 0x10A000: xmen_perro(g); return;
     default: sin_dispositivo(g, a); return;
     }
 }
@@ -137,6 +187,3 @@ uint16_t m68k_peek16(Xmen *g, uint32_t a)
 
 /* Instrucción RESET: en este arcade no hay un periférico que deba reiniciarse aquí (como en MAME) */
 void m68k_reset_line(Xmen *g) { (void)g; }
-
-/* El 68000 atiende una IRQ autovector. En G1 no hay ninguna fuente de IRQ; en G2 la placa la reconoce aquí */
-void m68k_int_ack(Xmen *g, int level) { (void)g; (void)level; }

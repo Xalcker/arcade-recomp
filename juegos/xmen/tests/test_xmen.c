@@ -1,17 +1,22 @@
 /*
  * Pruebas de X-Men sin ROM de ningún juego: el armado de las regiones, la lista de sets, los errores del cargador, el bus de la
- * placa (ROM, RAM, paleta, sprites, K052109, puertos y lo que no tiene dispositivo) y el 68000 corriendo sobre ese bus. Las
- * pruebas con tus ROM (los 11 sets, contra MAME) están en test_xmen.py.
+ * placa (ROM, RAM, paleta, sprites, K052109, puertos, EEPROM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus y
+ * la placa (cuadro, IRQ y perro guardián). Las pruebas con tus ROM (los 11 sets, contra MAME) están en test_xmen.py.
  *
- *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/crc32 \
- *         -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c ../../../nucleos/m68k/m68k.c \
- *         ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c && ./test_xmen CARPETA_TEMPORAL
+ *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/er5911 \
+ *         -I ../../../nucleos/k052109 -I ../../../nucleos/k053247 -I ../../../nucleos/k053251 -I ../../../nucleos/sha1 \
+ *         -I ../../../nucleos/crc32 -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c ../src/xmen_placa.c \
+ *         ../src/xmen_oraculo.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
+ *         ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/k052109/k052109.c ../../../nucleos/k053247/k053247.c \
+ *         ../../../nucleos/k053251/k053251.c ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c \
+ *         && ./test_xmen CARPETA_TEMPORAL
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "xmen_load.h"
+#include "xmen_placa.h"
 
 static Xmen g;     /* 9 MB: no cabe en la pila */
 
@@ -118,12 +123,12 @@ static void t_bus(void)
 
     /* El K052109: solo el byte bajo (dirección impar) */
     m68k_wr16(&g, XM_TILES_BASE + 0x20, 0x1234);
-    CHECK(g.k052109[0x10] == 0x34 && m68k_rd16(&g, XM_TILES_BASE + 0x20) == 0x0034, "una palabra guarda el byte bajo");
+    CHECK(g.k052109.ram[0x10] == 0x34 && m68k_rd16(&g, XM_TILES_BASE + 0x20) == 0x0034, "una palabra guarda el byte bajo");
     CHECK(m68k_rd8(&g, XM_TILES_BASE + 0x21) == 0x34 && m68k_rd8(&g, XM_TILES_BASE + 0x20) == 0, "el par se lee como 0");
     m68k_wr8(&g, XM_TILES_BASE + 0x24, 0xAB);
-    CHECK(g.k052109[0x12] == 0, "un byte par no escribe");
+    CHECK(g.k052109.ram[0x12] == 0, "un byte par no escribe");
     m68k_wr8(&g, XM_TILES_BASE + XM_TILES_VENTANA - 1, 0xCD);
-    CHECK(g.k052109[XM_K052109_TAM - 1] == 0xCD && g.unmapped == 0, "la ventana acaba en 0x197FFF");
+    CHECK(g.k052109.ram[sizeof g.k052109.ram - 1] == 0xCD && g.unmapped == 0, "la ventana acaba en 0x197FFF");
 
     static const u32 huecos[] = { 0x105000, 0x10C000, 0x114000, 0x180000, 0x18BFFE, 0x198000, 0x200000, 0xFFFFFE };
     for (size_t i = 0; i < sizeof huecos / sizeof huecos[0]; i++) {
@@ -150,6 +155,7 @@ static void t_es(void)
 {
     memset(&g, 0, sizeof g);
     xmen_puertos_en_reposo(&g);
+    er5911_init(&g.ee, NULL);
     CHECK(m68k_rd16(&g, 0x10A000) == 0xFFFF && m68k_rd16(&g, 0x10A002) == 0xFFFF && m68k_rd16(&g, 0x10A004) == 0xFFFF,
           "en reposo todos los puertos dan 1");
     g.p1p3 = 0x1234;
@@ -165,13 +171,48 @@ static void t_es(void)
 
     m68k_wr16(&g, 0x108000, 0x1234);
     CHECK(g.control == 0x1234, "el registro de control");
+    m68k_wr16(&g, 0x108000, 0x0300);
+    CHECK(g.k052109.rmrd == 1 && g.k053247.objcha == 1, "el byte alto abre las ROM de gráficos");
+    m68k_wr8(&g, 0x108000, 0x00);
+    CHECK(g.k052109.rmrd == 0 && g.k053247.objcha == 0 && g.control == 0x0000, "y las cierra");
+
+    m68k_wr8(&g, 0x18FA01, 0x04);
+    CHECK(g.k052109.irq_enable == 1, "el registro 0x1D00 del K052109 habilita las IRQ");
+
     m68k_wr16(&g, 0x108020, 0x1122);
     m68k_wr8(&g, 0x108027, 0x88);
-    CHECK(g.k053246[0] == 0x11 && g.k053246[1] == 0x22 && g.k053246[7] == 0x88 && g.k053246[6] == 0,
+    CHECK(g.k053247.regs[0] == 0x11 && g.k053247.regs[1] == 0x22 && g.k053247.regs[7] == 0x88 && g.k053247.regs[6] == 0,
           "K053246: cada byte es un registro");
     m68k_wr16(&g, 0x108062, 0xFFC5);
-    CHECK(g.k053251[1] == 0x05, "K053251: un registro por palabra, los 6 bits bajos: %02x", g.k053251[1]);
+    CHECK(g.k053251.regs[1] == 0x05, "K053251: un registro por palabra, los 6 bits bajos: %02x", g.k053251.regs[1]);
     CHECK(g.unmapped == 0, "todo tiene dispositivo");
+}
+
+/* La EEPROM por el registro de control: DI, CLK y CS en los bits 2, 3 y 4, y DO en el bit 6 de 0x10A004 */
+static void linea_ee(int cs, int clk, int di) { m68k_wr16(&g, 0x108000, (u16)(cs << 4 | clk << 3 | di << 2)); }
+static void pulso(int di) { linea_ee(1, 0, di); linea_ee(1, 1, di); linea_ee(1, 0, di); }
+static int leer_ee(unsigned dir)
+{
+    linea_ee(0, 0, 0);
+    linea_ee(1, 0, 0);
+    pulso(1);                                   /* bit de inicio */
+    unsigned v = (2u << 9) | dir;               /* READ y la dirección, el bit alto primero */
+    for (int b = 10; b >= 0; b--) pulso((int)((v >> b) & 1u));
+    int r = 0;
+    for (int i = 0; i < 8; i++) { pulso(1); r = r << 1 | ((m68k_rd16(&g, 0x10A004) >> 6) & 1); }
+    linea_ee(0, 0, 0);
+    return r;
+}
+
+static void t_eeprom(void)
+{
+    memset(&g, 0, sizeof g);
+    xmen_puertos_en_reposo(&g);
+    u8 imagen[XM_NV_TAM];
+    for (unsigned i = 0; i < XM_NV_TAM; i++) imagen[i] = (u8)(i ^ 0x5A);
+    er5911_init(&g.ee, imagen);
+    CHECK(leer_ee(0) == 0x5A && leer_ee(5) == (5 ^ 0x5A) && leer_ee(127) == (127 ^ 0x5A), "la EEPROM se lee por el bus");
+    CHECK(g.unmapped == 0, "sin nada sin dispositivo");
 }
 
 /* El 68000 sobre este bus: reset, un ADDQ en la RAM y lo que no tiene dispositivo */
@@ -197,6 +238,60 @@ static void t_cpu(void)
     CHECK(g.unmapped == 1, "una lectura sin dispositivo: %u", (unsigned)g.unmapped);
 }
 
+/* Un programa que habilita (o no) las IRQ del K052109 y espera en STOP */
+static void programa_irq(u16 habilitar)
+{
+    memset(&g, 0, sizeof g);
+    w32(0, XM_RAM_BASE + XM_RAM_TAM);
+    w32(4, 0x200);
+    w32(0x6C, 0x300);                        /* IRQ 3 */
+    w32(0x74, 0x300);                        /* IRQ 5 */
+    w16(0x200, 0x13FC);                      /* move.b #n,$18fa01.l */
+    w16(0x202, habilitar);
+    w32(0x204, 0x18FA01);
+    w16(0x208, 0x4E72);                      /* stop #$2000 */
+    w16(0x20A, 0x2000);
+    w16(0x20C, 0x60FA);                      /* bra al stop */
+    w16(0x300, 0x4E73);                      /* rte */
+    xmen_encender(&g, NULL);
+}
+
+static void t_irq(void)
+{
+    CHECK(xmen_ciclo_de(0, 0) == 0 && xmen_ciclo_de(1, 0) == 270335, "el fotograma dura 270336 ciclos");
+
+    programa_irq(4);
+    for (int i = 0; i < 3; i++) xmen_cuadro(&g);
+    CHECK(g.irq_por_nivel[3] == 2 && g.irq_por_nivel[5] == 3, "IRQ 3 en cada vblank y 5 en la línea 0: %u y %u",
+          (unsigned)g.irq_por_nivel[3], (unsigned)g.irq_por_nivel[5]);
+
+    programa_irq(0);
+    for (int i = 0; i < 3; i++) xmen_cuadro(&g);
+    CHECK(g.irq_por_nivel[3] == 0 && g.irq_por_nivel[5] == 0, "sin habilitarlas no llega ninguna");
+}
+
+static void t_perro(void)
+{
+    for (int tocar = 0; tocar <= 1; tocar++) {
+        memset(&g, 0, sizeof g);
+        w32(0, XM_RAM_BASE + XM_RAM_TAM);
+        w32(4, 0x200);
+        w16(0x200, 0x4A79);                  /* tst.w $110000.l */
+        w32(0x202, XM_RAM_BASE);
+        w16(0x206, 0x660E);                  /* bne.s al bucle */
+        w16(0x208, 0x33FC);                  /* move.w #1,$110000.l */
+        w16(0x20A, 1);
+        w32(0x20C, XM_RAM_BASE);
+        w16(0x210, 0x33C0);                  /* move.w d0,$10a000.l */
+        w32(0x212, 0x10A000);
+        w16(0x216, 0x60FE);                  /* bra.s al mismo sitio */
+        xmen_encender(&g, NULL);
+        if (!tocar) g.ram[1] = 1;            /* con la marca puesta se salta el toque */
+        for (int i = 0; i < 400; i++) xmen_cuadro(&g);
+        CHECK(g.wd_reinicios == (u32)tocar, "tocar %d: %u reinicios", tocar, (unsigned)g.wd_reinicios);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_xmen CARPETA_TEMPORAL\n"); return 2; }
@@ -205,7 +300,10 @@ int main(int argc, char **argv)
     t_imagen(argv[1]);
     t_bus();
     t_es();
+    t_eeprom();
     t_cpu();
+    t_irq();
+    t_perro();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

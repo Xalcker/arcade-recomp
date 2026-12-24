@@ -12,6 +12,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "eeprom_er5911.h"
+#include "k052109.h"
+#include "k053247.h"
+#include "k053251.h"
 #include "m68k.h"
 #include "metrica.h"
 
@@ -46,7 +50,8 @@ enum {
 /* K052109: solo los bytes impares de 0x18C000-0x197FFF (los pares se leen como 0 y no escriben) */
 #define XM_TILES_BASE     0x18C000u
 #define XM_TILES_VENTANA  0xC000u
-#define XM_K052109_TAM    0x6000u
+/* Reloj del 68000. El de píxel es de 6 MHz y la trama de 384 x 264, así que una línea dura 1024 ciclos y un fotograma 270336 */
+#define XM_RELOJ          16000000u
 /* ROM del Z80 y de gráficos y muestras, en el orden de las regiones de MAME */
 #define XM_ZROM_TAM       0x20000u
 #define XM_TILES_TAM      0x200000u
@@ -66,18 +71,40 @@ typedef struct Xmen {
     u8   ram2[XM_RAM2_TAM];     /* RAM de 0x101000 */
     u8   spr[XM_SPR_TAM];       /* RAM de sprites del K053247 (0x100000) */
     u8   pal[XM_PAL_TAM];       /* paleta xBGR555, big-endian */
-    u8   k052109[XM_K052109_TAM];
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 
     /* E/S. Los puertos son activos bajos: los campos guardan el nivel que se lee */
     u16  p1p3, p2p4;            /* 0x10A002 y 0x10A000 */
-    u16  eeprom_puerto;         /* 0x10A004: start, servicio y las líneas de la EEPROM */
+    u16  eeprom_puerto;         /* 0x10A004: start y servicio; los bits 6 y 7 salen de la EEPROM */
     u16  control;               /* último valor escrito en 0x108000 */
-    u8   k053246[8];            /* 0x108020-0x108027 */
-    u8   k053251[16];           /* 0x108060-0x10807F, un registro por palabra */
     u8   latch_z80[2];          /* 0x10804C y 0x10804E: lo que el 68000 deja para el Z80 */
     u8   latch_68k;             /* 0x108054: lo que el Z80 deja para el 68000 */
+
+    /* Chips (nucleos/) */
+    K052109 k052109;            /* tiles; su RAM es la ventana de 0x18C000 */
+    K053247 k053247;            /* K053246 y K053247: sprites */
+    K053251 k053251;            /* prioridad y bases de color */
+    Er5911  ee;                 /* EEPROM */
+
+    /* Control de cuadro e IRQ (xmen_placa.c) */
+    u64  cuadros;               /* fotogramas de vídeo terminados */
+    u64  fin_cuadro;            /* ciclo en que empieza el vblank siguiente */
+    int  evento;                /* 1 cuando ya se pidió la IRQ de la línea 0 de este cuadro */
+    u8   irq_pend;              /* bit n = la línea de nivel n está pedida */
+    u64  irq_ciclo[8];          /* ciclo en que se pidió cada una */
+    u64  irq_hasta;             /* hasta qué ciclo ve una IRQ la instrucción que terminó */
+    u64  ins_ini;               /* ciclo en que empezó la instrucción en curso */
+    u16  ins_op;                /* su código */
+    u32  entradas, entradas_vistas; /* entradas a una IRQ, para saber si el paso fue una */
+    u32  irq_por_nivel[8];      /* estadística */
+    u64  wd_ini;                /* ciclo del último toque al perro guardián */
+    u8   wd_armado;             /* MAME lo arma con el primer toque */
+    u32  wd_reinicios;          /* reinicios que provocó */
+
+    /* ganchos de medida (NULL si no se usan) */
+    void (*al_tocar_wd)(struct Xmen *g);
+    void (*al_leer_vector)(struct Xmen *g, int nivel);
 
     /* Las ROM van al final: el estado guardado copia lo que hay antes */
     u8   rom[XM_ROM_TAM];       /* programa del 68000, en el orden del bus (big-endian) */
@@ -91,7 +118,10 @@ typedef struct Xmen {
 /* Las esperas no cambian nada: el bus ya cuenta sus 4 ciclos por acceso */
 static inline void m68k_idle(Xmen *g, uint32_t n) { g->cyc += n; }
 
-/* Pone los puertos en reposo (sin nada pulsado); la EEPROM lee su línea de datos y la de listo en 1 */
+/* Pone los puertos en reposo (sin nada pulsado) */
 void xmen_puertos_en_reposo(Xmen *g);
+
+/* La función de tiles del K052109 (como el tile_callback de MAME), para la lectura de su ROM y para dibujar */
+void xmen_tile(int capa, int banco, int color, uint8_t codigo_bajo, uint32_t *codigo, int *colsel);
 
 #endif
