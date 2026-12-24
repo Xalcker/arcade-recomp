@@ -22,8 +22,8 @@ import sys
 import tempfile
 import unittest
 
-from test_snowbros import (FUENTES, INCLUIR, JUEGO, ORACULO, RAIZ, SETS, compilador, correr_mame, ejecutar, mame_y_carpeta,
-                           roms)
+from test_snowbros import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, audio_distinto, comparar_todo, compilador, correr_mame,
+                           ejecutar, mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
 M68K_DIS = os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")
@@ -199,18 +199,16 @@ class ConRoms(Base):
             a, b = os.path.join(tmp, "interp.txt"), os.path.join(tmp, "recomp.txt")
             for modo, ruta in (("interp", a), ("recomp", b)):
                 r = ejecutar(exe, carpeta, "--mode", modo, "--frames", 6300, "--dump-samples", 6000, "--dump-frames", ruta,
-                             timeout=600)
+                             "--wav", ruta + ".wav", timeout=600)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             with open(a, "rb") as fa, open(b, "rb") as fb:
                 self.assertTrue(fa.read() == fb.read(), "el volcado del recompilado no es el del intérprete")
             carpeta, mame, rompath = mame_y_carpeta(self)
             ref = os.path.join(tmp, "mame.txt")
             correr_mame(self, mame, rompath, "snowbros", "volcado_cuadros.lua", tmp,
-                        {"MAME_VOLCADO": ref, "MAME_IRQS": "6000"})
-            c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", ref, b], capture_output=True, encoding="utf-8",
-                               errors="replace")
-            self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
-            self.assertIn("6000 con todos los hashes iguales", c.stdout)
+                        {"MAME_VOLCADO": ref, "MAME_IRQS": "6000"}, ("-wavwrite", ref + ".wav"))
+            comparar_todo(self, ref, b, 6000)
+            self.assertEqual(audio_distinto(ref + ".wav", b + ".wav"), "")
 
 
 if __name__ == "__main__":

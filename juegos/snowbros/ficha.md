@@ -115,7 +115,12 @@ Snow Bros. - Nick & Tom (Japan)
   | Puerto 0x03 | YM3812: dato | G5 |
   | Puerto 0x04 | Latch de sonido: lee lo que dejó el 68000; escribe lo que el 68000 lee en 0x300001 | G5 |
 
-  La NMI del Z80 la pide la escritura del 68000 al latch; la IRQ (IM 1, vector 0x38) la pide el temporizador del YM3812 (cada 11,3 ms en el arranque). El Z80 escribe 0x03 al puerto 4 al arrancar y el 68000 lee 0x0003.
+  La NMI del Z80 la pide la escritura del 68000 al latch (por flanco: la línea baja cuando el Z80 lee el puerto 4); la IRQ (IM 1, vector 0x38) la pide el temporizador 1 del YM3812 (registro 2 = 0x8A: cada 67 968 ciclos T, 11,33 ms; el 2 está enmascarado). El Z80 escribe 0x03 al puerto 4 al arrancar y el 68000 lee 0x0003.
+- **Encendido (G5):** IX = IY = 0xFFFF, solo la bandera Z y A = 0, como enciende el Z80 MAME 0.289 (el programa apila esos registros antes de escribirlos y se ven en su RAM).
+- **Tiempos (G5, medidos contra MAME):** el Z80 va detrás del 68000 (4 ciclos suyos son 3 T) y lo alcanza en cada acceso al latch, al terminar el fotograma y en la muestra del oráculo. MAME hace cada acceso a puertos 2 ciclos T antes de la marca de las SingleStepTests, y aplica la escritura del latch al empezar su ciclo de bus (4 ciclos del 68000 antes de `g->cyc`, como en CPS1; sin eso alguna NMI se atiende una instrucción más tarde).
+- **La muestra del oráculo y la RAM del Z80:** MAME para al Z80 en la hora exacta de la línea de la IRQ (con su fracción), aunque esté a media instrucción. La foto corre el Z80 hasta ahí y deshace lo que la instrucción en curso escribe después (el dato cae un ciclo T después de empezar su ciclo M). `EX (SP),HL` escribe primero (SP+1); `nucleos/z80` lo hace al revés, y la foto lo corrige (es lo único en que se nota). Sin nada de esto la RAM del Z80 difería en 240 de 6000 cuadros.
+- **Audio:** la salida es mono. Las muestras del YM3812 (41 666 Hz = 3 MHz / 72, entero) se generan hasta el instante de cada escritura, inclusive, y se mezclan a 48 000 Hz en bloques, 50 veces por segundo, con el remuestreador de MAME (`nucleos/remuestreo`), como en CPS1.
+- **Comprobado (G5):** en los 6 sets, contra MAME 0.289, todas las regiones (incluida la RAM del Z80) y todos los eventos (incluidas las escrituras del Z80 al YM3812 y al latch, 1,2 millones en 6000 cuadros del padre) son idénticos, y el WAV (`snowbrosrun --wav` contra `mame -wavwrite`) es igual muestra a muestra (108 s en el padre).
 
 ## Vídeo
 
@@ -170,17 +175,19 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - ram main 100000 4000
 - pal main 600000 200
 - spr main 700000 2000
+- zram audio 8000 800
 - ram_sin_pila main 100000 3e00
 
-La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó hasta 0x103FA8 (`snowbrosrun --pila`); el juego no usa el modo usuario. `ram_sin_pila` deja fuera 0x103E00-0x103FFF. `spr` es la ventana como la ve el 68000, con cada byte duplicado. La RAM del Z80 (`zram`) se agrega en G5.
+La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó hasta 0x103FA8 (`snowbrosrun --pila`); el juego no usa el modo usuario. `ram_sin_pila` deja fuera 0x103E00-0x103FFF. `spr` es la ventana como la ve el 68000, con cada byte duplicado.
 
 ## Procedencia
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #22 (`2598cd6`) |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios (se usa en G5) | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
-| YM3812 OPL2 | `nucleos/ym3812`, por escribir en G5: port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289`; los blobs se anotan en G5 |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
+| YM3812 OPL2 | [`nucleos/ym3812`](../../nucleos/ym3812/PROCEDENCIA.md): port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip, y sus temporizadores | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289` (blobs en su `PROCEDENCIA.md`) |
+| Remuestreador del audio | [`nucleos/remuestreo`](../../nucleos/remuestreo/PROCEDENCIA.md) de este repo, sin cambios | BSD-3-Clause (MAME) | El de este repo |
 | Chips de vídeo y de E/S | Código propio de este repo (la E/S en G2 y el Kaneko Pandora en G4), con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
 | Cargador de sets y EEPROM | Código propio de este repo: `juegos/snowbros/src/snowbros_load.c`, con el patrón de `tmnt2_load.c`; [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. El juego no tiene EEPROM ni NVRAM | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1) |
 

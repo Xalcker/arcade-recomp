@@ -15,6 +15,7 @@
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#include "snowbros_sonido.h"
 #include "snowbros_video.h"
 
 static Snowbros g;     /* 600 KB: no cabe en la pila */
@@ -138,6 +139,7 @@ static void t_bus(void)
 static void t_es(void)
 {
     memset(&g, 0, sizeof g);
+    snowbros_sonido_encender(&g);
     g.dip_a = 0xFE;
     g.dip_b = 0xFF;
     CHECK(m68k_rd16(&g, 0x500000) == 0x7FFE && m68k_rd16(&g, 0x500002) == 0x7FFF && m68k_rd16(&g, 0x500004) == 0xFF00,
@@ -425,6 +427,71 @@ static void t_vblank_de_sprites(void)
     CHECK(g.spr_vblank[3] == 0x70, "hasta el vblank siguiente");
 }
 
+/* Un programa de Z80 que arranca el temporizador 1, avisa por el latch, cuenta sus IRQ y devuelve por el latch cada byte que
+ * le llega con la NMI (contando también las NMI) */
+static void programa_z80(void)
+{
+    static const u8 inicio[] = {
+        0x31, 0xF0, 0x87,               /* ld sp,$87f0 */
+        0xED, 0x56,                     /* im 1 */
+        0x3E, 0x02, 0xD3, 0x02, 0x3E, 0x8A, 0xD3, 0x03,     /* registro 2 = $8a: temporizador 1 */
+        0x3E, 0x04, 0xD3, 0x02, 0x3E, 0x21, 0xD3, 0x03,     /* registro 4 = $21: lo arranca y enmascara el 2 */
+        0x3E, 0x03, 0xD3, 0x04,         /* 3 al latch */
+        0xFB,                           /* ei */
+        0x18, 0xFE };                   /* jr $ */
+    static const u8 irq[] = {
+        0xDB, 0x02, 0x32, 0x01, 0x80,   /* in a,(2) / ld ($8001),a */
+        0x21, 0x02, 0x80, 0x34,         /* ld hl,$8002 / inc (hl) */
+        0x3E, 0x04, 0xD3, 0x02, 0x3E, 0xA1, 0xD3, 0x03,     /* reconoce la IRQ */
+        0xFB, 0xED, 0x4D };             /* ei / reti */
+    static const u8 nmi[] = {
+        0xF5, 0xE5,                     /* push af / push hl */
+        0xDB, 0x04, 0x32, 0x00, 0x80,   /* in a,(4) / ld ($8000),a */
+        0xD3, 0x04,                     /* out (4),a */
+        0x21, 0x03, 0x80, 0x34,         /* ld hl,$8003 / inc (hl) */
+        0xE1, 0xF1, 0xED, 0x45 };       /* pop hl / pop af / retn */
+    memset(g.zrom, 0, sizeof g.zrom);
+    memcpy(g.zrom, inicio, sizeof inicio);
+    memcpy(g.zrom + 0x38, irq, sizeof irq);
+    memcpy(g.zrom + 0x66, nmi, sizeof nmi);
+}
+
+#define MS(n) ((u64)(n) * 8000u)        /* ciclos del 68000 en n milisegundos */
+
+static void t_sonido(void)
+{
+    memset(&g, 0, sizeof g);
+    programa_z80();
+    snowbros_sonido_encender(&g);
+    CHECK(g.z80.ix == 0xFFFF && g.z80.iy == 0xFFFF && g.z80.f == 0x40 && g.z80.a == 0, "registros de encendido como en MAME");
+
+    snowbros_sonido_hasta(&g, MS(10));
+    CHECK(g.latch_68k == 3, "el Z80 avisa por el latch: %02x", g.latch_68k);
+    CHECK(g.zram[2] == 0, "el temporizador 1 dura 11,33 ms: a los 10 no ha desbordado");
+    snowbros_sonido_hasta(&g, MS(13));
+    CHECK(g.zram[2] == 1 && g.zram[1] == 0xC6, "una IRQ, con el estado 0xC6: %u %02x", g.zram[2], g.zram[1]);
+    snowbros_sonido_hasta(&g, MS(1000));
+    CHECK(g.zram[2] == 88, "en un segundo, 88 periodos de 67968 T: %u", g.zram[2]);
+    CHECK(g.zt >= 6000000u && g.zt < 6000024u, "8 ciclos del 68000 son 6 T: %llu", (unsigned long long)g.zt);
+
+    g.cyc = MS(1000);
+    snowbros_latch_escribir(&g, 0x5A);
+    CHECK(g.latch_pendiente && g.z80.nmi, "escribir el latch pide la NMI");
+    CHECK(snowbros_latch_leer(&g) == 3, "el Z80 no ha corrido: aún está lo anterior");
+    g.cyc += 400;                                       /* 50 us */
+    CHECK(snowbros_latch_leer(&g) == 0x5A && g.zram[0] == 0x5A && g.zram[3] == 1 && !g.latch_pendiente, "el Z80 lo lee y lo devuelve: %02x",
+          g.zram[0]);
+    snowbros_latch_escribir(&g, 0x11);
+    snowbros_latch_escribir(&g, 0x22);                  /* sin leer el anterior: la línea ya está alta, no hay otro flanco */
+    g.cyc += 400;
+    CHECK(snowbros_latch_leer(&g) == 0x22 && g.zram[3] == 2, "dos escrituras seguidas son una sola NMI: %u", g.zram[3]);
+
+    u8 antes = g.zram[2];
+    snowbros_sonido_reiniciar(&g);
+    CHECK(g.z80.pc == 0 && g.zram[2] == antes && g.latch_68k == 0x22 && g.opl.t1 == OPL2_NUNCA, "reiniciar: Z80 y chip, no la RAM ni los latches");
+    CHECK(g.z_sin_dispositivo == 0, "no se salió del mapa: %u en %04x", (unsigned)g.z_sin_dispositivo, g.z_ult_sin_dispositivo);
+}
+
 int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
@@ -439,6 +506,7 @@ int main(int argc, char **argv)
     t_oraculo(carpeta);
     t_video();
     t_vblank_de_sprites();
+    t_sonido();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

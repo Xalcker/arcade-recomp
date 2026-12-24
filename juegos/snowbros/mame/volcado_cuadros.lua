@@ -40,6 +40,9 @@ for b = 0, 6 do p1[b] = campo(":DSW1", 0x100 << b) end
 local pantalla = maquina.screens[":screen"]
 local cpu_dev = maquina.devices[":maincpu"]
 local cpu = cpu_dev.spaces["program"]
+local z80_dev = maquina.devices[":soundcpu"]
+local z80_mem = z80_dev.spaces["program"]
+local z80_es = z80_dev.spaces["io"]
 
 -- "wb": finales de línea LF también en Windows, como pide el formato
 local f = assert(io.open(ruta, "wb"))
@@ -49,10 +52,11 @@ f:write("# oraculo 1\n# juego snowbros\n")
 f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "snowbros", okv and tostring(version) or ""))
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x70) << 16) | cpu:read_u16(0x72)))
 f:write("# region ram main 100000 4000\n# region pal main 600000 200\n# region spr main 700000 2000\n")
-f:write("# region ram_sin_pila main 100000 3e00\n")
+f:write("# region zram audio 8000 800\n# region ram_sin_pila main 100000 3e00\n")
 f:write("# entrada " .. (sin_entrada and "ninguna" or
   "moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha") .. "\n")
 f:write("# observa W main 300000 300001\n# observa W main 400000 400001\n# observa W main 800000 a00001\n")
+f:write("# observa W audio 0002 0004\n")
 f:write("# observa R main 300000 300001\n# observa R main 500000 500005 primeras 64\n")
 
 local cuadro = 0        -- entradas a la IRQ de nivel 4 ya tomadas
@@ -109,6 +113,11 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x500000, 0x500005, "puer
   anotar("R", offset, data, mask)
 end))
 
+-- Lo que el Z80 escribe en el YM3812 (puertos 2 y 3) y en el latch (puerto 4)
+TAPS_VOLCADO[#TAPS_VOLCADO + 1] = z80_es:install_write_tap(0x02, 0x04, "z80_es", protegido(function(offset, data, mask)
+  if not terminado then f:write(string.format("W %d audio %04x %02x\n", cuadro, offset & 0xFF, data & 0xFF)) end
+end))
+
 -- Lectura de una región como cadena (read_range si esta MAME lo tiene; si no, byte a byte)
 local function leer(base, tam)
   local ok, s = pcall(cpu.read_range, cpu, base, base + tam - 1, 8)
@@ -149,11 +158,14 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
   local ram = leer(0x100000, 0x4000)
   local pal = leer(0x600000, 0x200)
   local spr = leer(0x700000, 0x2000)
-  f:write(string.format("H %d %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(pal), adler32(spr),
-    adler32(ram:sub(1, 0x3E00))))
+  local zt = {}
+  for a = 0x8000, 0x87FF do zt[#zt + 1] = string.char(z80_mem:read_u8(a)) end
+  local zram = table.concat(zt)
+  f:write(string.format("H %d %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(pal), adler32(spr),
+    adler32(zram), adler32(ram:sub(1, 0x3E00))))
   if binarios then
     local b = io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb")
-    b:write(ram, pal, spr)
+    b:write(ram, pal, spr, zram)
     b:close()
   end
 end))
