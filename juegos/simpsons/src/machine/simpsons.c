@@ -15,8 +15,7 @@
 #include "romsets.h"
 #include "memlog.h"
 #include "../cpu/kruntime.h"
-#include "../video/k052109.h"
-#include "../video/k053247.h"
+#include "../video/chips.h"
 #include "../video/video.h"
 #include "../sound/k053260.h"
 #include "../sound/ym2151.h"
@@ -383,11 +382,11 @@ static uint8_t io_read_raw(Machine *m, uint16_t a, int side_effects)
     case 0x1FC6: case 0x1FC7:
         return k053260_main_read(a - 0x1FC6);
     case 0x1FC8: case 0x1FC9:
-        return k053246_read(a - 0x1FC8);
+        return k053246_read(&g_k053247, a - 0x1FC8);
     case 0x1FCA:
         return 0;
     default:
-        return k052109_read(a);
+        return k052109_read(&g_k052109, a, simpsons_tile);
     }
 }
 
@@ -418,13 +417,13 @@ static uint8_t bus_read(uint16_t a, int side_effects)
     if (a >= 0x2000) {
         if (m->vbank & 2)
             return a < 0x3000 ? m->spriteram[a - 0x2000] : m->ram3000[a - 0x3000];
-        return k052109_read(a);
+        return k052109_read(&g_k052109, a, simpsons_tile);
     }
     if (a < 0x1000 && (m->vbank & 1))
         return m->palram[a];
     if (a >= 0x1F80 && is_io(a))
         return io_read(m, a, side_effects);
-    return k052109_read(a);
+    return k052109_read(&g_k052109, a, simpsons_tile);
 }
 
 static void eeprom_w(Machine *m, uint8_t v)
@@ -454,7 +453,7 @@ static void bus_write(uint16_t a, uint8_t v)
             else
                 m->ram3000[a - 0x3000] = v;
         } else {
-            k052109_write(a, v);
+            simpsons_k052109_write(a, v);
         }
         return;
     }
@@ -462,8 +461,8 @@ static void bus_write(uint16_t a, uint8_t v)
         m->palram[a] = v;
         return;
     }
-    if (a >= 0x1FA0 && a <= 0x1FA7) { k053246_write(a - 0x1FA0, v); return; }
-    if (a >= 0x1FB0 && a <= 0x1FBF) { k053251_write(a - 0x1FB0, v); return; }
+    if (a >= 0x1FA0 && a <= 0x1FA7) { k053246_write(&g_k053247, a - 0x1FA0, v); return; }
+    if (a >= 0x1FB0 && a <= 0x1FBF) { k053251_write(&g_k053251, a - 0x1FB0, v); return; }
     switch (a) {
     case 0x1FC0:
         g_k052109.rmrd = (v >> 3) & 1;
@@ -484,7 +483,7 @@ static void bus_write(uint16_t a, uint8_t v)
     }
     {
         uint8_t prev_irq = g_k052109.irq_enable;
-        k052109_write(a, v);
+        simpsons_k052109_write(a, v);
         if (a == 0x1D00 && prev_irq && !g_k052109.irq_enable)
             m->cpu.irq_line = 0;
     }
@@ -662,9 +661,9 @@ void machine_reset(Machine *m)
     m->sound_acc = 0;
     m->z80_acc = 0;
     m->frame_no = 0;
-    k052109_reset();
-    k053247_reset();
-    k053251_reset();
+    simpsons_k052109_reset();
+    k053247_reset(&g_k053247);
+    k053251_reset(&g_k053251);
     k053260_reset();
     ym2151_init(Z80_CLOCK);
     memset(&m->cpu, 0, sizeof m->cpu);
@@ -753,13 +752,13 @@ void machine_run_frame(Machine *m)
     /* Las líneas negativas del primer cuadro (ver FRAME_PHASE_LINES) solo corren la CPU y el sonido. */
     for (int line = (m->frame_no == 0 ? -FRAME_PHASE_LINES : 0); line < LINES_PER_FRAME; line++) {
         if (line == 16)
-            k052109_latch_scroll();
+            simpsons_k052109_latch();
         if (line == VBLANK_LINE) {
             /* inicio del vblank */
             if (g_k052109.irq_enable)
                 m->cpu.irq_line = 1;
-            if (k053246_irq_enabled()) {
-                k053247_dma(m->spriteram);
+            if (k053246_irq_enabled(&g_k053247)) {
+                k053247_dma(&g_k053247, m->spriteram);
                 /* FIRQ de 42.67 us a 384 us después (en ciclos de 3 MHz) */
                 m->firq_start = 128;
                 m->firq_end = 1152;

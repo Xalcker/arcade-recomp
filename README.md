@@ -120,6 +120,12 @@ Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, com
 python -m unittest discover -s nucleos/er5911 -p "test_*.py"
 ```
 
+[`nucleos/k052109/`](nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247/`](nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251/`](nucleos/k053251/PROCEDENCIA.md): los chips de video de Konami (tiles, sprites con zoom y prioridad), escritos aquí y compartidos entre juegos. El K052109 y el K053251 los usan Simpsons y la placa konami-tmnt2 (TMNT2 y Sunset Riders); el K053246/7, Simpsons. Cada juego pone su función de tiles o de sprites y su mezcla. Pruebas, sin ROM:
+
+```powershell
+python -m unittest discover -s nucleos/k052109 -p "test_*.py"
+```
+
 [`nucleos/sha1/`](nucleos/sha1/PROCEDENCIA.md): el SHA-1 que comprueba las ROM, copia **sin cambios** de `shared/` de [retrorecomp](https://github.com/Xalcker/retrorecomp) (MIT, mismo titular), idéntica a la que lleva Sunset. Pruebas: los vectores del estándar y 305 entradas contra `hashlib`.
 
 ```powershell
