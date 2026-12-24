@@ -4,6 +4,7 @@
 #   cmake --build build/xmen
 #   build/xmen/xmencheck RUTA/roms/xmen --todos
 #   build/xmen/xmenrun RUTA/roms/xmen --dump-frames volcado.txt
+#   build/xmen/xmen RUTA/roms/xmen            (la ventana común; hace falta SDL 3)
 #
 # Con el código recompilado (G3), desde tus ROM:
 #
@@ -29,6 +30,7 @@ set(NUCLEOS "${RAIZ}/nucleos")
 
 add_library(xmen_core STATIC
   src/xmen_bus.c
+  src/xmen_estado.c
   src/xmen_load.c
   src/xmen_oraculo.c
   src/xmen_placa.c
@@ -36,6 +38,7 @@ add_library(xmen_core STATIC
   src/xmen_video.c
   ${NUCLEOS}/crc32/crc32.c
   ${NUCLEOS}/er5911/eeprom_er5911.c
+  ${NUCLEOS}/estado/estado.c
   ${NUCLEOS}/k052109/k052109.c
   ${NUCLEOS}/k053247/k053247.c
   ${NUCLEOS}/k053251/k053251.c
@@ -54,6 +57,7 @@ target_include_directories(xmen_core PUBLIC
   src
   ${NUCLEOS}/crc32
   ${NUCLEOS}/er5911
+  ${NUCLEOS}/estado
   ${NUCLEOS}/k052109
   ${NUCLEOS}/k053247
   ${NUCLEOS}/k053251
@@ -80,7 +84,20 @@ target_link_libraries(xmenrecomp PRIVATE xmen_core)
 
 add_executable(xmenrun tools/xmenrun.c)
 target_link_libraries(xmenrun PRIVATE xmen_core)
-set(PROGRAMAS xmenrun)
+
+# El driver para la ventana común, sin ROM y sin SDL
+add_executable(test_driver tests/test_driver.c driver.c)
+target_include_directories(test_driver PRIVATE "${RAIZ}/frontal")
+target_link_libraries(test_driver PRIVATE xmen_core)
+set(PROGRAMAS xmenrun test_driver)
+
+# El juego con la ventana común (frontal, sobre SDL3): driver.c es lo único que X-Men pone
+include("${RAIZ}/frontal/frontal.cmake")
+if(TARGET arcade_frontal)
+  arcade_juego(xmen driver.c)
+  target_link_libraries(xmen PRIVATE xmen_core)
+  list(APPEND PROGRAMAS xmen)
+endif()
 
 set(XMEN_ROMS "" CACHE PATH "Carpeta del set padre (xmen): con ella se genera el código recompilado")
 set(XMEN_SET "xmen" CACHE STRING "Set del que se genera el código recompilado")
@@ -126,4 +143,12 @@ if(XMEN_ROMS)
     target_compile_definitions(${p} PRIVATE XMEN_CON_RECOMP XMEN_SET_RECOMP="${XMEN_SET}")
     target_link_libraries(${p} PRIVATE xmen_recompilado)
   endforeach()
+endif()
+
+enable_testing()
+# Sin ROM se comprueba el contrato del driver; con XMEN_ROMS, además una partida con estado guardado y cargado
+if(XMEN_ROMS)
+  add_test(NAME driver COMMAND test_driver "${XMEN_ROMS}")
+else()
+  add_test(NAME driver COMMAND test_driver)
 endif()

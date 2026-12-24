@@ -41,9 +41,9 @@ import oraculo  # noqa: E402
 
 NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
            "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
-           "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c")
+           "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c", "estado/estado.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
-                                                   "xmen_video.c", "xmen_sonido.c")] + [
+                                                   "xmen_video.c", "xmen_sonido.c", "xmen_estado.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
 INCLUIR = [os.path.join(JUEGO, "src")] + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
@@ -116,6 +116,31 @@ class SinRom(Programas):
         r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))
         self.assertEqual(r.returncode, 1)
         self.assertIn("no se pudo abrir", r.stderr)
+
+
+class Driver(unittest.TestCase):
+    """G7: driver.c (la ventana común) sin ventana. La prueba con ROM guarda, sigue, carga y compara."""
+
+    def test_el_driver_guarda_y_carga_el_estado(self):
+        cc = compilador()
+        if not cc:
+            self.skipTest("sin compilador de C")
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = os.path.join(tmp, "test_driver" + (".exe" if os.name == "nt" else ""))
+            cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS", "-I", os.path.join(RAIZ, "frontal")]
+            for d in INCLUIR:
+                cmd += ["-I", d]
+            cmd += ["-o", exe, os.path.join(AQUI, "test_driver.c"), os.path.join(JUEGO, "driver.c")] + FUENTES
+            cmd += [] if os.name == "nt" else ["-lm"]
+            c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
+            self.assertEqual((c.returncode, c.stderr.strip() if "clang" in os.path.basename(cc) else ""), (0, ""), c.stderr)
+            r = ejecutar(exe)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            carpeta = os.environ.get("XMEN_ROMS")
+            if carpeta:
+                r = ejecutar(exe, carpeta)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(" 0 fallos", r.stdout)
 
 
 def tabla_c():
