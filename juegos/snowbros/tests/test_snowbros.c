@@ -253,7 +253,8 @@ static void t_irq(void)
           ram16(SB_RAM_BASE));
     CHECK(g.cyc >= snowbros_ciclo_de(10, 0) && g.cyc < snowbros_ciclo_de(10, 0) + 200, "y para en el vblank: %llu",
           (unsigned long long)g.cyc);
-    CHECK(snowbros_ciclo_de(23, 0) == 3200000, "23 cuadros son 0,4 s justos");
+    CHECK(snowbros_ciclo_de(0, 0) == 0 && snowbros_ciclo_de(23, 0) == 3199999,
+          "23 cuadros son 0,4 s justos y MAME queda una pizca antes: %llu", (unsigned long long)snowbros_ciclo_de(23, 0));
     CHECK(snowbros_ciclo_de(206, 54) == 28689545, "la línea 32 del cuadro 206, redondeada hacia abajo: %llu",
           (unsigned long long)snowbros_ciclo_de(206, 54));
 }

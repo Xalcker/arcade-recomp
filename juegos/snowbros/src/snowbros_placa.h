@@ -15,10 +15,13 @@
 
 /* Ciclo del 68000 en que empieza la línea n (contada desde el vblank) del fotograma k (contado desde el reset). Hacia abajo:
  * MAME corre la CPU hasta el ciclo entero anterior a la hora de la línea y ahí la interrupción ya está puesta (medido: con el
- * redondeo hacia arriba, algunas IRQ se aceptan una instrucción más tarde que en MAME) */
+ * redondeo hacia arriba, algunas IRQ se aceptan una instrucción más tarde que en MAME). Cuando la hora cae en un ciclo exacto
+ * (el vblank de cada 23 fotogramas), la de MAME queda una pizca antes porque trunca el periodo en attosegundos, así que allí
+ * es el ciclo anterior (medido en una partida: la IRQ del fotograma 13524 se atendía una instrucción después) */
 static inline u64 snowbros_ciclo_de(u64 k, u32 n)
 {
-    return (k * SB_LINEAS + n) * (u64)SB_RELOJ / SB_LINEAS_POR_SEG;
+    const u64 x = (k * SB_LINEAS + n) * (u64)SB_RELOJ;
+    return x ? (x - 1u) / SB_LINEAS_POR_SEG : 0;
 }
 
 /* Enciende la placa: memorias a cero, entradas sueltas y el reset del 68000. No toca las ROM ni los DIP (los pone el cargador) */
