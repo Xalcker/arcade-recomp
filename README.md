@@ -208,6 +208,12 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 
 [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md): en qué momento el 68000 decide si atiende una interrupción, instrucción por instrucción, como MAME (datos de su microcódigo, BSD-3-Clause). Lo usa CPS1; el núcleo `m68k` no cambia.
 
+[`nucleos/m68k_placa/`](nucleos/m68k_placa/PROCEDENCIA.md): lo que rodea al 68000 en una placa y que cada una escribía aparte: los vectores, los tiempos de las interrupciones de MAME y el paso entre el código recompilado y el intérprete. Pruebas:
+
+```powershell
+python -m unittest discover -s nucleos/m68k_placa
+```
+
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (TMNT2 y Sunset todavía usan el suyo).
 
 [`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (TMNT2 y Sunset todavía usan el suyo).

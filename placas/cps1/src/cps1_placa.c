@@ -8,7 +8,7 @@
 #include "cps1_placa.h"
 #include "cps1_sonido.h"
 #include "cps1_video.h"
-#include "m68k_irq.h"
+#include "m68k_tiempo.h"
 
 void cps1_encender(Cps1 *g, const char *set)
 {
@@ -36,27 +36,8 @@ void cps1_encender(Cps1 *g, const char *set)
     g->est_irq = g->est_irq_ack = g->irq_vistas = 0;
     cps1_es_proteger(g, set);
     m68k_reset(g);
-    /* MAME empieza la primera instrucción en el ciclo 34 y el núcleo cuenta 40 (el dato del manual): se ajusta para que la
-     * fase con el vblank y con el reloj E sea la misma (medido con las primeras escrituras del arranque) */
-    g->cyc = 34;
-    g->ins_ini = g->cyc;
-    g->ins_op = m68k_peek16(g, g->cpu.pc);
-}
-
-/* Lo que acaba de ejecutarse: su duración y hasta qué ciclo veía una IRQ */
-static void anotar_instruccion(Cps1 *g)
-{
-    if (g->est_irq_ack != g->irq_vistas) {      /* el paso fue la entrada a la interrupción */
-        g->irq_vistas = g->est_irq_ack;
-        g->irq_hasta = g->cyc;
-    } else {
-        /* ADDQ.L y SUBQ.L #q,An: MAME 0.289 y el manual del 68000 cuentan 8 ciclos; el núcleo, 6 (lo que dan las
-         * SingleStepTests). Se suman los 2 que faltan (medido: sin ellos las IRQ se separan de MAME en pocos cuadros) */
-        if ((g->ins_op & 0xF0F8) == 0x5088 && g->cyc - g->ins_ini == 6) g->cyc += 2;
-        g->irq_hasta = g->ins_ini + m68k_irq_punto(g->ins_op, (u32)(g->cyc - g->ins_ini));
-    }
-    g->ins_ini = g->cyc;
-    g->ins_op = m68k_peek16(g, g->cpu.pc);      /* de memoria y no de cpu.ir: así vale también para el código generado */
+    g->cyc = M68K_CICLO_INICIAL;    /* la fase de MAME (medido con las primeras escrituras del arranque) */
+    m68k_tiempo_empezar(g);
 }
 
 /*
@@ -75,7 +56,15 @@ static void pedir_irq(Cps1 *g)
 
 int cps1_despues(Cps1 *g)
 {
-    anotar_instruccion(g);
+    const int entrada = g->est_irq_ack != g->irq_vistas;    /* el paso fue la entrada a la interrupción */
+    /* Casi siempre no hay nada que decidir: ni un vblank por ver, ni el fin del cuadro, ni un volcado */
+    if (!entrada && !g->vblank_pendiente && !cps1_oraculo_activo &&
+        g->cyc + M68K_AJUSTE_MAX - g->cuadro_ini < CPS1_CICLOS_CUADRO(g)) {
+        m68k_tiempo_seguir(g);
+        return 0;
+    }
+    g->irq_vistas = g->est_irq_ack;
+    m68k_tiempo_anotar(g, entrada);
     pedir_irq(g);
     if (cps1_oraculo_activo) cps1_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
     return g->cyc - g->cuadro_ini >= CPS1_CICLOS_CUADRO(g);

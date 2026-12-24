@@ -2,9 +2,10 @@
 
 El recompilador estático del 68000 como núcleo común: lo que no depende de la placa (descubrimiento del código, tablas de
 saltos, anclas de estados, partición en funciones y emisión de C). Cada placa pone un `M68kGenPlaca` (`m68k_gen.h`) con las
-direcciones que usa, sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h` con las macros de salida
-del código generado. Lo usan CPS1 (`placas/cps1/tools/cps1recomp.c`) y la placa de TMNT2 y Sunset Riders
-(`placas/konami-tmnt2/tools/kt2recomp.c`).
+direcciones que usa, sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h` que dice qué hace tras cada
+instrucción e incluye lo común ([`nucleos/m68k_placa`](../m68k_placa/PROCEDENCIA.md)). Lo usan CPS1
+(`placas/cps1/tools/cps1recomp.c`), la placa de TMNT2 y Sunset Riders (`placas/konami-tmnt2/tools/kt2recomp.c`) y Snow Bros
+(`juegos/snowbros/tools/snowbrosrecomp.c`).
 
 ## De dónde sale
 
@@ -32,6 +33,10 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 
 Y una que pidió el build: los archivos se escriben en binario (LF en todos los sistemas) y el que sale igual no se reescribe, así
 que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cmake`.
+
+Desde el 24 de diciembre de 2026 cada instrucción llama a la función de su código de operación (`o_4E75`, que el archivo declara
+con `OP(4E75, RTS)`) y no a la `k_*` general: esa función es la `k_*` con el código constante, así que el compilador quita la
+decodificación. Lo que ejecuta cada instrucción es lo mismo. Con esto el código generado ya no define `M68K_INL`.
 
 Desde el 23 de diciembre de 2026 TMNT2 y Sunset Riders usan este generador (`placas/konami-tmnt2/tools/kt2recomp.c`); sus
 recompiladores propios se borraron. Con sus ROM, las salidas y las cuentas de instrucciones nativas e interpretadas son las

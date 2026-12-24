@@ -700,9 +700,9 @@ static void emit_ins(FILE *f, u32 off)
     if (n) {
         fprintf(f, "    { static const u16 e[%d] = {", n);
         for (int i = 0; i < n; i++) fprintf(f, "%s0x%04X", i ? ", " : " ", romw(off + 2 + 2 * (u32)i));
-        fprintf(f, " };\n      npc = k_%s(g, 0x%04X, e, 0x%06X); }\n", kind_name(kind), op, addr);
+        fprintf(f, " };\n      npc = o_%04X(g, e, 0x%06X); }\n", op, addr);
     } else {
-        fprintf(f, "    npc = k_%s(g, 0x%04X, noext, 0x%06X);\n", kind_name(kind), op, addr);
+        fprintf(f, "    npc = o_%04X(g, noext, 0x%06X);\n", op, addr);
     }
     fprintf(f, "    AFTER(npc);\n");
 
@@ -812,13 +812,30 @@ static void emit_header(const char *dir)
     snprintf(nombre, sizeof nombre, "%s_gen.h", placa->prefijo);
     Salida s = open_out(dir, nombre);
     FILE *h = s.f;
-    /* Sin always_inline en las k_*: con ~400 instrucciones por función clang se queda sin memoria (ver m68k_ops.h) */
+    /* Cada código de operación que aparece en un archivo tiene ahí su función, con la k_* en línea y el código constante: el
+     * compilador resuelve la decodificación y queda la instrucción sola. En línea en cada instrucción no se puede: con ~400 por
+     * función clang se queda sin memoria */
     fprintf(h, "/* Generado por %s: no editar. */\n#ifndef M68K_GEN_SALIDA_H\n#define M68K_GEN_SALIDA_H\n"
-               "#ifndef M68K_INL\n#define M68K_INL static inline\n#endif\n"
-               "#include \"m68k_ops.h\"\n#include \"%s_recomp.h\"\n\n", placa->programa, placa->prefijo);
+               "#include \"m68k_ops.h\"\n#include \"%s_recomp.h\"\n\n"
+               "#define OP(op, familia) \\\n"
+               "    static __attribute__((noinline)) u32 o_##op(%s *g, const u16 *e, u32 pc) { return k_##familia(g, 0x##op, e, pc); }\n\n",
+            placa->programa, placa->prefijo, placa->tipo);
     for (size_t i = 0; i < nfuncs; i++) fprintf(h, "int f_%06X(%s *g);\n", funcs[i].lo, placa->tipo);
     fprintf(h, "\n#endif\n");
     close_out(&s);
+}
+
+/* Los códigos de operación de las funciones [lo, hi), cada uno con su OP(), en orden */
+static void emit_ops(FILE *f, size_t lo, size_t hi)
+{
+    static u8 usado[65536];
+    memset(usado, 0, sizeof usado);
+    for (size_t i = lo; i < hi; i++)
+        for (u32 o = funcs[i].lo; o <= funcs[i].hi; o += 2)
+            if (is_ins[o >> 1] && fn_of[o >> 1] == i + 1) usado[romw(o)] = 1;
+    for (u32 op = 0; op < 65536; op++)
+        if (usado[op]) fprintf(f, "OP(%04X, %s)\n", op, kind_name(m68k_decode((u16)op)));
+    fprintf(f, "\n");
 }
 
 /* Las funciones van en M68K_GEN_ARCHIVOS archivos, en orden: el reparto es por número de funciones */
@@ -833,6 +850,7 @@ static void emit_code(const char *dir)
                    "static const u16 noext[1] __attribute__((unused));   /* instrucciones sin palabras de extensión */\n\n",
                 placa->programa, placa->prefijo);
         size_t lo = nfuncs * part / M68K_GEN_ARCHIVOS, hi = nfuncs * (part + 1) / M68K_GEN_ARCHIVOS;
+        emit_ops(f, lo, hi);
         for (size_t i = lo; i < hi; i++) emit_function(f, i);
         close_out(&s);
     }

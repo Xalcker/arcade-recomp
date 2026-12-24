@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "m68k.h"
+#include "m68k_vectores.h"      /* las IRQ por autovector de nivel 2, 3 y 4 (líneas 240, 128 y 32 del cuadro) */
 #include "lofi.h"
 #include "metrica.h"
 #include "opl2.h"
@@ -23,15 +24,6 @@ typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
-
-/* Vectores de excepción del 68000 (índices en la tabla de 0x000000). El núcleo los usa, así que los define la placa. Este
- * arcade usa las IRQ autovector de nivel 2, 3 y 4 (líneas 240, 128 y 32 del cuadro). */
-enum {
-    VEC_SSP = 0, VEC_RESET = 1, VEC_BUS = 2, VEC_ADDRESS = 3, VEC_ILLEGAL = 4, VEC_ZERODIV = 5,
-    VEC_CHK = 6, VEC_TRAPV = 7, VEC_PRIV = 8, VEC_TRACE = 9, VEC_LINEA = 10, VEC_LINEF = 11,
-    VEC_SPURIOUS = 24, VEC_AUTO1 = 25,  /* nivel n: VEC_AUTO1 + n - 1 */
-    VEC_TRAP0 = 32, VEC_COUNT = 64
-};
 
 /* Programa del 68000: 0x000000-0x03FFFF, dos archivos de 128 KB entrelazados por byte */
 #define SB_ROM_TAM      0x40000u

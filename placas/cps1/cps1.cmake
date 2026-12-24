@@ -34,7 +34,7 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_video.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c")
   target_include_directories(${id}_core PUBLIC "${CPS1_DIR}/src")
-  arcade_nucleos(${id}_core crc32 estado m68k m68k_irq okim6295 png remuestreo sha1 ym2151 z80)
+  arcade_nucleos(${id}_core crc32 estado m68k m68k_irq m68k_placa okim6295 png remuestreo sha1 ym2151 z80)
 
   add_executable(${id}check "${CPS1_DIR}/tools/cps1check.c")
   target_link_libraries(${id}check PRIVATE ${id}_core)

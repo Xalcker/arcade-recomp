@@ -1,11 +1,9 @@
 /*
- * Control de la placa de Snow Bros (ver snowbros_placa.h). Los tiempos del 68000 siguen lo que se aprendió con CPS1
- * (docs/ALTA-JUEGO.md, «G2 en la práctica»): la IRQ por autovector espera al reloj E, se decide antes de terminar la
- * instrucción (nucleos/m68k_irq) y ADDQ.L/SUBQ.L #,An duran 8 ciclos.
+ * Control de la placa de Snow Bros (ver snowbros_placa.h). Los tiempos del 68000 son los de MAME (m68k_tiempo.h).
  */
 #include <string.h>
 
-#include "m68k_irq.h"
+#include "m68k_tiempo.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
 #include "snowbros_sonido.h"
@@ -44,11 +42,8 @@ void snowbros_encender(Snowbros *g)
     g->reinicio_wd = 0;
     g->met_c0 = 0;
     m68k_reset(g);
-    /* MAME empieza la primera instrucción en el ciclo 34 y el núcleo cuenta 40 (el dato del manual): se ajusta para que la
-     * fase con el vblank y con el reloj E sea la misma */
-    g->cyc = 34;
-    g->ins_ini = g->cyc;
-    g->ins_op = m68k_peek16(g, g->cpu.pc);
+    g->cyc = M68K_CICLO_INICIAL;    /* la fase de MAME */
+    m68k_tiempo_empezar(g);
 }
 
 void snowbros_entradas(Snowbros *g, u8 p1, u8 p2, u8 monedas, u8 start)
@@ -68,8 +63,7 @@ void snowbros_reiniciar(Snowbros *g)
     g->cpu.ipl = 0;
     m68k_reset(g);
     g->wd_armado = 0;
-    g->ins_ini = g->cyc;
-    g->ins_op = m68k_peek16(g, g->cpu.pc);
+    m68k_tiempo_empezar(g);
     g->irq_hasta = 0;
 }
 
@@ -108,25 +102,25 @@ static void actualizar_ipl(Snowbros *g)
     g->cpu.ipl = (uint8_t)nivel;
 }
 
-/* Lo que acaba de ejecutarse: su duración y hasta qué ciclo veía una IRQ */
-static void anotar_instruccion(Snowbros *g)
+/* ¿No hay nada que decidir tras esta instrucción? Ni una IRQ pedida, ni la hora de la siguiente, ni el fin del cuadro, ni el
+ * perro guardián, ni un volcado. Es lo normal: con esto se evita calcular en qué ciclo miró la IRQ cada instrucción */
+static int nada_que_decidir(const Snowbros *g)
 {
-    if (g->entradas != g->entradas_vistas) {    /* el paso fue la entrada a una interrupción */
-        g->entradas_vistas = g->entradas;
-        g->irq_hasta = g->cyc;
-    } else {
-        /* ADDQ.L y SUBQ.L #q,An: MAME 0.289 y el manual del 68000 cuentan 8 ciclos; el núcleo, 6 (lo que dan las
-         * SingleStepTests). Se suman los 2 que faltan */
-        if ((g->ins_op & 0xF0F8) == 0x5088 && g->cyc - g->ins_ini == 6) g->cyc += 2;
-        g->irq_hasta = g->ins_ini + m68k_irq_punto(g->ins_op, (u32)(g->cyc - g->ins_ini));
-    }
-    g->ins_ini = g->cyc;
-    g->ins_op = m68k_peek16(g, g->cpu.pc);      /* de memoria y no de cpu.ir: así vale también para el código generado */
+    const u64 c = g->cyc + M68K_AJUSTE_MAX;
+    return !(g->irq_pend | g->cpu.ipl) && c < g->fin_cuadro && !snowbros_oraculo_activo &&
+           !(g->wd_armado && c - g->wd_ini >= SB_CICLOS_WATCHDOG) &&
+           (g->evento >= 2 || c < snowbros_ciclo_de(g->cuadros, eventos[g->evento].n));
 }
 
 int snowbros_despues(Snowbros *g)
 {
-    anotar_instruccion(g);
+    const int entrada = g->entradas != g->entradas_vistas;  /* el paso fue la entrada a una interrupción */
+    if (!entrada && nada_que_decidir(g)) {
+        m68k_tiempo_seguir(g);
+        return 0;
+    }
+    g->entradas_vistas = g->entradas;
+    m68k_tiempo_anotar(g, entrada);
     while (g->evento < 2) {
         u64 c = snowbros_ciclo_de(g->cuadros, eventos[g->evento].n);
         if (g->cyc < c) break;
@@ -140,11 +134,10 @@ int snowbros_despues(Snowbros *g)
     return g->cyc >= g->fin_cuadro;
 }
 
-/* El 68000 atiende la IRQ por autovector: espera al reloj E, que va a la décima parte del reloj */
+/* El 68000 atiende la IRQ por autovector: espera al reloj E */
 void m68k_int_ack(Snowbros *g, int level)
 {
-    u64 fin_iack = (g->cyc + 23u) / 10u * 10u;
-    g->cyc = fin_iack + 35u - 44u;
+    g->cyc = m68k_ciclo_tras_iack(m68k_reloj_e(g->cyc));
     g->entradas++;
     g->irq_por_nivel[level & 7]++;
     if (snowbros_oraculo_activo) snowbros_oraculo_irq(g, level);

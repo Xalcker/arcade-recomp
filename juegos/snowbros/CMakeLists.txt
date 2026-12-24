@@ -29,7 +29,7 @@ add_library(snowbros_core STATIC
   src/snowbros_sonido.c
   src/snowbros_video.c)
 target_include_directories(snowbros_core PUBLIC src)
-arcade_nucleos(snowbros_core crc32 estado m68k m68k_irq png remuestreo sha1 ym3812 z80)
+arcade_nucleos(snowbros_core crc32 estado m68k m68k_irq m68k_placa png remuestreo sha1 ym3812 z80)
 
 add_executable(snowbroscheck tools/snowbroscheck.c)
 target_link_libraries(snowbroscheck PRIVATE snowbros_core)
