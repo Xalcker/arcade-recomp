@@ -159,7 +159,7 @@ static void dibujar_capa(Kt2Video *v, int capa, int base_color, u8 prioridad, un
         if (nimp) (*nimp)++;                                       /* scroll por filas y columnas a la vez */
         scroll.mode_col[capa - 1] = 0;
     }
-    const K052109Vista vista = { v->k_vbl, bancos, &scroll, v->rom_tiles, KT2_TILES_TAM - 1u, kt2_tile, 0 };
+    const K052109Vista vista = { v->k_vbl, bancos, &scroll, v->rom_tiles, KT2_TILES_TAM - 1u, kt2_tile, 0, NULL };
     k052109_dibujar(&vista, capa, v->pen + X0, v->pri + X0, TOTAL_ANCHO, Y0, Y0 + KT2_ALTO, KT2_ANCHO, base_color, prioridad,
                     -X0, NULL, 0, 0);
 }

@@ -28,6 +28,11 @@ static u8 *celda(Xmen *g, uint32_t a)
     return NULL;
 }
 
+static void anotar_paleta(Xmen *g, uint32_t a)
+{
+    if (a - XM_PAL_BASE < XM_PAL_TAM) g->pal_escrita[(a - XM_PAL_BASE) >> 1] = 1;
+}
+
 static void sin_dispositivo(Xmen *g, uint32_t a)
 {
     g->unmapped++;
@@ -41,27 +46,36 @@ void xmen_puertos_en_reposo(Xmen *g)
     g->eeprom_puerto = 0xFFFF;
 }
 
-/* Provisional hasta G4, que la comprueba contra las imágenes de MAME: solo la usa la lectura de la ROM de tiles (RMRD), que
- * el juego no hace al arrancar */
+/* El tile_callback: el color depende de la capa. El código es solo el byte bajo: el alto está en la RAM de vídeo extra
+ * (0x4000 del K052109) y lo añade el núcleo (K052109Vista.codigo_alto) */
 void xmen_tile(int capa, int banco, int color, uint8_t codigo_bajo, uint32_t *codigo, int *colsel)
 {
-    (void)capa;
-    *codigo = (uint32_t)(codigo_bajo | ((color & 0x1C) << 6) | (banco << 11));
-    *colsel = color >> 5;
+    (void)banco;
+    *codigo = codigo_bajo;
+    *colsel = capa == 0 ? (color & 0xF0) >> 4 : (color & 0x7C) >> 2;
+}
+
+/* La CPU lee la ROM de tiles por la ventana del K052109 (RMRD): en X-Men el byte alto del código es el sub-banco de lectura */
+static u8 leer_rom_tiles(const K052109 *k, uint16_t off)
+{
+    const uint32_t codigo = (uint32_t)((off & 0x1FFF) >> 5) | (uint32_t)k->romsubbank << 8;
+    return k->rom ? k->rom[((codigo << 5) | (off & 0x1Fu)) & k->rom_mask] : 0;
 }
 
 /* El puerto de la EEPROM: start, servicio y los bits que salen del chip */
 static u16 puerto_eeprom(const Xmen *g)
 {
-    return (u16)((g->eeprom_puerto & ~0x00C0u) | (er5911_do(&g->ee) ? 0x40u : 0) | (er5911_rdy(&g->ee) ? 0x80u : 0));
+    return (u16)((g->eeprom_puerto & ~0x00C0u) | (er5911_do(&g->ee) ? 0x40u : 0) | (g->cyc >= g->ee_listo_en && er5911_rdy(&g->ee) ? 0x80u : 0));
 }
 
 /* Lo que se lee de la E/S como palabra. Lo que es solo de escritura da 0 y se cuenta como sin dispositivo */
 static u16 leer_es(Xmen *g, uint32_t a)
 {
     uint32_t dir = a & ~1u;
-    if (dir - XM_TILES_BASE < XM_TILES_VENTANA)     /* el K052109 solo está en el byte bajo (la dirección impar) */
-        return k052109_read(&g->k052109, (uint16_t)((dir - XM_TILES_BASE) >> 1), xmen_tile);
+    if (dir - XM_TILES_BASE < XM_TILES_VENTANA) {   /* el K052109 solo está en el byte bajo (la dirección impar) */
+        uint16_t off = (uint16_t)((dir - XM_TILES_BASE) >> 1);
+        return g->k052109.rmrd ? leer_rom_tiles(&g->k052109, off) : k052109_read(&g->k052109, off, xmen_tile);
+    }
     switch (dir) {
     case 0x108050: return 0;                        /* K054321: ocupado */
     case 0x108054: return g->latch_68k;
@@ -118,7 +132,9 @@ static void control(Xmen *g, u16 v, u16 mascara)
     if (mascara & 0x00FFu) {
         er5911_di(&g->ee, (v >> 2) & 1);
         er5911_cs(&g->ee, (v >> 4) & 1, g->cyc);
+        const int escribia = er5911_escribiendo(&g->ee);
         er5911_clk(&g->ee, (v >> 3) & 1, g->cyc);
+        if (!escribia && er5911_escribiendo(&g->ee)) g->ee_listo_en = g->cyc + XM_EE_ESCRITURA;
     }
     if (mascara & 0xFF00u) {
         g->k052109.rmrd = (u8)((v >> 8) & 1);
@@ -164,7 +180,7 @@ void m68k_wr8(Xmen *g, uint32_t a, uint8_t v)
     a &= 0xFFFFFFu;
     if (a < XM_ROM_TAM) return;                /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (p) { *p = v; return; }
+    if (p) { *p = v; anotar_paleta(g, a); return; }
     escribir_es(g, a, (u16)((a & 1) ? v : v << 8), (u16)((a & 1) ? 0x00FFu : 0xFF00u));
 }
 
@@ -174,7 +190,7 @@ void m68k_wr16(Xmen *g, uint32_t a, uint16_t v)
     a &= 0xFFFFFFu;
     if (a < XM_ROM_TAM) return;                /* la ROM no se escribe */
     u8 *p = celda(g, a);
-    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; return; }
+    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; anotar_paleta(g, a); return; }
     escribir_es(g, a, v, 0xFFFFu);
 }
 

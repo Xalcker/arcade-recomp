@@ -42,12 +42,14 @@ void xmen_encender(Xmen *g, const u8 *nv)
     memset(g->ram2, 0, sizeof g->ram2);
     memset(g->spr, 0, sizeof g->spr);
     memset(g->pal, 0, sizeof g->pal);
+    memset(g->pal_escrita, 0, sizeof g->pal_escrita);
     memset(g->exc_count, 0, sizeof g->exc_count);
     memset(g->irq_por_nivel, 0, sizeof g->irq_por_nivel);
     xmen_puertos_en_reposo(g);
     chips_a_cero(g);
     er5911_init(&g->ee, nv ? nv : g->nv_fabrica);
     g->control = 0;
+    g->ee_listo_en = 0;
     g->latch_z80[0] = g->latch_z80[1] = 0;
     g->latch_68k = RESPUESTA_Z80;
     g->cyc = 0;

@@ -2,22 +2,26 @@
  * xmenrun: corre X-Men con el intérprete (G2), con el código recompilado (G3) o con los dos a la vez, y escribe el volcado por
  * cuadro del oráculo. Mismo papel que tmnt2run y snowbrosrun.
  *
- *   xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada] [--nvram ARCHIVO]
+ *   xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S] [--sin-entrada] [--prueba]
+ *                   [--nvram ARCHIVO]
  *                   [--trace ARCHIVO]
  *                   [--dump-frames ARCHIVO] [--dump-samples N] [--binarios CARPETA] [--medir-watchdog ARCHIVO]
- *                   [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]
+ *                   [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO] [--png CARPETA [--cada N]]
  *   xmenrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA, sin ROM de ningún juego)
  *
  * CARPETA es la del set padre (xmen); los clones, en CARPETA/<clon>/. La entrada de prueba es la de la ficha (la misma de
  * mame/volcado_cuadros.lua), por fotograma k contado desde 0: moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los
  * 330-332, y P1 con un mando distinto cada 40 fotogramas, pulsado los 8 primeros (bits 0-6: arriba, abajo, izquierda,
  * derecha, B1, B2 y B3; el valor 7 no pulsa nada). --seed S cambia la secuencia de mandos (la de la ficha es la semilla 1).
+ * --prueba deja puesto el interruptor de prueba en vez de jugar: el menú de prueba, con derecha en los fotogramas 100-103
+ * de cada 300 y B1 en los 200-203 (en MAME, MAME_PRUEBA=1).
  *
  * La EEPROM sale de fábrica (la imagen del set) o de --nvram. --dump-frames escribe el volcado (formato v1,
  * docs/ORACULO.md) y --dump-samples N lo corta tras N entradas a la IRQ de nivel 3. --binarios CARPETA escribe además las
  * RAM y la paleta de cada muestra. --medir-watchdog anota cada toque al perro guardián (número, ciclo, PC) y --medir-irq
  * cada IRQ atendida (número, nivel, ciclo, PC apilada), para comparar los ciclos con los de MAME (G2.2). --pila dice hasta
- * dónde bajaron las pilas del 68000 en la corrida. --trace escribe la traza de código para el recompilador (G3).
+ * dónde bajaron las pilas del 68000 en la corrida. --trace escribe la traza de código para el recompilador (G3). --png guarda
+ * cada N fotogramas (250 por omisión) la imagen como CARPETA/cuadro_NNNNN.png, numerada con el fotograma desde 1.
  *
  *   --mode interp     el intérprete del 68000 (por omisión); --trace y --pila son solo de este modo
  *   --mode recomp     el código generado por xmenrecomp; da la métrica y el criterio de G3 (0 instrucciones interpretadas)
@@ -29,9 +33,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "png.h"
 #include "xmen_load.h"
 #include "xmen_oraculo.h"
 #include "xmen_placa.h"
+#include "xmen_video.h"
 #ifdef XMEN_CON_RECOMP
 #include "xmen_recomp.h"
 #endif
@@ -66,6 +72,8 @@ static void al_leer_vector(Xmen *p, int nivel)
 }
 
 /* La entrada de la ficha, por fotograma k. Los puertos son activos bajos */
+static int en_prueba;  /* --prueba */
+
 static void entrada(Xmen *p, long k, unsigned seed)
 {
     int moneda = k % 500 >= 300 && k % 500 < 303;
@@ -73,6 +81,12 @@ static void entrada(Xmen *p, long k, unsigned seed)
     unsigned b = (unsigned)((k / 40) * 7 + seed) % 8u;
     u16 p1 = (u16)((k % 40 < 8 && b < 7) ? 1u << b : 0);
     xmen_puertos_en_reposo(p);
+    if (en_prueba) {
+        p1 = k % 300 >= 100 && k % 300 < 104 ? 0x08 : k % 300 >= 200 && k % 300 < 204 ? 0x10 : 0;
+        p->p1p3 = (u16)(0xFFFFu & ~p1);
+        p->eeprom_puerto = (u16)(0xFFFFu & ~0x4000u);
+        return;
+    }
     p->p1p3 = (u16)(0xFFFFu & ~(p1 | (moneda ? 0x80u : 0)));
     if (start) p->eeprom_puerto = (u16)(0xFFFFu & ~0x100u);
 }
@@ -88,7 +102,8 @@ static const char *comparar(const Xmen *a, const Xmen *b)
     if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
         return "líneas del 68000";
     if (memcmp(a->ram, b->ram, sizeof a->ram) || memcmp(a->ram2, b->ram2, sizeof a->ram2)) return "RAM";
-    if (memcmp(a->pal, b->pal, sizeof a->pal)) return "paleta";
+    if (memcmp(a->pal, b->pal, sizeof a->pal) || memcmp(a->pal_escrita, b->pal_escrita, sizeof a->pal_escrita))
+        return "paleta";
     if (memcmp(a->spr, b->spr, sizeof a->spr)) return "RAM de sprites";
     if (memcmp(a->k052109.ram, b->k052109.ram, sizeof a->k052109.ram) || a->k052109.romsubbank != b->k052109.romsubbank ||
         memcmp(a->k052109.bankreg, b->k052109.bankreg, sizeof a->k052109.bankreg) || a->k052109.rmrd != b->k052109.rmrd ||
@@ -98,7 +113,7 @@ static const char *comparar(const Xmen *a, const Xmen *b)
         memcmp(a->k053251.regs, b->k053251.regs, sizeof a->k053251.regs))
         return "K053246 o K053251";
     if (memcmp(a->ee.datos, b->ee.datos, sizeof a->ee.datos) || a->ee.estado != b->ee.estado || a->ee.cs != b->ee.cs ||
-        a->ee.clk != b->ee.clk || a->ee.di != b->ee.di || a->ee.do_linea != b->ee.do_linea)
+        a->ee.clk != b->ee.clk || a->ee.di != b->ee.di || a->ee.do_linea != b->ee.do_linea || a->ee_listo_en != b->ee_listo_en)
         return "EEPROM";
     if (a->p1p3 != b->p1p3 || a->p2p4 != b->p2p4 || a->eeprom_puerto != b->eeprom_puerto || a->control != b->control ||
         a->latch_z80[0] != b->latch_z80[0] || a->latch_z80[1] != b->latch_z80[1] || a->latch_68k != b->latch_68k)
@@ -172,12 +187,26 @@ static int leer_nvram(const char *ruta, u8 *nv)
     return 0;
 }
 
+/* --png: la imagen al terminar el fotograma k, como cuadro_<k + 1>.png */
+static int guardar_png(const char *carpeta, const Xmen *p, long k)
+{
+    static u8 rgb[XM_ANCHO * XM_ALTO * 3];
+    char ruta[1200];
+    xmen_video_dibujar(p, rgb);
+    snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", carpeta, k + 1);
+    if (!png_escribir_rgb(ruta, rgb, XM_ANCHO, XM_ALTO)) return 0;
+    fprintf(stderr, "no se pudo escribir %s\n", ruta);
+    return 1;
+}
+
 static int uso(void)
 {
     fprintf(stderr, "uso: xmenrun CARPETA [--set NOMBRE] [--mode interp|recomp|validate] [--frames N] [--seed S]\n"
-                    "       [--sin-entrada] [--nvram ARCHIVO] [--trace ARCHIVO] [--dump-frames ARCHIVO] [--dump-samples N]\n"
+                    "       [--sin-entrada] [--prueba] [--nvram ARCHIVO] [--trace ARCHIVO] [--dump-frames ARCHIVO]\n"
+                    "       [--dump-samples N]\n"
                     "       [--binarios CARPETA]\n"
                     "       [--medir-watchdog ARCHIVO] [--medir-irq ARCHIVO] [--pila] [--ram-final ARCHIVO]\n"
+                    "       [--png CARPETA [--cada N]]\n"
                     "     xmenrun --imagen ARCHIVO ...   (una imagen cruda del programa en vez de CARPETA)\n");
     return 2;
 }
@@ -185,8 +214,9 @@ static int uso(void)
 int main(int argc, char **argv)
 {
     const char *carpeta = NULL, *set = "xmen", *imagen = NULL, *volcado = NULL, *binarios = NULL, *traza = NULL,
-               *ram_final = NULL, *nvram = NULL, *ruta_wd = NULL, *ruta_irq = NULL;
-    long frames = 1500, muestras = 0;
+               *ram_final = NULL, *nvram = NULL, *ruta_wd = NULL, *ruta_irq = NULL, *png_dir = NULL;
+    long frames = 1500, muestras = 0, png_cada = 250;
+    int png_mal = 0;
     unsigned seed = 1;
     int sin_entrada = 0, pila = 0, modo = MODO_INTERP;
 
@@ -194,6 +224,7 @@ int main(int argc, char **argv)
         const char *a = argv[i];
         const char *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (strcmp(a, "--sin-entrada") == 0) sin_entrada = 1;
+        else if (strcmp(a, "--prueba") == 0) en_prueba = 1;
         else if (strcmp(a, "--pila") == 0) pila = 1;
         else if (a[0] == '-' && a[1] == '-') {
             if (!v) return uso();
@@ -215,12 +246,18 @@ int main(int argc, char **argv)
             else if (strcmp(a, "--medir-watchdog") == 0) ruta_wd = v;
             else if (strcmp(a, "--medir-irq") == 0) ruta_irq = v;
             else if (strcmp(a, "--ram-final") == 0) ram_final = v;
+            else if (strcmp(a, "--png") == 0) png_dir = v;
+            else if (strcmp(a, "--cada") == 0) png_cada = strtol(v, NULL, 10);
             else return uso();
             i++;
         } else if (!carpeta) carpeta = a;
         else return uso();
     }
-    if (!carpeta == !imagen || frames <= 0) return uso();
+    if (!carpeta == !imagen || frames <= 0 || png_cada < 1) return uso();
+    if (png_dir && (imagen || modo == MODO_VALIDATE)) {
+        fprintf(stderr, "--png necesita los gráficos de un set y no va con --imagen ni con --mode validate\n");
+        return 2;
+    }
     if (modo != MODO_INTERP && (traza || pila)) { fprintf(stderr, "--trace y --pila son del intérprete\n"); return 2; }
     if (modo == MODO_VALIDATE && (volcado || ruta_wd || ruta_irq || binarios)) {
         fprintf(stderr, "--dump-frames, --binarios, --medir-irq y --medir-watchdog no van con --mode validate\n");
@@ -298,6 +335,7 @@ int main(int argc, char **argv)
             }
         }
 #endif
+        if (png_dir && (k + 1) % png_cada == 0) png_mal |= guardar_png(png_dir, &g, k);
     }
     xmen_oraculo_cerrar();
     if (medida_wd) fclose(medida_wd);
@@ -321,7 +359,7 @@ int main(int argc, char **argv)
         fclose(f);
     }
     if (traza && escribir_traza(traza, trazado)) return 1;
-    int bien = !g.cpu.halted;
+    int bien = !g.cpu.halted && !png_mal;
 #ifdef XMEN_CON_RECOMP
     if (modo == MODO_VALIDATE && bien)
         printf("sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, memorias, chips y "

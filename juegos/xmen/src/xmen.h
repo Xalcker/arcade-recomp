@@ -59,6 +59,9 @@ enum {
 #define XM_PCM_TAM        0x200000u
 /* La EEPROM ER5911: 128 bytes; la imagen de fábrica viene con cada set */
 #define XM_NV_TAM         128u
+/* Lo que tarda la escritura interna de la ER5911 (1750 us, como MAME), en ciclos: RDY queda en 0. Medido contra las imágenes
+ * de MAME en el modo de prueba, que escribe las 128 celdas */
+#define XM_EE_ESCRITURA   (1750u * (XM_RELOJ / 1000000u))
 
 typedef struct Xmen {
     M68k cpu;                   /* registros del 68000 */
@@ -71,6 +74,7 @@ typedef struct Xmen {
     u8   ram2[XM_RAM2_TAM];     /* RAM de 0x101000 */
     u8   spr[XM_SPR_TAM];       /* RAM de sprites del K053247 (0x100000) */
     u8   pal[XM_PAL_TAM];       /* paleta xBGR555, big-endian */
+    u8   pal_escrita[XM_PAL_TAM / 2]; /* 1 si el 68000 ya escribió esa entrada (ver xmen_video.c) */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 
@@ -78,6 +82,7 @@ typedef struct Xmen {
     u16  p1p3, p2p4;            /* 0x10A002 y 0x10A000 */
     u16  eeprom_puerto;         /* 0x10A004: start y servicio; los bits 6 y 7 salen de la EEPROM */
     u16  control;               /* último valor escrito en 0x108000 */
+    u64  ee_listo_en;           /* la EEPROM está escribiendo (RDY a 0) hasta este ciclo */
     u8   latch_z80[2];          /* 0x10804C y 0x10804E: lo que el 68000 deja para el Z80 */
     u8   latch_68k;             /* 0x108054: lo que el Z80 deja para el 68000 */
 

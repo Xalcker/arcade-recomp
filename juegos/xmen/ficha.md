@@ -291,13 +291,26 @@ X-Men (4 Players ver UEB)
 - Pantalla `screen`: raster, 304x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 8 a 312, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: la 240 (nivel 3, inicio del VBlank); otra de nivel 5 en la línea 0.
+- **Tiles (G4):** el K052109, con tres capas (FIX, A y B). La RAM extra de 0x4000-0x57FF lleva el byte alto del código de cada
+  tile; el byte bajo está en 0x2000 y el atributo en 0x0000. El número de color es `(atributo & 0xF0) >> 4` en la capa FIX y
+  `(atributo & 0x7C) >> 2` en las A y B; los dos bits de banco del chip no se sustituyen (0x1C00 = 0x50).
+- **Mezcla (G4):** el K053251 da la base de color y la prioridad de cada entrada: CI3 capa FIX, CI0 capa A, CI2 capa B, CI1
+  sprites y CI4 el fondo (la pluma `16·base + 1`). Las capas se dibujan de la de más valor de prioridad a la de menos. Un sprite
+  queda detrás de las capas según `(atributo & 0xE0) >> 4` y su color es `base + (atributo & 0x1F)`.
+- **Sprites (G4):** el K053246/K053247 lee directamente la RAM que escribe el 68000 (0x100000, 256 de 16 bytes), sin el DMA con
+  filtro de Simpsons: los de orden 0 también se dibujan (la flecha de «MOVE ON»). Desplazamientos (53, -2) como en MAME (en el
+  núcleo, `dx` = 53 − 96). El zoom toma los píxeles como MAME (`muestreo_mame`); la sombra es el color por 0,6.
+- **Paleta:** xBGR de 5 bits (8 bits = c·8 + c/4). Una entrada que el juego no ha escrito se ve en MAME con su color inicial (los
+  tres bits bajos de su número como R, G y B): así salen rojos los fotogramas 1-147.
+- **Qué imagen sale:** la del fotograma k usa el estado al terminar ese fotograma.
 
 ## Almacenamiento
 
 - Según MAME: `er5911_8`.
 - Imagen de fábrica que trae el set: `xmen_eba.nv`.
 - Líneas (medidas en MAME 0.289): registro de control 0x108000, byte bajo, DI en el bit 2, CLK en el 3 y CS en el 4; el
-  puerto 0x10A004 da la salida de la EEPROM en el bit 6 y la de listo en el 7.
+  puerto 0x10A004 da la salida de la EEPROM en el bit 6 y la de listo en el 7. Al escribir, la línea de listo baja 1750 µs
+  (como MAME): sin eso, el modo de prueba, que graba las 128 celdas, va adelantado hasta 39 fotogramas.
 - Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen).
 
 ## Entradas

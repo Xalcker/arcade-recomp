@@ -1,12 +1,13 @@
 /*
  * Pruebas de X-Men sin ROM de ningún juego: el armado de las regiones, la lista de sets, los errores del cargador, el bus de la
- * placa (ROM, RAM, paleta, sprites, K052109, puertos, EEPROM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus y
- * la placa (cuadro, IRQ y perro guardián). Las pruebas con tus ROM (los 11 sets, contra MAME) están en test_xmen.py.
+ * placa (ROM, RAM, paleta, sprites, K052109, puertos, EEPROM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus,
+ * la placa (cuadro, IRQ y perro guardián) y el vídeo con gráficos inventados. Las pruebas con tus ROM (los 11 sets y las
+ * imágenes, contra MAME) están en test_xmen.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/er5911 \
  *         -I ../../../nucleos/k052109 -I ../../../nucleos/k053247 -I ../../../nucleos/k053251 -I ../../../nucleos/sha1 \
- *         -I ../../../nucleos/crc32 -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c ../src/xmen_placa.c \
- *         ../src/xmen_oraculo.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
+ *         -I ../../../nucleos/crc32 -I ../../../nucleos/png -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c \
+ *         ../src/xmen_placa.c ../src/xmen_oraculo.c ../src/xmen_video.c ../../../nucleos/png/png.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
  *         ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/k052109/k052109.c ../../../nucleos/k053247/k053247.c \
  *         ../../../nucleos/k053251/k053251.c ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c \
  *         && ./test_xmen CARPETA_TEMPORAL
@@ -17,6 +18,7 @@
 
 #include "xmen_load.h"
 #include "xmen_placa.h"
+#include "xmen_video.h"
 
 static Xmen g;     /* 9 MB: no cabe en la pila */
 
@@ -188,6 +190,50 @@ static void t_es(void)
     CHECK(g.unmapped == 0, "todo tiene dispositivo");
 }
 
+/* El vídeo: los tiles de X-Men, la lectura de la ROM de tiles, la paleta sin escribir y un sprite */
+static void t_video(void)
+{
+    uint32_t codigo;
+    int colsel;
+    xmen_tile(0, 3, 0xA7, 0x5C, &codigo, &colsel);
+    CHECK(codigo == 0x5C && colsel == 0xA, "capa FIX: el color son los bits 4-7: %x %x", (unsigned)codigo, colsel);
+    xmen_tile(1, 3, 0xA7, 0x5C, &codigo, &colsel);
+    CHECK(codigo == 0x5C && colsel == 0x9, "capas A y B: los bits 2-6: %x %x", (unsigned)codigo, colsel);
+
+    memset(&g, 0, sizeof g);
+    static u8 tiles[0x100000], sprites[0x10000];
+    g.k052109.rom = tiles;
+    g.k052109.rom_mask = sizeof tiles - 1;
+    g.k053247.rom = sprites;
+    g.k053247.rom_mask = sizeof sprites - 1;
+    tiles[((0x0200 | 0x07) << 5) + 3] = 0x9C;
+    m68k_wr16(&g, 0x108000, 0x0100);                /* RMRD */
+    m68k_wr8(&g, XM_TILES_BASE + 0x1E00 * 2 + 1, 0x02);
+    CHECK(m68k_rd8(&g, XM_TILES_BASE + (0x07 << 5 | 3) * 2 + 1) == 0x9C, "con RMRD el sub-banco es el byte alto del código");
+    m68k_wr16(&g, 0x108000, 0x0000);
+
+    static u8 rgb[XM_ANCHO * XM_ALTO * 3];
+    xmen_video_dibujar(&g, rgb);
+    CHECK(rgb[0] == 0xFF && rgb[1] == 0 && rgb[2] == 0, "el fondo sin paleta es la pluma 1 como en MAME: %d %d %d", rgb[0],
+          rgb[1], rgb[2]);
+    m68k_wr16(&g, XM_PAL_BASE + 2, 0x03E0);
+    CHECK(g.pal_escrita[1] == 1 && g.pal_escrita[0] == 0, "se anota la entrada escrita");
+    m68k_wr8(&g, XM_PAL_BASE + 5, 0x1F);
+    CHECK(g.pal_escrita[2] == 1, "también con un byte");
+    xmen_video_dibujar(&g, rgb);
+    CHECK(rgb[0] == 0 && rgb[1] == 0xFF && rgb[2] == 0, "y ya se ve su color: %d %d %d", rgb[0], rgb[1], rgb[2]);
+
+    /* Un sprite de 16x16 con orden 0 (el DMA de Simpsons lo quitaría) en la esquina (10, 10) de la imagen */
+    memset(sprites, 0x22, 128);                     /* el tile 0 entero con la pluma 2 */
+    static const u16 s[7] = { 0x8000, 0, 992, 69, 0x40, 0x40, 0x0001 };
+    for (int i = 0; i < 7; i++) m68k_wr16(&g, XM_SPR_BASE + (u32)i * 2, s[i]);
+    m68k_wr16(&g, XM_PAL_BASE + (16 + 2) * 2, 0x001F);
+    xmen_video_dibujar(&g, rgb);
+    const u8 *p = rgb + (10 * XM_ANCHO + 10) * 3, *q = rgb + (25 * XM_ANCHO + 25) * 3, *f = rgb + (26 * XM_ANCHO + 26) * 3;
+    CHECK(p[0] == 0xFF && p[1] == 0 && q[0] == 0xFF, "el sprite en (10, 10): %d %d %d", p[0], p[1], p[2]);
+    CHECK(f[1] == 0xFF && rgb[(9 * XM_ANCHO + 9) * 3 + 1] == 0xFF, "y nada fuera");
+}
+
 /* La EEPROM por el registro de control: DI, CLK y CS en los bits 2, 3 y 4, y DO en el bit 6 de 0x10A004 */
 static void linea_ee(int cs, int clk, int di) { m68k_wr16(&g, 0x108000, (u16)(cs << 4 | clk << 3 | di << 2)); }
 static void pulso(int di) { linea_ee(1, 0, di); linea_ee(1, 1, di); linea_ee(1, 0, di); }
@@ -300,6 +346,7 @@ int main(int argc, char **argv)
     t_imagen(argv[1]);
     t_bus();
     t_es();
+    t_video();
     t_eeprom();
     t_cpu();
     t_irq();

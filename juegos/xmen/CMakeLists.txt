@@ -32,6 +32,7 @@ add_library(xmen_core STATIC
   src/xmen_load.c
   src/xmen_oraculo.c
   src/xmen_placa.c
+  src/xmen_video.c
   ${NUCLEOS}/crc32/crc32.c
   ${NUCLEOS}/er5911/eeprom_er5911.c
   ${NUCLEOS}/k052109/k052109.c
@@ -40,6 +41,7 @@ add_library(xmen_core STATIC
   ${NUCLEOS}/m68k/m68k.c
   ${NUCLEOS}/m68k/m68k_dis.c
   ${NUCLEOS}/m68k_irq/m68k_irq.c
+  ${NUCLEOS}/png/png.c
   ${NUCLEOS}/sha1/sha1.c)
 target_include_directories(xmen_core PUBLIC
   src
@@ -50,6 +52,7 @@ target_include_directories(xmen_core PUBLIC
   ${NUCLEOS}/k053251
   ${NUCLEOS}/m68k
   ${NUCLEOS}/m68k_irq
+  ${NUCLEOS}/png
   ${NUCLEOS}/sha1)
 
 add_executable(xmencheck tools/xmencheck.c)

@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque contra el oráculo) de X-Men.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque contra el oráculo) y G4 (vídeo) de X-Men.
 
     python -m unittest discover -s juegos/xmen/tests -p "test_*.py"
 
@@ -14,8 +14,8 @@ entorno, además:
   MAME_EXE   (con XMEN_ROMS, y con la carpeta llamada `xmen`) ejecuta MAME 0.289 con `mame/volcar_programa.lua`: compara, set
              por set, la ventana de ROM del 68000 (1 MB) y unas lecturas sin dispositivo, y en el padre además las regiones del
              Z80, de gráficos y de muestras. También compara el volcado del oráculo de cada set (volcado_cuadros.lua) y los
-             ciclos de las IRQ y del perro guardián (medir_tiempos.lua). MAME busca en XMEN_ROMS y en su carpeta de arriba, o en
-             MAME_ROMPATH si se define.
+             ciclos de las IRQ y del perro guardián (medir_tiempos.lua), y las imágenes (captura.lua contra `xmenrun --png`,
+             píxel a píxel). MAME busca en XMEN_ROMS y en su carpeta de arriba, o en MAME_ROMPATH si se define.
   SST_M68K   carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
              contra el núcleo común con la cabecera de la placa de X-Men (`tools/inventario/m68k_sst.py --host`).
 """
@@ -32,11 +32,14 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
+sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import comun  # noqa: E402
+import oraculo  # noqa: E402
 
 NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
-           "k053251/k053251.c", "sha1/sha1.c", "crc32/crc32.c")
-FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c")] + [
+           "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c")
+FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
+                                                   "xmen_video.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
 INCLUIR = [os.path.join(JUEGO, "src")] + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
@@ -374,6 +377,42 @@ class ArranqueConMame(Programas):
             difs = [int(y[1]) - int(x[1]) for x, y in zip(a, b)]
             self.assertLessEqual(set(difs), {0, 4})
             self.assertGreater(difs.count(4), len(difs) * 9 // 10)
+
+
+class VideoConMame(Programas):
+    """G4: las capturas de MAME (captura.lua) contra las de `xmenrun --png`, píxel a píxel."""
+
+    def comparar_capturas(self, s, frames, cada, prueba=False):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
+            os.makedirs(ref)
+            os.makedirs(nuestro)
+            correr_mame(self, mame, rompath, s, "captura.lua", tmp,
+                        {"MAME_CADA": str(cada), "MAME_CUADROS": str(frames - 1), "MAME_DESDE": "0",
+                         "MAME_PRUEBA": "1" if prueba else "0"})
+            ref = os.path.join(tmp, "snap", s)
+            r = ejecutar(self.corre, carpeta, "--set", s, "--frames", frames, "--png", nuestro, "--cada", cada,
+                         *(["--prueba"] if prueba else []))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            res = oraculo.imagenes(ref, nuestro, cada)
+            self.assertEqual(len(res["capturas"]), frames // cada)
+            self.assertTrue(res["iguales"], [(c["archivo"], c["distintos"]) for c in res["capturas"] if c["distintos"]][:8]
+                            or res["errores"])
+
+    def test_una_partida_larga_es_la_de_mame(self):
+        self.comparar_capturas("xmen", 12000, 150)
+
+    def test_un_fotograma_tras_otro_es_el_de_mame(self):
+        self.comparar_capturas("xmen", 600, 1)
+
+    def test_el_modo_de_prueba_es_el_de_mame(self):
+        self.comparar_capturas("xmen", 4000, 50, prueba=True)       # graba las 128 celdas de la EEPROM
+
+    def test_las_capturas_de_cada_clon_son_las_de_mame(self):
+        for s in SETS[1:]:
+            with self.subTest(set=s):
+                self.comparar_capturas(s, 3000, 100)
 
 
 class SingleStepTests(unittest.TestCase):

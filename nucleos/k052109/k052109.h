@@ -69,6 +69,8 @@ typedef struct K052109Vista {
     uint32_t rom_mask;
     K052109Tile tile;
     int volteo;            /* volteo de la pantalla (bit 0 de 0x1E80) */
+    const uint8_t *codigo_alto; /* X-Men: byte alto del código de cada tile (0x1800 bytes, desde 0x4000 de la RAM del chip),
+                                   que se suma al que da la función del juego; NULL: el juego no tiene RAM extra */
 } K052109Vista;
 
 /*

@@ -6,7 +6,8 @@ Siempre corren (hace falta un compilador de C: clang, gcc o cc; sin él, se salt
 `test_er5911.c` y que los dos archivos son exactamente los que anota PROCEDENCIA.md (el blob de git de cada uno). Con
 variable de entorno, además:
 
-  SUNSET_ROOT   raíz del repo de Sunset Riders: comprueba que su `src/machine/eeprom_er5911.c` y `.h` son idénticos a estos.
+  SUNSET_ROOT   raíz del repo de Sunset Riders: comprueba que su `src/machine/eeprom_er5911.c` y `.h` son los que se
+                trajeron (el núcleo de aquí solo les añadió una consulta).
 """
 import hashlib
 import os
@@ -17,6 +18,9 @@ import unittest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ARCHIVOS = ("eeprom_er5911.c", "eeprom_er5911.h")
+# Los blobs tal como vinieron de Sunset (antes de añadir er5911_escribiendo)
+DE_SUNSET = {"eeprom_er5911.c": "b7c2d10f27e275eb7b1c099dc7b846f3772b60f0",
+             "eeprom_er5911.h": "2a87932dae817d650c4d3457bc1524ed1a961104"}
 
 
 def compilador():
@@ -67,7 +71,7 @@ class Procedencia(unittest.TestCase):
         self.assertEqual(sorted(anotados), sorted(ARCHIVOS), "PROCEDENCIA.md tiene que anotar el blob de cada archivo")
         for nombre in ARCHIVOS:
             self.assertEqual(blob_git(os.path.join(AQUI, nombre)), anotados[nombre],
-                             "%s ya no es el que anota PROCEDENCIA.md: se tocó, y es una copia sin cambios" % nombre)
+                             "%s ya no es el que anota PROCEDENCIA.md: se tocó, y hay que anotarlo ahí" % nombre)
 
     def test_los_finales_de_linea_son_lf(self):
         for nombre in ARCHIVOS + ("test_er5911.c", "test_er5911.py", "PROCEDENCIA.md"):
@@ -89,8 +93,7 @@ class Adopcion(unittest.TestCase):
         for nombre in ARCHIVOS:
             ruta = os.path.join(raiz, "src", "machine", nombre)
             self.assertTrue(os.path.isfile(ruta), "Sunset no tiene src/machine/%s" % nombre)
-            self.assertEqual(blob_git(ruta), blob_git(os.path.join(AQUI, nombre)),
-                             "%s de Sunset ya no es igual al común" % nombre)
+            self.assertEqual(blob_git(ruta), DE_SUNSET[nombre], "%s de Sunset ya no es el que se trajo" % nombre)
 
 
 if __name__ == "__main__":

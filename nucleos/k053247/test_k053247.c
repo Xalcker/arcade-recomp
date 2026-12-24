@@ -37,6 +37,17 @@ static void llenar(int tile, int pluma)
     memset(rom + tile * 128, pluma << 4 | pluma, 128);
 }
 
+/* Cada columna del tile con su pluma: la columna x, la pluma (x % 15) + 1 */
+static void columnas(int tile)
+{
+    static const int nibble[16] = { 2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13 };
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            int n = nibble[x], pluma = x % 15 + 1;
+            rom[tile * 128 + y * 8 + n / 2] |= (uint8_t)((n & 1) ? pluma : pluma << 4);
+        }
+}
+
 static void palabra(int sprite, int w, int v)
 {
     spr[sprite * 16 + w * 2] = (uint8_t)(v >> 8);
@@ -147,11 +158,33 @@ static void t_dibujo(void)
     CHECK(n == 64 && pens[34 * ANCHO + 44] == 2, "zoom 1:2: %d píxeles", n);
 }
 
+/* Los dos muestreos de un sprite con zoom: 16 columnas del tile en 12 puntos */
+static void t_muestreo(void)
+{
+    for (int mame = 0; mame < 2; mame++) {
+        preparar();
+        k.muestreo_mame = (uint8_t)mame;
+        columnas(0);
+        sprite(0, 1, 40, 30, 0, 0);
+        palabra(0, 4, 85);                  /* 12 puntos de alto y de ancho, con la esquina en (42, 32) */
+        palabra(0, 5, 85);
+        dibujar(0, 0);
+        const uint16_t *fila = pens + 32 * ANCHO + 42;
+        CHECK(fila[0] == 1 && fila[3] == (mame ? 4 : 5), "muestreo %d: %d %d", mame, fila[0], fila[3]);
+        palabra(0, 0, 0x8000 | 0x1000 | 1); /* volteado en horizontal */
+        dibujar(0, 0);
+        CHECK(fila[0] == (mame ? 15 : 1), "muestreo %d volteado: %d", mame, fila[0]);
+        k053247_reset(&k);
+        CHECK(k.muestreo_mame == mame, "el muestreo sobrevive al reset");
+    }
+}
+
 int main(void)
 {
     t_dma();
     t_registros_y_rom();
     t_dibujo();
+    t_muestreo();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

@@ -16,6 +16,13 @@ a un parámetro.
 
 La función de sprites (como el `sprite_callback` de MAME): con el atributo del sprite, la máscara de prioridad y el color.
 
+## Dos muestreos del zoom
+
+`muestreo_mame` elige cómo se toma el píxel de un sprite con zoom. Con 1 (X-Men) es como en MAME: paso de 16.16 truncado y,
+volteado, los mismos puntos al revés; así sus imágenes salen iguales a las de MAME. Con 0 (Simpsons) queda como venía del
+port: con el muestreo de MAME cambian 4 de 121 salidas de su corrida de referencia, así que no se cambió sin que el usuario
+lo decida.
+
 ## Quién lo usa
 
 Simpsons (`juegos/simpsons/`) y X-Men (`juegos/xmen/`). La placa konami-tmnt2 usa el K053244/K053245, que es otro chip y
