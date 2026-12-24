@@ -8,12 +8,14 @@
  * test_tmnt2_sonido.py.
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/er5911 \
- *         -I ../../../nucleos/z80 -I ../../../nucleos/k053260 -I ../../../nucleos/ym2151 \
+ *         -I ../../../nucleos/z80 -I ../../../nucleos/k053260 -I ../../../nucleos/ym2151 -I ../../../nucleos/k052109 \
+ *         -I ../../../nucleos/k053251 \
  *         -o test_tmnt2 test_tmnt2.c ../src/kt2_load.c ../src/kt2_bus.c ../src/kt2_io.c ../src/kt2_placa.c \
  *         ../src/kt2_oraculo.c ../src/kt2_prot.c ../src/kt2_video.c ../src/kt2_sonido.c ../src/kt2_estado.c \
  *         ../../../nucleos/m68k/m68k.c \
  *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/z80/z80.c \
- *         ../../../nucleos/k053260/k260.c ../../../nucleos/ym2151/opm.c -lm && ./test_tmnt2
+ *         ../../../nucleos/k053260/k260.c ../../../nucleos/ym2151/opm.c ../../../nucleos/k052109/k052109.c \
+ *         ../../../nucleos/k053251/k053251.c -lm && ./test_tmnt2
  */
 #include <stdio.h>
 #include <string.h>

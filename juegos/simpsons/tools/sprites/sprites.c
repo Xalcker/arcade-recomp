@@ -17,8 +17,7 @@
 #include "../../src/machine/savestate.h"
 #include "../../src/cpu/kruntime.h"
 #include "../../src/video/video.h"
-#include "../../src/video/k052109.h"
-#include "../../src/video/k053247.h"
+#include "../../src/video/chips.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -193,7 +192,7 @@ static void json_str(FILE *f, const char *s)
 /* Decodificación de tiles y paleta                                     */
 /* ------------------------------------------------------------------ */
 
-/* Igual que k053247.c: posición del nibble de cada píxel en la fila de 8 bytes. */
+/* Igual que nucleos/k053247: posición del nibble de cada píxel en la fila de 8 bytes. */
 static const uint8_t px_nibble[16] = { 2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13 };
 static const int XO[8] = { 0, 1, 4, 5, 16, 17, 20, 21 };
 static const int YO[8] = { 0, 2, 8, 10, 32, 34, 40, 42 };
@@ -214,7 +213,7 @@ static void decode_spr_tile(uint32_t tile, uint8_t *out)
         }
 }
 
-/* Tile de fondo de 8x8 (4 planos, igual que k052109_draw), sin voltear. */
+/* Tile de fondo de 8x8 (4 planos, igual que k052109_dibujar), sin voltear. */
 static void decode_bg_tile(uint32_t code, uint8_t *out)
 {
     for (int r = 0; r < 8; r++) {
@@ -613,7 +612,7 @@ static void capture_sprites(const uint8_t *pal)
 /* Captura en vivo: fondo (K052109)                                      */
 /* ------------------------------------------------------------------ */
 
-/* Igual que tile_code() de k052109.c (callback de The Simpsons). */
+/* Igual que el K052109 con la función de tiles de The Simpsons (chips.c). */
 static void bg_tile_code(const K052109 *k, uint8_t attr, uint8_t code_lo, int *code, int *colsel, int *flipy)
 {
     int slot = (attr >> 2) & 3;
@@ -676,7 +675,7 @@ static void bg_note(int layer, int code, int colsel, int flipy, int colorbase, c
     memcpy(v->rgb, rgb, sizeof rgb);
 }
 
-/* Muestrea las tres capas como k052109_draw (misma geometría de scroll). */
+/* Muestrea las tres capas como k052109_dibujar (misma geometría de scroll). */
 static void capture_bg(const uint8_t *pal)
 {
     const K052109 *k = &g_k052109;
@@ -689,16 +688,16 @@ static void capture_bg(const uint8_t *pal)
             int line = flipscreen ? (255 - sy) : sy;
             int xs = 0, ys_glob = 0;
             if (layer != 0) {
-                xs = k->rowx[l][line & 255];
-                ys_glob = k->globy[l];
+                xs = k->scroll.rowx[l][line & 255];
+                ys_glob = k->scroll.globy[l];
             }
             for (int sx = SCREEN_X0; sx < SCREEN_X0 + SCREEN_W; sx += 4) {
                 int px = flipscreen ? (320 - 1 - sx) : sx;
                 int tx = (px - dx + xs) & 511;
                 int ty;
-                if (layer != 0 && k->mode_col[l]) {
-                    int col = ((tx >> 3) - (k->mode_row[l] ? (xs >> 3) : (k->globx[l] >> 3))) & 63;
-                    ty = (line + k->coly[l][col]) & 255;
+                if (layer != 0 && k->scroll.mode_col[l]) {
+                    int col = ((tx >> 3) - (k->scroll.mode_row[l] ? (xs >> 3) : (k->scroll.globx[l] >> 3))) & 63;
+                    ty = (line + k->scroll.coly[l][col]) & 255;
                 } else {
                     ty = (line + ys_glob) & 255;
                 }

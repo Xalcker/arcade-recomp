@@ -236,9 +236,12 @@ set(CORE_SOURCES
     src/cpu/konami_isa.c src/cpu/konami_cpu.c src/cpu/kruntime.c
     src/machine/simpsons.c src/machine/romsets.c src/machine/eeprom.c src/machine/settings.c src/machine/memlog.c
     src/machine/savestate.c src/machine/rewind.c
-    src/video/k052109.c src/video/k053247.c src/video/video.c
+    src/video/chips.c src/video/video.c
     src/sound/k053260.c src/sound/ym2151.c
     src/mods/mods.c
+    ${NUCLEOS}/k052109/k052109.c
+    ${NUCLEOS}/k053247/k053247.c
+    ${NUCLEOS}/k053251/k053251.c
     ${NUCLEOS}/k053260/k260.c
     ${NUCLEOS}/ym2151/opm.c
     ${NUCLEOS}/z80/z80.c
@@ -252,7 +255,7 @@ endif()
 
 add_library(simpsons_core STATIC ${CORE_SOURCES})
 target_include_directories(simpsons_core PUBLIC src src/cpu src/machine
-    ${NUCLEOS}/k053260 ${NUCLEOS}/ym2151 ${NUCLEOS}/z80)
+    ${NUCLEOS}/k052109 ${NUCLEOS}/k053247 ${NUCLEOS}/k053251 ${NUCLEOS}/k053260 ${NUCLEOS}/ym2151 ${NUCLEOS}/z80)
 if(NOT SIMPSONS_WITH_MODS)
     target_compile_definitions(simpsons_core PUBLIC SIMPSONS_NO_MODS=1)
 endif()

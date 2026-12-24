@@ -1,7 +1,6 @@
 #include "savestate.h"
 #include "romsets.h"
-#include "../video/k052109.h"
-#include "../video/k053247.h"
+#include "../video/chips.h"
 #include "../sound/k053260.h"
 #include "../sound/ym2151.h"
 #include <stdio.h>
