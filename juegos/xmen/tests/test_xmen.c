@@ -6,10 +6,11 @@
  *
  *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/er5911 \
  *         -I ../../../nucleos/k052109 -I ../../../nucleos/k053247 -I ../../../nucleos/k053251 -I ../../../nucleos/sha1 \
- *         -I ../../../nucleos/crc32 -I ../../../nucleos/png -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c \
+ *         -I ../../../nucleos/crc32 -I ../../../nucleos/png -I ../../../nucleos/ym2151 -I ../../../nucleos/z80 -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c \
  *         ../src/xmen_placa.c ../src/xmen_oraculo.c ../src/xmen_video.c ../../../nucleos/png/png.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
  *         ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/k052109/k052109.c ../../../nucleos/k053247/k053247.c \
- *         ../../../nucleos/k053251/k053251.c ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c \
+ *         ../../../nucleos/k053251/k053251.c ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c ../src/xmen_sonido.c \
+ *         ../../../nucleos/ym2151/opm.c ../../../nucleos/ym2151/opm_temporizadores.c ../../../nucleos/z80/z80.c \
  *         && ./test_xmen CARPETA_TEMPORAL
  */
 #include <stdio.h>

@@ -78,7 +78,9 @@ static u16 leer_es(Xmen *g, uint32_t a)
     }
     switch (dir) {
     case 0x108050: return 0;                        /* K054321: ocupado */
-    case 0x108054: return g->latch_68k;
+    case 0x108054:
+        xmen_sonido_hasta(g, g->cyc > 4 ? g->cyc - 4 : 0);    /* antes, el Z80 hasta el instante de la lectura */
+        return g->latch_68k;
     case 0x10A000: return g->p2p4;
     case 0x10A002: return g->p1p3;
     case 0x10A004: return puerto_eeprom(g);
@@ -128,6 +130,7 @@ uint16_t m68k_rd16(Xmen *g, uint32_t a)
 /* El registro de control: la EEPROM, y las líneas de lectura de las ROM de gráficos */
 static void control(Xmen *g, u16 v, u16 mascara)
 {
+    const u16 antes = g->control;
     g->control = (u16)((g->control & ~mascara) | (v & mascara));
     if (mascara & 0x00FFu) {
         er5911_di(&g->ee, (v >> 2) & 1);
@@ -139,6 +142,8 @@ static void control(Xmen *g, u16 v, u16 mascara)
     if (mascara & 0xFF00u) {
         g->k052109.rmrd = (u8)((v >> 8) & 1);
         g->k053247.objcha = (u8)((v >> 9) & 1);
+        /* el bit 10 pide la IRQ del Z80 en su flanco de subida */
+        if (~antes & g->control & 0x0400u) xmen_sonido_aviso(g, XM_AVISO_IRQ, 0);
     }
 }
 
@@ -167,8 +172,13 @@ static void escribir_es(Xmen *g, uint32_t a, u16 v, u16 mascara)
     switch (dir) {
     case 0x108000: control(g, v, mascara); return;
     case 0x108040: case 0x108044: case 0x108046: case 0x108048: return;   /* K054321: en G5 */
-    case 0x10804C: if (mascara & 0x00FFu) g->latch_z80[0] = (u8)v; return;
-    case 0x10804E: if (mascara & 0x00FFu) g->latch_z80[1] = (u8)v; return;
+    case 0x10804C: case 0x10804E:
+        if (mascara & 0x00FFu) {
+            const int cual = (int)((dir - 0x10804Cu) >> 1);
+            g->latch_z80[cual] = (u8)v;
+            xmen_sonido_aviso(g, cual ? XM_AVISO_LATCH1 : XM_AVISO_LATCH0, (u8)v);
+        }
+        return;
     case 0x10A000: xmen_perro(g); return;
     default: sin_dispositivo(g, a); return;
     }

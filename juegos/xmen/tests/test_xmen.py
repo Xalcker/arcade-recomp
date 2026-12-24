@@ -37,9 +37,10 @@ import comun  # noqa: E402
 import oraculo  # noqa: E402
 
 NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
-           "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c")
+           "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
+           "z80/z80.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
-                                                   "xmen_video.c")] + [
+                                                   "xmen_video.c", "xmen_sonido.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
 INCLUIR = [os.path.join(JUEGO, "src")] + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
@@ -296,6 +297,22 @@ def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno):
     prueba.assertEqual(m.returncode, 0, m.stdout + m.stderr)
 
 
+def comparar_principal(prueba, ref, nuestro, cuadros):
+    """El 68000 igual que en MAME: su memoria y lo que observa. Las del Z80 (zram y los flujos «audio») van con el sonido"""
+    c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, nuestro], capture_output=True,
+                       encoding="utf-8", errors="replace")
+    prueba.assertIn(c.returncode, (0, 1), c.stdout[-4000:] + c.stderr)
+    j = json.loads(c.stdout)
+    prueba.assertEqual(j["errores"], [])
+    prueba.assertEqual({x["region"]: x["distintos"] for x in j["regiones"] if x["region"] != "zram"},
+                       {"ram": 0, "ram2": 0, "pal": 0, "ram_sin_pila": 0})
+    prueba.assertEqual(j["cuadros_comunes"], cuadros)
+    principal = [f for f in j["flujos"] if " audio " not in f["flujo"]]
+    for f in principal:
+        prueba.assertEqual((f["distintos"], f["eventos_a"]), (0, f["eventos_b"]), f["flujo"])
+    prueba.assertGreater(sum(f["eventos_a"] for f in principal), 2000)
+
+
 class ArranqueConRoms(Programas):
     def test_cada_set_arranca_con_un_volcado_valido_y_determinista(self):
         carpeta = roms()
@@ -331,17 +348,7 @@ class ArranqueConMame(Programas):
             r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 1200, "--dump-frames", nuestro,
                          "--dump-samples", cuadros)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, nuestro], capture_output=True,
-                               encoding="utf-8", errors="replace")
-            self.assertEqual(c.returncode, 0, c.stdout[-4000:] + c.stderr)
-            j = json.loads(c.stdout)
-            self.assertEqual(j["errores"], [])
-            self.assertEqual({x["region"]: x["distintos"] for x in j["regiones"]},
-                             {"ram": 0, "ram2": 0, "pal": 0, "ram_sin_pila": 0})
-            self.assertEqual(j["cuadros_comunes"], cuadros)
-            for f in j["flujos"]:
-                self.assertEqual((f["distintos"], f["eventos_a"]), (0, f["eventos_b"]), f["flujo"])
-            self.assertGreater(sum(f["eventos_a"] for f in j["flujos"]), 2000)
+            comparar_principal(self, ref, nuestro, cuadros)
 
     def test_el_volcado_del_padre_es_el_de_mame(self):
         self.comparar_volcado("xmen", 3000)

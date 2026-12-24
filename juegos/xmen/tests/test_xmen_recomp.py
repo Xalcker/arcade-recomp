@@ -14,7 +14,6 @@ compila con la placa y se compara con el intérprete. Con XMEN_ROMS (la carpeta 
 El código generado sale de tus ROMs: cada prueba lo escribe en una carpeta temporal (nunca dentro del repo) y lo borra.
 """
 import concurrent.futures
-import json
 import os
 import re
 import struct
@@ -23,7 +22,8 @@ import sys
 import tempfile
 import unittest
 
-from test_xmen import FUENTES, INCLUIR, JUEGO, ORACULO, RAIZ, SETS, compilador, correr_mame, ejecutar, mame_y_carpeta, roms
+from test_xmen import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, comparar_principal, compilador, correr_mame, ejecutar,
+                       mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
 M68K_DIS = os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")
@@ -215,13 +215,7 @@ class ConRoms(Base):
             carpeta, mame, rompath = mame_y_carpeta(self)
             ref = os.path.join(tmp, "mame.txt")
             correr_mame(self, mame, rompath, "xmen", "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": "3000"})
-            c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, os.path.join(tmp, "recomp.txt")],
-                               capture_output=True, encoding="utf-8", errors="replace")
-            self.assertEqual(c.returncode, 0, c.stdout[-4000:] + c.stderr)
-            j = json.loads(c.stdout)
-            self.assertEqual(j["errores"], [])
-            self.assertEqual(j["cuadros_comunes"], 3000)
-            self.assertEqual([x["distintos"] for x in j["regiones"]], [0, 0, 0, 0])
+            comparar_principal(self, ref, os.path.join(tmp, "recomp.txt"), 3000)
 
 
 if __name__ == "__main__":

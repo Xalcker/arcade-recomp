@@ -38,11 +38,13 @@ f:write("# oraculo 1\n# juego xmen\n")
 f:write(string.format("# set %s\n# emisor mame %s\n", okn and romname or "xmen", okv and tostring(version) or ""))
 f:write(string.format("# irq main %06x\n# hash adler32\n", (cpu:read_u16(0x6C) << 16) | cpu:read_u16(0x6E)))
 f:write("# region ram main 110000 4000\n# region ram2 main 101000 1000\n# region pal main 104000 1000\n")
-f:write("# region ram_sin_pila main 110000 3d00\n")
+f:write("# region zram audio c000 2000\n# region ram_sin_pila main 110000 3d00\n")
 f:write("# entrada " .. entrada.texto .. "\n")
 f:write("# observa W main 108000 108001\n# observa W main 108020 108027\n# observa W main 108040 10804f\n")
 f:write("# observa W main 108060 10807f\n# observa W main 18fa00 18fa01\n")
 f:write("# observa R main 108050 108055\n# observa R main 10a000 10a005 primeras 64\n# observa R main 10a00c 10a00d\n")
+f:write("# observa W audio e000 e22f\n# observa W audio e800 ec01\n# observa W audio f000 f000\n# observa W audio f800 f800\n")
+local sonido = maquina.devices[":audiocpu"].spaces["program"]
 
 local cuadro = 0        -- entradas a la IRQ de nivel 3 ya tomadas
 local vblanks = 0       -- fotogramas de vídeo terminados (solo se anotan en el pie)
@@ -101,6 +103,20 @@ tap_r(0x10A000, 0x10A005, "puertos", function()
 end)
 tap_r(0x10A00C, 0x10A00D, "rom_sprites")
 
+-- Lo que el Z80 escribe en los chips, el latch y el banco, en orden
+local function tap_z(ini, fin_, nombre)
+  TAPS_VOLCADO[#TAPS_VOLCADO + 1] = sonido:install_write_tap(ini, fin_, nombre, protegido(function(offset, data)
+    if not terminado then f:write(string.format("W %d audio %04x %02x\n", cuadro, offset, data)) end
+  end))
+end
+tap_z(0xE000, 0xE22F, "k054539")
+tap_z(0xE800, 0xEC01, "ym2151")
+tap_z(0xF000, 0xF000, "latch68k")
+tap_z(0xF800, 0xF800, "banco")
+
+-- La RAM del Z80 se toma al empezar el vblank (la misma marca que usa el recompilador)
+local zram = string.rep("\0", 0x2000)
+
 -- Lectura de una región como cadena (read_range si esta MAME lo tiene; si no, byte a byte)
 local function leer(base, tam)
   local ok, s = pcall(cpu.read_range, cpu, base, base + tam - 1, 8)
@@ -141,11 +157,11 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x6C, 0x6D, "irq3", prote
   local ram = leer(0x110000, 0x4000)
   local ram2 = leer(0x101000, 0x1000)
   local pal = leer(0x104000, 0x1000)
-  f:write(string.format("H %d %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(ram2), adler32(pal),
-    adler32(ram:sub(1, 0x3D00))))
+  f:write(string.format("H %d %08x %08x %08x %08x %08x\n", cuadro, adler32(ram), adler32(ram2), adler32(pal),
+    adler32(zram), adler32(ram:sub(1, 0x3D00))))
   if binarios then
     local b = io.open(string.format("%s/cuadro_%05d.bin", salida, cuadro), "wb")
-    b:write(ram, ram2, pal)
+    b:write(ram, ram2, pal, zram)
     b:close()
   end
 end))
@@ -153,6 +169,9 @@ end))
 emu.register_frame_done(function()
   local ok, e = pcall(function()
     vblanks = vblanks + 1
+    local t = {}
+    for a = 0xC000, 0xDFFF do t[#t + 1] = string.char(sonido:read_u8(a)) end
+    zram = table.concat(t)
     -- MAME llama a frame_done al empezar el vblank: lo que se ponga aquí lo ve el fotograma siguiente
     if entrada.poner then entrada.poner(pantalla:frame_number() + 1) end
   end)
