@@ -30,6 +30,9 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 - Rutinas que el programa arma en RAM (`copias`): la placa las reconoce, se traducen en su dirección de RAM y el despachador
   solo las usa mientras la memoria tenga esos bytes; si no, las hace el intérprete.
 
+Y una que pidió el build: los archivos se escriben en binario (LF en todos los sistemas) y el que sale igual no se reescribe, así
+que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cmake`.
+
 Desde el 23 de diciembre de 2026 TMNT2 y Sunset Riders usan este generador (`placas/konami-tmnt2/tools/kt2recomp.c`); sus
 recompiladores propios se borraron. Con sus ROM, las salidas y las cuentas de instrucciones nativas e interpretadas son las
 mismas que antes del cambio.
