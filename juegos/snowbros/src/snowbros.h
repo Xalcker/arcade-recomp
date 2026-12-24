@@ -13,7 +13,11 @@
 #include <stdint.h>
 
 #include "m68k.h"
+#include "lofi.h"
 #include "metrica.h"
+#include "opl2.h"
+#include "opl2_temporizadores.h"
+#include "z80.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -42,6 +46,14 @@ enum {
 #define SB_SPR_BASE     0x700000u
 #define SB_SPR_VENTANA  0x2000u
 #define SB_SPR_TAM      0x1000u
+/* RAM del Z80: 0x8000-0x87FF */
+#define SB_ZRAM_BASE    0x8000u
+#define SB_ZRAM_TAM     0x800u
+#define SB_Z80_HZ       6000000u
+#define SB_YM_HZ        41666u          /* las muestras del YM3812: 3 MHz / 72, entero como en MAME */
+#define SB_AUD_HZ       48000u          /* la salida mono */
+#define SB_FLUJO_ANILLO 8192u           /* muestras del YM3812 guardadas (potencia de 2) */
+#define SB_AUD_ANILLO   16384u          /* muestras de salida sin leer (potencia de 2) */
 /* Programa del Z80 (sbros-4.29, 32 KB) y gráficos de sprites (sbros-1.41, 512 KB) */
 #define SB_ZROM_TAM     0x8000u
 #define SB_GFX_TAM      0x80000u
@@ -54,7 +66,9 @@ typedef struct Snowbros {
     u32 *trace;                 /* NULL: sin traza de código */
     u8   ram[SB_RAM_TAM];       /* RAM de trabajo */
     u8   pal[SB_PAL_TAM];       /* paleta, big-endian */
+    u8   pal_escrita[SB_PAL_TAM / 2]; /* 1 si el 68000 ya escribió esa entrada (ver snowbros_video.c) */
     u8   spr[SB_SPR_TAM];       /* RAM de sprites, un byte por palabra */
+    u8   spr_vblank[SB_SPR_TAM]; /* la que había al empezar el vblank: la que se dibuja */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* última dirección de esos accesos (para diagnóstico) */
 
@@ -65,8 +79,31 @@ typedef struct Snowbros {
     u8   start;                 /* bits 0-1 = start 1 y 2 */
     u8   tilt;
     u8   latch_z80;             /* lo que el 68000 dejó para el Z80 */
-    u8   latch_68k;             /* lo que el Z80 deja para el 68000 (en G2, sin Z80, el 3 que escribe al arrancar) */
+    u8   latch_68k;             /* lo que el Z80 deja para el 68000 */
     u8   volteo;                /* último byte alto escrito en 0x400000 */
+
+    /* sonido (snowbros_sonido.c) */
+    Z80      z80;
+    u8       zram[SB_ZRAM_TAM];
+    u64      zt;                /* ciclos T del Z80 desde el reset */
+    Opl2Temp opl;               /* temporizadores del YM3812, en ciclos T del Z80 */
+    u8       opl_dir;           /* registro elegido */
+    u8       opl_reg[256];
+    /* La instrucción del Z80 en curso y lo que escribió en la RAM, para la foto del oráculo (ver snowbros_sonido_foto) */
+    u64      z_ins_ini;
+    u8       z_ins_ciclos, z_tras_escribir, z_escritas;
+    struct { u16 dir; u8 antes; } z_escrita[2];
+    u8       latch_pendiente;   /* línea de la NMI: el Z80 no ha leído lo que dejó el 68000 */
+    Opl2     ym;                /* la síntesis del YM3812 */
+    float    ym_f[SB_FLUJO_ANILLO];     /* sus muestras, 1 = fondo de escala */
+    u64      ym_n;              /* generadas */
+    Lofi     rs_ym;             /* de la frecuencia del chip a la de la salida */
+    int16_t  salida[SB_AUD_ANILLO];     /* mono */
+    u64      aud_n, aud_leidas;
+    u64      mezclas;           /* hechas: la k-ésima es la del instante k / 50 s */
+    int      z_es_t;            /* ciclo de la instrucción en curso en que cae su acceso a un puerto */
+    u32      z_sin_dispositivo;
+    u16      z_ult_sin_dispositivo;
 
     /* control de cuadro e IRQ (snowbros_placa.c) */
     u64  cuadros;               /* fotogramas de vídeo terminados */

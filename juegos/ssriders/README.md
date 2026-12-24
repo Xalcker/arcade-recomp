@@ -65,7 +65,7 @@ Para correr el juego con el código generado, ver cuántas instrucciones quedan 
 Las SingleStepTests del 68000 se corren contra el núcleo común con la cabecera de esta placa (la carpeta de pruebas es la de `680x0/68000/v1`):
 
 ```powershell
-python tools/inventario/m68k_sst.py --sst C:\ruta\680x0\68000\v1 --nucleo nucleos/m68k --host juegos/ssriders/src --incluir nucleos/er5911 --incluir nucleos/z80 --incluir nucleos/k053260 --incluir nucleos/ym2151
+python tools/inventario/m68k_sst.py --sst C:\ruta\680x0\68000\v1 --nucleo nucleos/m68k --host placas/konami-tmnt2/src --incluir juegos/ssriders/src --incluir nucleos/er5911 --incluir nucleos/z80 --incluir nucleos/k053260 --incluir nucleos/ym2151
 ```
 
 ## Jugar

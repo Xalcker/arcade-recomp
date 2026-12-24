@@ -1,4 +1,4 @@
-"""Pruebas de G1 (CPU y ROM) y G2 (arranque) de Snow Bros.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo), G5 (sonido), G6 (partida) y G7 (cierre) de Snow Bros.
 
     python -m unittest discover -s juegos/snowbros/tests -p "test_*.py"
 
@@ -15,10 +15,13 @@ variables de entorno, además:
                  compara, set por set, la ventana de ROM del 68000 (256 KB) y unas lecturas con las de `snowbroscheck` (G1); con
                  `mame/volcado_cuadros.lua`, 600 entradas a la IRQ de cada set (6000 del padre) contra el volcado de `snowbrosrun`
                  con `oraculo.py` (G2.1); y con `mame/medir_tiempos.lua`, el PC y el ciclo de cada entrada a una IRQ y de cada
-                 toque al watchdog del padre (G2.2).
+                 toque al watchdog del padre (G2.2). Con `--avanzar` (la entrada que camina, salta y dispara), además,
+                 partidas de dos jugadores: 12 000 fotogramas de cada set sin reinicios del watchdog (no necesita MAME)
+                 y, contra MAME, el volcado, el audio y las capturas de una partida del padre (G6).
   SST_M68K       carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
                  contra el núcleo común con la cabecera de la placa de Snow Bros (`tools/inventario/m68k_sst.py --host`).
 """
+import array
 import json
 import os
 import re
@@ -27,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
@@ -35,15 +39,28 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
-                                                   "snowbros_oraculo.c")] + [
+                                                   "snowbros_oraculo.c", "snowbros_video.c", "snowbros_estado.c",
+                                                   "snowbros_sonido.c")] + [
+    os.path.join(RAIZ, "nucleos", "z80", "z80.c"), os.path.join(RAIZ, "nucleos", "ym3812", "opl2_temporizadores.c"),
+    os.path.join(RAIZ, "nucleos", "ym3812", "opl2.c"), os.path.join(RAIZ, "nucleos", "remuestreo", "lofi.c"),
+    os.path.join(RAIZ, "nucleos", "png", "png.c"),
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
-    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
+    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c"),
+    os.path.join(RAIZ, "nucleos", "estado", "estado.c")]
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
-           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32")]
+           os.path.join(RAIZ, "nucleos", "png"), os.path.join(RAIZ, "nucleos", "z80"), os.path.join(RAIZ, "nucleos", "ym3812"),
+           os.path.join(RAIZ, "nucleos", "remuestreo"),
+           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32"), os.path.join(RAIZ, "nucleos", "estado")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
+sys.path.insert(0, os.path.dirname(ORACULO))
+import oraculo  # noqa: E402
 SETS = ("snowbros", "snowbrosa", "snowbrosb", "snowbrosc", "snowbrosd", "snowbrosj")
 # Direcciones sin dispositivo que se leen en MAME y en snowbroscheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = "040000,080000,104000,400002,500006,c00000,fffffe"
+
+# La partida de G6: dos jugadores con la entrada de avanzar e invulnerables (DSW2 = BF), en MAME y aquí
+PARTIDA = {"MAME_ENTRADA": "avanzar", "MAME_JUGADORES": "2", "MAME_DSW2": "BF"}
+PARTIDA_NUESTRA = ("--avanzar", "--jugadores", "2", "--dsw2", "BF")
 
 
 def compilador():
@@ -101,6 +118,9 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.corre).returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--frames", "0").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--jugadores", "2").returncode, 2)       # solo con --avanzar
+        self.assertEqual(ejecutar(self.corre, ".", "--avanzar", "--jugadores", "3").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--avanzar", "--sin-entrada").returncode, 2)
 
     def test_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
@@ -243,6 +263,30 @@ class ConRoms(Programas):
         self.assertEqual(r.returncode, 0, r.stdout)
 
 
+class Driver(unittest.TestCase):
+    """G7: driver.c (la ventana común) sin ventana. La prueba con ROM guarda, sigue, carga y compara."""
+
+    def test_el_driver_guarda_y_carga_el_estado(self):
+        cc = compilador()
+        if not cc:
+            self.skipTest("sin compilador de C")
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = os.path.join(tmp, "test_driver" + (".exe" if os.name == "nt" else ""))
+            cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-I", os.path.join(RAIZ, "frontal")]
+            for d in INCLUIR:
+                cmd += ["-I", d]
+            cmd += ["-o", exe, os.path.join(AQUI, "test_driver.c"), os.path.join(JUEGO, "driver.c")] + FUENTES
+            c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
+            self.assertEqual((c.returncode, c.stderr.strip() if "clang" in os.path.basename(cc) else ""), (0, ""), c.stderr)
+            r = ejecutar(exe)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            carpeta = os.environ.get("SNOWBROS_ROMS")
+            if carpeta:
+                r = ejecutar(exe, carpeta)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(" 0 fallos", r.stdout)
+
+
 class ConMame(Programas):
     def test_la_rom_del_68000_y_las_lecturas_son_las_de_mame(self):
         carpeta = roms()
@@ -285,9 +329,9 @@ def mame_y_carpeta(prueba):
     return carpeta, mame, "%s;%s" % (carpeta, os.path.dirname(os.path.normpath(carpeta)))
 
 
-def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno):
+def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno, opciones=()):
     m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                        "-seconds_to_run", "400", "-autoboot_script", os.path.join(JUEGO, "mame", guion)], cwd=tmp,
+                        "-seconds_to_run", "400", "-autoboot_script", os.path.join(JUEGO, "mame", guion), *opciones], cwd=tmp,
                        env=dict(os.environ, **entorno), capture_output=True, encoding="utf-8", errors="replace", timeout=600)
     prueba.assertEqual(m.returncode, 0, m.stdout + m.stderr)
 
@@ -310,22 +354,77 @@ class ArranqueConRoms(Programas):
                 with open(a, "rb") as fa, open(b, "rb") as fb:
                     self.assertEqual(fa.read(), fb.read(), "dos corridas iguales dan el mismo volcado (%s)" % s)
 
+    def test_una_partida_larga_de_cada_set_no_reinicia_el_perro_guardian(self):
+        carpeta = roms()
+        for s in SETS:
+            for dsw2 in ("FF", "BF"):           # los interruptores de fábrica y con invulnerabilidad
+                with self.subTest(set=s, dsw2=dsw2):
+                    r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 12000, "--avanzar", "--jugadores", 2,
+                                 "--dsw2", dsw2)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("reinicios_watchdog=0", r.stdout)
+                    self.assertNotIn("excepciones vector", r.stdout)
+
+
+def audio_distinto(suyo, nuestro):
+    """'' si el WAV de MAME (mono) y el nuestro (ese mono en los dos canales) son iguales muestra a muestra."""
+    def leer(ruta):
+        with wave.open(ruta, "rb") as w:
+            return array.array("h", w.readframes(w.getnframes()))[::w.getnchannels()]
+    a, b = leer(suyo), leer(nuestro)
+    n = min(len(a), len(b))
+    if abs(len(a) - len(b)) > 960:       # una mezcla: depende de en qué instante sale cada uno
+        return "audio: MAME %d muestras, nosotros %d" % (len(a), len(b))
+    if not any(a):
+        return "audio: MAME grabó silencio"
+    if a[:n] != b[:n]:
+        i = next(i for i in range(n) if a[i] != b[i])
+        return "audio distinto desde la muestra %d (%.3f s): MAME %d, nosotros %d" % (i, i / 48000, a[i], b[i])
+    return ""
+
+
+def comparar_todo(caso, ref, nuestro, cuadros):
+    """Los dos volcados del oráculo, sin ninguna diferencia: regiones (incluida la RAM del Z80) y eventos (incluidas las
+    escrituras del Z80 al YM3812)."""
+    c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, nuestro], capture_output=True,
+                       encoding="utf-8", errors="replace")
+    caso.assertEqual(c.returncode, 0, c.stdout[-4000:] + c.stderr)
+    j = json.loads(c.stdout)
+    caso.assertEqual(j["errores"], [])
+    caso.assertEqual({x["region"]: x["distintos"] for x in j["regiones"]},
+                     {"ram": 0, "pal": 0, "spr": 0, "ram_sin_pila": 0, "zram": 0})
+    caso.assertEqual(j["cuadros_comunes"], cuadros)
+    for f in j["flujos"]:
+        caso.assertEqual((f["distintos"], f["eventos_a"]), (0, f["eventos_b"]), f["flujo"])
+    caso.assertGreater(sum(f["eventos_a"] for f in j["flujos"] if "audio" in f["flujo"]), 1000)
+
 
 class ArranqueConMame(Programas):
-    def test_el_volcado_de_cada_set_es_el_de_mame(self):
+    def test_el_volcado_y_el_audio_de_cada_set_son_los_de_mame(self):
         carpeta, mame, rompath = mame_y_carpeta(self)
         for s in SETS:
             cuadros = 6000 if s == "snowbros" else 600
             with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
                 ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
-                correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)})
+                correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)},
+                            ("-wavwrite", ref + ".wav"))
                 r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 300, "--dump-frames", nuestro,
-                             "--dump-samples", cuadros)
+                             "--dump-samples", cuadros, "--wav", nuestro + ".wav")
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", ref, nuestro], capture_output=True,
-                                   encoding="utf-8", errors="replace")
-                self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
-                self.assertIn("%d con todos los hashes iguales" % cuadros, c.stdout)
+                comparar_todo(self, ref, nuestro, cuadros)
+                self.assertEqual(audio_distinto(ref + ".wav", nuestro + ".wav"), "")
+
+    def test_una_partida_de_dos_jugadores_es_la_de_mame(self):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
+            correr_mame(self, mame, rompath, "snowbros", "volcado_cuadros.lua", tmp,
+                        dict(PARTIDA, MAME_VOLCADO=ref, MAME_IRQS="6000"), ("-wavwrite", ref + ".wav"))
+            r = ejecutar(self.corre, carpeta, "--frames", 6300, *PARTIDA_NUESTRA, "--dump-frames", nuestro,
+                         "--dump-samples", 6000, "--wav", nuestro + ".wav")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            comparar_todo(self, ref, nuestro, 6000)
+            self.assertEqual(audio_distinto(ref + ".wav", nuestro + ".wav"), "")
 
     def test_las_irq_y_el_watchdog_caen_en_los_ciclos_de_mame(self):
         carpeta, mame, rompath = mame_y_carpeta(self)
@@ -352,6 +451,51 @@ class ArranqueConMame(Programas):
             self.assertEqual({int(y[1]) - int(x[1]) for x, y in zip(a, b)}, {4})
 
 
+class VideoConMame(Programas):
+    """G4: las capturas de MAME (captura.lua) contra las de `snowbrosrun --png`, píxel a píxel."""
+
+    def comparar_capturas(self, s, frames, cada, guion=None, opciones=(), entorno=None):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
+            os.makedirs(ref)
+            os.makedirs(nuestro)
+            if guion is None:
+                guion = os.path.join(JUEGO, "mame", "captura.lua")
+            m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
+                                "-skip_gameinfo", "-seconds_to_run", "400", "-snapshot_directory", ref,
+                                "-autoboot_script", guion], cwd=tmp, capture_output=True, encoding="utf-8",
+                               errors="replace", timeout=600,
+                               env=dict(os.environ, MAME_CADA=str(cada), MAME_CUADROS=str(frames - 1), **(entorno or {})))
+            self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
+            r = ejecutar(self.corre, carpeta, "--set", s, "--frames", frames, "--png", nuestro, "--cada", cada, *opciones)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            res = oraculo.imagenes(os.path.join(ref, s), nuestro, cada)
+            self.assertEqual(len(res["capturas"]), frames // cada)
+            self.assertTrue(res["iguales"], [(c["archivo"], c["distintos"]) for c in res["capturas"] if c["distintos"]][:8]
+                            or res["errores"])
+
+    def test_las_capturas_de_cada_set_son_las_de_mame(self):
+        for s in SETS:
+            with self.subTest(set=s):
+                self.comparar_capturas(s, 3000, 100)
+
+    def test_las_capturas_de_una_partida_de_dos_jugadores_son_las_de_mame(self):
+        self.comparar_capturas("snowbros", 6000, 100, opciones=PARTIDA_NUESTRA, entorno=PARTIDA)
+
+    def test_un_fotograma_tras_otro_es_el_de_mame(self):
+        self.comparar_capturas("snowbros", 600, 1)
+
+    def test_la_pantalla_volteada_es_la_de_mame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            guion = os.path.join(tmp, "volteada.lua")
+            captura = os.path.join(JUEGO, "mame", "captura.lua").replace(os.sep, "/")
+            with open(guion, "w", encoding="utf-8", newline="\n") as f:
+                f.write("for _, c in pairs(manager.machine.ioport.ports[':DSW1'].fields) do\n"
+                        "  if c.mask == 0x02 then c.user_value = 0 end\nend\ndofile([[%s]])\n" % captura)
+            self.comparar_capturas("snowbros", 3000, 100, guion, ("--dsw1", "FC"))
+
+
 class SingleStepTests(unittest.TestCase):
     def correr(self, modo):
         carpeta = os.environ.get("SST_M68K")
@@ -364,7 +508,9 @@ class SingleStepTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             salida = os.path.join(tmp, "cuentas.json")
             r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(RAIZ, "nucleos", "m68k"),
-                                "--host", os.path.join(JUEGO, "src"), "--modo", modo, "--trabajo", tmp, "--json", salida,
+                                "--host", os.path.join(JUEGO, "src"), "--incluir", os.path.join(RAIZ, "nucleos", "z80"),
+                                "--incluir", os.path.join(RAIZ, "nucleos", "ym3812"), "--incluir", os.path.join(RAIZ, "nucleos", "remuestreo"),
+                                "--modo", modo, "--trabajo", tmp, "--json", salida,
                                 "--cc", os.path.basename(cc)], capture_output=True, encoding="utf-8", errors="replace")
             self.assertIn(r.returncode, (0, 1), "%s%s" % (r.stdout, r.stderr))
             with open(salida, encoding="utf-8") as f:

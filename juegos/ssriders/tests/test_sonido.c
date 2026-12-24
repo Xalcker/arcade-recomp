@@ -6,9 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ss.h"
-#include "ss_placa.h"
-#include "ss_sonido.h"
+#include "kt2.h"
+#include "kt2_placa.h"
+#include "kt2_sonido.h"
 
 static int fallos = 0;
 
@@ -16,7 +16,7 @@ static int fallos = 0;
         if (!(c)) { fprintf(stderr, "FALLA %s:%d: %s\n", __FILE__, __LINE__, #c); fallos++; } \
     } while (0)
 
-static Ss g;    /* static: el Ss es grande */
+static Kt2 g;    /* static: el Kt2 es grande */
 
 /* Pone bytes en la ROM del Z80 (solo en la prueba) */
 static void z_poner(u16 dir, const u8 *b, size_t n)
@@ -49,7 +49,7 @@ static void programa_nmi(void)
 /* Enciende la placa con la ROM del Z80 ya puesta (la EEPROM, borrada) */
 static void encender(void)
 {
-    ss_encender(&g, NULL);
+    kt2_encender(&g, NULL);
 }
 
 static void prueba_latches(void)
@@ -98,7 +98,7 @@ static void prueba_irq(void)
     CHECK(g.z80.irq == 1);
 
     g.cyc = 20000;                           /* 10000 T del Z80 */
-    ss_sonido_al_dia(&g);
+    kt2_sonido_al_dia(&g);
 
     CHECK(g.est_z80_irq_acep == 1);          /* la IRQ se aceptó una vez y la línea bajó */
     CHECK(g.z80.irq == 0);
@@ -113,8 +113,8 @@ static void prueba_nmi_con_acuse(void)
     programa_nmi();
     encender();
 
-    g.cyc = SS_CICLOS_CUADRO;                /* un cuadro entero */
-    ss_sonido_al_dia(&g);
+    g.cyc = KT2_CICLOS_CUADRO;                /* un cuadro entero */
+    kt2_sonido_al_dia(&g);
 
     /* 56 kHz de SH1 (64 ticks de 3,579545 MHz): unos 945 NMI por cuadro, desde el primer acuse del programa */
     CHECK(g.est_z80_nmi >= 880 && g.est_z80_nmi <= 950);
@@ -140,9 +140,9 @@ static void prueba_nmi_carrera(void)
     z_poner(0x002B, espera, sizeof espera);
     z_poner(0x0066, nmi, sizeof nmi);
     encender();
-    ss_sonido_hasta(&g, 339);
+    kt2_sonido_hasta(&g, 339);
     CHECK(g.z80.pc == 0x2B && g.zreloj == 340);  /* el LD (0xFC00),A empieza en el ciclo 340 */
-    ss_sonido_hasta(&g, 3000);
+    kt2_sonido_hasta(&g, 3000);
     CHECK(g.est_z80_nmi == 1);
     CHECK(g.zram[0] == 1);
     CHECK(!g.z80.halted);
@@ -155,7 +155,7 @@ static void prueba_nmi_carrera(void)
     z_poner(0x0000, libre, sizeof libre);
     z_poner(0x0066, nmi, sizeof nmi);
     encender();
-    ss_sonido_hasta(&g, 200);
+    kt2_sonido_hasta(&g, 200);
     CHECK(g.est_z80_nmi == 1);
     CHECK(g.zram[0] == 1);
 }
@@ -167,7 +167,7 @@ static void prueba_reinicio(void)
 
     m68k_wr8(&g, 0x5C0601, 0x5A);
     g.z80.pc = 0x1234;
-    ss_reset(&g);                            /* el reinicio de la placa reinicia el Z80 */
+    kt2_reset(&g);                            /* el reinicio de la placa reinicia el Z80 */
     CHECK(g.z80.pc == 0);
     CHECK(g.k53260[0] == 0x5A);              /* los latches no se borran (como MAME) */
 }
@@ -187,7 +187,7 @@ static void prueba_ym_timer_b(void)
     CHECK((z80_read(&g, 0xF801) & 0x02) == 0);
 
     g.cyc = 10000;                           /* muy por encima de un periodo */
-    ss_sonido_al_dia(&g);
+    kt2_sonido_al_dia(&g);
     CHECK((z80_read(&g, 0xF801) & 0x02) != 0);   /* el flag de B se activó */
     CHECK((z80_read(&g, 0xF801) & 0x01) == 0);   /* A no está cargado */
 
@@ -218,13 +218,13 @@ static void prueba_audio_cuadro(void)
     memset(&g, 0, sizeof g);
     encender();
 
-    g.cyc = SS_CICLOS_CUADRO;
-    ss_audio_hasta(&g, g.cyc);
+    g.cyc = KT2_CICLOS_CUADRO;
+    kt2_audio_hasta(&g, g.cyc);
     CHECK(g.aud_n >= 944 && g.aud_n <= 946);
     static int16_t buf[2 * 2048];
-    size_t n = ss_audio_leer(&g, buf, 2048);
+    size_t n = kt2_audio_leer(&g, buf, 2048);
     CHECK(n == g.aud_n);
-    CHECK(ss_audio_leer(&g, buf, 2048) == 0);        /* ya se entregó todo */
+    CHECK(kt2_audio_leer(&g, buf, 2048) == 0);        /* ya se entregó todo */
     for (size_t i = 0; i < 2 * n; i++) CHECK(buf[i] == 0);   /* sin voces, silencio */
 }
 
@@ -250,9 +250,9 @@ static void prueba_voces(void)
         g.zreloj += 400;
     }
     g.cyc = 100000;
-    ss_audio_hasta(&g, g.cyc);
+    kt2_audio_hasta(&g, g.cyc);
     static int16_t buf[2 * 4096];
-    size_t n = ss_audio_leer(&g, buf, 4096);
+    size_t n = kt2_audio_leer(&g, buf, 4096);
     int ym_suena = 0;
     for (size_t i = 0; i < 2 * n; i++) if (buf[i] != 0) ym_suena = 1;
     CHECK(ym_suena);
@@ -273,7 +273,7 @@ static void prueba_voces(void)
     CHECK((z80_read(&g, 0xFA29) & 1) == 1);
     g.cyc = 400000;
     g.zreloj = 0;
-    ss_audio_hasta(&g, g.cyc);
+    kt2_audio_hasta(&g, g.cyc);
     CHECK((z80_read(&g, 0xFA29) & 1) == 0);  /* la voz acabó sola (sin bucle) */
 }
 

@@ -97,7 +97,7 @@ Snow Bros. - Nick & Tom (Japan)
   | 0x900000 | Reconocimiento de la IRQ de nivel 3 (escritura) | G2 |
   | 0xA00000 | Reconocimiento de la IRQ de nivel 2 (escritura) | G2 |
 
-  Con el bus de G1 (`juegos/snowbros/src/snowbros_bus.c`), solo la ROM y la RAM de trabajo tienen dispositivo: todo lo demás de la tabla se lee como 0 y se cuenta como «sin dispositivo» hasta su compuerta.
+  El bus (`juegos/snowbros/src/snowbros_bus.c`) atiende desde G2 todo lo de la tabla; lo que no está en ella, y lo que solo se escribe, se lee como 0 y se cuenta como «sin dispositivo».
 - Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Las líneas se midieron en G2 (ver «Vídeo»): 240 (nivel 2), 32 (nivel 4) y 128 (nivel 3).
 
 ## CPU de sonido y chips
@@ -115,20 +115,32 @@ Snow Bros. - Nick & Tom (Japan)
   | Puerto 0x03 | YM3812: dato | G5 |
   | Puerto 0x04 | Latch de sonido: lee lo que dejó el 68000; escribe lo que el 68000 lee en 0x300001 | G5 |
 
-  La NMI del Z80 la pide la escritura del 68000 al latch; la IRQ (IM 1, vector 0x38) la pide el temporizador del YM3812 (cada 11,3 ms en el arranque). El Z80 escribe 0x03 al puerto 4 al arrancar y el 68000 lee 0x0003.
+  La NMI del Z80 la pide la escritura del 68000 al latch (por flanco: la línea baja cuando el Z80 lee el puerto 4); la IRQ (IM 1, vector 0x38) la pide el temporizador 1 del YM3812 (registro 2 = 0x8A: cada 67 968 ciclos T, 11,33 ms; el 2 está enmascarado). El Z80 escribe 0x03 al puerto 4 al arrancar y el 68000 lee 0x0003.
+- **Encendido (G5):** IX = IY = 0xFFFF, solo la bandera Z y A = 0, como enciende el Z80 MAME 0.289 (el programa apila esos registros antes de escribirlos y se ven en su RAM).
+- **Tiempos (G5, medidos contra MAME):** el Z80 va detrás del 68000 (4 ciclos suyos son 3 T) y lo alcanza en cada acceso al latch, al terminar el fotograma y en la muestra del oráculo. MAME hace cada acceso a puertos 2 ciclos T antes de la marca de las SingleStepTests, y aplica la escritura del latch al empezar su ciclo de bus (4 ciclos del 68000 antes de `g->cyc`, como en CPS1); la instrucción del Z80 que empezaría en el ciclo T en que cae la escritura ya ve la NMI. Sin las dos cosas alguna NMI se atiende una instrucción más tarde (lo primero salió en G5; lo segundo, en las partidas largas de G6: la RAM del Z80 difería desde el cuadro 321 y el audio desde el segundo 293).
+- **La muestra del oráculo y la RAM del Z80:** MAME para al Z80 en la hora exacta de la línea de la IRQ (con su fracción), aunque esté a media instrucción. La foto corre el Z80 hasta ahí y deshace lo que la instrucción en curso escribe después (el dato cae un ciclo T después de empezar su ciclo M). `EX (SP),HL` escribe primero (SP+1); `nucleos/z80` lo hace al revés, y la foto lo corrige (es lo único en que se nota). Sin nada de esto la RAM del Z80 difería en 240 de 6000 cuadros.
+- **Audio:** la salida es mono. Las muestras del YM3812 (41 666 Hz = 3 MHz / 72, entero) se generan hasta el instante de cada escritura, inclusive, y se mezclan a 48 000 Hz en bloques, 50 veces por segundo, con el remuestreador de MAME (`nucleos/remuestreo`), como en CPS1.
+- **Comprobado (G5):** en los 6 sets, contra MAME 0.289, todas las regiones (incluida la RAM del Z80) y todos los eventos (incluidas las escrituras del Z80 al YM3812 y al latch, 1,2 millones en 6000 cuadros del padre) son idénticos, y el WAV (`snowbrosrun --wav` contra `mame -wavwrite`) es igual muestra a muestra (108 s en el padre).
 
 ## Vídeo
 
 - Pantalla `screen`: raster, 256x224 visibles, rotación 0, 57.500000 Hz.
 - Reloj de píxel: MAME no lo declara (define la pantalla por su frecuencia, 57,5 Hz, y su tamaño). 262 líneas por cuadro (medido con la hora de las IRQ); visible 256 x 224, de la línea 16 a la 239 (el vblank empieza en la 240).
 - Línea en la que se pide la IRQ de vídeo: **tres por cuadro**, cada una sostenida hasta que el juego la reconoce: nivel 2 en la línea 240 (al empezar el vblank), nivel 4 en la línea 32 y nivel 3 en la línea 128. Medido en MAME 0.289 poniendo manejadores propios en los vectores (parche de la región en memoria) y dejando todo desenmascarado: las entradas caen a 0,08 líneas de esas tres.
-- **Tiempos (G2):** el cuadro dura 8 000 000 / 57,5 = 139 130,43 ciclos del 68000; la línea n del fotograma k empieza en el ciclo `(k·262 + n)·8 000 000 / 15 065` redondeado hacia abajo (con el redondeo hacia arriba algunas IRQ se aceptaban una instrucción más tarde que en MAME). Los tres ajustes del 68000 de CPS1 (reloj E en el autovector, punto de decisión de la IRQ de `nucleos/m68k_irq` y ADDQ.L/SUBQ.L #,An de 8 ciclos) y el primer fetch en el ciclo 34 valen aquí.
+- **Tiempos (G2):** el cuadro dura 8 000 000 / 57,5 = 139 130,43 ciclos del 68000; la línea n del fotograma k empieza en el ciclo `(k·262 + n)·8 000 000 / 15 065` redondeado hacia abajo (con el redondeo hacia arriba algunas IRQ se aceptaban una instrucción más tarde que en MAME), y cuando la línea cae en un ciclo exacto (el vblank de cada 23 fotogramas) en el ciclo anterior: MAME trunca el periodo del cuadro en attosegundos y queda una pizca antes. Se vio en la G6, en el vblank del fotograma 13524 de una partida de `snowbrosa` (la IRQ se atendía una instrucción después y en la pila quedaba otra PC); con el ajuste, sus 40 217 IRQ y 13 405 toques al perro guardián caen donde en MAME (6 y 4 ciclos después, constantes, por cómo se anotan). Los tres ajustes del 68000 de CPS1 (reloj E en el autovector, punto de decisión de la IRQ de `nucleos/m68k_irq` y ADDQ.L/SUBQ.L #,An de 8 ciclos) y el primer fetch en el ciclo 34 valen aquí.
 - **Perro guardián:** MAME lo arma con el primer toque (parado sin tocarlo, no reinicia) y reinicia 3 s (24 000 000 ciclos, medido) después del último; el juego lo toca en cada cuadro (intervalo máximo medido 23,5 ms).
+- **Sprites (G4):** el Kaneko Pandora dibuja toda la pantalla (fondos incluidos) con sprites de 16 x 16. La RAM de sprites son 512 entradas de 8 bytes (un byte por palabra del 68000): byte 3, bit 0 = bit 8 de X, bit 1 = bit 8 de Y, bit 2 = posición relativa a la del sprite anterior, bits 4-7 = paleta; byte 4, X; byte 5, Y; byte 6, tile (bits 0-7); byte 7, bits 0-5 = tile (bits 8-13), bit 6 volteo vertical, bit 7 horizontal. X e Y son de 9 bits con signo. Se dibujan en orden y el color 0 es transparente.
+- **Gráficos:** 4096 tiles de 128 bytes en `sbros-1.41`: cuatro bloques de 8 x 8 en orden de filas (arriba izquierda, arriba derecha, abajo izquierda, abajo derecha), dos píxeles por byte, el izquierdo en los 4 bits altos.
+- **Paleta:** 256 palabras xBGR de 5 bits por color (8 bits = c·8 + c/4). Lo que ningún sprite tapa es la pluma 0xF0. Una entrada que el juego no ha escrito todavía se ve en MAME con su color inicial (los 3 bits bajos del índice como R, G y B), aunque la RAM lee 0: se imita, porque en la prueba de RAM del arranque (fotogramas 140-173) se ven sprites con esos colores.
+- **Qué imagen sale:** la del fotograma k usa la RAM de sprites que había al empezar su vblank (el final del fotograma k − 1) y la paleta del final del fotograma k.
+- **Volteo:** con el bit 15 de lo que se escribe en 0x400000 en 0 (el interruptor «Flip Screen»), x pasa a 240 − x, y a 240 − y y se invierten los dos volteos. El juego escribe 0x8000 al arrancar (sin voltear).
+- **Comprobado (G4):** 30 capturas cada 100 fotogramas en los 6 sets, 2100 fotogramas seguidos del padre y 30 capturas con la pantalla volteada: idénticas a MAME píxel a píxel (`mame/captura.lua` y `snowbrosrun --png`).
 
 ## Almacenamiento
 
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: ninguna (el set no trae). Los récords no sobreviven a apagar la máquina.
+- **Estado guardado (G7):** `src/snowbros_estado.c` guarda toda la placa (68000, Z80, YM3812, memorias, sprites y el audio pendiente) sin las ROM ni los DIP, con el CRC-32 del programa: el estado de otro set o dañado se rechaza sin tocar la placa. Cargarlo y seguir da la misma imagen, el mismo audio y el mismo estado que no haber cortado (`tests/test_driver.c`, con ROM, y `test_snowbros.c`, sin ella).
 - Byte bajo de DSW1 de fábrica: 0xFE en `snowbros`, `snowbrosa`, `snowbrosb` y `snowbrosc`; 0xFF en `snowbrosd` y `snowbrosj`, cuyo bit 0 no es la región sino «Unknown» (de fábrica en 1). DSW2: 0xFF en todos.
 - Interruptores DIP:
   - Region (por omisión: Europe)
@@ -149,6 +161,11 @@ Snow Bros. - Nick & Tom (Japan)
 - Control `joy`, 8 vías, 3 botones: jugadores 1, 2.
 - Puertos (activos bajos, 1 = sin pulsar; MAME): 0x500000 `DSW1` (byte bajo: DIP; byte alto: P1 arriba, abajo, izquierda, derecha, B1, B2 y B3 en los bits 8-14; el bit 15 se lee 0, y el manejador de la IRQ de nivel 2 espera mientras valga 1), 0x500002 `DSW2` (igual con P2) y 0x500004 `SYSTEM` (bits 8 y 9 start 1 y 2, 10, 11 y 14 monedas 1, 2 y 3, 13 tilt; en reposo 0xFF00). Medido: lo que se pone en `frame_done` de MAME lo ve el fotograma siguiente.
 - Entrada de prueba del oráculo: la misma en `mame/volcado_cuadros.lua` y en `snowbrosrun`, por fotograma k contado desde 0. **Moneda 1:** pulsada los fotogramas k con k mod 500 entre 300 y 302. **Start 1:** los de 330 a 332. **P1:** el mando `((k / 40) * 7 + 1) mod 8` (bits 0-6: arriba, abajo, izquierda, derecha, B1, B2 y B3; el 7 no pulsa nada), pulsado los fotogramas con k mod 40 menor que 8. P2, sin tocar. Con la semilla 1 (la de la ficha) la partida arranca.
+- **Entrada de partida (G6):** `snowbrosrun --avanzar [--jugadores N]` y, en MAME, `MAME_ENTRADA=avanzar` y `MAME_JUGADORES` (`mame/entrada.lua`, que cargan el volcado y las capturas). Cada jugador mete su moneda y su Start cada 500 fotogramas (fotograma 300 y 330; el segundo, 12 después) y, sin parar, camina 90 fotogramas a cada lado, salta cada 48 (6 pulsado) y dispara 4 de cada 8. La invulnerabilidad es el bit 6 de DSW2 en 0 (`--dsw2 BF`, `MAME_DSW2=BF`).
+- **Partidas comparadas con MAME (G6):** 12 partidas de dos jugadores y 30 000 fotogramas (522 s), los 6 sets invulnerables (`--dsw2 BF`) y de fábrica: sin excepciones ni reinicios del perro guardián. En las 12 la RAM, la paleta, la RAM de sprites, la RAM sin la pila, los eventos (de 6,0 a 6,2 millones por partida) y las 300 capturas (una cada 100) son idénticos a MAME. Quedan dos diferencias, medidas:
+  - **Audio, en 8 de las 12:** unos pocos miles de muestras (la que más, 75 814 de 25,2 millones) en tramos de milisegundos. MAME trunca el periodo del reloj del Z80 a 166 666 666 666 as y en 500 s su reloj se adelanta una fracción de ciclo, con lo que una escritura al YM3812 puede caer en la muestra vecina. Compilado con ese reloj truncado, el WAV sale idéntico en las 8. Se conserva el reloj exacto, como en CPS1.
+  - **RAM del Z80, en 2 cuadros (8280 y 9675) de las de fábrica de `snowbrosa`, `b`, `c` y `d`:** un byte de una pila ya abandonada. De las 53 122 interrupciones del Z80 de la partida de `snowbrosa`, solo 2 difieren: una NMI que MAME atiende una instrucción (`EX (SP),HL`) después. En las dos la escritura del latch cae 0,75 T después de una frontera de instrucción, igual que en otras 383 en las que MAME sí la atiende en esa frontera: depende de cómo MAME reparte el tiempo entre las dos CPU y no se reproduce con una regla.
+- **Hasta dónde llega la entrada automática:** con un jugador invulnerable supera varios pisos en 30 000 fotogramas; con dos se queda casi siempre en el primero. Los jefes no se han comparado.
 
 ## Cuadro del oráculo
 
@@ -164,17 +181,19 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - ram main 100000 4000
 - pal main 600000 200
 - spr main 700000 2000
+- zram audio 8000 800
 - ram_sin_pila main 100000 3e00
 
-La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó hasta 0x103FA8 (`snowbrosrun --pila`); el juego no usa el modo usuario. `ram_sin_pila` deja fuera 0x103E00-0x103FFF. `spr` es la ventana como la ve el 68000, con cada byte duplicado. La RAM del Z80 (`zram`) se agrega en G5.
+La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó hasta 0x103FA8 (`snowbrosrun --pila`); el juego no usa el modo usuario. `ram_sin_pila` deja fuera 0x103E00-0x103FFF. `spr` es la ventana como la ve el 68000, con cada byte duplicado.
 
 ## Procedencia
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #22 (`2598cd6`) |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios (se usa en G5) | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
-| YM3812 OPL2 | `nucleos/ym3812`, por escribir en G5: port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289`; los blobs se anotan en G5 |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
+| YM3812 OPL2 | [`nucleos/ym3812`](../../nucleos/ym3812/PROCEDENCIA.md): port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip, y sus temporizadores | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289` (blobs en su `PROCEDENCIA.md`) |
+| Remuestreador del audio | [`nucleos/remuestreo`](../../nucleos/remuestreo/PROCEDENCIA.md) de este repo, sin cambios | BSD-3-Clause (MAME) | El de este repo |
 | Chips de vídeo y de E/S | Código propio de este repo (la E/S en G2 y el Kaneko Pandora en G4), con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
 | Cargador de sets y EEPROM | Código propio de este repo: `juegos/snowbros/src/snowbros_load.c`, con el patrón de `tmnt2_load.c`; [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. El juego no tiene EEPROM ni NVRAM | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1) |
 

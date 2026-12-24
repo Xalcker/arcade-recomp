@@ -8,14 +8,13 @@
 #ifndef TMNT2_PROT_H
 #define TMNT2_PROT_H
 
-#include "tmnt2.h"
+#include "kt2.h"
 
-/* Escritura en la palabra `palabra` (0-15, (dirección - 0x1C0800) / 2) del chip: guarda el dato según los bytes válidos (`lanes`,
- * como en tmnt2_io.h) y, si es el disparo, arma el sprite. */
-void tmnt2_prot_escribir(Tmnt2 *g, u32 palabra, u16 dato, u16 lanes);
+/* La escritura al chip es kt2_prot_escribir (kt2_io.h): guarda el dato de la palabra 0-15, (dirección - 0x1C0800) / 2, según
+ * los bytes válidos y, si es el disparo, arma el sprite. */
 
 /* Una palabra de lo que el chip lee: la ROM del programa, la RAM principal o la RAM de sprites, por dirección de palabra (la
  * dirección del bus entre 2). Fuera de esas tres, 0. */
-u16 tmnt2_prot_leer_palabra(const Tmnt2 *g, u32 dir_palabra);
+u16 tmnt2_prot_leer_palabra(const Kt2 *g, u32 dir_palabra);
 
 #endif

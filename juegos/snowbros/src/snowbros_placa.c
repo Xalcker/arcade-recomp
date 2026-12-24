@@ -8,6 +8,7 @@
 #include "m68k_irq.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
+#include "snowbros_sonido.h"
 
 /* Las dos IRQ que se piden a mitad del cuadro, en la línea contada desde el vblank; la de nivel 2 se pide al empezarlo */
 static const struct { u32 n; int nivel; } eventos[2] = {
@@ -19,13 +20,14 @@ void snowbros_encender(Snowbros *g)
 {
     memset(g->ram, 0, sizeof g->ram);
     memset(g->pal, 0, sizeof g->pal);
+    memset(g->pal_escrita, 0, sizeof g->pal_escrita);
     memset(g->spr, 0, sizeof g->spr);
+    memset(g->spr_vblank, 0, sizeof g->spr_vblank);
     memset(g->exc_count, 0, sizeof g->exc_count);
     memset(g->irq_por_nivel, 0, sizeof g->irq_por_nivel);
     g->p1 = g->p2 = g->monedas = g->start = g->tilt = 0;
-    g->latch_z80 = 0;
-    g->latch_68k = 3;           /* en G2 no hay Z80: lo que escribe al arrancar (medido en MAME) */
-    g->volteo = 0;
+    snowbros_sonido_encender(g);
+    g->volteo = 0x80;           /* sin voltear: el juego escribe 0x8000 al arrancar */
     g->cyc = 0;
     g->jb = NULL;
     g->unmapped = 0;
@@ -59,10 +61,9 @@ void snowbros_entradas(Snowbros *g, u8 p1, u8 p2, u8 monedas, u8 start)
 
 /* El perro guardián reinicia la máquina si nadie lo toca en 3 s (en una partida normal se toca cada cuadro). Como en MAME,
  * no cuenta hasta el primer toque (medido: parado sin tocarlo, no reinicia) */
-static void reiniciar(Snowbros *g)
+void snowbros_reiniciar(Snowbros *g)
 {
-    g->wd_reinicios++;
-    g->reinicio_wd = 1;
+    snowbros_sonido_reiniciar(g);
     g->irq_pend = 0;
     g->cpu.ipl = 0;
     m68k_reset(g);
@@ -70,6 +71,13 @@ static void reiniciar(Snowbros *g)
     g->ins_ini = g->cyc;
     g->ins_op = m68k_peek16(g, g->cpu.pc);
     g->irq_hasta = 0;
+}
+
+static void reinicio_del_perro(Snowbros *g)
+{
+    g->wd_reinicios++;
+    snowbros_reiniciar(g);
+    g->reinicio_wd = 1;
 }
 
 void snowbros_perro(Snowbros *g)
@@ -127,7 +135,8 @@ int snowbros_despues(Snowbros *g)
     }
     actualizar_ipl(g);
     if (snowbros_oraculo_activo) snowbros_oraculo_despues(g);
-    if (g->wd_armado && g->cyc - g->wd_ini >= SB_CICLOS_WATCHDOG) reiniciar(g);
+    if (g->cyc >= g->fin_cuadro) snowbros_sonido_hasta(g, g->cyc);
+    if (g->wd_armado && g->cyc - g->wd_ini >= SB_CICLOS_WATCHDOG) reinicio_del_perro(g);
     return g->cyc >= g->fin_cuadro;
 }
 
@@ -145,6 +154,7 @@ void snowbros_cuadro_inicio(Snowbros *g)
 {
     g->fin_cuadro = snowbros_ciclo_de(g->cuadros + 1, 0);
     g->evento = 0;
+    memcpy(g->spr_vblank, g->spr, sizeof g->spr);      /* el Pandora dibuja al empezar el vblank */
     if (g->cuadros > 0) {       /* cada fotograma empieza en un vblank, menos el primero (que empieza en el reset) */
         pedir(g, 2, snowbros_ciclo_de(g->cuadros, 0));
         actualizar_ipl(g);

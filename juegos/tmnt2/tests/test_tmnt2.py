@@ -33,14 +33,20 @@ RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
-FUENTES = [os.path.join(JUEGO, "src", n) for n in ("tmnt2_load.c", "tmnt2_bus.c", "tmnt2_io.c", "tmnt2_placa.c", "tmnt2_oraculo.c", "tmnt2_prot.c",
-                                                   "tmnt2_video.c", "tmnt2_sonido.c", "tmnt2_estado.c")] + [
-    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
-    os.path.join(RAIZ, "nucleos", "er5911", "eeprom_er5911.c"), os.path.join(RAIZ, "nucleos", "z80", "z80.c"),
-    os.path.join(RAIZ, "nucleos", "k053260", "k260.c"), os.path.join(RAIZ, "nucleos", "ym2151", "opm.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
-           os.path.join(RAIZ, "nucleos", "er5911"), os.path.join(RAIZ, "nucleos", "z80"), os.path.join(RAIZ, "nucleos", "k053260"),
-           os.path.join(RAIZ, "nucleos", "ym2151")]
+NUCLEOS = os.path.join(RAIZ, "nucleos")
+PLACA = os.path.join(RAIZ, "placas", "konami-tmnt2")
+# Lo mismo que lleva la biblioteca tmnt2_core: la placa común, lo del juego y los núcleos
+FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", "kt2_io.c", "kt2_load.c", "kt2_oraculo.c", "kt2_placa.c",
+                                                   "kt2_sonido.c", "kt2_video.c")] + [
+    os.path.join(JUEGO, "src", n) for n in ("kt2_formato.c", "kt2_sets.c", "tmnt2_prot.c")] + [
+    os.path.join(NUCLEOS, *n.split("/")) for n in ("crc32/crc32.c", "er5911/eeprom_er5911.c", "estado/estado.c", "k053260/k260.c",
+                                                  "m68k/m68k.c", "m68k/m68k_dis.c", "png/png.c", "sha1/sha1.c", "ym2151/opm.c",
+                                                  "z80/z80.c")]
+INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(PLACA, "src"), os.path.join(PLACA, "tools")] + [
+    os.path.join(NUCLEOS, n) for n in ("crc32", "er5911", "estado", "k053260", "m68k", "m68k_gen", "png", "sha1", "ym2151", "z80")]
+# Los programas que llevan algo de la placa además de FUENTES
+TMNT2RUN = [os.path.join(JUEGO, "tools", "tmnt2run.c"), os.path.join(PLACA, "tools", "kt2_diag.c")]
+TMNT2RECOMP = [os.path.join(PLACA, "tools", "kt2recomp.c"), os.path.join(NUCLEOS, "m68k_gen", "m68k_gen.c")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o")
 # Direcciones sin efectos que se leen en MAME y en tmnt2check (ni E/S ni chips: 0x1C0000-0x1C08FF, 0x5A0000-0x5C07FF, 0x600000-0x603FFF)
@@ -51,11 +57,13 @@ def compilador():
     return shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
 
 
-def compilar(cc, salida, principal, extra=()):
-    cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS"] + list(extra)
+def compilar(cc, salida, principal):
+    """`principal` es un archivo o la lista de los que forman el programa"""
+    cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in INCLUIR:
         cmd += ["-I", d]
-    cmd += ["-o", salida, principal] + FUENTES + ([] if os.name == "nt" else ["-lm"])     # -lm: la protección usa pow
+    principales = [principal] if isinstance(principal, str) else list(principal)
+    cmd += ["-o", salida] + principales + FUENTES + ([] if os.name == "nt" else ["-lm"])     # -lm: la protección usa pow
     c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
@@ -82,10 +90,10 @@ class Programas(unittest.TestCase):
         cls.corre = os.path.join(cls.dir.name, "tmnt2run" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_tmnt2.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "tmnt2check.c"))
-        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "tmnt2run.c"))
-        # (G3) el generador usa además el desensamblador del núcleo, que escribe en el código generado
+        compilar(cls.cc, cls.corre, TMNT2RUN)
+        # (G3) el generador de la placa
         cls.recomp = os.path.join(cls.dir.name, "tmnt2recomp" + ext)
-        compilar(cls.cc, cls.recomp, os.path.join(JUEGO, "tools", "tmnt2recomp.c"), [os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")])
+        compilar(cls.cc, cls.recomp, TMNT2RECOMP)
 
     @classmethod
     def tearDownClass(cls):
@@ -138,16 +146,16 @@ class SinRom(Programas):
 
 def tabla_c():
     """({set: [(nombre, tam, crc, sha1)]}, [comunes]) leídos del código fuente del cargador"""
-    with open(os.path.join(JUEGO, "src", "tmnt2_load.c"), encoding="utf-8") as f:
+    with open(os.path.join(JUEGO, "src", "kt2_sets.c"), encoding="utf-8") as f:
         texto = f.read()
     fila = re.compile(r'\{ "([^"]+)", 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})" \}')
     sets = {}
-    cuerpo = texto.split("static const SetRom sets[", 1)[1].split("\n};", 1)[0]
+    cuerpo = texto.split("static const Kt2Set sets[", 1)[1].split("\n};", 1)[0]
     # Un set empieza en `    { "nombre",` y sigue hasta el siguiente
     partes = re.split(r'\n    \{ "([a-z0-9]+)",\n', "\n" + cuerpo)
     for i in range(1, len(partes), 2):
         sets[partes[i]] = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(partes[i + 1])]
-    resto = texto.split("static const Archivo comunes[", 1)[1].split("\n};", 1)[0]
+    resto = texto.split("static const Kt2Archivo comunes[", 1)[1].split("\n};", 1)[0]
     comunes = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(resto)]
     return sets, comunes
 
@@ -473,10 +481,12 @@ class SingleStepTests(unittest.TestCase):
         sst = os.path.join(RAIZ, "tools", "inventario", "m68k_sst.py")
         with tempfile.TemporaryDirectory() as tmp:
             salida = os.path.join(tmp, "cuentas.json")
-            r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(RAIZ, "nucleos", "m68k"),
-                                "--host", os.path.join(JUEGO, "src"), "--incluir", os.path.join(RAIZ, "nucleos", "er5911"),
-                                "--incluir", os.path.join(RAIZ, "nucleos", "z80"), "--incluir", os.path.join(RAIZ, "nucleos", "k053260"),
-                                "--incluir", os.path.join(RAIZ, "nucleos", "ym2151"), "--modo", modo, "--trabajo", tmp, "--json", salida,
+            incluir = []
+            for d in (os.path.join(JUEGO, "src"), os.path.join(NUCLEOS, "er5911"), os.path.join(NUCLEOS, "z80"),
+                      os.path.join(NUCLEOS, "k053260"), os.path.join(NUCLEOS, "ym2151")):
+                incluir += ["--incluir", d]
+            r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(NUCLEOS, "m68k"),
+                                "--host", os.path.join(PLACA, "src")] + incluir + ["--modo", modo, "--trabajo", tmp, "--json", salida,
                                 "--cc", os.path.basename(cc)], capture_output=True, encoding="utf-8", errors="replace")
             self.assertIn(r.returncode, (0, 1), "%s%s" % (r.stdout, r.stderr))
             with open(salida, encoding="utf-8") as f:
