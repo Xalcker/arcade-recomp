@@ -1,17 +1,21 @@
-"""Pruebas de G1 (CPU y ROM) de X-Men.
+"""Pruebas de G1 (CPU y ROM) y G2 (arranque contra el oráculo) de X-Men.
 
     python -m unittest discover -s juegos/xmen/tests -p "test_*.py"
 
 Siempre corren (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan las de C): las comprobaciones en C de
-`test_xmen.c` (armado de las regiones, lista de sets, errores del cargador, bus, E/S y 68000 sobre el bus), que la tabla de
-CRC-32 y SHA-1 del cargador es exactamente la de `ficha.md`, y los finales de línea. Con variables de entorno, además:
+`test_xmen.c` (armado de las regiones, lista de sets, errores del cargador, bus, E/S, EEPROM, 68000 sobre el bus, IRQ y perro
+guardián), que la tabla de CRC-32 y SHA-1 del cargador es exactamente la de `ficha.md`, y los finales de línea. Con variables de
+entorno, además:
 
   XMEN_ROMS  carpeta del set padre `xmen` (los clones, en subcarpetas con su nombre): comprueba los 11 sets con el cargador (143
-             archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje y que el 68000 corre
-             3 000 000 de instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción.
+             archivos), que los archivos dañados, truncados o ausentes se rechazan con su mensaje, que el 68000 corre
+             3 000 000 de instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción, que cada set
+             arranca con un volcado válido y determinista y que una partida larga no reinicia el perro guardián.
   MAME_EXE   (con XMEN_ROMS, y con la carpeta llamada `xmen`) ejecuta MAME 0.289 con `mame/volcar_programa.lua`: compara, set
              por set, la ventana de ROM del 68000 (1 MB) y unas lecturas sin dispositivo, y en el padre además las regiones del
-             Z80, de gráficos y de muestras. MAME busca en XMEN_ROMS y en su carpeta de arriba, o en MAME_ROMPATH si se define.
+             Z80, de gráficos y de muestras. También compara el volcado del oráculo de cada set (volcado_cuadros.lua) y los
+             ciclos de las IRQ y del perro guardián (medir_tiempos.lua). MAME busca en XMEN_ROMS y en su carpeta de arriba, o en
+             MAME_ROMPATH si se define.
   SST_M68K   carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
              contra el núcleo común con la cabecera de la placa de X-Men (`tools/inventario/m68k_sst.py --host`).
 """
@@ -30,11 +34,12 @@ RAIZ = os.path.dirname(os.path.dirname(JUEGO))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
 
-FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c")] + [
-    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"),
-    os.path.join(RAIZ, "nucleos", "crc32", "crc32.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "sha1"),
-           os.path.join(RAIZ, "nucleos", "crc32")]
+NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
+           "k053251/k053251.c", "sha1/sha1.c", "crc32/crc32.c")
+FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c")] + [
+    os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
+INCLUIR = [os.path.join(JUEGO, "src")] + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
+ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj", "xmenja", "xmenu", "xmenua")
 # Direcciones sin dispositivo (o de solo escritura) que se leen en MAME y en xmencheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = ("040000,07fffe,105000,108000,108020,108040,10a006,10a008,10c000,114000,180000,18bffe,198000,200000,400000,800000,"
@@ -62,7 +67,7 @@ def ejecutar(exe, *args, **kw):
 
 
 class Programas(unittest.TestCase):
-    """Compila las pruebas en C y xmencheck una vez."""
+    """Compila las pruebas en C y las herramientas xmencheck y xmenrun una vez."""
 
     @classmethod
     def setUpClass(cls):
@@ -73,8 +78,10 @@ class Programas(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         cls.prueba = os.path.join(cls.dir.name, "test_xmen" + ext)
         cls.check = os.path.join(cls.dir.name, "xmencheck" + ext)
+        cls.corre = os.path.join(cls.dir.name, "xmenrun" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_xmen.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "xmencheck.c"))
+        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "xmenrun.c"))
 
     @classmethod
     def tearDownClass(cls):
@@ -91,11 +98,17 @@ class SinRom(Programas):
         self.assertEqual(ejecutar(self.check).returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--todos", "--set", "xmen").returncode, 2)
         self.assertEqual(ejecutar(self.check, ".", "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.corre).returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
+        self.assertEqual(ejecutar(self.corre, ".", "--frames", "0").returncode, 2)
 
     def test_sin_roms_falla_con_su_mensaje(self):
         r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
         self.assertEqual(r.returncode, 1)
         self.assertIn("FALLA: no se pudo abrir", r.stdout)
+        r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no se pudo abrir", r.stderr)
 
 
 def tabla_c():
@@ -259,6 +272,110 @@ class ConMame(Programas):
                 self.assertEqual(lineas, lineas_mame, "las lecturas sin dispositivo difieren en el set %s" % s)
 
 
+def mame_y_carpeta(prueba):
+    """(carpeta del padre, ejecutable de MAME, -rompath), o salta la prueba"""
+    carpeta = roms()
+    mame = os.environ.get("MAME_EXE")
+    if not mame or not os.path.isfile(mame):
+        prueba.skipTest("define MAME_EXE con la ruta de mame.exe (0.289)")
+    if os.path.basename(os.path.normpath(carpeta)) != "xmen":
+        prueba.skipTest("la carpeta de ROMs tiene que llamarse xmen (el padre) para que MAME encuentre el padre y los clones")
+    rompath = os.environ.get("MAME_ROMPATH") or "%s;%s" % (carpeta, os.path.dirname(os.path.normpath(carpeta)))
+    return carpeta, mame, rompath
+
+
+def correr_mame(prueba, mame, rompath, s, guion, tmp, entorno):
+    """MAME con un guion, en una carpeta vacía: la EEPROM sale de la imagen de fábrica del set"""
+    m = subprocess.run([mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle",
+                        "-skip_gameinfo", "-autoboot_delay", "0", "-seconds_to_run", "600", "-autoboot_script",
+                        os.path.join(JUEGO, "mame", guion)], cwd=tmp, env=dict(os.environ, **entorno), capture_output=True,
+                       encoding="utf-8", errors="replace", timeout=900)
+    prueba.assertEqual(m.returncode, 0, m.stdout + m.stderr)
+
+
+class ArranqueConRoms(Programas):
+    def test_cada_set_arranca_con_un_volcado_valido_y_determinista(self):
+        carpeta = roms()
+        for s in SETS:
+            with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
+                a, b = os.path.join(tmp, "a.txt"), os.path.join(tmp, "b.txt")
+                for ruta in (a, b):
+                    r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 1500, "--dump-frames", ruta)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("reinicios del perro guardián: 0;", r.stdout)
+                    self.assertNotIn("excepciones del vector", r.stdout)
+                    self.assertRegex(r.stdout, r"IRQ: nivel 3 (\d{3}), nivel 5 \1;")
+                v = subprocess.run([sys.executable, "-I", ORACULO, "validar", a], capture_output=True, encoding="utf-8",
+                                   errors="replace")
+                self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+                with open(a, "rb") as fa, open(b, "rb") as fb:
+                    self.assertEqual(fa.read(), fb.read(), "dos corridas iguales dan el mismo volcado (%s)" % s)
+
+    def test_una_partida_larga_no_reinicia_el_perro_guardian(self):
+        r = ejecutar(self.corre, roms(), "--frames", 12000)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("reinicios del perro guardián: 0;", r.stdout)
+        self.assertNotIn("excepciones del vector", r.stdout)
+
+
+class ArranqueConMame(Programas):
+    def comparar_volcado(self, s, cuadros):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nuestro = os.path.join(tmp, "mame.txt"), os.path.join(tmp, "nuestro.txt")
+            correr_mame(self, mame, rompath, s, "volcado_cuadros.lua", tmp, {"MAME_VOLCADO": ref, "MAME_IRQS": str(cuadros)})
+            # el arranque dura hasta el fotograma 896; a partir de ahí, una entrada a la IRQ por fotograma
+            r = ejecutar(self.corre, carpeta, "--set", s, "--frames", cuadros + 1200, "--dump-frames", nuestro,
+                         "--dump-samples", cuadros)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            c = subprocess.run([sys.executable, "-I", ORACULO, "comparar", "--json", ref, nuestro], capture_output=True,
+                               encoding="utf-8", errors="replace")
+            self.assertEqual(c.returncode, 0, c.stdout[-4000:] + c.stderr)
+            j = json.loads(c.stdout)
+            self.assertEqual(j["errores"], [])
+            self.assertEqual({x["region"]: x["distintos"] for x in j["regiones"]},
+                             {"ram": 0, "ram2": 0, "pal": 0, "ram_sin_pila": 0})
+            self.assertEqual(j["cuadros_comunes"], cuadros)
+            for f in j["flujos"]:
+                self.assertEqual((f["distintos"], f["eventos_a"]), (0, f["eventos_b"]), f["flujo"])
+            self.assertGreater(sum(f["eventos_a"] for f in j["flujos"]), 2000)
+
+    def test_el_volcado_del_padre_es_el_de_mame(self):
+        self.comparar_volcado("xmen", 3000)
+
+    def test_el_volcado_de_cada_clon_es_el_de_mame(self):
+        for s in SETS[1:]:
+            with self.subTest(set=s):
+                self.comparar_volcado(s, 600)
+
+    def test_las_irq_y_el_watchdog_caen_en_los_ciclos_de_mame(self):
+        carpeta, mame, rompath = mame_y_carpeta(self)
+        with tempfile.TemporaryDirectory() as tmp:
+            irq, wd = os.path.join(tmp, "mirq.txt"), os.path.join(tmp, "mwd.txt")
+            correr_mame(self, mame, rompath, "xmen", "medir_tiempos.lua", tmp,
+                        {"MAME_IRQ": irq, "MAME_WD": wd, "MAME_FOTOGRAMAS": "3000"})
+            nirq, nwd = os.path.join(tmp, "nirq.txt"), os.path.join(tmp, "nwd.txt")
+            r = ejecutar(self.corre, carpeta, "--frames", 3000, "--medir-irq", nirq, "--medir-watchdog", nwd)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+            def leer(ruta):
+                with open(ruta, encoding="ascii") as f:
+                    return [x.split() for x in f.read().splitlines()]
+            a, b = leer(irq), leer(nirq)
+            self.assertGreater(len(a), 4000)
+            self.assertEqual(len(a), len(b))
+            # Mismo nivel y PC apilada; el ciclo, 6 más aquí: se anota al terminar de leer el vector y MAME al empezar
+            self.assertEqual([(x[1], x[3], int(y[2]) - int(x[2])) for x, y in zip(a, b)], [(x[1], x[3], 6) for x in a])
+            a, b = leer(wd), leer(nwd)
+            self.assertGreater(len(a), 2000)
+            self.assertEqual(len(a), len(b))
+            # El toque: 4 más aquí (MAME da la hora al empezar el acceso). Con CLR.B el núcleo común escribe 4 ciclos antes
+            # dentro de la instrucción (la duración es la misma), así que ahí la diferencia es 0
+            difs = [int(y[1]) - int(x[1]) for x, y in zip(a, b)]
+            self.assertLessEqual(set(difs), {0, 4})
+            self.assertGreater(difs.count(4), len(difs) * 9 // 10)
+
+
 class SingleStepTests(unittest.TestCase):
     def correr(self, modo):
         carpeta = os.environ.get("SST_M68K")
@@ -268,10 +385,13 @@ class SingleStepTests(unittest.TestCase):
         if not cc:
             self.skipTest("sin compilador de C")
         sst = os.path.join(RAIZ, "tools", "inventario", "m68k_sst.py")
+        # la cabecera de la placa pide las de los chips
+        cabeceras = [x for d in INCLUIR[1:] for x in ("--incluir", d)]
         with tempfile.TemporaryDirectory() as tmp:
             salida = os.path.join(tmp, "cuentas.json")
             r = subprocess.run([sys.executable, "-I", sst, "--sst", carpeta, "--nucleo", os.path.join(RAIZ, "nucleos", "m68k"),
-                                "--host", os.path.join(JUEGO, "src"), "--modo", modo, "--trabajo", tmp, "--json", salida,
+                                "--host", os.path.join(JUEGO, "src"), *cabeceras, "--modo", modo, "--trabajo", tmp,
+                                "--json", salida,
                                 "--cc", os.path.basename(cc)], capture_output=True, encoding="utf-8", errors="replace")
             self.assertIn(r.returncode, (0, 1), "%s%s" % (r.stdout, r.stderr))
             with open(salida, encoding="utf-8") as f:

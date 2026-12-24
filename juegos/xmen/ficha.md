@@ -296,18 +296,27 @@ X-Men (4 Players ver UEB)
 
 - Según MAME: `er5911_8`.
 - Imagen de fábrica que trae el set: `xmen_eba.nv`.
+- Líneas (medidas en MAME 0.289): registro de control 0x108000, byte bajo, DI en el bit 2, CLK en el 3 y CS en el 4; el
+  puerto 0x10A004 da la salida de la EEPROM en el bit 6 y la de listo en el 7.
 - Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen).
 
 ## Entradas
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 3 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Puertos, activos bajos (medidos en MAME 0.289): 0x10A002, P1 en el byte bajo (arriba 0x01, abajo 0x02, izquierda 0x04,
+  derecha 0x08, B1 0x10, B2 0x20, B3 0x40 y moneda 0x80) y P3 en el alto; 0x10A000, P2 y P4 igual; 0x10A004, Start 1P a 4P
+  (0x0100, 0x0200, 0x0400 y 0x0800), servicio 1 a 4 (0x0001 a 0x0008) y el modo de prueba (0x4000).
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro), por fotograma k desde el reset: moneda 1 en los
+  fotogramas 300-302 de cada 500, start 1 en los 330-332, y P1 con un mando distinto cada 40 fotogramas, pulsado los 8
+  primeros (`((k // 40) * 7 + 1) % 8`: bits 0-6; el 7 no pulsa nada). El arranque dura hasta el fotograma 896, así que la
+  primera moneda que cuenta es la del 1300.
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: la de nivel 3 (vector 0x6C), al empezar el vblank. Las dos IRQ (3 y 5)
+  solo llegan con las del K052109 habilitadas (bit 2 de 0x1D00 en el chip).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): la lectura del vector 0x6C.
 
 ## Regiones del oráculo
 
@@ -315,7 +324,13 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- ram main 110000 4000
+- ram2 main 101000 1000
+- pal main 104000 1000
+- ram_sin_pila main 110000 3d00
+
+Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja hasta 0x113DCA; la de supervisor nace en
+0x114000 y baja hasta 0x113FB2. La región sin pila acaba en 0x113D00.
 
 ## Procedencia
 
@@ -325,7 +340,7 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 | Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md) de este repo | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | El de este repo |
 | Konami 054539 ADPCM | No hay núcleo MIT: se porta a C `src/devices/sound/k054539.cpp` de MAME a `nucleos/k054539` (G5), con su aviso | BSD-3-Clause (MAME) | `mame0289` |
-| Chips de vídeo y de E/S | K052109, K053246/K053247 y K053251: los de este repo (`juegos/simpsons/src/video/`), que pasan a `nucleos/` antes de usarlos; el K054321 es código propio. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
+| Chips de vídeo y de E/S | [`nucleos/k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251`](../../nucleos/k053251/PROCEDENCIA.md) de este repo; el K054321 es código propio. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
 | Cargador de sets y EEPROM | Cargador propio (`src/xmen_load.c`, con el patrón de `snowbros_load.c`), [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. EEPROM: [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) (G2) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); er5911 de Sunset `86f05bd` |
 
 **Búsqueda de código con licencia MIT antes de escribir núcleos (2026-12-23).**
@@ -333,8 +348,8 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
   forks y ports (BSD-3-Clause, `src/devices/sound/k054539.cpp`), reproductores VGM que solo leen la cabecera, y FPGA en Verilog
   sin licencia declarada o GPL (`jotego/jtcores`).
 - **K054321:** no apareció nada; es un enlace de latches y un volumen, y va como código propio.
-- **K052109, K053246/K053247 y K053251:** no apareció ninguno MIT (`RndMnkIII/k052109_verilog` es Verilog sin licencia). Ya están
-  en este repo, en `juegos/simpsons/src/video/`, y pasan a `nucleos/` en lugar de copiarse.
+- **K052109, K053246/K053247 y K053251:** no apareció ninguno MIT (`RndMnkIII/k052109_verilog` es Verilog sin licencia). Ya estaban
+  en este repo y pasaron a `nucleos/` en lugar de copiarse.
 - **Recompilador de X-Men:** no apareció ninguno MIT. El del 68000 es `nucleos/m68k_gen`, de este repo.
 
 ## Sets que no se soportan
