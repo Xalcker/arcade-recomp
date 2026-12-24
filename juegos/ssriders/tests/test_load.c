@@ -5,8 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ss.h"
-#include "ss_load.h"
+#include "crc32.h"
+#include "kt2.h"
+#include "kt2_load.h"
 
 static int fallos = 0;
 
@@ -17,7 +18,7 @@ static int fallos = 0;
 int main(void)
 {
     /* CRC-32 estándar: "123456789" da 0xCBF43926 */
-    CHECK(ss_crc32("123456789", 9) == 0xCBF43926u);
+    CHECK(crc32_calcular("123456789", 9) == 0xCBF43926u);
     /* contra la definición bit a bit, con todos los restos de la división entre ocho */
     static unsigned char datos[4096];
     for (size_t i = 0; i < sizeof datos; i++) datos[i] = (unsigned char)(i * 31 + (i >> 7));
@@ -27,19 +28,19 @@ int main(void)
             c ^= datos[i];
             for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
         }
-        CHECK(ss_crc32(datos, n) == (uint32_t)~c);
+        CHECK(crc32_calcular(datos, n) == (uint32_t)~c);
     }
 
     u8 *ac02 = malloc(0x40000), *ac03 = malloc(0x40000);
     u8 *ab04 = malloc(0x20000), *ab05 = malloc(0x20000);
-    Ss *g = calloc(1, sizeof *g);
+    Kt2 *g = calloc(1, sizeof *g);
     if (!ac02 || !ac03 || !ab04 || !ab05 || !g) { fprintf(stderr, "sin memoria\n"); return 1; }
 
     for (size_t i = 0; i < 0x40000; i++) { ac02[i] = (u8)(i * 7 + 1);  ac03[i] = (u8)(i * 13 + 5); }
     for (size_t i = 0; i < 0x20000; i++) { ab04[i] = (u8)(i * 5 + 9);  ab05[i] = (u8)(i * 11 + 3); }
 
     /* Entrelazado: pares de bytes en 0x000000-0x07FFFF y en 0x080000-0x0BFFFF */
-    ss_entrelazar(g, ac02, ac03, ab04, ab05);
+    kt2_entrelazar(g, ac02, ac03, ab04, ab05);
     CHECK(g->rom[0] == ac02[0]);
     CHECK(g->rom[1] == ac03[0]);
     CHECK(g->rom[2] == ac02[1]);
@@ -55,10 +56,10 @@ int main(void)
     CHECK(m68k_rd16(g, 0) == (u16)(ac02[0] << 8 | ac03[0]));
     m68k_wr16(g, 0, 0x1234);
     CHECK(m68k_rd16(g, 0) == (u16)(ac02[0] << 8 | ac03[0]));
-    m68k_wr16(g, SS_RAM_BASE, 0xBEEF);
-    CHECK(m68k_rd16(g, SS_RAM_BASE) == 0xBEEF);
-    CHECK(m68k_rd8(g, SS_RAM_BASE) == 0xBE);
-    CHECK(m68k_rd8(g, SS_RAM_BASE + 1) == 0xEF);
+    m68k_wr16(g, KT2_RAM_BASE, 0xBEEF);
+    CHECK(m68k_rd16(g, KT2_RAM_BASE) == 0xBEEF);
+    CHECK(m68k_rd8(g, KT2_RAM_BASE) == 0xBE);
+    CHECK(m68k_rd8(g, KT2_RAM_BASE + 1) == 0xEF);
     unsigned antes = g->unmapped;
     CHECK(m68k_rd8(g, 0x200000) == 0xFF);
     CHECK(g->unmapped == antes + 1);

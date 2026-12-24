@@ -44,7 +44,7 @@ def compilar(cc, trabajo, sunset):
 
 def compilar_nucleo(cc, trabajo, nucleo, host=None, extra=()):
     """El núcleo común (nucleos/m68k) con el arnés de SingleStepTests y la placa mínima de nucleos/m68k/pruebas, o, con
-    `host`, con el m68k_host.h y la cabecera de la placa de un juego (la carpeta que los tiene, por ejemplo juegos/tmnt2/src);
+    `host`, con el m68k_host.h y la cabecera de la placa de un juego (la carpeta que los tiene, por ejemplo placas/konami-tmnt2/src, con --incluir juegos/tmnt2/src);
     `extra`, carpetas de cabeceras más que pide esa placa (por ejemplo nucleos/er5911)"""
     exe = os.path.join(trabajo, "m68ktest_" + ("host" if host else "nucleo") + (".exe" if os.name == "nt" else ""))
     pruebas = os.path.join(nucleo, "pruebas")
@@ -84,7 +84,7 @@ def main(argv=None):
     ap.add_argument("--sunset", help="raíz del repo sunsetriders-arcade-recomp (su copia del núcleo y su arnés)")
     ap.add_argument("--nucleo", help="carpeta del núcleo común (nucleos/m68k de este repo), en lugar de la copia de Sunset")
     ap.add_argument("--host", help="con --nucleo: la carpeta con el m68k_host.h y la cabecera de la placa de un juego "
-                                   "(juegos/tmnt2/src), en lugar de la placa mínima de pruebas/")
+                                   "(placas/konami-tmnt2/src), en lugar de la placa mínima de pruebas/")
     ap.add_argument("--incluir", action="append", default=[],
                     help="con --host: otra carpeta de cabeceras que pide la placa (por ejemplo nucleos/er5911); se puede repetir")
     ap.add_argument("--modo", choices=sorted(MODOS), default="interprete")

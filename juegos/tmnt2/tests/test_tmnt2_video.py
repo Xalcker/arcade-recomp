@@ -20,7 +20,7 @@ import sys
 import tempfile
 import unittest
 
-from test_tmnt2 import JUEGO, RAIZ, SETS, compilador, compilar, ejecutar, python_oraculo, roms
+from test_tmnt2 import JUEGO, TMNT2RUN, RAIZ, SETS, compilador, compilar, ejecutar, python_oraculo, roms
 
 sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import oraculo  # noqa: E402
@@ -37,7 +37,7 @@ class Video(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         cls.exe = os.path.join(cls.dir.name, "tmnt2run" + (".exe" if os.name == "nt" else ""))
-        compilar(cls.cc, cls.exe, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        compilar(cls.cc, cls.exe, TMNT2RUN)
 
     @classmethod
     def tearDownClass(cls):

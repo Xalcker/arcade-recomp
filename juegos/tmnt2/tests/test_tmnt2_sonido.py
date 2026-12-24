@@ -21,7 +21,7 @@ import tempfile
 import unittest
 import wave
 
-from test_tmnt2 import JUEGO, RAIZ, SETS, compilador, compilar, ejecutar, python_oraculo, roms
+from test_tmnt2 import JUEGO, TMNT2RUN, RAIZ, SETS, compilador, compilar, ejecutar, python_oraculo, roms
 
 AUDIO_CMP = os.path.join(RAIZ, "tools", "inventario", "audio_cmp.c")
 RMS = re.compile(r"RMS mono [\d.]+ contra [\d.]+: cociente ([\d.]+)")
@@ -49,7 +49,7 @@ class Sonido(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.exe = os.path.join(cls.dir.name, "tmnt2run" + ext)
-        compilar(cls.cc, cls.exe, os.path.join(JUEGO, "tools", "tmnt2run.c"))
+        compilar(cls.cc, cls.exe, TMNT2RUN)
         cls.audio_cmp = os.path.join(cls.dir.name, "audio_cmp" + ext)
         orden = [cls.cc, "-O1", "-w", "-o", cls.audio_cmp, AUDIO_CMP] + ([] if os.name == "nt" else ["-lm"])
         c = subprocess.run(orden, capture_output=True, encoding="utf-8", errors="replace")

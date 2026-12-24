@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "kt2_driver.c"
 #include "../driver.c"
 
 static int fallos = 0;
@@ -26,7 +27,7 @@ int main(void)
     e.monedas = 0x0F;
 
     /* ssriders: cuatro jugadores sin Start; el tercer botón no existe */
-    CHECK(ss_controles_de_set("ssriders", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("ssriders", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x11);
     CHECK(m.g.pulsado[1] == 0x26);
@@ -35,13 +36,13 @@ int main(void)
     CHECK(m.g.monedas == 0x0F);
 
     /* ssridersuda: con Start */
-    CHECK(ss_controles_de_set("ssridersuda", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("ssridersuda", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x91);
     CHECK(m.g.pulsado[2] == 0x88);
 
     /* ssridersebd: dos jugadores; lo de los otros dos y sus monedas no llega */
-    CHECK(ss_controles_de_set("ssridersebd", &m.jugadores, &m.start) == 0);
+    CHECK(kt2_controles_de_set("ssridersebd", &m.jugadores, &m.start) == 0);
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0x91);
     CHECK(m.g.pulsado[2] == 0 && m.g.pulsado[3] == 0);
@@ -54,15 +55,15 @@ int main(void)
 
     /* todos los sets del cargador tienen sus controles */
     int n = 0;
-    for (const char *set; (set = ss_nombre_de_set(n)) != NULL; n++)
-        CHECK(ss_controles_de_set(set, &m.jugadores, &m.start) == 0);
+    for (const char *set; (set = kt2_nombre_de_set(n)) != NULL; n++)
+        CHECK(kt2_controles_de_set(set, &m.jugadores, &m.start) == 0);
     CHECK(n == 13);
-    CHECK(ss_controles_de_set("tmnt2", &m.jugadores, &m.start) == 1);
+    CHECK(kt2_controles_de_set("tmnt2", &m.jugadores, &m.start) == 1);
 
     CHECK(strcmp(arcade_juego.id, "ssriders") == 0);
     CHECK(arcade_juego.ancho == 288 && arcade_juego.alto == 224);
     CHECK(arcade_juego.cuadros_por_segundo > 59.18 && arcade_juego.cuadros_por_segundo < 59.19);
-    CHECK(arcade_juego.estado_tam(&m) == ss_estado_tam());
+    CHECK(arcade_juego.estado_tam(&m) == kt2_estado_tam());
 
     if (fallos) { fprintf(stderr, "test_driver: %d fallos\n", fallos); return 1; }
     puts("test_driver: PASS");
