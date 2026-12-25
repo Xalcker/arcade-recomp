@@ -261,8 +261,9 @@ ENCABEZADO_SETS = (
 
 
 def fila_de_set(m):
-    """La fila de una Maquina en la tabla de sets de la ficha. Lo que MAME no dice queda como «?»."""
-    botones = [int(b) for _, _, b, _ in (m.input.controles if m.input else []) if b]
+    """La fila de una Maquina en la tabla de sets de la ficha. Lo que MAME no dice queda como «?». Un control sin `buttons` no tiene
+    ninguno, como la palanca de Pac-Man."""
+    botones = [int(b or 0) for _, _, b, _ in (m.input.controles if m.input else [])]
     jugadores = (m.input.jugadores if m.input else "") or "?"
     return FilaSet(m.nombre, m.cloneof or None, m.anio or "?", m.fabricante or "?", jugadores, str(max(botones)) if botones else "?",
                    m.descripcion or "?")

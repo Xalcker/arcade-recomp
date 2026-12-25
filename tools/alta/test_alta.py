@@ -121,6 +121,14 @@ class PruebasFicha(Base):
         self.assertEqual(maquinas[0].chips[0].reloj, "8000000")
         self.assertEqual(maquinas[0].roms[0].crc, "%08x" % (zlib.crc32(b"A" * 64) & 0xFFFFFFFF))
 
+    def test_un_control_sin_botones_tiene_cero(self):
+        xml = xml_demo()
+        for cambio, botones in ((' buttons="2"', "2"), ("", "0")):
+            with self.subTest(botones=botones):
+                m = comun.leer_xml(xml.replace(' buttons="2"', cambio))[1][0]
+                self.assertEqual(comun.fila_de_set(m).botones, botones)
+        self.assertEqual(comun.fila_de_set(m._replace(input=None)).botones, "?")
+
     def test_xml_invalido(self):
         with self.assertRaises(comun.ErrorHerramienta):
             comun.leer_xml("esto no es xml")
