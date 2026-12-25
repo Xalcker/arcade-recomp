@@ -1,9 +1,9 @@
 # El 68000 en una placa: procedencia
 
 Lo que cada placa con 68000 tenía escrito por su cuenta alrededor de [`nucleos/m68k`](../m68k/PROCEDENCIA.md), hecho el 24 de
-diciembre de 2026 al juntar las tres copias que había (CPS1, `konami-tmnt2` y Snow Bros). Va aparte porque el núcleo del 68000 es
-copia de retrorecomp y aquí no se toca. Son solo cabeceras: cada placa las compila con su propio tipo (`M68K_HOST`), sin punteros
-a función en cada instrucción.
+diciembre de 2026 al juntar las tres copias que había (CPS1, `konami-tmnt2` y Snow Bros); la de X-Men se quitó después. Va aparte
+porque el núcleo del 68000 es copia de retrorecomp y aquí no se toca. Son solo cabeceras: cada placa las compila con su propio
+tipo (`M68K_HOST`), sin punteros a función en cada instrucción.
 
 | Archivo | Qué es | Origen |
 |---|---|---|
@@ -20,6 +20,7 @@ Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME: lo
 |---|---|---|---|
 | CPS1 (`placas/cps1`) | sí | sí | sí |
 | Snow Bros (`juegos/snowbros`) | sí | sí | sí |
+| X-Men (`juegos/xmen`) | sí | sí | sí |
 | `placas/konami-tmnt2` (TMNT2 y Sunset Riders) | sí | sí | no: cumple sus compuertas sin esos tiempos, y ponérselos cambiaría su evidencia |
 
 Los campos que pide (`ins_ini`, `ins_op`, `irq_hasta` y `met_c0`) se quedan en la estructura de cada placa, donde ya estaban: el

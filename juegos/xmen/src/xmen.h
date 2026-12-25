@@ -17,6 +17,7 @@
 #include "k053247.h"
 #include "k053251.h"
 #include "m68k.h"
+#include "m68k_vectores.h"      /* las IRQ por autovector de nivel 3 (inicio del vblank) y 5 (línea 0) */
 #include "metrica.h"
 #include "xmen_sonido.h"
 
@@ -24,15 +25,6 @@ typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
-
-/* Vectores de excepción del 68000 (índices en la tabla de 0x000000). El núcleo los usa, así que los define la placa. Este
- * arcade usa las IRQ autovector de nivel 3 (inicio del vblank) y 5 (línea 0). */
-enum {
-    VEC_SSP = 0, VEC_RESET = 1, VEC_BUS = 2, VEC_ADDRESS = 3, VEC_ILLEGAL = 4, VEC_ZERODIV = 5,
-    VEC_CHK = 6, VEC_TRAPV = 7, VEC_PRIV = 8, VEC_TRACE = 9, VEC_LINEA = 10, VEC_LINEF = 11,
-    VEC_SPURIOUS = 24, VEC_AUTO1 = 25,  /* nivel n: VEC_AUTO1 + n - 1 */
-    VEC_TRAP0 = 32, VEC_COUNT = 64
-};
 
 /* Programa del 68000: 0x000000-0x0FFFFF. Dos archivos de 128 KB entrelazados en 0x000000-0x03FFFF, un hueco en ceros y dos
  * de 256 KB en 0x080000-0x0FFFFF */
