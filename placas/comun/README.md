@@ -1,14 +1,17 @@
 # El chasis de las placas con 68000
 
-Lo que toda placa necesita alrededor de sus chips y no tiene nada de ninguna: describir el juego, cargar las ROM, escribir el
-volcado del oráculo, guardar el estado y correr sin ventana. Hecho el 24 de diciembre de 2026 para sustituir las copias que tenían
-CPS1, `konami-tmnt2`, Snow Bros y X-Men (cuatro cargadores, cuatro oráculos, cuatro estados y cinco programas `run`).
+Lo que toda placa necesita alrededor de sus chips y no tiene nada de ninguna: describir el juego, cargar las ROM, llevar el tiempo
+del cuadro, escribir el volcado del oráculo, guardar el estado y correr sin ventana. Hecho el 24 y el 25 de diciembre de 2026 para
+sustituir las copias que tenían CPS1, `konami-tmnt2`, Snow Bros y X-Men (cuatro cargadores, cuatro bucles de cuadro, cuatro
+oráculos, cuatro estados y cinco programas `run`).
 
 | Archivo | Qué hace | Qué pone la placa |
 |---|---|---|
 | `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan los diez juegos, también Simpsons | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
+| `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve el 68000 y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
+| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado: `AFTER`, `LEAVE` y el despachador | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
@@ -23,7 +26,10 @@ Cada juego se describe como en MAME, con datos y sin código:
 ```c
 const ArcadeMaquina snowbros_maquina = {            /* a mano, una por placa: snowbros_maquina.c */
     .chip = { { "maincpu", "Motorola MC68000", SB_RELOJ }, … },
-    .ancho = SB_ANCHO, .alto = SB_ALTO, .cuadros_por_segundo = …, .audio_hz = SB_AUD_HZ, .irqs = …,
+    .ancho = SB_ANCHO, .alto = SB_ALTO, .audio_hz = SB_AUD_HZ,
+    .pantalla = { .pixel_hz = SB_LINEAS_POR_SEG, .pixeles = 1, .lineas = 262, .vblank = 240, .cuadro = 240 },
+    .irq = { { 32, 4, ARCADE_ASSERT_LINE }, { 128, 3, ARCADE_ASSERT_LINE }, { 240, 2, ARCADE_ASSERT_LINE } },
+    .perro_ms = 3000,
 };
 
 static const ArcadeSet sets[] = {                   /* generada desde ficha.md: snowbros_sets.c */
@@ -36,9 +42,31 @@ static const ArcadeSet sets[] = {                   /* generada desde ficha.md: 
 - **La máquina la da el set.** Dos sets de un juego pueden tener máquinas distintas; hoy ninguno lo necesita. CPS1 tiene dos,
   `cps1_10mhz` y `cps1_12mhz`, y el reloj de la ficha dice cuál es la de cada juego.
 - `<id>run --describir` (y `<id> --describir` en la ventana, y `simpsons-cli --describir`) escribe la máquina y los sets, sin ROM.
-- **Aquí solo hay lo que algún programa usa.** En qué línea se pide cada IRQ lo sigue sabiendo la placa.
+- **Aquí solo hay lo que algún programa usa.** Los cuadros por segundo salen de la pantalla, y las IRQ y el perro guardián los corre
+  el planificador.
 - Donde la placa hace a propósito algo distinto de MAME, se anota: `JUGADORES` en `regiones.py` (`simpsons2p2`, al que MAME da cuatro
   jugadores y aquí tiene dos) y las excepciones de `tests/test_describir.py` (el ancho de Simpsons: 320 en MAME y 288 aquí).
+
+## El planificador
+
+En MAME, la máquina dice qué IRQ sale en cada línea y un planificador común la corre. Aquí es igual: la placa no escribe su bucle de
+cuadro.
+
+- **La pantalla** va como en el `set_raw` de MAME: el reloj de los píxeles, los de una línea y las líneas de un cuadro. `vblank` es la
+  línea en que empieza el vblank y `cuadro`, la línea en que empieza el cuadro que corre la placa. De ahí sale, en ciclos del 68000,
+  el principio de cada línea, contado siempre desde el encendido.
+- **Cada IRQ** es una línea, un nivel y quién la suelta: `ARCADE_HOLD_LINE`, la CPU al atenderla; `ARCADE_ASSERT_LINE`, el juego, y
+  entonces el bus de la placa llama a `plan_irq_soltar`. Si el juego puede apagarla en un chip, la placa pone `irq_abierta`.
+- **El perro guardián** es `perro_ms`. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
+- **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
+  terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
+- **Los tiempos finos del 68000** ([`m68k_tiempo.h`](../../nucleos/m68k_placa/m68k_tiempo.h)) ya están puestos: cuándo ve la CPU
+  una IRQ, la espera del reloj E y las instrucciones que duran distinto. `konami-tmnt2` no los usa
+  (`PLAN_SIN_TIEMPOS_DE_MAME`): se midió contra MAME sin ellos, y ponérselos cambiaría sus salidas.
+- **Es barato:** en casi todas las instrucciones hace una sola comparación, con el ciclo en que toca decidir algo.
+
+El intérprete y el código recompilado pasan por la misma función, `plan_despues`, tras cada instrucción. Por eso las IRQ caen en el
+mismo ciclo en los dos.
 
 ## Cómo lo usa una placa nueva
 
@@ -57,12 +85,15 @@ static const ArcadeSet sets[] = {                   /* generada desde ficha.md: 
 3. **El cargador** (`<placa>_load.c`) arma sus `RomRegion` y llama a `roms_cargar`. Después hace lo que es de la placa: descifrar,
    decodificar gráficos o poner los interruptores de fábrica. Lo que un set tiene distinto va en los bits de `ArcadeSet.opciones`; si
    es mucho, como en CPS1, en un perfil que define cada juego (`placas/cps1/src/cps1_juego.h`).
-4. **El oráculo** (`<placa>_oraculo.c`) llena una `OraculoForma` y la abre. A qué cuadro pertenece lo que hace la CPU de sonido y
+4. **El tiempo** (`<placa>_placa.c`): la estructura de la placa lleva un campo `Planificador plan` y los que pide `planificador.h`; se
+   define `plan_placa`, y encender y reiniciar llaman a `plan_encender` y a `plan_reiniciar`.
+5. **El oráculo** (`<placa>_oraculo.c`) llena una `OraculoForma` y la abre. A qué cuadro pertenece lo que hace la CPU de sonido y
    cuándo se le mira la RAM lo sigue resolviendo la placa, porque depende de sus relojes.
-5. **El estado** (`<placa>_estado.c`) es una función que describe la placa con `estado_tramo`, `ESTADO_APARTE`,
-   `estado_del_gabinete` y `estado_anillo`. **Un puntero nuevo en la estructura de la placa se aparta aquí.**
-6. **El run** (`tools/<placa>run.c`) define `run_placa`, sin `main`.
-7. **CMake:**
+6. **El estado** (`<placa>_estado.c`) es una función que describe la placa con `estado_tramo`, `ESTADO_APARTE`,
+   `estado_del_gabinete` y `estado_anillo`. **Un puntero nuevo en la estructura de la placa se aparta aquí**, y también
+   `g->plan.fijo`. Si cambia la estructura, se sube la versión: un estado de antes se rechaza y dice por qué.
+7. **El run** (`tools/<placa>run.c`) define `run_placa`, sin `main`.
+8. **CMake:**
 
    ```cmake
    include("${RAIZ}/nucleos/nucleos.cmake")
@@ -71,20 +102,19 @@ static const ArcadeSet sets[] = {                   /* generada desde ficha.md: 
    arcade_run(mijuegorun mijuego_core tools/mijuegorun.c)
    ```
 
-`run.c` se compila con el tipo de cada placa (`M68K_HOST`), como `nucleos/m68k` y `nucleos/bus`. Los demás no saben qué placa los usa.
+`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (`M68K_HOST`), como `nucleos/m68k` y
+`nucleos/bus`. Los demás no saben qué placa los usa.
 
 ## Qué queda fuera
 
-- **Simpsons:** su CPU es otra (052001) y conserva su cargador, su volcado y su `simpsons-cli`. De aquí solo toma la descripción
-  (`arcade_descripcion` en CMake); los archivos de cada set siguen en `src/machine/romsets.def`.
+- **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí solo toma
+  la descripción (`arcade_descripcion` en CMake); los archivos de cada set siguen en `src/machine/romsets.def`.
 - **Los programas `<id>check`:** cada uno comprueba cosas de su placa y son cortos.
-- **El formato del estado de Sunset Riders:** conserva el que ya tenía (`juegos/ssriders/src/kt2_formato.c`), para que los estados
-  guardados sigan sirviendo. Lo demás usa [`nucleos/estado`](../../nucleos/estado/estado.h).
 
 ## Lo que cambió respecto a los programas de antes
 
-Volcados, audio, capturas, RAM y estados salen idénticos byte a byte en los 131 sets. Los estados guardados con la versión anterior
-cargan en la nueva. Lo que cambió a propósito está en `<id>run`:
+Volcados, audio, capturas, RAM y estados salieron idénticos byte a byte en los 131 sets. Lo que cambió a propósito está en
+`<id>run`:
 
 - Todos tienen las mismas opciones comunes, y `--ayuda` las dice junto con las de su placa. Una opción que la placa no tiene se
   rechaza. `ssrun` acepta también sus nombres de antes: `--recomp` y `--diff`.
@@ -106,6 +136,14 @@ Con la tabla de juegos (25 de diciembre de 2026) también salen idénticos, ahor
 - La ventana comprueba el nombre del set antes de abrir la placa y todos los juegos lo dicen igual.
 - Simpsons nombra sus versiones con los títulos de MAME, en inglés. Antes tenía los suyos en español.
 
+Con el planificador (25 de diciembre de 2026), los volcados, el audio, las capturas, la RAM y las medidas de las IRQ y del perro
+guardián salen idénticos en los 140 sets, y cambia esto:
+
+- **Los estados guardados de antes ya no cargan** en las placas con 68000: el programa los rechaza y dice que son de otra versión. El
+  de Sunset Riders usa ya [`nucleos/estado`](../../nucleos/estado/estado.h), como los demás. Los de Simpsons siguen sirviendo.
+- `--describir` dice también las líneas del cuadro, las IRQ y el perro guardián.
+- `--pila` está en todas las placas; antes faltaba en TMNT2 y Sunset Riders.
+
 ## Pruebas
 
 ```powershell
@@ -114,5 +152,7 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
 No usan ROM. `tests/prueba/` es una placa inventada con la que se prueba el run entero (opciones, volcado, audio, capturas, estados y
 los tres modos). `test_comun.py` comprueba además que las tablas estén al día con las fichas y que ninguna placa vuelva a escribir por
-su cuenta lo que hace el chasis. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con
-su ficha: chips, relojes, pantalla y sets.
+su cuenta lo que hace el chasis. `test_planificador.c` prueba el planificador con esa placa: en qué ciclo cae cada línea, el orden de
+lo que pasa en el cuadro, quién suelta cada IRQ, cuándo la ve el 68000, el perro guardián y que el atajo dé lo mismo que mirar tras
+cada instrucción. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con su ficha:
+chips, relojes, pantalla, líneas y sets.

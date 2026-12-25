@@ -145,10 +145,11 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   es un ejemplo corto). En `CMakeLists.txt` se agrega `bus` a `arcade_nucleos`, y la prueba en C de la placa comprueba que
   `bus_error(&m68k_mapa)` da NULL. El mismo mapa va en el `M68kGenPlaca` del recompilador (G3): una zona que falte en la tabla
   también le falta a él.
-- **Lo que no es de la placa ya está hecho:** el cargador, el volcado del oráculo, el estado guardado y el programa sin ventana son
-  el chasis común, [`placas/comun`](../placas/comun/README.md), y una placa nueva solo se describe. En G1 toca la
-  máquina (`<placa>_maquina.c`), `regiones.py`, la tabla que genera `placas/comun/tools/sets_desde_ficha.py` y un `<placa>_load.c`
-  corto. El oráculo y el `run` entran en G2, y el estado, en G7. Si a una placa le falta algo, se agrega al chasis: no se copia.
+- **Lo que no es de la placa ya está hecho:** el cargador, el planificador, el volcado del oráculo, el estado guardado y el programa
+  sin ventana son el chasis común, [`placas/comun`](../placas/comun/README.md), y una placa nueva solo se describe. En G1 toca la
+  máquina (`<placa>_maquina.c`, con sus líneas y sus IRQ), `regiones.py`, la tabla que genera
+  `placas/comun/tools/sets_desde_ficha.py` y un `<placa>_load.c` corto. `plan_placa`, el oráculo y el `run` entran en G2, y el
+  estado, en G7. Si a una placa le falta algo, se agrega al chasis: no se copia.
 
 ### G2 en la práctica (lo que salió con TMNT2)
 
@@ -183,8 +184,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   siempre al pedir la palabra siguiente, y eso cambia de una instrucción a otra (`nucleos/m68k_irq`); (3) `ADDQ.L` y
   `SUBQ.L #,An` duran 8 ciclos en MAME y en el manual, y el núcleo cuenta 6. Con las tres, 3000 IRQ de cada juego caen en el
   mismo ciclo y PC que en MAME y los volcados salen idénticos, pila incluida. Otro juego con un 68000 debe probar las tres antes
-  de dar por inevitable una diferencia en el punto de la IRQ. Ya están hechas en `nucleos/m68k_placa/m68k_tiempo.h`: la placa
-  pone tres campos en su estructura y llama a sus funciones (`juegos/snowbros/src/snowbros_placa.c` es el ejemplo).
+  de dar por inevitable una diferencia en el punto de la IRQ. Ya están hechas en `nucleos/m68k_placa/m68k_tiempo.h` y las aplica el
+  planificador común: la placa solo pone sus tres campos en su estructura (`juegos/snowbros/src/snowbros_placa.h` es el ejemplo).
 - **Comparar todos los sets, no solo el padre:** correr los 81 contra MAME tarda unos minutos y es lo que mostró que los piratas
   con chips sin volcar difieren solo porque MAME rellena el hueco con bytes suyos. Para probarlo se ponen esos mismos bytes en
   nuestra ROM y se compara otra vez.
@@ -199,8 +200,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 - **El código generado no se versiona y vale para un solo set:** las pruebas lo generan en una carpeta temporal y lo borran
   (compilarlo con `-O1` tarda unos 40 s con 8 hilos). Los seis clones cambian el programa del 68000: el código del padre con la
   ROM de `tmnt2a` da una diferencia en el cuadro 0, y `validate` la dice.
-- **La regla de la IRQ ya estaba decidida en G2, y G3 solo la respeta:** `tmnt2_despues` (hoy `kt2_despues`, en `placas/konami-tmnt2/`) corre tras cada instrucción en el
-  intérprete (`m68k_run`) y en el código generado (la macro `AFTER` de `kt2_recomp.h`), y el código generado sale de su
+- **La regla de la IRQ ya estaba decidida en G2, y G3 solo la respeta:** `tmnt2_despues` (hoy `plan_despues`, del planificador común) corre tras cada instrucción en el
+  intérprete (`m68k_run`) y en el código generado (la macro `AFTER`), y el código generado sale de su
   función en cuanto hay una IRQ que la máscara deja pasar; la entrada a la IRQ la hace el mismo bucle (`m68k_run_hybrid`). Se
   prueba comparando el ciclo y el PC de cada entrada (`--medir-irq`) en los dos caminos, y que la IRQ caiga en más de un punto
   del bucle de espera (si no, la prueba no distinguiría «por instrucción» de «por bloque»).
@@ -223,8 +224,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 - **El generador ya es un núcleo:** un juego con 68000 usa `nucleos/m68k_gen` y solo escribe su `M68kGenPlaca` (ver
   `placas/cps1/tools/cps1recomp.c`), no otra copia del recompilador.
-- **Lo que corre ese código también es común:** `nucleos/m68k_placa/m68k_placa.h` tiene `AFTER`, `LEAVE` y el despachador. El
-  `<prefijo>_recomp.h` de la placa solo dice qué hace tras cada instrucción (`M68K_PLACA_DESPUES`) y lo incluye.
+- **Lo que corre ese código también es común:** `nucleos/m68k_placa/m68k_placa.h` tiene `AFTER`, `LEAVE` y el despachador, y
+  `placas/comun/src/planificador_recomp.h` los une al planificador. El `<prefijo>_recomp.h` de la placa solo incluye los dos suyos.
 - **El build tampoco se copia:** `nucleos/nucleos.cmake` tiene `arcade_nucleos` (agrega los núcleos por su nombre),
   `arcade_recompilador` (el programa que genera) y `arcade_recompilado` (la biblioteca con lo generado y los programas que la
   usan). `juegos/snowbros/CMakeLists.txt` es el ejemplo de un juego con placa propia. Una traza nueva en su carpeta se toma en el
@@ -542,8 +543,9 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
 - **Primero se comparan los archivos equivalentes línea a línea.** Lo que difiere es un dato del juego (va a `kt2_juego.h` o a una
   tabla), una función que pone cada juego (su protección, sus formatos de archivo) o una diferencia de comportamiento, que se
   conserva con una opción y se anota como pendiente: juntar la placa no es el momento de cambiarla.
-- **Los formatos que alguien ya guardó no cambian:** el estado guardado y la cabecera del volcado quedan por juego, y los
-  programas, las bibliotecas, las opciones de CMake y las pruebas conservan su nombre.
+- **Los formatos que alguien ya guardó no cambian:** la cabecera del volcado queda por juego, y los programas, las bibliotecas, las
+  opciones de CMake y las pruebas conservan su nombre. El estado guardado sí puede cambiar si el formato nuevo es mejor (lo decidió
+  el usuario el 25 de diciembre de 2026): se sube su versión, para que uno viejo se rechace y diga por qué.
 - **Mueve con `git mv` y edita las diferencias;** reescribir un archivo de memoria mete errores que las pruebas tardan en ver.
 
 ## Mudar un juego que ya funciona (lo que salió con Sunset Riders)
