@@ -4,7 +4,6 @@ Cada set cambia dos archivos del 68000 y la imagen de su EEPROM; lo demás es co
 (comprobado byte a byte con juegos/xmen/mame/volcar_programa.lua): el 68000, por parejas de bytes (ROM_LOAD16_BYTE); los tiles,
 palabras de 2 bytes en grupos de 4 (ROM_LOAD32_WORD), y los sprites, en grupos de 8 (ROM_LOAD64_WORD).
 """
-JUEGOS = ("xmen",)
 CABECERA = "xmen_load.h"
 NOMBRE = "xmen_roms"
 COMUNES = True

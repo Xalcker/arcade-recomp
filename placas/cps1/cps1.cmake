@@ -33,6 +33,7 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_placa.c"
     "${CPS1_DIR}/src/cps1_sonido.c"
     "${CPS1_DIR}/src/cps1_video.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_juego.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c")
   target_include_directories(${id}_core PUBLIC "${CPS1_DIR}/src")
   arcade_chasis(${id}_core)

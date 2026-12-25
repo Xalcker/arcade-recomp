@@ -2,8 +2,9 @@
  * La E/S de CPS1 (0x800000-0x8001FF): entradas, interruptores, monedas, registros del CPS-A y del CPS-B y latches de sonido.
  *
  * Cada set tiene su perfil: el CPS-B de cada tirada de la placa contesta con registros distintos, y muchos piratas mueven
- * las entradas. Los perfiles se midieron en MAME 0.289 con placas/cps1/mame/perfil_es.lua (lo que contesta cada palabra y en
- * qué bit aparece cada botón), sin leer su código; la prueba repite la comparación en todos los sets.
+ * las entradas. Los perfiles están en cada juego (cps1_juego.h). Se midieron en MAME 0.289 con placas/cps1/mame/perfil_es.lua (lo
+ * que contesta cada palabra y en qué bit aparece cada botón), sin leer su código; la prueba repite la comparación en todos los
+ * sets.
  */
 #ifndef CPS1_ES_H
 #define CPS1_ES_H
@@ -19,6 +20,9 @@ enum {
     CPS1_IN2_DOBLE          /* repetidos en los dos bytes */
 };
 
+/* Un byte que un chip de protección devuelve en la ventana de ROM, donde no hay programa */
+typedef struct { u32 dir; u8 valor; } Cps1Fija;
+
 typedef struct Cps1Placa {
     u16 cpsb;               /* dónde empiezan los 32 registros del CPS-B, desde 0x800000 */
     u16 cpsb_espejo;        /* otra ventana a los mismos registros, o 0 */
@@ -33,13 +37,12 @@ typedef struct Cps1Placa {
     u8  changer;            /* CPS Changer: Select en vez de monedas, B5 y B6 en IN0 y B4 en IN1 */
     u8  dip[3];             /* interruptores A, B y C por omisión */
     u16 latch;              /* dónde está el latch de sonido 1, desde 0x800000 (el 2, 8 más allá) */
+    const Cps1Fija *fijas;  /* lo que contesta el chip de protección que tienen algunos piratas, o NULL */
+    int n_fijas;
 } Cps1Placa;
 
-/* El perfil de un set, o NULL si no está en la tabla */
-const Cps1Placa *cps1_es_placa(const char *set);
-
-/* Escribe en la ventana de ROM las lecturas fijas de los chips de protección que tienen algunos piratas */
-void cps1_es_proteger(Cps1 *g, const char *set);
+/* Escribe en la ventana de ROM las lecturas fijas del chip de protección, si la placa lo tiene */
+void cps1_es_proteger(Cps1 *g);
 
 /* La palabra en 0x800000 + desp (desp par y menor que CPS1_ES_TAM). Sin perfil, 0 */
 u16 cps1_es_leer(const Cps1 *g, u32 desp);

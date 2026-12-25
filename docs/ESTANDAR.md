@@ -37,7 +37,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `frontal/`, la biblioteca común | La ventana con SDL3 (escala, 4:3, pantalla completa); el audio y su remuestreo; teclado y mandos, con remapeo; el menú del juego; estados por ranura y rebobinado; pausa y avance rápido; dónde se guardan EEPROM, estados y configuración; la línea de comandos y el modo sin ventana para el oráculo. Pone el `main` de cada juego |
 | `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
-| `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio |
+| `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio; en `cps1`, el perfil de cada set, y la placa no nombra a ninguno |
 | [`placas/comun/`](../placas/comun/README.md), el chasis | Lo que toda placa con 68000 necesita y no es de ninguna: el cargador de sets por regiones, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
 
 No se repiten núcleos ni placas, como en MAME: una CPU o un chip tiene un solo núcleo en `nucleos/`, y lo que le falte se le

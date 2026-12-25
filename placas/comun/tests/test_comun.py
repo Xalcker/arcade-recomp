@@ -4,6 +4,7 @@
 
 Hace falta un compilador de C (clang, gcc o cc); sin él se saltan las pruebas en C.
 """
+import glob
 import os
 import re
 import shutil
@@ -11,8 +12,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import chasis
+import sets_desde_ficha
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GENERADOR = os.path.join(chasis.COMUN, "tools", "sets_desde_ficha.py")
@@ -60,6 +63,23 @@ class Tablas(unittest.TestCase):
     def test_un_juego_que_no_existe(self):
         r = ejecutar([sys.executable, GENERADOR, "--comprobar", "pacman"], env=dict(os.environ, PYTHONUTF8="1"))
         self.assertEqual(r.returncode, 2)
+
+    def test_los_juegos_de_cada_placa(self):
+        """Salen de los CMakeLists.txt. Ninguna placa los anota, y ninguna tabla de sets se queda sin generador."""
+        self.assertEqual(chasis.juegos_de("konami-tmnt2"), ["ssriders", "tmnt2"])
+        self.assertEqual(chasis.juegos_de("cps1"), ["ffight", "sf2", "sf2ce", "sf2hf", "sfzch"])
+        self.assertEqual(chasis.juegos_de("cps"), [])
+        con_tabla = [os.path.basename(os.path.dirname(os.path.dirname(r))) for r in
+                     glob.glob(os.path.join(chasis.RAIZ, "juegos", "*", "src", "*_sets.c"))]
+        self.assertEqual(sorted(sets_desde_ficha.placas()), sorted(con_tabla))
+
+    def test_las_rarezas_de_un_set_que_no_esta_en_la_ficha(self):
+        """Un nombre mal escrito en rarezas.py no pasa en silencio, ni uno que la placa no sabría usar."""
+        todas = sets_desde_ficha.placas()
+        for juego, raras in (("sf2", {"sf2rkk": {"hermana": True}}), ("snowbros", {"snowbrosa": {"hermana": True}})):
+            with self.subTest(juego=juego), mock.patch.object(sets_desde_ficha, "rarezas", lambda _, r=raras: r):
+                with self.assertRaisesRegex(SystemExit, "%s: rarezas.py" % juego):
+                    sets_desde_ficha.generar(juego, todas[juego])
 
 
 class Capas(unittest.TestCase):

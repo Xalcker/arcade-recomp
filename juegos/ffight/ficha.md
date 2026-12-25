@@ -443,7 +443,7 @@ Final Fight (USA 900613)
   | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 |
   | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 |
 
-  El CPS-B de cada tirada contesta distinto en su identificación (tabla en `placas/cps1/src/cps1_es.c`): CPS-B-04 (registro 0x20: 0x0004) en `ffight`, `ffighta`, `ffightu`, `ffightu1` y `ffightj`; CPS-B-01 (sin identificación; el registro 0 se lee 0) en `ffightua`, `ffightj1` y `ffightjh`; CPS-B-02 (0x20: 0x0002) en `ffightj2`; CPS-B-03 (0x24: 0x0003) en `ffightub` y `ffightj3`; CPS-B-05 (0x20: 0x0005) en `ffightuc` y `ffightj4`. Ninguno tiene multiplicador ni botones en IN2.
+  El CPS-B de cada tirada contesta distinto en su identificación (tabla en `juegos/ffight/src/ffight_juego.c`): CPS-B-04 (registro 0x20: 0x0004) en `ffight`, `ffighta`, `ffightu`, `ffightu1` y `ffightj`; CPS-B-01 (sin identificación; el registro 0 se lee 0) en `ffightua`, `ffightj1` y `ffightjh`; CPS-B-02 (0x20: 0x0002) en `ffightj2`; CPS-B-03 (0x24: 0x0003) en `ffightub` y `ffightj3`; CPS-B-05 (0x20: 0x0005) en `ffightuc` y `ffightj4`. Ninguno tiene multiplicador ni botones en IN2.
 - Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). En la ROM de cada set: SSP de reset 0x00FF1000 en los 13; el PC de reset va de 0x05E7AC a 0x06118C según el set; la IRQ apunta a 0x00053E (0x000532 en `ffightjh`). Se pide al empezar el vblank (línea 240).
 
 ## CPU de sonido y chips
@@ -473,7 +473,7 @@ Final Fight (USA 900613)
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
-- Dibujo (`placas/cps1/src/cps1_video.h`): el de la placa común, el mismo de `sf2`. Dónde tiene cada tirada del CPS-B el control de capas, las prioridades y la paleta está en la tabla de `cps1_video.c`, y el reparto de tiles lo da el mapeador S224B (sets de fuera de Japón y `ffightjh`) o S222B (sets de Japón).
+- Dibujo (`placas/cps1/src/cps1_video.h`): el de la placa común, el mismo de `sf2`. Dónde tiene cada tirada del CPS-B el control de capas, las prioridades y la paleta está en la tabla de `cps1_video.c`, y el reparto de tiles lo da el mapeador S224B (sets de fuera de Japón y `ffightjh`) o S222B (sets de Japón). Los dos mapeadores y cuál lleva cada set están en `juegos/ffight/src/ffight_juego.c`.
 
 ## Almacenamiento
 
@@ -547,7 +547,7 @@ además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 | OKI MSM6295 ADPCM | `nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Mezcla de audio | `nucleos/remuestreo`: port a C del remuestreador «lofi» de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
-| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman), con las tablas CPS-B-01 a CPS-B-05 y los mapeadores S224B y S222B para `ffight` | BSD-3-Clause (la de MAME) | MAME 0.289 (`cps1_v.cpp`); SF2Recomp `446be88` |
+| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman), con las tablas CPS-B-01 a CPS-B-05, y `juegos/ffight/src/ffight_juego.c`, con los mapeadores S224B y S222B | BSD-3-Clause (la de MAME) | MAME 0.289 (`cps1_v.cpp`); SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` y `placas/cps1/mame/captura.lua` | MIT | este repo |
 | Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/`; la E/S de cada set, medida en MAME 0.289 | MIT | este repo |

@@ -1,6 +1,6 @@
 /*
  * Comprobaciones de la placa CPS1 sin las ROM de ningún juego: el cargador con un set inventado, el bus y el 68000 sobre ese
- * bus. Recibe una carpeta vacía donde puede escribir.
+ * bus, y la E/S y el dibujo con los perfiles de los juegos. Recibe una carpeta vacía donde puede escribir.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,12 +18,47 @@
 #include "png.h"
 #include "sha1.h"
 
+/* Los perfiles de los juegos, juntos: cada archivo define los mismos nombres, así que aquí se le cambian. La tabla de sets no hace
+ * falta */
+const RomJuego cps1_roms = { "", 0, 0, 0, 0 };
+#define cps1_juego juego_ffight
+#define PERFILES PERFILES_FFIGHT
+#include "../../../juegos/ffight/src/ffight_juego.c"
+#undef cps1_juego
+#undef PERFILES
+#define cps1_juego juego_sf2
+#define PERFILES PERFILES_SF2
+#include "../../../juegos/sf2/src/sf2_juego.c"
+#undef cps1_juego
+#undef PERFILES
+#define cps1_juego juego_sf2ce
+#define PERFILES PERFILES_SF2CE
+#include "../../../juegos/sf2ce/src/sf2ce_juego.c"
+#undef cps1_juego
+#undef PERFILES
+#define cps1_juego juego_sfzch
+#define PERFILES PERFILES_SFZCH
+#include "../../../juegos/sfzch/src/sfzch_juego.c"
+#undef cps1_juego
+#undef PERFILES
+
 static int fallos, hechas;
 #define OK(c) do { hechas++; if (!(c)) { fallos++; printf("FALLO línea %d: %s\n", __LINE__, #c); } } while (0)
 
 static Cps1 g;
 
-/* --- Cargador: lo que la placa pone sobre el común (placas/comun/tests), con un juego inventado de dos sets --- */
+/* El perfil de un set de cualquiera de esos juegos */
+static const Cps1Perfil *perfil_de(const char *set)
+{
+    static const Cps1Juego *const JUEGOS[] = { &juego_ffight, &juego_sf2, &juego_sf2ce, &juego_sfzch };
+    for (int i = 0; i < ROM_N(JUEGOS); i++) {
+        const Cps1Perfil *p = cps1_perfil(JUEGOS[i], set);
+        if (p) return p;
+    }
+    return NULL;
+}
+
+/* --- Cargador: lo que la placa pone sobre el común (placas/comun/tests), con un juego inventado de tres sets --- */
 
 #define TAM 16
 static u8 bytes_a[TAM], bytes_b[TAM];
@@ -48,28 +83,38 @@ static void cargador(const char *dir)
         { "p.bin", 0, TAM, crc32_calcular(bytes_a, TAM), sha_a, CPS1_REG_PROG, ROM_LINEAL, 0, 0, TAM, 0 },
         { "g.bin", 0, TAM, crc32_calcular(bytes_b, TAM), sha_b, CPS1_REG_GFX, ROM_LINEAL, 0, 0, TAM, 0 },
     };
-    /* Nombres de sets reales: el cargador pone además el perfil de E/S de cada uno */
-    const RomSet sets[] = { { "sf2ce", padre, 2, 0, 0 }, { "sf2rb", padre, 2, 0, CPS1_RAM_EXTRA } };
-    const Cps1Juego juego = { { "sf2ce", sets, 2, 0, 0 }, 64, 12 };
-    const RomSet sin_perfil[] = { { "nuevo", padre, 2, 0, 0 } };
-    const Cps1Juego juego_sin_perfil = { { "nuevo", sin_perfil, 1, 0, 0 }, 64, 12 };
+    /* `nuevo` está en la ficha y nadie le ha puesto perfil */
+    const RomSet sets[] = { { "juego", padre, 2, 0, 0 }, { "juegob", padre, 2, 0, 0 }, { "nuevo", padre, 2, 0, 0 } };
+    const RomJuego roms = { "juego", sets, ROM_N(sets), 0, 0 };
+    const Cps1Perfil perfiles[] = {
+        { .sets = "juegoa juego", .es = { CPS1_ES_6_BOTONES_B21 }, .video = { .cpsb = &cps1_b21, .mapa = &cps1_stf29 } },
+        { .sets = "juegob", .es = { CPS1_ES_3_BOTONES(0x20, 4) }, .video = { .cpsb = &cps1_b04, .mapa = &cps1_stf29 }, .ram_extra = 1 },
+    };
+    const Cps1Juego juego = { &roms, 64, 12, perfiles, ROM_N(perfiles) };
+
+    /* El nombre tiene que ser el de un set entero */
+    OK(cps1_perfil(&juego, "juego") == &perfiles[0] && cps1_perfil(&juego, "juegoa") == &perfiles[0]);
+    OK(cps1_perfil(&juego, "juegob") == &perfiles[1]);
+    OK(cps1_perfil(&juego, "jueg") == NULL && cps1_perfil(&juego, "juego ") == NULL && cps1_perfil(&juego, "") == NULL);
+    OK(cps1_perfil(&juego, "juegoa juego") == NULL && cps1_perfil(&juego, "a") == NULL);
 
     /* No hay nada: dice qué archivo falta y no deja reservada la memoria de gráficos */
     char ruta[1024], err[1200];
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "p.bin") != NULL);
+    OK(cps1_cargar_set(&g, &juego, dir, "juego", err, sizeof err) == 1 && strstr(err, "p.bin") != NULL);
     OK(g.gfx == NULL && g.gfx_tam == 0);
 
     snprintf(ruta, sizeof ruta, "%s/p.bin", dir);
     escribir(ruta, bytes_a, TAM);
     snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
     escribir(ruta, bytes_b, TAM);
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 0);
+    OK(cps1_cargar_set(&g, &juego, dir, "juego", err, sizeof err) == 0);
     OK(g.gfx != NULL && g.gfx_tam == 64 && memcmp(g.rom, bytes_a, TAM) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
     OK(g.gfx && g.gfx[TAM] == 0 && g.gfx[63] == 0);
     OK(g.ext == NULL);                          /* la RAM extra es solo de los sets que la piden */
-    OK(g.placa == cps1_es_placa("sf2ce") && g.linea == 768);       /* 64 µs a 12 MHz */
-    OK(cps1_cargar_set(&g, &juego_sin_perfil, dir, "nuevo", err, sizeof err) == 1 && strstr(err, "perfil") != NULL);
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2rb", err, sizeof err) == 0 && g.ext != NULL);
+    OK(g.placa == &perfiles[0].es && g.video == &perfiles[0].video && g.linea == 768);     /* 64 µs a 12 MHz */
+    OK(cps1_cargar_set(&g, &juego, dir, "nuevo", err, sizeof err) == 1);
+    OK(strstr(err, "perfil") != NULL && strstr(err, "juegos/juego/src/juego_juego.c") != NULL);
+    OK(cps1_cargar_set(&g, &juego, dir, "juegob", err, sizeof err) == 0 && g.ext != NULL && g.placa == &perfiles[1].es);
     OK(cps1_cargar_set(&g, &juego, dir, "nada", err, sizeof err) == 1 && strstr(err, "no es un set") != NULL);
     cps1_liberar(&g);
 }
@@ -149,10 +194,13 @@ static void bus(void)
 
 static void placa_de(const char *set)
 {
+    const Cps1Perfil *p = perfil_de(set);
     memset(&g, 0, sizeof g);
     g.linea = 640;
-    g.placa = cps1_es_placa(set);
-    g.video = cps1_video_cfg(set);
+    OK(p != NULL);
+    if (!p) return;
+    g.placa = &p->es;
+    g.video = &p->video;
 }
 
 static u16 es(u32 desp) { return m68k_rd16(&g, 0x800000 + desp); }
@@ -187,8 +235,6 @@ static void entradas_al_cruzar_el_cuadro(void)
 
 static void entradas_y_registros(void)
 {
-    OK(cps1_es_placa("nada") == NULL && cps1_es_placa("sf2amf") != NULL && cps1_es_placa("sf2am") == NULL);
-
     placa_de("sf2");
     OK(es(0x00) == 0xFFFF && es(0x06) == 0xFFFF && es(0x18) == 0xFFFF);
     cps1_pulsar(&g, 0, CPS1_B1, 1);
@@ -257,7 +303,7 @@ static void entradas_y_registros(void)
 
     /* Las protecciones de algunos piratas: valores fijos en la ventana de ROM */
     placa_de("sf2bhh");
-    cps1_encender(&g, "sf2bhh");
+    cps1_encender(&g);
     OK(m68k_rd8(&g, 0x201201) == 0x02 && m68k_rd8(&g, 0x281201) == 0x40);
 
     /* ffight: la identificación de cada tirada del CPS-B, tres botones, sin IN2 y sus interruptores */
@@ -289,7 +335,7 @@ static void arrancar(u32 ssp, const u8 *programa, size_t n, const u8 *manejador,
     poner32(0x68, 0x600);
     memcpy(g.rom + 0x400, programa, n);
     memcpy(g.rom + 0x600, manejador, m);
-    cps1_encender(&g, "sf2");
+    cps1_encender(&g);
 }
 
 static int una(Cps1 *p) { cps1_despues(p); return ++cuantas >= tope; }
@@ -808,10 +854,6 @@ static void dibujar(void) { cps1_video_dibujar(&g, im); }
 
 static void video(const char *dir)
 {
-    /* Los sets que no están en la tabla no tienen perfil */
-    OK(cps1_video_cfg("sf2") != NULL && cps1_video_cfg("sfzbch") != NULL);
-    OK(cps1_video_cfg("sf") == NULL && cps1_video_cfg("sf2 ") == NULL && cps1_video_cfg("") == NULL);
-
     gfx = malloc(GFX_TAM);
     OK(gfx != NULL);
     if (!gfx) return;

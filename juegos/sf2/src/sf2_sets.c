@@ -1916,4 +1916,4 @@ static const RomSet sets[] = {
     { "sf2um", t_sf2um, ROM_N(t_sf2um), 0, 0 },
 };
 
-const Cps1Juego cps1_juego = { { "sf2", sets, ROM_N(sets), 0, 0 }, 0x600000, 10 };
+const RomJuego cps1_roms = { "sf2", sets, ROM_N(sets), 0, 0 };

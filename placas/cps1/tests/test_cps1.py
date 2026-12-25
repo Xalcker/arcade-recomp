@@ -1,12 +1,12 @@
-"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo) y G5 (sonido) de la placa CPS1, común a sf2, sf2ce, sf2hf, sfzch y ffight.
+"""Pruebas de G1 (CPU y ROM), G2 (arranque), G4 (vídeo) y G5 (sonido) de la placa CPS1, con todos los juegos que la usan.
 
     python -m unittest discover -s placas/cps1/tests -p "test_*.py"
 
 Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las comprobaciones en C de `test_cps1.c` (cargador
-con un juego inventado, bus, 68000, E/S, IRQ, volcado, sonido y dibujo) y que la tabla de vídeo está al día con las fichas (la de
-sets se comprueba en placas/comun/tests). Con variables de entorno, además:
+con un juego inventado, bus, 68000, E/S, IRQ, volcado, sonido y dibujo), que los perfiles de cada juego son los sets de su ficha (la
+tabla de sets se comprueba en placas/comun/tests) y que la placa no nombra a ninguno. Con variables de entorno, además:
 
-  CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/, sfzch/ y ffight/ (cada una con sus clones en subcarpetas): carga y
+  CPS1_ROMS      carpeta que contiene la de cada juego: sf2/, sf2ce/... (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
   MAME_EXE       (con CPS1_ROMS) compara, set por set, con MAME 0.289: las regiones del cargador
                  (`mame/volcar_regiones.lua`), qué direcciones son RAM, unas lecturas de direcciones sin dispositivo, lo que
@@ -38,7 +38,7 @@ import chasis  # noqa: E402
 import comun  # noqa: E402
 import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
-JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch", "ffight")
+JUEGOS = chasis.juegos_de("cps1")
 LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
 # Direcciones sin dispositivo ni efectos, fuera de la E/S
 LECTURAS = "400000,7ffffe,800200,8ffffe,930000,a00000,f00000,fefffe"
@@ -78,9 +78,28 @@ FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in (
     "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES
 INCLUIR = [os.path.join(PLACA, "src")] + chasis.INCLUIR + [os.path.join(NUCLEOS, n) for n in (
     "bus", "m68k", "m68k_irq", "m68k_placa", "okim6295", "remuestreo", "ym2151", "z80")]
-# Los programas de un juego, sin su tabla de sets ni lo de FUENTES
+# Los programas de un juego, sin lo que pone el juego (del_juego) ni lo de FUENTES
 CPS1CHECK = [os.path.join(PLACA, "tools", "cps1check.c")]
 CPS1RUN = [os.path.join(PLACA, "tools", "cps1run.c"), chasis.RUN]
+
+
+def del_juego(juego):
+    """Lo que cada juego pone en sus programas: la tabla de sets y los perfiles."""
+    return [os.path.join(RAIZ, "juegos", juego, "src", juego + n) for n in ("_sets.c", "_juego.c")]
+
+
+def sets_de_la_ficha(juego):
+    with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
+        return comun.parsear_ficha(f.read())[2]
+
+
+def aviso_bsd(ruta):
+    """El aviso de licencia de un archivo con datos de MAME, desde el titular hasta el final, o None."""
+    with open(ruta, encoding="utf-8") as f:
+        texto = f.read()
+    m = re.search(r"\nBSD 3-Clause License\. .*?SUCH DAMAGE\.\n", re.sub(r"^ \* ?", "", texto, flags=re.MULTILINE), re.DOTALL)
+    empieza = texto.startswith("// license:BSD-3-Clause\n// copyright-holders:Paul Leaman\n")
+    return m.group(0) if m and empieza else None
 
 
 def compilador():
@@ -134,15 +153,39 @@ class SinRom(unittest.TestCase):
             self.assertEqual(oraculo.leer_png(os.path.join(roms, "prueba.png")),
                              (2, 2, bytes((1, 2, 3, 4, 5, 6, 7, 8, 9, 250, 251, 252))))
 
-    def test_cada_set_de_las_fichas_tiene_perfil_de_video(self):
-        with open(os.path.join(PLACA, "src", "cps1_video.c"), encoding="utf-8") as f:
-            tabla = f.read().split("static const Cps1VideoCfg CFG[] = {", 1)[1].split("\n};", 1)[0]
-        con_perfil = " ".join(re.findall(r'"([^"]*)"', tabla)).split()
-        fichas = []
+    def test_cada_set_de_la_ficha_tiene_un_perfil(self):
+        self.assertGreater(len(JUEGOS), 4)
         for juego in JUEGOS:
-            with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
-                fichas += comun.parsear_ficha(f.read())[2]
-        self.assertEqual(sorted(con_perfil), sorted(fichas))
+            with self.subTest(juego=juego):
+                with open(del_juego(juego)[1], encoding="utf-8") as f:
+                    perfiles = re.findall(r'\.sets = ((?:"[^"]*"\s*)+)', f.read())
+                sets = " ".join("".join(re.findall(r'"([^"]*)"', p)) for p in perfiles).split()
+                self.assertEqual(sorted(sets), sorted(sets_de_la_ficha(juego)))
+
+    def test_los_perfiles_llevan_el_aviso_de_licencia(self):
+        """Qué CPS-B y qué mapeador lleva cada set sale de cps1_v.cpp de MAME (BSD-3-Clause), como el catálogo de la placa."""
+        entero = aviso_bsd(os.path.join(PLACA, "src", "cps1_video.c"))
+        self.assertIsNotNone(entero)
+        self.assertEqual(len(entero.splitlines()), 15)
+        for juego in JUEGOS:
+            with self.subTest(juego=juego):
+                self.assertEqual(aviso_bsd(del_juego(juego)[1]), entero)
+
+    def test_la_placa_no_nombra_a_ningun_set(self):
+        """Lo de cada juego va en juegos/<id>: agregar uno no toca la placa. Los comentarios sí dicen dónde se midió cada cosa."""
+        nombres = re.compile(r"\b(%s)\b" % "|".join(s for j in JUEGOS for s in sets_de_la_ficha(j)))
+        vistos = 0
+        for carpeta in ("src", "tools", "mame"):
+            for n in sorted(os.listdir(os.path.join(PLACA, carpeta))):
+                quitar = {".c": r"/\*.*?\*/|//[^\n]*", ".h": r"/\*.*?\*/|//[^\n]*", ".lua": r"--[^\n]*", ".py": r'""".*?"""|#[^\n]*'}
+                patron = quitar.get(os.path.splitext(n)[1])
+                if not patron:
+                    continue
+                vistos += 1
+                with open(os.path.join(PLACA, carpeta, n), encoding="utf-8") as f:
+                    codigo = re.sub(patron, "", f.read(), flags=re.DOTALL)
+                self.assertEqual(nombres.findall(codigo), [], n)
+        self.assertGreater(vistos, 20)
 
 
 class ConRom(unittest.TestCase):
@@ -159,8 +202,7 @@ class ConRom(unittest.TestCase):
         cls.check = {}
         for juego in JUEGOS:
             cls.check[juego] = os.path.join(cls.dir.name, juego + "check" + ext)
-            compilar(cc, cls.check[juego], [os.path.join(PLACA, "tools", "cps1check.c"),
-                                            os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")])
+            compilar(cc, cls.check[juego], CPS1CHECK + del_juego(juego))
 
     @classmethod
     def tearDownClass(cls):
@@ -251,10 +293,9 @@ class Arranque(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         cls.check, cls.correr, cls.sets = {}, {}, []
         for juego in JUEGOS:
-            tabla = os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
             for nombre, destino, fuentes in (("check", cls.check, CPS1CHECK), ("run", cls.correr, CPS1RUN)):
                 destino[juego] = os.path.join(cls.dir.name, juego + nombre + ext)
-                compilar(cc, destino[juego], fuentes + [tabla])
+                compilar(cc, destino[juego], fuentes + del_juego(juego))
             cls.sets += [(juego, s) for s in ejecutar([cls.check[juego], "--listar"]).stdout.split()]
 
     @classmethod

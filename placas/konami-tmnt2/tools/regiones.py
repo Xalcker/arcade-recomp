@@ -3,7 +3,6 @@
 Los cuatro archivos del 68000 van por parejas (ROM_LOAD16_BYTE: el primero aporta los bytes pares y el segundo los impares) y los
 de gráficos también (ROM_LOAD32_WORD). ssriderseaa es el único set con otro programa del Z80.
 """
-JUEGOS = ("tmnt2", "ssriders")
 CABECERA = "kt2_load.h"
 NOMBRE = "kt2_roms"
 ARCHIVO = "kt2_sets.c"

@@ -22,7 +22,7 @@ import unittest
 import wave
 
 from test_cps1 import (CPS1CHECK, CPS1RUN, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar,
-                       ejecutar, oraculo)
+                       del_juego, ejecutar, oraculo)
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
@@ -33,13 +33,9 @@ LARGA = 36000           # fotogramas de las partidas largas
 CADA = 500              # y una captura cada tantos
 
 
-def tabla_de(juego):
-    return os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
-
-
 def construir(cc, carpeta, nombre, juego):
     exe = os.path.join(carpeta, juego + nombre + EXT)
-    compilar(cc, exe, {"check": CPS1CHECK, "run": CPS1RUN}[nombre] + [tabla_de(juego)])
+    compilar(cc, exe, {"check": CPS1CHECK, "run": CPS1RUN}[nombre] + del_juego(juego))
     return exe
 
 
@@ -149,9 +145,9 @@ class Cierre(Base):
         for juego in JUEGOS:
             with self.subTest(set=juego):
                 exe = os.path.join(self.dir.name, juego + "_driver" + EXT)
-                compilar(compilador(), exe, [
+                compilar(compilador(), exe, del_juego(juego) + [
                     os.path.join(PLACA, "tests", "test_driver.c"), os.path.join(PLACA, "src", "cps1_driver.c"),
-                    os.path.join(RAIZ, "juegos", juego, "driver.c"), tabla_de(juego),
+                    os.path.join(RAIZ, "juegos", juego, "driver.c"),
                     "-I", os.path.join(RAIZ, "frontal"), '-DCPS1_SET_RECOMP="%s"' % juego])
                 r = ejecutar([exe, os.path.join(self.roms, juego)], timeout=900)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

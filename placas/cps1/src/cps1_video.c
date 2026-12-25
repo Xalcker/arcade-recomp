@@ -29,114 +29,29 @@
 
 /* --- El CPS-B de cada tirada (CPS_B_* de cps1_v.cpp): desplazamientos en bytes desde el principio del CPS-B --- */
 
-struct Cps1CpsB {
-    u8  capas_ctl;              /* control de capas: qué capa se dibuja en cada lugar y cuáles están encendidas */
-    u8  prioridad[4];           /* por grupo de tile: los pens que quedan delante de los sprites */
-    u8  paleta_ctl;             /* qué páginas de la paleta se copian */
-    u16 encendida[3];           /* bits del control de capas que encienden SCROLL1, SCROLL2 y SCROLL3 */
-};
+const Cps1CpsB
+    cps1_b01 = { 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x02, 0x04, 0x08 } },
+    cps1_b02 = { 0x2C, { 0x2A, 0x28, 0x26, 0x24 }, 0x22, { 0x02, 0x04, 0x08 } },
+    cps1_b03 = { 0x30, { 0x2E, 0x2C, 0x2A, 0x28 }, 0x26, { 0x20, 0x10, 0x08 } },
+    cps1_b04 = { 0x2E, { 0x26, 0x30, 0x28, 0x32 }, 0x2A, { 0x02, 0x04, 0x08 } },
+    cps1_b05 = { 0x28, { 0x2A, 0x2C, 0x2E, 0x30 }, 0x32, { 0x02, 0x08, 0x20 } },
+    cps1_b11 = { 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x08, 0x10, 0x20 } },
+    cps1_b12 = { 0x2C, { 0x2A, 0x28, 0x26, 0x24 }, 0x22, { 0x02, 0x04, 0x08 } },
+    cps1_b13 = { 0x22, { 0x24, 0x26, 0x28, 0x2A }, 0x2C, { 0x20, 0x02, 0x04 } },
+    cps1_b14 = { 0x12, { 0x14, 0x16, 0x18, 0x1A }, 0x1C, { 0x08, 0x20, 0x10 } },
+    cps1_b15 = { 0x02, { 0x04, 0x06, 0x08, 0x0A }, 0x0C, { 0x04, 0x02, 0x20 } },
+    cps1_b17 = { 0x14, { 0x12, 0x10, 0x0E, 0x0C }, 0x0A, { 0x08, 0x14, 0x02 } },
+    cps1_b18 = { 0x1C, { 0x1A, 0x18, 0x16, 0x14 }, 0x12, { 0x10, 0x08, 0x02 } },
+    cps1_b21 = { 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x02, 0x04, 0x08 } },
+    cps1_b_pirata = { 0x14, { 0x12, 0x10, 0x0E, 0x0C }, 0x0A, { 0x0E, 0x0E, 0x0E } };
 
-static const struct Cps1CpsB
-    B01 = { 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x02, 0x04, 0x08 } },
-    B02 = { 0x2C, { 0x2A, 0x28, 0x26, 0x24 }, 0x22, { 0x02, 0x04, 0x08 } },
-    B03 = { 0x30, { 0x2E, 0x2C, 0x2A, 0x28 }, 0x26, { 0x20, 0x10, 0x08 } },
-    B04 = { 0x2E, { 0x26, 0x30, 0x28, 0x32 }, 0x2A, { 0x02, 0x04, 0x08 } },
-    B05 = { 0x28, { 0x2A, 0x2C, 0x2E, 0x30 }, 0x32, { 0x02, 0x08, 0x20 } },
-    B11 ={ 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x08, 0x10, 0x20 } },
-    B12 = { 0x2C, { 0x2A, 0x28, 0x26, 0x24 }, 0x22, { 0x02, 0x04, 0x08 } },
-    B13 = { 0x22, { 0x24, 0x26, 0x28, 0x2A }, 0x2C, { 0x20, 0x02, 0x04 } },
-    B14 = { 0x12, { 0x14, 0x16, 0x18, 0x1A }, 0x1C, { 0x08, 0x20, 0x10 } },
-    B15 = { 0x02, { 0x04, 0x06, 0x08, 0x0A }, 0x0C, { 0x04, 0x02, 0x20 } },
-    B17 = { 0x14, { 0x12, 0x10, 0x0E, 0x0C }, 0x0A, { 0x08, 0x14, 0x02 } },
-    B18 = { 0x1C, { 0x1A, 0x18, 0x16, 0x14 }, 0x12, { 0x10, 0x08, 0x02 } },
-    B21 = { 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, 0x30, { 0x02, 0x04, 0x08 } },
-    HACK1 = { 0x14, { 0x12, 0x10, 0x0E, 0x0C }, 0x0A, { 0x0E, 0x0E, 0x0E } };
+/* --- Mapeadores de la placa B (mapper_* de cps1_v.cpp): los que usan varios juegos --- */
 
-/* --- Mapeadores de la placa B (mapper_* de cps1_v.cpp) ---
- * Un código de tile se pasa a unidades de 8x8 (los de 16x16 valen 2 y los de 32x32, 8), se busca el rango de su tipo y se
- * lleva a la posición de su banco en la ROM; fuera de todos los rangos, el tile es transparente */
-
-enum { SPR = 1, S1 = 2, S2 = 4, S3 = 8, TODOS = SPR | S1 | S2 | S3 };
-
-typedef struct { u8 tipos; u32 ini, fin; u8 banco; } Rango;
-
-struct Cps1Mapa {
-    u32 bancos[4];              /* tamaños en unidades de 8x8 */
-    int n;
-    Rango r[6];
-};
-
-/* STF29 (sf2) y S9263B (sf2ce y sf2hf): dos PAL distintas con los mismos rangos */
-static const struct Cps1Mapa MAPA_STF29 = {
+const Cps1Mapa cps1_stf29 = {
     { 0x8000, 0x8000, 0x8000, 0 }, 6,
-    { { SPR, 0x00000, 0x07FFF, 0 }, { SPR, 0x08000, 0x0FFFF, 1 }, { SPR, 0x10000, 0x11FFF, 2 },
-      { S3, 0x02000, 0x03FFF, 2 }, { S1, 0x04000, 0x04FFF, 2 }, { S2, 0x05000, 0x07FFF, 2 } }
+    { { CPS1_TILE_OBJ, 0x00000, 0x07FFF, 0 }, { CPS1_TILE_OBJ, 0x08000, 0x0FFFF, 1 }, { CPS1_TILE_OBJ, 0x10000, 0x11FFF, 2 },
+      { CPS1_TILE_S3, 0x02000, 0x03FFF, 2 }, { CPS1_TILE_S1, 0x04000, 0x04FFF, 2 }, { CPS1_TILE_S2, 0x05000, 0x07FFF, 2 } }
 };
-static const struct Cps1Mapa MAPA_SFZ63B = {
-    { 0x8000, 0x8000, 0x8000, 0x8000 }, 4,
-    { { TODOS, 0x00000, 0x07FFF, 0 }, { TODOS, 0x08000, 0x0FFFF, 1 }, { TODOS, 0x10000, 0x17FFF, 2 },
-      { TODOS, 0x18000, 0x1FFFF, 3 } }
-};
-/* S224B y S222B (ffight y sus clones): los mismos rangos, en un banco de 0x8000 o en dos de 0x4000 */
-static const struct Cps1Mapa MAPA_S224B = {
-    { 0x8000, 0, 0, 0 }, 4,
-    { { SPR, 0x00000, 0x043FF, 0 }, { S1, 0x04400, 0x04BFF, 0 }, { S3, 0x04C00, 0x05FFF, 0 }, { S2, 0x06000, 0x07FFF, 0 } }
-};
-static const struct Cps1Mapa MAPA_S222B = {
-    { 0x4000, 0x4000, 0, 0 }, 5,
-    { { SPR, 0x00000, 0x03FFF, 0 }, { SPR, 0x04000, 0x043FF, 1 }, { S1, 0x04400, 0x04BFF, 1 }, { S3, 0x04C00, 0x05FFF, 1 },
-      { S2, 0x06000, 0x07FFF, 1 } }
-};
-
-/* --- Cada set (cps1_config_table de cps1_v.cpp; las ventanas de más, de los mapas de cps1.cpp) --- */
-
-static const Cps1VideoCfg CFG[] = {
-    { "sf2 sf2ug", &B11, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ed sf2ud", &B05, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2uc sf2jc", &B12, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2uh sf2j sf2jh", &B13, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ui sf2qp2", &B14, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ef sf2uf sf2jf", &B15, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ee sf2ue", &B18, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ea sf2eb sf2em sf2en sf2ua sf2ub sf2uk sf2um sf2j17 sf2ja sf2jl sf2qp1 sf2thndr sf2thndr2",
-      &B17, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2ebbl sf2ebbl2 sf2ebbl3 sf2stt sf2rk", &B17, &MAPA_STF29, 0x41, 0, 0, 0 },
-
-    { "sf2ce sf2acc sf2acca sf2accp2 sf2bhh sf2cebltw sf2ceea sf2ceec sf2ceja sf2cejb sf2cejc sf2cet sf2ceua sf2ceub "
-      "sf2ceuc sf2dkot2 sf2dongb sf2rb sf2rb2 sf2rb3 sf2red sf2reda sf2redp2 sf2v004 sf2hf sf2hfj sf2hfu",
-      &B21, &MAPA_STF29, 0, 0, 0, 0 },
-    { "sf2amf sf2amf2 sf2koryu sf2m2 sf2m5 sf2m6 sf2m7 sf2yyc", &B21, &MAPA_STF29, 0x41, 0, 0, 0 },
-    { "sf2m4 sf2rules", &HACK1, &MAPA_STF29, 0x41, 0, 0, 0 },
-    { "sf2m10 sf2ceupl", &HACK1, &MAPA_STF29, 0x41, 0x1A2, 0x12, 0 },
-    { "sf2level sf2m3 sf2m8 sf2re", &HACK1, &MAPA_STF29, 0x42, 0x1A0, 0x24, 0x1C4 },
-
-    { "sfzch sfach sfzbch", &B21, &MAPA_SFZ63B, 0, 0, 0, 0 },
-
-    { "ffight ffighta ffightu ffightu1", &B04, &MAPA_S224B, 0, 0, 0, 0 },
-    { "ffightua ffightjh", &B01, &MAPA_S224B, 0, 0, 0, 0 },
-    { "ffightub", &B03, &MAPA_S224B, 0, 0, 0, 0 },
-    { "ffightuc", &B05, &MAPA_S224B, 0, 0, 0, 0 },
-    { "ffightj", &B04, &MAPA_S222B, 0, 0, 0, 0 },
-    { "ffightj1", &B01, &MAPA_S222B, 0, 0, 0, 0 },
-    { "ffightj2", &B02, &MAPA_S222B, 0, 0, 0, 0 },
-    { "ffightj3", &B03, &MAPA_S222B, 0, 0, 0, 0 },
-    { "ffightj4", &B05, &MAPA_S222B, 0, 0, 0, 0 },
-};
-
-const Cps1VideoCfg *cps1_video_cfg(const char *set)
-{
-    size_t n = strlen(set);
-    for (size_t i = 0; i < sizeof CFG / sizeof CFG[0]; i++) {
-        const char *p = CFG[i].sets;
-        while (*p) {
-            size_t k = strcspn(p, " ");
-            if (k == n && memcmp(p, set, n) == 0) return &CFG[i];
-            p += k;
-            p += strspn(p, " ");
-        }
-    }
-    return NULL;
-}
 
 /* --- Estado de la placa --- */
 
@@ -222,15 +137,15 @@ void cps1_imagen_liberar(Cps1Imagen *im)
 }
 
 /* El tile (en unidades de su tamaño) que corresponde a un código, o -1 */
-static int mapear(const struct Cps1Mapa *m, int tipo, int salto, u32 codigo)
+static int mapear(const Cps1Mapa *m, int tipo, int salto, u32 codigo)
 {
     codigo <<= salto;
     for (int i = 0; i < m->n; i++) {
-        const Rango *r = &m->r[i];
-        if (codigo >= r->ini && codigo <= r->fin && (r->tipos & tipo)) {
+        if (codigo >= m->r[i].ini && codigo <= m->r[i].fin && (m->r[i].tipos & tipo)) {
+            const int banco = m->r[i].banco;
             u32 ini = 0;
-            for (int b = 0; b < r->banco; b++) ini += m->bancos[b];
-            return (int)((ini + (codigo & (m->bancos[r->banco] - 1))) >> salto);
+            for (int b = 0; b < banco; b++) ini += m->bancos[b];
+            return (int)((ini + (codigo & (m->bancos[banco] - 1))) >> salto);
         }
     }
     return -1;
@@ -252,7 +167,7 @@ static u32 posicion(int capa, u32 col, u32 fila)
  */
 static void capa_scroll(const Cps1 *g, Cps1Imagen *im, int capa, int delante, const u16 mascara[4])
 {
-    static const int TIPO[4] = { 0, S1, S2, S3 };
+    static const int TIPO[4] = { 0, CPS1_TILE_S1, CPS1_TILE_S2, CPS1_TILE_S3 };
     const int bits = capa + 2, lado = 1 << bits;                /* tiles de 8, 16 o 32 píxeles */
     const u32 vuelta = (64u << bits) - 1;                       /* el mapa es de 64 x 64 tiles */
     const u32 elementos = im->unidades >> (capa == 1 ? 3 : capa == 2 ? 4 : 6);
@@ -342,7 +257,7 @@ static void sprites(const Cps1 *g, Cps1Imagen *im)
     for (int k = 0; k <= ultimo; k += 4) {
         const int i = g->video->pirata ? ultimo - k : k;       /* los piratas los dibujan de atrás hacia adelante */
         const int x = o[i], y = o[i + 1], atr = o[i + 3];
-        const int t = mapear(g->video->mapa, SPR, 1, o[i + 2]);
+        const int t = mapear(g->video->mapa, CPS1_TILE_OBJ, 1, o[i + 2]);
         if (t < 0) continue;
         const int color = atr & 0x1F, flipx = atr >> 5 & 1, flipy = atr >> 6 & 1;
         if (!(atr & 0xFF00)) {
@@ -365,7 +280,7 @@ void cps1_video_dibujar(const Cps1 *g, Cps1Imagen *im)
 {
     const Cps1VideoCfg *v = g->video;
     if (!v) return;
-    const struct Cps1CpsB *b = v->cpsb;
+    const Cps1CpsB *b = v->cpsb;
     const u16 capas = g->cps_b[b->capas_ctl / 2], control = g->cps_a[CPSA_CONTROL];
     u16 mascara[4];
     for (int i = 0; i < 4; i++) mascara[i] = g->cps_b[b->prioridad[i] / 2];

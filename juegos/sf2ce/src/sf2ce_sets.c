@@ -1774,12 +1774,12 @@ static const RomSet sets[] = {
     { "sf2ceua", t_sf2ceua, ROM_N(t_sf2ceua), 0, 0 },
     { "sf2ceub", t_sf2ceub, ROM_N(t_sf2ceub), 0, 0 },
     { "sf2ceuc", t_sf2ceuc, ROM_N(t_sf2ceuc), 0, 0 },
-    { "sf2ceupl", t_sf2ceupl, ROM_N(t_sf2ceupl), 0, CPS1_RAM_EXTRA },
+    { "sf2ceupl", t_sf2ceupl, ROM_N(t_sf2ceupl), 0, 0 },
     { "sf2dkot2", t_sf2dkot2, ROM_N(t_sf2dkot2), 0, 0 },
     { "sf2dongb", t_sf2dongb, ROM_N(t_sf2dongb), 0, 0 },
     { "sf2koryu", t_sf2koryu, ROM_N(t_sf2koryu), 0, 0 },
     { "sf2level", t_sf2level, ROM_N(t_sf2level), 0, 0 },
-    { "sf2m10", t_sf2m10, ROM_N(t_sf2m10), 0, CPS1_RAM_EXTRA },
+    { "sf2m10", t_sf2m10, ROM_N(t_sf2m10), 0, 0 },
     { "sf2m2", t_sf2m2, ROM_N(t_sf2m2), 0, 0 },
     { "sf2m3", t_sf2m3, ROM_N(t_sf2m3), 0, 0 },
     { "sf2m4", t_sf2m4, ROM_N(t_sf2m4), 0, 0 },
@@ -1798,4 +1798,4 @@ static const RomSet sets[] = {
     { "sf2yyc", t_sf2yyc, ROM_N(t_sf2yyc), 0, 0 },
 };
 
-const Cps1Juego cps1_juego = { { "sf2ce", sets, ROM_N(sets), 0, 0 }, 0x600000, 12 };
+const RomJuego cps1_roms = { "sf2ce", sets, ROM_N(sets), 0, 0 };

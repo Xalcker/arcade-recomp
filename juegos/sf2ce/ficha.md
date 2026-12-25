@@ -1132,7 +1132,7 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 | s92_18.bin | 131072 | 7f162009 | 346bf42992b4c36c593e21901e22c87ae4a7d86d | oki | 0 | good | s92_18.11c |
 | s92_19.bin | 131072 | beade53f | 277c397dc12752719ec6b47d2224750bd1c07f79 | oki | 20000 | good | s92_19.12c |
 
-**Cómo se arman los hackeos y las copias piratas.** El cargador arma los 39 sets como MAME 0.289. Algunos acomodan la ROM a su manera: parten un archivo en mitades o cuartos, repiten trozos, ponen la segunda mitad de los gráficos en otro carril o (`sf2m8`) arman gráficos con dos archivos que MAME guarda en otra región. Esas formas están en `placas/cps1/tools/regiones.py` y salen de comparar volcados de regiones, sin código de MAME. `sf2amf` está incompleto: MAME no tiene volcado el programa de 0x100000 a 0x17FFFF y lo marca como `preliminary`; ahí quedan ceros.
+**Cómo se arman los hackeos y las copias piratas.** El cargador arma los 39 sets como MAME 0.289. Algunos acomodan la ROM a su manera: parten un archivo en mitades o cuartos, repiten trozos, ponen la segunda mitad de los gráficos en otro carril o (`sf2m8`) arman gráficos con dos archivos que MAME guarda en otra región. Qué hace cada set está en `juegos/sf2ce/tools/rarezas.py`; cómo se aplica, en `placas/cps1/tools/regiones.py`. Salen de comparar volcados de regiones, sin código de MAME. `sf2amf` está incompleto: MAME no tiene volcado el programa de 0x100000 a 0x17FFFF y lo marca como `preliminary`; ahí quedan ceros.
 
 ## CPU principal
 
@@ -1154,7 +1154,7 @@ Street Fighter II': Champion Edition (YYC, bootleg)
   | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 (hecha) |
   | 0xE00000-0xEFFFFF y 0xFEFF00-0xFEFFFF | RAM extra, solo en `sf2m10` y `sf2ceupl` (medido en MAME, sin espejos) | G1 (hecha) |
 
-  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME. Lo que el 68000 escribe en los latches llega al Z80 en su instante (`cps1_sonido.c`); el latch 2 solo toma el byte bajo. En `sf2level`, `sf2m3`, `sf2m8` y `sf2re` están en 0x800190 y 0x800198 (`sf2m3_map` de MAME) y en 0x800180 no hay nada. Lo que no tiene dispositivo se lee como 0.
+  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME y está en su perfil (`juegos/sf2ce/src/sf2ce_juego.c`). Lo que el 68000 escribe en los latches llega al Z80 en su instante (`cps1_sonido.c`); el latch 2 solo toma el byte bajo. En `sf2level`, `sf2m3`, `sf2m8` y `sf2re` están en 0x800190 y 0x800198 (`sf2m3_map` de MAME) y en 0x800180 no hay nada. Lo que no tiene dispositivo se lee como 0.
 - Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x0005C6; SSP y PC de reset, 0x00000000 y 0x000236. Se pide al empezar el vblank (línea 240). Cuatro hackeos tienen además un chip de protección en la ventana de ROM, que la placa pone al encender: `sf2dongb` lee 0x0210 en 0x180000 y 0x1F7040; `sf2bhh` y `sf2rb`, 0x02 en 0x201201 y 0x40 en 0x281201; `sf2rb2`, 0x40 en 0x281201.
 
 ## CPU de sonido y chips
@@ -1184,7 +1184,7 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
-- Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set (tabla en `cps1_video.c`). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
+- Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set y están en su perfil (`juegos/sf2ce/src/sf2ce_juego.c`). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
 - Algunos piratas tienen otra ventana a los registros de vídeo (mapas `sf2m3` y `sf2m10` de `cps1.cpp`): en `sf2level`, `sf2m3`, `sf2m8` y `sf2re`, 0x8001A0-0x8001C3 para el CPS-A y 0x8001C4 para el control de capas; en `sf2m10` y `sf2ceupl`, 0x8001A2-0x8001B3 para los nueve primeros registros del CPS-A. Sin atenderla, cinco de ellos difieren de MAME en 23 a 29 de 30 capturas (`sf2m10` escribe ahí el desplazamiento de SCROLL2); `sf2ceupl` no escribió nada en ella en 3000 fotogramas.
 
 ## Almacenamiento
@@ -1251,7 +1251,7 @@ La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es dond
 | OKI MSM6295 ADPCM | `nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Mezcla de audio | `nucleos/remuestreo`: port a C del remuestreador «lofi» de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
-| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
+| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c` y los perfiles de los sets, `juegos/sf2ce/src/sf2ce_juego.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
 | Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |

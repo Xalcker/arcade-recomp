@@ -548,4 +548,4 @@ static const RomSet sets[] = {
     { "ffightuc", t_ffightuc, ROM_N(t_ffightuc), 0, 0 },
 };
 
-const Cps1Juego cps1_juego = { { "ffight", sets, ROM_N(sets), 0, 0 }, 0x200000, 10 };
+const RomJuego cps1_roms = { "ffight", sets, ROM_N(sets), 0, 0 };
