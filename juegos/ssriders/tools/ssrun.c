@@ -120,6 +120,6 @@ static const RunOpcion OPCIONES[] = {
 };
 
 const RunPlaca run_placa = {
-    KT2_RUN, .programa = "ssrun", .con_roms = "SS_ROMS", .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
+    KT2_RUN, .programa = "ssrun", .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
     .resumen = resumen, .revisar = kt2_run_revisar, .antes = antes, .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

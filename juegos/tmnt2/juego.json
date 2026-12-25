@@ -1,0 +1,146 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "tmnt2",
+  "sets": [
+    {
+      "set": "tmnt2", "padre": null, "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UAA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063uaa02.8e", "tam": 131072, "crc": "58d5c93d"},
+        {"nombre": "063uaa03.8g", "tam": 131072, "crc": "0541fec9"},
+        {"nombre": "063uaa04.10e", "tam": 131072, "crc": "1d441a7d"},
+        {"nombre": "063uaa05.10g", "tam": 131072, "crc": "9c428273"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_uaa.nv", "tam": 128, "crc": "284357bd"}
+      ]
+    },
+    {
+      "set": "tmht22pe", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Hero Turtles: Turtles in Time (2 Players ver EBA)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063eba02.8e", "tam": 131072, "crc": "99409094"},
+        {"nombre": "063eba03.8g", "tam": 131072, "crc": "4d65650f"},
+        {"nombre": "063eba04.10e", "tam": 131072, "crc": "f6e3b9c7"},
+        {"nombre": "063eba05.10g", "tam": 131072, "crc": "1bad6696"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_eba.nv", "tam": 128, "crc": "c0a3ed50"}
+      ]
+    },
+    {
+      "set": "tmht24pe", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Hero Turtles: Turtles in Time (4 Players ver EAA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063eaa02.8e", "tam": 131072, "crc": "665a68de"},
+        {"nombre": "063eaa03.8g", "tam": 131072, "crc": "7b7fb3af"},
+        {"nombre": "063eaa04.10e", "tam": 131072, "crc": "69f38e1d"},
+        {"nombre": "063eaa05.10g", "tam": 131072, "crc": "818032af"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_eaa.nv", "tam": 128, "crc": "124af18f"}
+      ]
+    },
+    {
+      "set": "tmnt22pu", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Ninja Turtles: Turtles in Time (2 Players ver UDA)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063uda02.8e", "tam": 131072, "crc": "aadffe3a"},
+        {"nombre": "063uda03.8g", "tam": 131072, "crc": "125687a8"},
+        {"nombre": "063uda04.10e", "tam": 131072, "crc": "fb5c7ded"},
+        {"nombre": "063uda05.10g", "tam": 131072, "crc": "3c40fe66"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_uda.nv", "tam": 128, "crc": "44928d33"}
+      ]
+    },
+    {
+      "set": "tmnt24pu", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UEA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063uea02.8e", "tam": 131072, "crc": "5eebc67f"},
+        {"nombre": "063uea03.8g", "tam": 131072, "crc": "1b956869"},
+        {"nombre": "063uea04.10e", "tam": 131072, "crc": "e13d93a6"},
+        {"nombre": "063uea05.10g", "tam": 131072, "crc": "a3a1f5ea"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_uea.nv", "tam": 128, "crc": "4f086faa"}
+      ]
+    },
+    {
+      "set": "tmnt2a", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver ADA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063ada02.8e", "tam": 131072, "crc": "4f11b587"},
+        {"nombre": "063ada03.8g", "tam": 131072, "crc": "82a1b9ac"},
+        {"nombre": "063ada04.10e", "tam": 131072, "crc": "05ad187a"},
+        {"nombre": "063ada05.10g", "tam": 131072, "crc": "d4826547"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_ada.nv", "tam": 128, "crc": "063068a0"}
+      ]
+    },
+    {
+      "set": "tmnt2o", "padre": "tmnt2", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "063oaa02.8e", "tam": 131072, "crc": "07067dbf"},
+        {"nombre": "063oaa03.8g", "tam": 131072, "crc": "b0fadf6b"},
+        {"nombre": "063oaa04.10e", "tam": 131072, "crc": "b5eb7c49"},
+        {"nombre": "063oaa05.10g", "tam": 131072, "crc": "bd4dcca4"},
+        {"nombre": "063b01.2f", "tam": 65536, "crc": "364f548a"},
+        {"nombre": "063b12.16k", "tam": 524288, "crc": "d3283d19"},
+        {"nombre": "063b11.12k", "tam": 524288, "crc": "6ebc0c15"},
+        {"nombre": "063b09.7l", "tam": 1048576, "crc": "2d7a9d2a"},
+        {"nombre": "063b07.3l", "tam": 1048576, "crc": "d9bee7bf"},
+        {"nombre": "063b10.7k", "tam": 524288, "crc": "f2dd296e"},
+        {"nombre": "063b08.3k", "tam": 524288, "crc": "3b1ae36f"},
+        {"nombre": "063b06.1d", "tam": 2097152, "crc": "1e510aa5"},
+        {"nombre": "tmnt2_oaa.nv", "tam": 128, "crc": "e3858340"}
+      ]
+    }
+  ]
+}

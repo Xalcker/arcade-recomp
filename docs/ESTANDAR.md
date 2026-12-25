@@ -24,7 +24,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | En MAME | Aquí |
 |---|---|
 | `GAME(año, set, padre, …, fabricante, título, marcas)` | Una fila `GAME()` por set en `src/<id>_sets.c`, generada desde `ficha.md`; las funciones están en `driver.c` |
-| `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella saldrá también `juego.json` |
+| `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella sale también `juego.json` |
 | Configuración de la máquina (CPU, chips, pantalla, sonido) | Su `ArcadeMaquina` ([`placas/comun`](../placas/comun/README.md)): chips, relojes, imagen, audio, la pantalla línea a línea, en cuál sale cada IRQ y el perro guardián. Lo que hace cada chip está en la placa, sobre `nucleos/` |
 | El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para las placas con 68000, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. Simpsons, con otra CPU, tiene el suyo |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
@@ -57,8 +57,9 @@ El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada
   memoria y dar la memoria no volátil.
 
 `frontal` pone el `main`, escribe los archivos y remuestrea el audio. `<id> --describir` escribe esa tabla sin abrir la ventana.
-`arcade` tendrá que leer los mismos datos antes de que el juego exista compilado: para eso será `juego.json`, que saldrá de la misma
-ficha.
+`arcade` tiene que saber lo mismo antes de que el juego exista compilado: para eso está `juego.json`, con la fila de cada set y los
+archivos que pide su cargador (nombre, tamaño y CRC-32). Lo escribe `placas/comun/tools/sets_desde_ficha.py` junto con la tabla en C,
+desde la misma ficha, y no se edita.
 
 Las **opciones propias de un juego** (los mods, los ajustes de la EEPROM y la pantalla ancha de Simpsons) se declaran en el contrato
 como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. **Cuántos botones** tiene el set (de uno a
@@ -74,8 +75,8 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
    vuelve a enlazar.
 4. Lanza el ejecutable y, cuando se cierra, vuelve a la lista.
 
-- **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. TMNT2 (`TMNT2_SET`),
-  Sunset (`SS_SET`) y Simpsons (`SIMPSONS_SETS`) permiten elegir el set.
+- **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. A CMake se le dice igual en
+  todos los juegos: `-DARCADE_ROMS=` (la carpeta del set padre, la misma que recibe el juego) y `-DARCADE_SET=`.
 - «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga.
 - `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
 - El código generado y los ejecutables nunca se versionan.
@@ -107,8 +108,7 @@ clones en `<padre>/<clon>/`, como están hoy.
 
 ## Lo que cambia en las compuertas
 
-- **G1** incluye `juego.json` y el driver. Mientras `arcade` no exista, ningún juego lleva `juego.json` y el driver de la ventana
-  puede entrar en G7.
+- **G1** incluye `juego.json` y el driver. Mientras `arcade` no exista, el driver de la ventana puede entrar en G7.
 - **G7** pasa de «entrada en el launcher» a «aparece en `arcade`, se prepara y se abre con la ventana común».
 
 ## Orden de trabajo

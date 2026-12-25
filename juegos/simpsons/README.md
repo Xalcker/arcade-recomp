@@ -21,7 +21,7 @@ $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DSIMPSONS_ROMS=C:\ruta\roms\simpsons
+cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\roms\simpsons
 ```
 
 ```powershell
@@ -32,12 +32,12 @@ cmake --build build/simpsons
 ctest --test-dir build/simpsons
 ```
 
-Con `SIMPSONS_ROMS`, `simpsons-recomp` genera el C de la CPU principal durante el build (un archivo por banco) y después compila todo junto. Sin `SIMPSONS_ROMS` compila igual, con el intérprete, y corre la prueba que no necesita ROM. Sin SDL3 no se arma `simpsons`.
+Con `ARCADE_ROMS`, `simpsons-recomp` genera el C de la CPU principal durante el build (un archivo por banco) y después compila todo junto. Sin `ARCADE_ROMS` compila igual, con el intérprete, y corre la prueba que no necesita ROM. Sin SDL3 no se arma `simpsons`.
 
 | Opción de CMake | Valor por omisión | Efecto |
 |---|---|---|
-| `SIMPSONS_ROMS` | vacía | Carpeta de ROMs de la que se recompila. |
-| `SIMPSONS_SETS` | `auto` | Versiones que se recompilan: `auto` (todas las que estén completas) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
+| `ARCADE_ROMS` | vacía | Carpeta de ROMs de la que se recompila. |
+| `ARCADE_SET` | `auto` | Versiones que se recompilan: `auto` (todas las que estén completas) o una lista separada por `;`, por ejemplo `simpsons;simpsons2pj`. |
 | `SIMPSONS_WITH_INTERP` | `ON` | Incluye el intérprete. Con `OFF`, el binario solo tiene código recompilado. |
 | `SIMPSONS_WITH_MODS` | `ON` | Incluye los ganchos de los mods. |
 | `SIMPSONS_COVERAGE` | `coverage/simpsons_cov.txt` de este juego | Cobertura del set principal; la de cada clon es `<set>_cov.txt`, en la misma carpeta. |
@@ -128,7 +128,7 @@ Son un ajuste tuyo: no se guardan en los estados ni en el rebobinado y se pueden
 
 ### Completar la cobertura
 
-Los saltos indirectos solo se resuelven en ejecución. Para que el modo recompilado no encuentre código faltante, este script juega en modo descubrimiento (partidas automáticas de 1 a 4 jugadores y recorridos al azar del modo de prueba), recompila y repite hasta que no aparezca código nuevo. Necesita un build con `-DSIMPSONS_ROMS`:
+Los saltos indirectos solo se resuelven en ejecución. Para que el modo recompilado no encuentre código faltante, este script juega en modo descubrimiento (partidas automáticas de 1 a 4 jugadores y recorridos al azar del modo de prueba), recompila y repite hasta que no aparezca código nuevo. Necesita un build con `-DARCADE_ROMS`:
 
 ```powershell
 bash juegos/simpsons/tools/discover.sh --rom-dir C:\ruta\roms\simpsons --set all build/simpsons

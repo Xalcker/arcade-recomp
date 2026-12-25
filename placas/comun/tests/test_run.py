@@ -181,7 +181,7 @@ class Run(unittest.TestCase):
         self.assertTrue(self.leer("t"))
         for modo in ("recomp", "validate"):
             r = self.correr("--mode", modo, exe=self.sin_recomp, codigo=1)
-            self.assertIn("este pruebarun no trae el código recompilado (se compila con -DPRUEBA_ROMS=...)", r.stderr)
+            self.assertIn("este pruebarun no trae el código recompilado (se compila con -DARCADE_ROMS=...)", r.stderr)
 
     def test_corre_los_fotogramas_pedidos_con_la_entrada_que_toca(self):
         r = self.correr("--ram-final", self.en("ram"))

@@ -14,7 +14,7 @@ $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/xmen -B build/xmen -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DXMEN_ROMS=C:\ruta\a\roms\xmen
+cmake -S juegos/xmen -B build/xmen -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\a\roms\xmen
 ```
 
 ```powershell
@@ -25,8 +25,8 @@ cmake --build build/xmen
 .\build\xmen\xmen.exe C:\ruta\a\roms\xmen
 ```
 
-Con `XMEN_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `xmen` lo usa. Sin esa opción, o con
-otro set (`--set xmenj`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon: `-DXMEN_SET=xmenj`.
+Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `xmen` lo usa. Sin esa opción, o con
+otro set (`--set xmenj`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon: `-DARCADE_SET=xmenj`.
 
 `xmen` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/xmen/`. Juegan hasta cuatro (dos en los sets

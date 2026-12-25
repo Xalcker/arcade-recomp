@@ -290,6 +290,10 @@ class PruebasValidar(Base):
         for g in (0, 1, 2):
             self.cerrar_gate(g)
         rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("G1 está cerrada y falta juego.json", salida)
+        self.escribir("juego.json", "{}\n")
+        rc, salida, _ = self.validar()
         self.assertEqual(rc, 0, salida)
         self.assertIn("sin campos pendientes", salida)
         self.assertIn("G2 está cerrada y no se comprobó ningún volcado", salida)

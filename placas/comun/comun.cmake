@@ -9,6 +9,22 @@
 # Un juego con otra CPU (Simpsons) toma solo la descripción de su máquina y de sus sets: arcade_descripcion(mijuego_core).
 include_guard(GLOBAL)
 
+# Lo que se le dice a CMake para preparar un juego, igual en todos: es lo que pasa el programa `arcade` (arcade/). La carpeta de
+# ROM es la misma que recibe el juego. `set_` es el que se recompila si no se dice otro
+function(arcade_opciones set_)
+  set(ARCADE_ROMS "" CACHE PATH "Carpeta del set padre, con cada clon en su subcarpeta: con ella se genera el código recompilado")
+  set(ARCADE_SET "${set_}" CACHE STRING "Set del que se genera el código recompilado")
+  # Un build de antes las tenía con el nombre de cada juego, y sin este aviso se quedaría con el intérprete sin decir nada
+  get_cmake_property(viejas CACHE_VARIABLES)
+  list(FILTER viejas INCLUDE REGEX "^[A-Z0-9]+_ROMS$")
+  list(REMOVE_ITEM viejas ARCADE_ROMS)
+  foreach(v ${viejas})
+    if(NOT "${${v}}" STREQUAL "")
+      message(WARNING "${v} ya no se usa: ahora es ARCADE_ROMS (la carpeta del set padre), igual en todos los juegos")
+    endif()
+  endforeach()
+endfunction()
+
 # El cuadro con el código recompilado, para el DESPACHADOR de arcade_recompilado (nucleos/nucleos.cmake)
 set(ARCADE_DESPACHADOR "${CMAKE_CURRENT_LIST_DIR}/src/planificador_recomp.c")
 

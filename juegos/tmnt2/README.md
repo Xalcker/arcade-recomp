@@ -14,7 +14,7 @@ $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DTMNT2_ROMS=C:\ruta\a\roms\tmnt2
+cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\a\roms\tmnt2
 ```
 
 ```powershell
@@ -25,7 +25,7 @@ cmake --build build/tmnt2
 .\build\tmnt2\tmnt2.exe C:\ruta\a\roms\tmnt2
 ```
 
-Con `TMNT2_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `tmnt2` lo usa. Sin esa opción, o con
+Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `tmnt2` lo usa. Sin esa opción, o con
 otro set, corre el intérprete (a la misma velocidad: 59 cuadros por segundo en el equipo de prueba).
 
 `tmnt2` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en

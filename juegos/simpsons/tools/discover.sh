@@ -8,7 +8,7 @@
 #   --rom-dir   carpeta de las ROMs del set principal (obligatoria)
 #   --set ID    versión(es) del juego a descubrir (ver src/machine/romsets.def). Por omisión, simpsons.
 #               "all" toma todas las que el binario trae recompiladas (simpsons-cli --list-sets).
-#   carpeta_build  la del build configurado con -DSIMPSONS_ROMS (por omisión, build/simpsons)
+#   carpeta_build  la del build configurado con -DARCADE_ROMS (por omisión, build/simpsons)
 #
 # La cobertura de cada versión va a juegos/simpsons/coverage/<ID>_cov.txt (la del set principal, a simpsons_cov.txt).
 # Los escenarios de una iteración corren en paralelo, cada uno con su archivo temporal, y al final se

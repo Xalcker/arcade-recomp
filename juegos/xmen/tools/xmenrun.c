@@ -123,7 +123,6 @@ const RunPlaca run_placa = {
 #ifdef XMEN_CON_RECOMP
     .set_recomp = XMEN_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
-    .con_roms = "XMEN_ROMS",
     .frames = 1500, .ram_base = XM_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = xmen_oraculo_abrir,

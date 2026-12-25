@@ -164,11 +164,11 @@ build/sf2/sf2check RUTA/roms/sf2 --todos
 build/sf2/sf2run RUTA/roms/sf2 --dump-frames volcado.txt --dump-samples 600
 ```
 
-El código recompilado sale de tus ROM durante el build y queda en la carpeta del build (no se versiona). Con `CPS1_ROMS` (la
-carpeta que contiene `sf2/`), `sf2run` puede correrlo y compararlo con el intérprete:
+El código recompilado sale de tus ROM durante el build y queda en la carpeta del build (no se versiona). Con `ARCADE_ROMS` (la
+carpeta del set padre, igual en todos los juegos), `sf2run` puede correrlo y compararlo con el intérprete:
 
 ```powershell
-cmake -S juegos/sf2 -B build/sf2 -DCPS1_ROMS=RUTA/roms
+cmake -S juegos/sf2 -B build/sf2 -DARCADE_ROMS=RUTA/roms/sf2
 ```
 
 ```powershell

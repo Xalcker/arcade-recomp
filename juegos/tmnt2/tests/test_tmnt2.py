@@ -158,7 +158,7 @@ class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
 
 class Archivos(unittest.TestCase):
     def test_finales_de_linea_lf_y_nada_prohibido(self):
-        textos = {".c", ".h", ".py", ".lua", ".md"}
+        textos = {".c", ".h", ".py", ".lua", ".md", ".json"}
         for raiz, _, nombres in os.walk(JUEGO):
             if "__pycache__" in raiz:
                 continue

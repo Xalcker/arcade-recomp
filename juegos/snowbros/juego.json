@@ -1,0 +1,72 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "snowbros",
+  "sets": [
+    {
+      "set": "snowbros", "padre": null, "anio": "1990", "fabricante": "Toaplan",
+      "titulo": "Snow Bros. - Nick & Tom (set 1)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "sn6.bin", "tam": 131072, "crc": "4899ddcf"},
+        {"nombre": "sn5.bin", "tam": 131072, "crc": "ad310d3f"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    },
+    {
+      "set": "snowbrosa", "padre": "snowbros", "anio": "1990", "fabricante": "Toaplan",
+      "titulo": "Snow Bros. - Nick & Tom (set 2)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "sbros-3a.5", "tam": 131072, "crc": "10cb37e1"},
+        {"nombre": "sbros-2a.6", "tam": 131072, "crc": "ab91cc1e"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    },
+    {
+      "set": "snowbrosb", "padre": "snowbros", "anio": "1990", "fabricante": "Toaplan",
+      "titulo": "Snow Bros. - Nick & Tom (set 3)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "sbros3-a", "tam": 131072, "crc": "301627d6"},
+        {"nombre": "sbros2-a", "tam": 131072, "crc": "f6689f41"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    },
+    {
+      "set": "snowbrosc", "padre": "snowbros", "anio": "1990", "fabricante": "Toaplan",
+      "titulo": "Snow Bros. - Nick & Tom (set 4)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "3-a.ic5", "tam": 131072, "crc": "e1bc346b"},
+        {"nombre": "2-a.ic6", "tam": 131072, "crc": "1be27f9d"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    },
+    {
+      "set": "snowbrosd", "padre": "snowbros", "anio": "1990", "fabricante": "Toaplan (Dooyong license)",
+      "titulo": "Snow Bros. - Nick & Tom (Dooyong license)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "sbk_3-a.bin", "tam": 131072, "crc": "97174d40"},
+        {"nombre": "sbk_2-a.bin", "tam": 131072, "crc": "80cc80e5"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    },
+    {
+      "set": "snowbrosj", "padre": "snowbros", "anio": "1990", "fabricante": "Toaplan",
+      "titulo": "Snow Bros. - Nick & Tom (Japan)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "snowbros.3", "tam": 131072, "crc": "3f504f9e"},
+        {"nombre": "snowbros.2", "tam": 131072, "crc": "854b02bc"},
+        {"nombre": "sbros-4.29", "tam": 32768, "crc": "e6eab4e4"},
+        {"nombre": "sbros-1.41", "tam": 524288, "crc": "16f06b3a"}
+      ]
+    }
+  ]
+}

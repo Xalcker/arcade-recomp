@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Genera la tabla de sets de cada juego (placas/comun/src/arcade_maquina.h) y la de las ROM de cada set (roms.h), desde su ficha.md.
+"""Genera, desde la ficha.md de cada juego, lo que el repo necesita saber de sus sets:
+
+  src/<id>_sets.c   la tabla de sets (placas/comun/src/arcade_maquina.h) y las ROM de cada uno (roms.h), para el propio juego
+  juego.json        los mismos sets y archivos, para el programa `arcade` (arcade/), que los lee antes de compilar el juego
 
     python placas/comun/tools/sets_desde_ficha.py                  todos los juegos
     python placas/comun/tools/sets_desde_ficha.py sf2 xmen         los que se digan
-    python placas/comun/tools/sets_desde_ficha.py --comprobar      no escribe: sale con 1 si alguna tabla no está al día
+    python placas/comun/tools/sets_desde_ficha.py --comprobar      no escribe: sale con 1 si alguno no está al día
 
 La ficha es la fuente única del año, el padre, el fabricante, el título, los jugadores y los botones de cada set, y de los nombres,
 tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dice el regiones.py de la placa
@@ -17,6 +20,8 @@ tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dic
   ARCHIVO      (opcional) el .c, con %s para el id; si no, %s_sets.c
   COMUNES      (opcional) True: los trozos que llevan todos los sets van una sola vez
   JUGADORES    (opcional) {set: cuántos}, donde la placa hace a propósito algo distinto de MAME
+  OTROS_NOMBRES        (opcional) True si su cargador busca cada archivo también con los nombres que lleva en los demás sets; el
+                       común solo prueba el suyo y el que tiene en el padre
   opciones(set)        (opcional) los bits de ArcadeSet.opciones, en C
   filas(roms, raro)    (opcional) los trozos de un set, si no basta con REGIONES: [(rom, región, modo, bits07, desde, largo, desp)].
                        `raro` es lo que juegos/<id>/tools/rarezas.py diga de ese set en RAREZAS, o {}
@@ -25,6 +30,7 @@ Los juegos de una placa no se anotan en ningún lado: son los que la incluyen en
 """
 import glob
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -113,7 +119,8 @@ def tabla_en_c(filas):
     return ["    %s%s)," % ("".join((c + " ").ljust(a + 1) for c, a in zip(f, anchos)), f[-1]) for f in filas]
 
 
-def generar(juego, placa):
+def leer(juego, placa):
+    """(campos de la ficha, su tabla de sets, los archivos de cada set, los sets con el padre primero, los trozos de cada set)"""
     with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
         _, campos, sets, errores = comun.parsear_ficha(f.read())
     tabla, mas = comun.tabla_de_sets(campos.get("Sets", ""))
@@ -126,10 +133,65 @@ def generar(juego, placa):
     raros = rarezas(juego)
     if set(raros) - set(sets) or (raros and not hasattr(placa, "filas")):
         raise SystemExit("%s: rarezas.py dice algo que no se usaría: %s" % (juego, ", ".join(sorted(set(raros) - set(sets)) or raros)))
-    filas = {}
+    trozos = {s: placa.filas(sets[s][1], raros.get(s, {})) if hasattr(placa, "filas") else filas_simples(placa, sets[s][1])
+              for s in nombres}
+    otros = getattr(placa, "JUGADORES", {})
+    if set(otros) - set(sets):
+        raise SystemExit("%s: JUGADORES nombra sets que no están en la ficha" % juego)
+    for s, jugadores in otros.items():
+        tabla[s] = tabla[s]._replace(jugadores=str(jugadores))
+    return campos, tabla, sets, nombres, trozos
+
+
+def sin_volcado(placa, roms):
+    """Cuántos de los archivos que la placa usa no los tiene volcados MAME."""
+    return sum(1 for r in roms if r.region in placa.REGIONES and r.estado == "nodump")
+
+
+def otros_nombres(placa, r, sets):
+    """Con qué otros nombres busca el cargador ese archivo."""
+    if getattr(placa, "OTROS_NOMBRES", False):
+        nombres = {o.nombre for _, roms in sets.values() for o in roms if (o.tam, o.crc) == (r.tam, r.crc)}
+    else:
+        nombres = {r.merge} if r.merge else set()
+    return sorted(nombres - {r.nombre})
+
+
+def generar_json(juego, placa):
+    """juego.json: la fila de cada set y los archivos que pide el cargador del juego, con los otros nombres con los que lo busca
+    («tambien»). Un archivo por línea, para leer los cambios."""
+    _, tabla, sets, nombres, trozos = leer(juego, placa)
+    texto = lambda s: json.dumps(s, ensure_ascii=False)
+    de_sets = []
     for s in nombres:
-        propias = placa.filas(sets[s][1], raros.get(s, {})) if hasattr(placa, "filas") else filas_simples(placa, sets[s][1])
-        filas[s] = [en_c(placa, f) for f in propias]
+        t = tabla[s]
+        # Los que tienen su propio cargador (Simpsons) piden todos los de la ficha
+        usadas = [f[0] for f in trozos[s]] if placa.REGIONES else [r for r in sets[s][1] if r.estado != "nodump"]
+        roms = []
+        for r in usadas:
+            tambien = otros_nombres(placa, r, sets)
+            linea = '        {"nombre": %s%s, "tam": %d, "crc": "%s"}' % (
+                texto(r.nombre), ', "tambien": %s' % texto(tambien) if tambien else "", r.tam, r.crc)
+            if linea not in roms:
+                roms.append(linea)
+        de_sets.append("\n".join([
+            "    {",
+            '      "set": %s, "padre": %s, "anio": %s, "fabricante": %s,' % (
+                texto(s), texto(t.padre) if t.padre else "null", texto(t.anio), texto(t.fabricante)),
+            '      "titulo": %s,' % texto(t.titulo),
+            '      "jugadores": %s, "botones": %s, "sin_volcado": %d,' % (t.jugadores, t.botones, sin_volcado(placa, sets[s][1])),
+            '      "roms": [',
+            ",\n".join(roms),
+            "      ]",
+            "    }"]))
+    return '{\n  "generado": "por %s desde ficha.md: no lo edites",\n  "id": %s,\n  "sets": [\n%s\n  ]\n}\n' % (
+        YO, texto(juego), ",\n".join(de_sets))
+
+
+def generar(juego, placa):
+    """El <id>_sets.c."""
+    campos, tabla, sets, nombres, trozos = leer(juego, placa)
+    filas = {s: [en_c(placa, f) for f in trozos[s]] for s in nombres}
     comunes = []
     if getattr(placa, "COMUNES", False):
         comunes = [f for f in filas[juego] if all(f in filas[s] for s in nombres)]
@@ -147,18 +209,14 @@ def generar(juego, placa):
     for s in nombres if placa.REGIONES else ():
         out += ["static const RomTrozo t_%s[] = {" % s] + [f for f in filas[s] if f not in comunes] + ["};", ""]
     maquina = maquina_de(juego, placa, campos["CPU principal"])
-    otros = getattr(placa, "JUGADORES", {})
-    if set(otros) - set(sets):
-        raise SystemExit("%s: JUGADORES nombra sets que no están en la ficha" % juego)
     game = []
     for s in nombres:
         t = tabla[s]
         columnas = ["%s(%s," % ("GAME" if placa.REGIONES else "GAME_SIN_ROMS", cadena(t.anio)), s + ",",
-                    (cadena(t.padre) if t.padre else "NULL") + ",", maquina + ",", "%s," % otros.get(s, t.jugadores), t.botones + ",",
+                    (cadena(t.padre) if t.padre else "NULL") + ",", maquina + ",", t.jugadores + ",", t.botones + ",",
                     (placa.opciones(s) if hasattr(placa, "opciones") else "0") + ",", cadena(t.fabricante) + ","]
         if placa.REGIONES:
-            sin_volcado = sum(1 for r in sets[s][1] if r.region in placa.REGIONES and r.estado == "nodump")
-            columnas += [cadena(t.titulo) + ",", "%d" % sin_volcado]
+            columnas += [cadena(t.titulo) + ",", "%d" % sin_volcado(placa, sets[s][1])]
         else:
             columnas.append(cadena(t.titulo))
         game.append(columnas)
@@ -178,9 +236,9 @@ def main(argv):
         print(__doc__)
         return 2
     mal = 0
-    for juego in juegos:
-        ruta = ruta_de(juego, todos[juego])
-        texto = generar(juego, todos[juego])
+    archivos = [(ruta_de(j, todos[j]), generar(j, todos[j])) for j in juegos]
+    archivos += [(os.path.join(RAIZ, "juegos", j, "juego.json"), generar_json(j, todos[j])) for j in juegos]
+    for ruta, texto in archivos:
         if comprobar:
             actual = None
             if os.path.isfile(ruta):
@@ -192,7 +250,7 @@ def main(argv):
             continue
         with open(ruta, "w", encoding="utf-8", newline="\n") as f:
             f.write(texto)
-        print("%s: %d sets" % (ruta, texto.count("\n    GAME")))
+        print("%s: %d sets" % (ruta, texto.count("\n    GAME") or texto.count('\n      "set": ')))
     return mal
 
 

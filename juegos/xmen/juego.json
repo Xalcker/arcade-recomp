@@ -1,0 +1,226 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "xmen",
+  "sets": [
+    {
+      "set": "xmen", "padre": null, "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver EBA)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-eba04.10d", "tam": 131072, "crc": "3588c5ec"},
+        {"nombre": "065-eba05.10f", "tam": 131072, "crc": "79ce32f8"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_eba.nv", "tam": 128, "crc": "37f8e77a"}
+      ]
+    },
+    {
+      "set": "xmen2pa", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (2 Players ver AAA)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-aaa04.10d", "tam": 131072, "crc": "7f8b27c2"},
+        {"nombre": "065-aaa05.10f", "tam": 131072, "crc": "841ed636"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_aaa.nv", "tam": 128, "crc": "750fd447"}
+      ]
+    },
+    {
+      "set": "xmen2pe", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (2 Players ver EAA)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-eaa04.10d", "tam": 131072, "crc": "502861e7"},
+        {"nombre": "065-eaa05.10f", "tam": 131072, "crc": "ca6071bf"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_eaa.nv", "tam": 128, "crc": "1cbcb653"}
+      ]
+    },
+    {
+      "set": "xmen2pj", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (2 Players ver JAA)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-jaa04.10d", "tam": 131072, "crc": "66746339"},
+        {"nombre": "065-jaa05.10f", "tam": 131072, "crc": "1215b706"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_jaa.nv", "tam": 128, "crc": "849a9e19"}
+      ]
+    },
+    {
+      "set": "xmen2pu", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (2 Players ver UAB)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-uab04.10d", "tam": 131072, "crc": "ff003db1"},
+        {"nombre": "065-uab05.10f", "tam": 131072, "crc": "4e99a943"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_uab.nv", "tam": 128, "crc": "79b76593"}
+      ]
+    },
+    {
+      "set": "xmena", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver AEA)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-aea04.10d", "tam": 131072, "crc": "0e8d2e98"},
+        {"nombre": "065-aea05.10f", "tam": 131072, "crc": "0b742a4e"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_aea.nv", "tam": 128, "crc": "d73d4f20"}
+      ]
+    },
+    {
+      "set": "xmenaa", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver ADA)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-ada04.10d", "tam": 131072, "crc": "b8276624"},
+        {"nombre": "065-ada05.10f", "tam": 131072, "crc": "c68582ad"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_ada.nv", "tam": 128, "crc": "a77a3891"}
+      ]
+    },
+    {
+      "set": "xmenj", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver JBA)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-jba04.10d", "tam": 131072, "crc": "d86cf5eb"},
+        {"nombre": "065-jba05.10f", "tam": 131072, "crc": "abbc8126"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_jba.nv", "tam": 128, "crc": "7439cea7"}
+      ]
+    },
+    {
+      "set": "xmenja", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver JEA)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-jea04.10d", "tam": 131072, "crc": "655a61d6"},
+        {"nombre": "065-jea05.10f", "tam": 131072, "crc": "7ea9fc84"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_jea.nv", "tam": 128, "crc": "df5b6bc6"}
+      ]
+    },
+    {
+      "set": "xmenu", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver UBB)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-ubb04.10d", "tam": 131072, "crc": "f896c93b"},
+        {"nombre": "065-ubb05.10f", "tam": 131072, "crc": "e02e5d64"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_ubb.nv", "tam": 128, "crc": "52f334ba"}
+      ]
+    },
+    {
+      "set": "xmenua", "padre": "xmen", "anio": "1992", "fabricante": "Konami",
+      "titulo": "X-Men (4 Players ver UEB)",
+      "jugadores": 4, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "065-ueb04.10d", "tam": 131072, "crc": "eee4e7ef"},
+        {"nombre": "065-ueb05.10f", "tam": 131072, "crc": "c3b2ffde"},
+        {"nombre": "065-a02.9d", "tam": 262144, "crc": "b31dc44c"},
+        {"nombre": "065-a03.9f", "tam": 262144, "crc": "13842fe6"},
+        {"nombre": "065-a01.6f", "tam": 131072, "crc": "147d3a4d"},
+        {"nombre": "065-a08.15l", "tam": 1048576, "crc": "6b649aca"},
+        {"nombre": "065-a07.16l", "tam": 1048576, "crc": "c5dc8fc4"},
+        {"nombre": "065-a09.2h", "tam": 1048576, "crc": "ea05d52f"},
+        {"nombre": "065-a10.2l", "tam": 1048576, "crc": "96b91802"},
+        {"nombre": "065-a12.1h", "tam": 1048576, "crc": "321ed07a"},
+        {"nombre": "065-a11.1l", "tam": 1048576, "crc": "46da948e"},
+        {"nombre": "065-a06.1f", "tam": 2097152, "crc": "5adbcee0"},
+        {"nombre": "xmen_ueb.nv", "tam": 128, "crc": "db85fef4"}
+      ]
+    }
+  ]
+}

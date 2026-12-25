@@ -28,6 +28,7 @@ enable_testing()
 # común y la prueba del driver. El juego agrega después sus programas de diagnóstico y sus pruebas, y si tiene las ROM llama
 # kt2_recompilado
 function(kt2_juego id programas)
+  arcade_opciones(${id})
   add_library(${programas}_core STATIC
     "${KT2_DIR}/src/kt2_bus.c"
     "${KT2_DIR}/src/kt2_estado.c"
@@ -74,9 +75,9 @@ function(kt2_juego id programas)
   endif()
 endfunction()
 
-# El código recompilado de un set, generado durante el build desde las ROM del usuario: la biblioteca `biblioteca`, con el
+# El código recompilado de ARCADE_SET, generado durante el build desde las ROM del usuario: la biblioteca `biblioteca`, con el
 # despachador y lo generado en `gen_dir`, enlazada a <programas>run (y a la ventana, si la hay)
-function(kt2_recompilado id programas biblioteca roms set_ gen_dir trazas_dir)
+function(kt2_recompilado id programas biblioteca gen_dir)
   set(todos ${programas}run)
   if(TARGET ${id} AND TARGET arcade_frontal)
     list(APPEND todos ${id})
@@ -86,10 +87,9 @@ function(kt2_recompilado id programas biblioteca roms set_ gen_dir trazas_dir)
     NUCLEO ${programas}_core
     DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO kt2
-    ROMS "${roms}"
-    SET "${set_}"
+    ROMS "${ARCADE_ROMS}"
+    SET "${ARCADE_SET}"
     GEN_DIR "${gen_dir}"
-    TRAZAS_DIR "${trazas_dir}"
     PROGRAMAS ${todos}
-    DEFINICIONES KT2_CON_RECOMP "KT2_SET_RECOMP=\"${set_}\"")
+    DEFINICIONES KT2_CON_RECOMP "KT2_SET_RECOMP=\"${ARCADE_SET}\"")
 endfunction()

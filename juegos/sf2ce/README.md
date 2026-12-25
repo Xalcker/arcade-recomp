@@ -7,15 +7,15 @@ sale de ellas (el código generado, las imágenes, el audio, los estados guardad
 ## Jugar
 
 Hacen falta CMake 3.20 o más reciente, Ninja, clang (LLVM) y SDL 3 (ver [`frontal/README.md`](../../frontal/README.md)). La
-carpeta de ROM que se le pasa al juego es la del set padre `sf2ce`, con cada clon en una subcarpeta con su nombre; a CMake se le
-da la carpeta que contiene `sf2ce/`. Desde la raíz del repo:
+carpeta de ROM, para CMake y para el juego, es la del set padre `sf2ce`, con cada clon en una subcarpeta con su nombre. Desde la
+raíz del repo:
 
 ```powershell
 $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/sf2ce -B build/sf2ce -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DCPS1_ROMS=C:\ruta\a\roms
+cmake -S juegos/sf2ce -B build/sf2ce -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\a\roms\sf2ce
 ```
 
 ```powershell
@@ -26,7 +26,7 @@ cmake --build build/sf2ce
 .\build\sf2ce\sf2ce.exe C:\ruta\a\roms\sf2ce
 ```
 
-Con `CPS1_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` (con `-DCPS1_SET=sf2ceja`, el de un
+Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` (con `-DARCADE_SET=sf2ceja`, el de un
 clon) y el juego lo usa. Sin esa opción, o con otro set (`--set`), corre el intérprete, a velocidad completa. `sf2amf` está
 incompleto porque a MAME le faltan volcados.
 

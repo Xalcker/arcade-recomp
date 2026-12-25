@@ -25,7 +25,7 @@ $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSS_ROMS=C:\ruta\roms\ssriders
+cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\roms\ssriders
 ```
 
 ```powershell
@@ -36,9 +36,9 @@ cmake --build build/ssriders
 ctest --test-dir build/ssriders
 ```
 
-Con `SS_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y `ssriders` con ese código. Sin `SS_ROMS` compila los dos igual, solo con el intérprete, y corre las pruebas que no necesitan ROM. Sin SDL3 no se arma `ssriders`.
+Con `ARCADE_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y `ssriders` con ese código. Sin `ARCADE_ROMS` compila los dos igual, solo con el intérprete, y corre las pruebas que no necesitan ROM. Sin SDL3 no se arma `ssriders`.
 
-El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DSS_SET=ssridersuda` (cada set en su carpeta de build). `ssrun --mode recomp` y `--mode validate` solo valen para ese set. `ssrun --ayuda` dice todas las opciones.
+El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DARCADE_SET=ssridersuda` (cada set en su carpeta de build). `ssrun --mode recomp` y `--mode validate` solo valen para ese set. `ssrun --ayuda` dice todas las opciones.
 
 Las pruebas en Python (la tabla del cargador contra `ficha.md`) son:
 

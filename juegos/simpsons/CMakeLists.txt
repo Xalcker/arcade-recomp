@@ -1,12 +1,12 @@
 # The Simpsons: los programas del juego sobre los núcleos comunes del repo.
 #
 #   cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-#         -DCMAKE_BUILD_TYPE=Release -DSIMPSONS_ROMS=RUTA/roms/simpsons
+#         -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=RUTA/roms/simpsons
 #   cmake --build build/simpsons
 #   ctest --test-dir build/simpsons
 #
-# Sin SIMPSONS_ROMS se compilan las herramientas, simpsons (el juego con la ventana común, si se encuentra SDL3; SDL3_DIR dice
-# dónde) con el intérprete y la prueba sin ROM. Con SIMPSONS_ROMS (la carpeta del set simpsons; los clones en subcarpetas),
+# Sin ARCADE_ROMS se compilan las herramientas, simpsons (el juego con la ventana común, si se encuentra SDL3; SDL3_DIR dice
+# dónde) con el intérprete y la prueba sin ROM. Con ARCADE_ROMS (la carpeta del set simpsons; los clones en subcarpetas),
 # simpsons-recomp genera el C de la CPU principal de cada versión completa durante el build. El código generado no se versiona y
 # queda en la carpeta del build.
 cmake_minimum_required(VERSION 3.20)
@@ -18,12 +18,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SIMPSONS_WITH_INTERP "Incluir el intérprete (modos descubrimiento, intérprete y validación)" ON)
 option(SIMPSONS_WITH_MODS "Incluir los ganchos de los mods (con OFF el código generado es el original, sin ganchos)" ON)
-set(SIMPSONS_ROMS "" CACHE PATH
-    "Carpeta con las ROMs de MAME: el set 'simpsons' y, en subcarpetas con el nombre de cada clon, los archivos que cambian")
 set(SIMPSONS_COVERAGE "${CMAKE_CURRENT_SOURCE_DIR}/coverage/simpsons_cov.txt" CACHE FILEPATH
     "Archivo de cobertura del set principal (puntos de entrada descubiertos en ejecución); los demás sets usan <set>_cov.txt en la misma carpeta")
-set(SIMPSONS_SETS "auto" CACHE STRING
-    "Versiones que se recompilan: 'auto' (todas las que estén completas en SIMPSONS_ROMS) o una lista de ids de src/machine/romsets.def separados por ';'")
 
 if(MSVC OR CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
@@ -32,6 +28,10 @@ endif()
 get_filename_component(RAIZ "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(NUCLEOS "${RAIZ}/nucleos")
 set(AQUI "${CMAKE_CURRENT_SOURCE_DIR}")
+include("${RAIZ}/placas/comun/comun.cmake")
+# Aquí ARCADE_SET es la versión que se recompila, una lista de ellas separadas por ';' (los ids de src/machine/romsets.def) o
+# 'auto': todas las que estén completas en ARCADE_ROMS
+arcade_opciones(auto)
 
 # ---------------------------------------------------------------- recompilador
 add_executable(simpsons-recomp tools/recomp/recomp.cpp src/cpu/konami_isa.c src/machine/romsets.c)
@@ -73,10 +73,10 @@ endforeach()
 function(simpsons_find_rom out set k)
     set(_names "${SET_${set}_NAME_${k}}" ${CRC_${SET_${set}_CRC_${k}}_NAMES})
     list(REMOVE_DUPLICATES _names)
-    set(_dirs "${SIMPSONS_ROMS}/${set}" "${SIMPSONS_ROMS}")
+    set(_dirs "${ARCADE_ROMS}/${set}" "${ARCADE_ROMS}")
     foreach(_s IN LISTS ALL_SETS)
         if(NOT _s STREQUAL set)
-            list(APPEND _dirs "${SIMPSONS_ROMS}/${_s}")
+            list(APPEND _dirs "${ARCADE_ROMS}/${_s}")
         endif()
     endforeach()
     foreach(_d IN LISTS _dirs)
@@ -94,18 +94,18 @@ function(simpsons_find_rom out set k)
 endfunction()
 
 set(BUILD_SETS "")
-if(SIMPSONS_ROMS)
-    if(NOT IS_DIRECTORY "${SIMPSONS_ROMS}")
-        message(FATAL_ERROR "SIMPSONS_ROMS no es una carpeta: ${SIMPSONS_ROMS}")
+if(ARCADE_ROMS)
+    if(NOT IS_DIRECTORY "${ARCADE_ROMS}")
+        message(FATAL_ERROR "ARCADE_ROMS no es una carpeta: ${ARCADE_ROMS}")
     endif()
-    if(SIMPSONS_SETS STREQUAL "auto")
+    if(ARCADE_SET STREQUAL "auto")
         set(_wanted ${ALL_SETS})
     else()
-        set(_wanted ${SIMPSONS_SETS})
+        set(_wanted ${ARCADE_SET})
     endif()
     foreach(_s IN LISTS _wanted)
         if(NOT _s IN_LIST ALL_SETS)
-            message(FATAL_ERROR "SIMPSONS_SETS: versión desconocida «${_s}» (ver src/machine/romsets.def)")
+            message(FATAL_ERROR "ARCADE_SET: versión desconocida «${_s}» (ver src/machine/romsets.def)")
         endif()
         set(_ok TRUE)
         set(_paths "")
@@ -122,20 +122,20 @@ if(SIMPSONS_ROMS)
         if(_ok)
             list(APPEND BUILD_SETS ${_s})
             set(SET_${_s}_PATHS "${_paths}")
-        elseif(NOT SIMPSONS_SETS STREQUAL "auto")
-            message(WARNING "La versión ${_s} no se recompila: faltan ${_missing} en ${SIMPSONS_ROMS}")
+        elseif(NOT ARCADE_SET STREQUAL "auto")
+            message(WARNING "La versión ${_s} no se recompila: faltan ${_missing} en ${ARCADE_ROMS}")
         endif()
     endforeach()
     if(NOT BUILD_SETS)
-        message(FATAL_ERROR "No hay ninguna versión completa del juego en SIMPSONS_ROMS (${SIMPSONS_ROMS}). "
+        message(FATAL_ERROR "No hay ninguna versión completa del juego en ARCADE_ROMS (${ARCADE_ROMS}). "
                             "Pon ahí las ROMs del set 'simpsons' de MAME (ver README.md).")
     endif()
     message(STATUS "Versiones que se recompilan: ${BUILD_SETS}")
 else()
     if(NOT SIMPSONS_WITH_INTERP)
-        message(FATAL_ERROR "Sin SIMPSONS_ROMS solo se puede compilar con el intérprete (SIMPSONS_WITH_INTERP)")
+        message(FATAL_ERROR "Sin ARCADE_ROMS solo se puede compilar con el intérprete (SIMPSONS_WITH_INTERP)")
     endif()
-    message(STATUS "Sin SIMPSONS_ROMS: no se genera el código recompilado (todo corre con el intérprete)")
+    message(STATUS "Sin ARCADE_ROMS: no se genera el código recompilado (todo corre con el intérprete)")
 endif()
 
 set(GEN_DIR "${CMAKE_BINARY_DIR}/generated")
@@ -204,7 +204,7 @@ list(REMOVE_ITEM _gen_outputs "${GEN_DIR}/kgen_sets.c") # lo escribe CMake, no e
 if(_nsets GREATER 0)
     add_custom_command(
         OUTPUT ${_gen_outputs}
-        COMMAND $<TARGET_FILE:simpsons-recomp> --rom-dir "${SIMPSONS_ROMS}" --out "${GEN_DIR}" ${RECOMP_SETS_ARGS}
+        COMMAND $<TARGET_FILE:simpsons-recomp> --rom-dir "${ARCADE_ROMS}" --out "${GEN_DIR}" ${RECOMP_SETS_ARGS}
         DEPENDS simpsons-recomp ${ROM_DEPS} ${COV_DEPS}
         COMMENT "Recompilando ${_nsets} versión(es) del juego a C"
         VERBATIM)
@@ -258,7 +258,6 @@ endif()
 add_library(simpsons_core STATIC ${CORE_SOURCES})
 target_include_directories(simpsons_core PUBLIC src src/cpu src/machine
     ${NUCLEOS}/k052109 ${NUCLEOS}/k053247 ${NUCLEOS}/k053251 ${NUCLEOS}/k053260 ${NUCLEOS}/ym2151 ${NUCLEOS}/z80)
-include("${RAIZ}/placas/comun/comun.cmake")
 arcade_descripcion(simpsons_core)
 if(NOT SIMPSONS_WITH_MODS)
     target_compile_definitions(simpsons_core PUBLIC SIMPSONS_NO_MODS=1)
@@ -284,7 +283,7 @@ if(MSVC OR CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(simpsons-sprites PRIVATE -Wall -Wextra)
 endif()
 
-# El driver para la ventana común, sin SDL (con SIMPSONS_ROMS corre además el juego)
+# El driver para la ventana común, sin SDL (con ARCADE_ROMS corre además el juego)
 add_executable(test_driver tests/test_driver.c)
 target_include_directories(test_driver PRIVATE "${RAIZ}/frontal")
 target_link_libraries(test_driver PRIVATE simpsons_core)
@@ -302,14 +301,14 @@ endif()
 enable_testing()
 add_test(NAME driver COMMAND test_driver)
 add_test(NAME ym2151 COMMAND test_ym2151)
-if(SIMPSONS_ROMS AND "simpsons" IN_LIST BUILD_SETS)
-    add_test(NAME driver_roms COMMAND test_driver "${SIMPSONS_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
+if(ARCADE_ROMS AND "simpsons" IN_LIST BUILD_SETS)
+    add_test(NAME driver_roms COMMAND test_driver "${ARCADE_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
     # el código generado, instrucción a instrucción contra el intérprete
-    add_test(NAME validar COMMAND simpsons-cli --rom-dir "${SIMPSONS_ROMS}" --mode validate --frames 600 --coin-at 200
+    add_test(NAME validar COMMAND simpsons-cli --rom-dir "${ARCADE_ROMS}" --mode validate --frames 600 --coin-at 200
                                   --start-at 260 --autoplay --players 4)
     # rebobinar y repetir da lo mismo
-    add_test(NAME rebobinado COMMAND simpsons-cli --rom-dir "${SIMPSONS_ROMS}" --rewind-test 600 --coin-at 200 --start-at 260
+    add_test(NAME rebobinado COMMAND simpsons-cli --rom-dir "${ARCADE_ROMS}" --rewind-test 600 --coin-at 200 --start-at 260
                                      --autoplay)
-    add_test(NAME ajustes_de_fabrica COMMAND simpsons-cli --rom-dir "${SIMPSONS_ROMS}" --frames 1 --settings-factory-check)
+    add_test(NAME ajustes_de_fabrica COMMAND simpsons-cli --rom-dir "${ARCADE_ROMS}" --frames 1 --settings-factory-check)
     set_tests_properties(ajustes_de_fabrica PROPERTIES FAIL_REGULAR_EXPRESSION "DIFIERE")
 endif()

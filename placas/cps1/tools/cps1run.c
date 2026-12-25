@@ -183,7 +183,6 @@ const RunPlaca run_placa = {
 #ifdef CPS1_CON_RECOMP
     .set_recomp = CPS1_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
-    .con_roms = "CPS1_ROMS",
     .frames = 600, .ram_base = CPS1_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar,

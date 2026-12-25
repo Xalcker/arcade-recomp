@@ -8,7 +8,7 @@
 #
 # Con el código recompilado (G3), desde tus ROM:
 #
-#   cmake -S juegos/xmen -B build/xmen -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DXMEN_ROMS=RUTA/roms/xmen
+#   cmake -S juegos/xmen -B build/xmen -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=RUTA/roms/xmen
 #   cmake --build build/xmen
 #   build/xmen/xmenrun RUTA/roms/xmen --mode validate --frames 3000
 cmake_minimum_required(VERSION 3.20)
@@ -68,29 +68,26 @@ if(TARGET arcade_frontal)
   list(APPEND PROGRAMAS xmen)
 endif()
 
-set(XMEN_ROMS "" CACHE PATH "Carpeta del set padre (xmen): con ella se genera el código recompilado")
-set(XMEN_SET "xmen" CACHE STRING "Set del que se genera el código recompilado")
-set(XMEN_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de xmenrun --trace) para el descubrimiento")
+arcade_opciones(xmen)
 
 # El código recompilado de un set, generado durante el build desde las ROM del usuario; queda en la carpeta del build
-if(XMEN_ROMS)
+if(ARCADE_ROMS)
   arcade_recompilado(xmen_recompilado
     RECOMPILADOR xmenrecomp
     NUCLEO xmen_core
     DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO xmen
-    ROMS "${XMEN_ROMS}"
-    SET "${XMEN_SET}"
+    ROMS "${ARCADE_ROMS}"
+    SET "${ARCADE_SET}"
     GEN_DIR "${CMAKE_BINARY_DIR}/gen"
-    TRAZAS_DIR "${XMEN_TRAZAS_DIR}"
     PROGRAMAS ${PROGRAMAS}
-    DEFINICIONES XMEN_CON_RECOMP "XMEN_SET_RECOMP=\"${XMEN_SET}\"")
+    DEFINICIONES XMEN_CON_RECOMP "XMEN_SET_RECOMP=\"${ARCADE_SET}\"")
 endif()
 
 enable_testing()
-# Sin ROM se comprueba el contrato del driver; con XMEN_ROMS, además una partida con estado guardado y cargado
-if(XMEN_ROMS)
-  add_test(NAME driver COMMAND test_driver "${XMEN_ROMS}")
+# Sin ROM se comprueba el contrato del driver; con ARCADE_ROMS, además una partida con estado guardado y cargado
+if(ARCADE_ROMS)
+  add_test(NAME driver COMMAND test_driver "${ARCADE_ROMS}")
 else()
   add_test(NAME driver COMMAND test_driver)
 endif()

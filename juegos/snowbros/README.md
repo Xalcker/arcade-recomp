@@ -14,7 +14,7 @@ $env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
 ```
 
 ```powershell
-cmake -S juegos/snowbros -B build/snowbros -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSNOWBROS_ROMS=C:\ruta\a\roms\snowbros
+cmake -S juegos/snowbros -B build/snowbros -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=C:\ruta\a\roms\snowbros
 ```
 
 ```powershell
@@ -25,9 +25,9 @@ cmake --build build/snowbros
 .\build\snowbros\snowbros.exe C:\ruta\a\roms\snowbros
 ```
 
-Con `SNOWBROS_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `snowbros` lo usa. Sin esa opción,
+Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `snowbros` lo usa. Sin esa opción,
 o con otro set (`--set snowbrosa`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon:
-`-DSNOWBROS_SET=snowbrosa`.
+`-DARCADE_SET=snowbrosa`.
 
 `snowbros` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/snowbros/`. Juegan dos, con moneda y Start; el botón 1

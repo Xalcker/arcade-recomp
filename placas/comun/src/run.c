@@ -213,7 +213,7 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
 
     if (run_modo == RUN_INTERP) return 0;
     if (!run_placa.set_recomp)
-        return falla("este %s no trae el código recompilado (se compila con -D%s=...)", programa(), run_placa.con_roms);
+        return falla("este %s no trae el código recompilado (se compila con -DARCADE_ROMS=...)", programa());
     /* Con --mode validate se deja: el código de otro set se separa del intérprete y lo dice */
     if (run_modo == RUN_RECOMP && !op.imagen && strcmp(op.set, run_placa.set_recomp))
         return falla("este %s lleva el código recompilado de %s, no el de %s", programa(), run_placa.set_recomp, op.set);

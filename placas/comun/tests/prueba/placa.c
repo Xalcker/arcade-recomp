@@ -194,7 +194,7 @@ const RunPlaca run_placa = {
     .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo, .medir_irq = medir_irq,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 #endif
-    .con_roms = "PRUEBA_ROMS", .frames = 20, .ram_base = 0x100000, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
+    .frames = 20, .ram_base = 0x100000, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar,
     .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar, .nvram = nvram, .nvram_tam = 4,
 };

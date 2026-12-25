@@ -57,29 +57,26 @@ if(TARGET arcade_frontal)
   list(APPEND PROGRAMAS snowbros)
 endif()
 
-set(SNOWBROS_ROMS "" CACHE PATH "Carpeta del set padre (snowbros): con ella se genera el código recompilado")
-set(SNOWBROS_SET "snowbros" CACHE STRING "Set del que se genera el código recompilado")
-set(SNOWBROS_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de snowbrosrun --trace) para el descubrimiento")
+arcade_opciones(snowbros)
 
 # El código recompilado de un set, generado durante el build desde las ROM del usuario; queda en la carpeta del build
-if(SNOWBROS_ROMS)
+if(ARCADE_ROMS)
   arcade_recompilado(snowbros_recompilado
     RECOMPILADOR snowbrosrecomp
     NUCLEO snowbros_core
     DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO snowbros
-    ROMS "${SNOWBROS_ROMS}"
-    SET "${SNOWBROS_SET}"
+    ROMS "${ARCADE_ROMS}"
+    SET "${ARCADE_SET}"
     GEN_DIR "${CMAKE_BINARY_DIR}/gen"
-    TRAZAS_DIR "${SNOWBROS_TRAZAS_DIR}"
     PROGRAMAS ${PROGRAMAS}
-    DEFINICIONES SNOWBROS_CON_RECOMP "SNOWBROS_SET_RECOMP=\"${SNOWBROS_SET}\"")
+    DEFINICIONES SNOWBROS_CON_RECOMP "SNOWBROS_SET_RECOMP=\"${ARCADE_SET}\"")
 endif()
 
 enable_testing()
-# Sin ROM se comprueba el contrato del driver; con SNOWBROS_ROMS, además una partida con estado guardado y cargado
-if(SNOWBROS_ROMS)
-  add_test(NAME driver COMMAND test_driver "${SNOWBROS_ROMS}")
+# Sin ROM se comprueba el contrato del driver; con ARCADE_ROMS, además una partida con estado guardado y cargado
+if(ARCADE_ROMS)
+  add_test(NAME driver COMMAND test_driver "${ARCADE_ROMS}")
 else()
   add_test(NAME driver COMMAND test_driver)
 endif()
