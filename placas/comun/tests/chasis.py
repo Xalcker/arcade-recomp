@@ -5,7 +5,8 @@
   RECOMP               lo que el programa con el código recompilado lleva además de lo generado (ARCADE_DESPACHADOR en CMake)
   RUN                  el main de <id>run (arcade_run), que se compila junto al archivo donde la placa define su run_placa
   juegos_de(placa)     los juegos de una placa compartida, sin tener que anotarlos en sus pruebas
-  TablaDeLaFicha      la prueba de que la tabla de sets de un juego es la de su ficha.md
+  juegos_en(placa, n)  los que ya empezaron la compuerta n (compuertas_de lee el ESTADO.md de uno)
+  TablaDeLaFicha       la prueba de que la tabla de sets de un juego es la de su ficha.md
 """
 import os
 import re
@@ -25,6 +26,18 @@ FUENTES = SIN_PLACA + [os.path.join(COMUN, "src", "planificador.c")]
 RECOMP = os.path.join(COMUN, "src", "planificador_recomp.c")
 INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1")]
 RUN = os.path.join(COMUN, "src", "run.c")
+
+
+
+def compuertas_de(carpeta):
+    """{número: estado} de las compuertas de un juego."""
+    with open(os.path.join(carpeta, "ESTADO.md"), encoding="utf-8") as f:
+        return {int(fila["compuerta"][1]): fila["estado"] for fila in comun.parsear_estado(f.read())[0]}
+
+
+def juegos_en(placa, n):
+    return [j for j in juegos_de(placa) if compuertas_de(os.path.join(RAIZ, "juegos", j)).get(n) != "pendiente"]
+
 
 FILA = re.compile(r'\{ "([^"]+)", (?:0|"[^"]+"), 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})",\n +([A-Z0-9_]+),')
 

@@ -8,6 +8,7 @@
 
 #include "run.h"
 
+#include "bus.h"
 #include "metrica.h"
 #include "oraculo.h"
 #include "png.h"
@@ -27,6 +28,9 @@ static const char *modo, *volcado, *binarios, *traza, *ram_final, *estado_cargar
 static const char *medida_wd, *nvram_entra, *nvram_sale;
 static long frames = -1, seed = 1, muestras, cada = 250, jugadores = 1, vigilada = -1;
 static int sin_entrada, pila, describir, ayuda;
+static int comprobar, todos;
+static long instrucciones;
+static const char *volcar, *lecturas;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
@@ -52,6 +56,12 @@ static const RunOpcion COMUNES[] = {
     { "--pila", RUN_SI, &pila, 1, NULL, "dice por dónde anduvieron las pilas del 68000" },
     { "--describir", RUN_SI, &describir, 1, NULL, "la máquina y sus sets, y nada más: no pide las ROM" },
     { "--ayuda", RUN_SI, &ayuda, 1, NULL, "esto" },
+    { "--comprobar", RUN_SI, &comprobar, 1, NULL, "comprueba las ROM del set (tamaño, CRC-32 y SHA-1) sin correr el juego" },
+    { "--todos", RUN_SI, &todos, 1, NULL, "con --comprobar, todos los sets" },
+    { "--instrucciones", RUN_NUM, &instrucciones, 0, "N", "con --comprobar, corre N instrucciones del 68000 desde el reset, sin IRQ" },
+    { "--volcar", RUN_TEXTO, &volcar, 0, "PREFIJO", "con --comprobar, PREFIJO.rom (el programa como lo ve el 68000) y "
+                                                    "PREFIJO.<región>, como mame/volcar_programa.lua" },
+    { "--leer", RUN_TEXTO, &lecturas, 0, "DIR,DIR...", "con --comprobar, lee esas direcciones por el bus, como volcar_programa.lua" },
 };
 static const RunOpcion DE_WATCHDOG[] = {
     { "--medir-watchdog", RUN_TEXTO, &medida_wd, 0, "ARCHIVO", "el ciclo y el PC de cada toque al perro guardián" },
@@ -178,6 +188,15 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
     }
     if (ayuda || describir) return 0;
     if ((!op.carpeta) == (!op.imagen)) return uso("falta la CARPETA de las ROM, o --imagen en su lugar");
+    if (!comprobar && (todos || instrucciones || volcar || lecturas))
+        return uso("--todos, --instrucciones, --volcar y --leer van con --comprobar");
+    if (comprobar) {
+        if (op.imagen) return uso("--comprobar es para las ROM de un set: no va con --imagen");
+        if (todos && (op.set || volcar)) return uso("--todos no va con --set ni con --volcar");
+        if (lecturas && lecturas[strspn(lecturas, "0123456789abcdefABCDEF,")])
+            return uso("--leer es una lista de direcciones hexadecimales con comas");
+        return instrucciones < 0 ? uso("--instrucciones cuenta desde 0") : 0;
+    }
 
     if (modo) {
         if (!strcmp(modo, "interp")) run_modo = RUN_INTERP;
@@ -410,13 +429,9 @@ static int criterio_g3(const Placa *p)
     return ok;
 }
 
-/* La línea común y las excepciones que no se esperan de un juego que anda: ni sus IRQ ni los TRAP. Cuántas hubo */
-static unsigned long resumen(long k)
+/* Las excepciones que no se esperan de un juego que anda: ni las IRQ de esos niveles ni los TRAP. Las dice y las cuenta */
+static unsigned long excepciones_raras(unsigned niveles)
 {
-    printf("%s: %ld fotogramas, %llu ciclos del 68000, PC=%06X SR=%04X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n",
-           op.set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)m68k_get_sr(&g.cpu), g.cpu.halted,
-           (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
-    const unsigned niveles = arcade_niveles_irq(maquina);
     unsigned long raras = 0;
     for (int v = 0; v < VEC_COUNT; v++) {
         const int nivel = v - VEC_AUTO1 + 1;
@@ -425,6 +440,16 @@ static unsigned long resumen(long k)
         printf("%s: excepciones vector %d: %lu\n", op.set, v, (unsigned long)g.exc_count[v]);
         raras += g.exc_count[v];
     }
+    return raras;
+}
+
+/* La línea común y las excepciones que no se esperan. Cuántas hubo */
+static unsigned long resumen(long k)
+{
+    printf("%s: %ld fotogramas, %llu ciclos del 68000, PC=%06X SR=%04X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n",
+           op.set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)m68k_get_sr(&g.cpu), g.cpu.halted,
+           (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
+    const unsigned long raras = excepciones_raras(arcade_niveles_irq(maquina));
     run_placa.resumen(&g, op.set);
     if (pila)
         printf("%s: pilas: supervisor %06X-%06X, usuario %06X-%06X\n", op.set, (unsigned)pila_min[1], (unsigned)pila_max[1],
@@ -450,6 +475,72 @@ static int cargar(Placa *p, const uint8_t *nvram)
     return 0;
 }
 
+/* --- Comprobar las ROM (--comprobar) --- */
+
+static int volcar_region(const char *nombre, const void *datos, size_t tam)
+{
+    char ruta[1200];
+    snprintf(ruta, sizeof ruta, "%s.%s", volcar, nombre);
+    return guardar(ruta, datos, tam);
+}
+
+/* Las lecturas de --leer: una palabra y un byte por dirección, con el formato de placas/comun/mame/volcar_programa.lua */
+static void leer_direcciones(void)
+{
+    for (const char *p = lecturas; p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL) {
+        const uint32_t a = (uint32_t)strtoul(p, NULL, 16) & 0xFFFFFFu;
+        const unsigned palabra = m68k_rd16(&g, a), byte = m68k_rd8(&g, a);
+        printf("leer %06x 16=%04x 8=%02x\n", (unsigned)a, palabra, byte);
+    }
+}
+
+/* Un set: 0 si sus ROM son las de MAME y, con --instrucciones, el 68000 las corre sin detenerse ni dar excepciones */
+static int comprobar_set(const char *set)
+{
+    char err[1200] = "";
+    op.set = set;
+    if (run_placa.cargar(&g, &op, NULL, err, sizeof err) || (run_placa.video && run_placa.video(&g, &op, err, sizeof err))) {
+        printf("%s: FALLA: %s\n", set, err);
+        return 1;
+    }
+    const ArcadeSet *s = arcade_set(run_placa.sets, set, NULL, 0);
+    printf("%s: %d archivos correctos (tamaño, CRC-32 y SHA-1); el 68000 arranca en PC=%06X con SSP=%06X\n", set,
+           roms_archivos(run_placa.sets, s), (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)(g.cpu.a[7] & 0xFFFFFFu));
+    if (s->sin_volcado) printf("%s: le faltan %d ROM que MAME no tiene volcadas\n", set, s->sin_volcado);
+
+    int mal = 0;
+    if (instrucciones) {
+        long hechas = 0;
+        for (; hechas < instrucciones && !g.cpu.halted; hechas++) m68k_step(&g);
+        printf("%s: %ld instrucciones: PC=%06X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n", set, hechas,
+               (unsigned)(g.cpu.pc & 0xFFFFFFu), g.cpu.halted, (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
+        mal = excepciones_raras(0) || g.cpu.halted;
+    }
+    if (volcar) {
+        mal |= volcar_region("rom", g.rom, sizeof g.rom);
+        for (int i = 0; i < run_placa.n_regiones; i++) {
+            const RunRegion *r = &run_placa.regiones[i];
+            mal |= volcar_region(r->nombre, (const uint8_t *)&g + r->desde, r->tam);
+        }
+    }
+    leer_direcciones();
+    return mal;
+}
+
+static int comprobar_roms(void)
+{
+    const char *mapa = bus_error(&m68k_mapa);
+    if (mapa) {
+        printf("%s: FALLA: en el mapa del 68000, %s\n", run_placa.sets->id, mapa);
+        return 1;
+    }
+    if (!todos) return comprobar_set(op.set ? op.set : run_placa.sets->id);
+    int mal = 0;
+    for (int i = 0; i < run_placa.sets->n; i++) mal += comprobar_set(run_placa.sets->sets[i].set);
+    printf("%d de %d sets correctos\n", run_placa.sets->n - mal, run_placa.sets->n);
+    return mal != 0;
+}
+
 int main(int argc, char **argv)
 {
     const RunEntrada *entrada = run_placa.entradas;
@@ -460,6 +551,7 @@ int main(int argc, char **argv)
         arcade_describir(run_placa.sets, stdout);
         return 0;
     }
+    if (comprobar) return comprobar_roms();
 
     char err[1200] = "";
     uint8_t *nvram = NULL;

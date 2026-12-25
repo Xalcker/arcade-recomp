@@ -1,10 +1,12 @@
--- Una máquina inventada para probar placas/comun/mame/volcado_cuadros.lua dentro de MAME y sin ROM (test_guiones_mame.py): el guion
--- común cree que habla con MAME, y aquí se le dan a mano las memorias, los accesos y los fotogramas.
+-- Una máquina inventada para probar los guiones de placas/comun/mame dentro de MAME y sin ROM (test_guiones_mame.py): el guion común
+-- cree que habla con MAME, y aquí se le dan a mano las memorias, los accesos y los fotogramas.
 --
 --   COMUN          la carpeta placas/comun/mame
---   MAQUINA        68000 (bus de 16 bits, con un Z80) u ocho (una CPU de 8 bits)
+--   MAQUINA        68000 (volcado_cuadros.lua, con bus de 16 bits y un Z80), ocho (el mismo, con una CPU de 8 bits), programa
+--                  (volcar_programa.lua) o tiempos (medir_tiempos.lua, con los NIVELES de esa variable)
 local real = manager.machine
-local maquina68 = os.getenv("MAQUINA") == "68000"
+local que = os.getenv("MAQUINA")
+local maquina68 = que ~= "ocho"
 
 local function memoria(ancho, mascara)
   local m = { data_width = ancho, address_mask = mascara, bytes = {}, taps = {} }
@@ -14,6 +16,7 @@ local function memoria(ancho, mascara)
     for i = 0, n - 1 do v = v << 8 | (self.bytes[dir + i] or 0) end
     return v
   end
+  function m:read_u8(dir) return self:leer(dir, 1) end
   function m:read_u16(dir) return self:leer(dir, 2) end
   function m:read_u32(dir) return self:leer(dir, 4) end
   function m:read_range(desde, hasta)
@@ -41,12 +44,15 @@ end
 local main = memoria(maquina68 and 16 or 8, maquina68 and 0xFFFFFF or 0xFFFF)
 local audio, io = memoria(8, 0xFFFF), memoria(8, 0xFF)          -- los puertos solo decodifican 8 bits, como en Snow Bros
 local pc, k, fotograma, parar, fuera = { value = 0 }, 0, nil, nil, false
+local sp, hora = { value = 0x100800 }, { seconds = 0, attoseconds = 0 }
 
 -- En _G: MAME corre este guion con un entorno propio, y el que se carga con dofile ve el de verdad
 local de_verdad = { manager = manager, emu = emu }
 _G.manager = { machine = {
   screens = { [":screen"] = { frame_number = function() return k end } },
-  devices = { [":maincpu"] = { spaces = { program = main }, state = { PC = pc } }, [":audiocpu"] = { spaces = { program = audio, io = io } } },
+  devices = { [":maincpu"] = { spaces = { program = main }, state = { PC = pc, SP = sp } }, [":audiocpu"] = { spaces = { program = audio, io = io } } },
+  memory = { regions = { [":gfx"] = { size = 5000, read_u8 = function(_, i) return i * 3 & 0xFF end } } },
+  time = hora,
   exit = function() fuera = true end,
 } }
 _G.emu = { romname = function() return "inventado" end, app_version = function() return "0.0" end,
@@ -58,9 +64,34 @@ local function un_fotograma()
 end
 
 local entradas = {}
-local comun = dofile(os.getenv("COMUN") .. "/volcado_cuadros.lua")
+local guion = ({ programa = "volcar_programa.lua", tiempos = "medir_tiempos.lua" })[que] or "volcado_cuadros.lua"
+local comun = dofile(os.getenv("COMUN") .. "/" .. guion)
 local ok, e = pcall(function()
-  if maquina68 then
+  if que == "programa" then
+    for i = 0, 0xFFF do main:poner(i, i // 16 + i & 0xFF) end
+    comun { programa = { 0, 0xFFF }, regiones = { "gfx" } }
+  elseif que == "tiempos" then
+    local niveles = {}
+    for n in os.getenv("NIVELES"):gmatch("%d") do niveles[#niveles + 1] = tonumber(n) end
+    comun { reloj = 12000000, niveles = niveles, perro = 0x300000, entrada = { poner = function(n) entradas[#entradas + 1] = n end } }
+    main:poner(0x100802, 0x00, 0x12, 0x34, 0x56)        -- el PC que apiló la IRQ, detrás del SR
+    local function ciclo(n)                             -- a 12 MHz, un ciclo no son attosegundos enteros
+      hora.seconds, hora.attoseconds = n // 12000000, (n % 12000000) * 83333333333
+    end
+    ciclo(100)
+    pc.value = 0x2000
+    main:acceso("R", 0x70, 0)                           -- alguien lee el vector: no es una IRQ
+    pc.value = 0x70
+    main:acceso("R", 0x70, 0, 0xFF00)
+    main:acceso("R", 0x70, 0)
+    pc.value = 0x4002
+    main:acceso("W", 0x300000, 0)
+    un_fotograma()
+    ciclo(24000007)
+    pc.value = 0x6C
+    main:acceso("R", 0x6C, 0)
+    un_fotograma()
+  elseif maquina68 then
     main:poner(0x70, 0x00, 0x00, 0x12, 0x34)            -- el autovector del nivel 4
     for i = 0, 0xBFF do main:poner(0x100000 + i, (i * 7 + i // 256) & 0xFF) end
     audio:poner(0x8000, 1, 2, 3, 4)

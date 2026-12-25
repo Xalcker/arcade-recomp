@@ -17,7 +17,8 @@ arcade           lista los juegos, revisa las ROMs, recompila lo que falte y lan
 `arcade` sin nada muestra la lista; `arcade ssriders` abre ese set directamente.
 
 La misma ventana, el mismo menú, las mismas teclas y mandos y los mismos estados guardados en todos. Lo que los iguala es que ese
-código es uno solo. Agregar un juego es agregar una carpeta que cumple este documento; quitarlo es borrarla.
+código es uno solo. Agregar un juego es agregar una carpeta que cumple este documento; quitarlo es borrarla. Cómo se agrega está en
+[`ALTA-JUEGO.md`](ALTA-JUEGO.md): `tools/alta/nuevo_juego.py` crea la carpeta y `validar_juego.py` comprueba que lo cumple.
 
 ## La comparación con MAME
 
@@ -89,8 +90,8 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
 
 ```
 nucleos/          CPU y chips
-placas/<placa>/   placas que comparten varios juegos (src/, tools/, tests/, mame/)
-placas/comun/     el chasis: cargador, oráculo, estado y programa sin ventana
+placas/<placa>/   placas que comparten varios juegos (src/, tools/, tests/, mame/, plantilla/)
+placas/comun/     el chasis: cargador, planificador, oráculo, estado, programa sin ventana y las pruebas de cada compuerta
 frontal/          lo común a todos los juegos
 arcade/           el programa que lista, recompila y lanza
 juegos/<id>/
@@ -98,19 +99,16 @@ juegos/<id>/
   juego.json      lo que `arcade` necesita saber antes de compilar
   driver.c        el contrato con `frontal`
   src/            la placa
-  tools/          el recompilador y diagnósticos propios
+  tools/          el recompilador y el programa sin ventana
   tests/  mame/
 ```
+
+En un juego de una placa de `placas/`, `src/` lleva solo su tabla de sets y lo que tenga distinto.
 
 ## Las ROMs
 
 Una o varias carpetas, como el `rompath` de MAME: `<roms>/<set>/`; lo que no esté ahí se busca en la del padre. También se aceptan los
 clones en `<padre>/<clon>/`. Descomprimidas: los `.zip` todavía no se leen.
-
-## Lo que cambia en las compuertas
-
-- **G1** incluye `juego.json`. El driver de la ventana puede entrar en G7.
-- **G7** pasa de «entrada en el launcher» a «aparece en `arcade`, se prepara y se abre con la ventana común».
 
 ## Orden de trabajo
 

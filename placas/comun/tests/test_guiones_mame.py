@@ -2,7 +2,7 @@
 
     python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
-Con MAME_EXE se corre el volcado común dentro de MAME (su intérprete de Lua; no hace falta ninguna ROM) sobre una máquina
+Con MAME_EXE se corren los guiones comunes dentro de MAME (su intérprete de Lua; no hace falta ninguna ROM) sobre una máquina
 inventada. Que el volcado, las capturas y las entradas de cada juego son los de su programa lo comprueban las pruebas de cada uno.
 """
 import glob
@@ -40,6 +40,14 @@ class SinRepetir(unittest.TestCase):
             with self.subTest(guion=os.path.relpath(r, RAIZ)):
                 self.assertTrue(re.search(r'^dofile\(aqui \.\. "(\.\./)+(placas/)?comun/mame/volcado_cuadros\.lua"\) \{', leer(r), re.M))
 
+    def test_las_medidas_son_tablas_sobre_los_comunes(self):
+        for nombre, menos in (("volcar_programa.lua", 3), ("medir_tiempos.lua", 2)):
+            rutas = self.guiones(nombre)
+            self.assertGreaterEqual(len(rutas), menos)
+            for r in rutas:
+                with self.subTest(guion=os.path.relpath(r, RAIZ)):
+                    self.assertRegex(leer(r), r'(?m)^dofile\(aqui \.\. "(\.\./)+(placas/)?comun/mame/%s"\) \{' % re.escape(nombre))
+
     def test_nadie_mas_escribe_el_formato_ni_la_regla_de_la_ficha(self):
         for r in self.guiones():
             with self.subTest(guion=os.path.relpath(r, RAIZ)):
@@ -48,8 +56,11 @@ class SinRepetir(unittest.TestCase):
                 self.assertNotRegex(codigo, r"//\s*40\)\s*\*\s*7")
 
 
-class ElVolcado(unittest.TestCase):
-    def correr(self, maquina, **entorno):
+class EnMame(unittest.TestCase):
+    """Corre maquina_falsa.lua dentro de MAME."""
+
+    def en_mame(self, maquina, **entorno):
+        """(la carpeta donde escribe, lo que dijo). En `entorno`, {d} es esa carpeta."""
         mame = os.environ.get("MAME_EXE")
         if not mame:
             self.skipTest("define MAME_EXE con el ejecutable de MAME")
@@ -60,12 +71,42 @@ class ElVolcado(unittest.TestCase):
         r = subprocess.run([mame, "pong", "-rompath", d.name, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                             "-seconds_to_run", "5", "-autoboot_delay", "0", "-autoboot_script", os.path.join(AQUI, "maquina_falsa.lua")],
                            cwd=d.name, capture_output=True, encoding="utf-8", errors="replace", timeout=60,
-                           env=dict(limpio, MAQUINA=maquina, COMUN=GUIONES.replace(os.sep, "/"), MAME_SALIDA=d.name, **entorno))
+                           env=dict(limpio, MAQUINA=maquina, COMUN=GUIONES.replace(os.sep, "/"),
+                                    **{c: v.replace("{d}", d.name) for c, v in entorno.items()}))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ERROR ninguno", r.stdout, r.stdout + r.stderr)
-        self.assertNotIn("volcado_cuadros.lua: ERROR", r.stdout)
-        with open(os.path.join(d.name, "volcado.txt"), "rb") as f:
-            return d.name, f.read().decode("utf-8"), r.stdout
+        self.assertNotIn(".lua: ERROR", r.stdout)
+        return d.name, r.stdout
+
+
+class ElPrograma(EnMame):
+    def test_vuelca_el_programa_las_regiones_y_las_lecturas(self):
+        d, salida = self.en_mame("programa", MAME_SALIDA="{d}/x", MAME_LECTURAS="000010,000ffe")
+        self.assertIn("SALIO true", salida)
+        with open(os.path.join(d, "x.rom"), "rb") as f:
+            self.assertEqual(f.read(), bytes((i // 16 + i) & 0xFF for i in range(0x1000)))
+        with open(os.path.join(d, "x.gfx"), "rb") as f:
+            self.assertEqual(f.read(), bytes(i * 3 & 0xFF for i in range(5000)))
+        self.assertEqual(leer(os.path.join(d, "x.txt")), "leer 000010 16=1112 8=11\nleer 000ffe 16=fdfe 8=fd\n")
+        d, _ = self.en_mame("programa", MAME_SALIDA="{d}/x", MAME_REGIONES="0")
+        self.assertEqual(sorted(os.path.basename(x) for x in glob.glob(os.path.join(d, "x.*"))), ["x.rom", "x.txt"])
+
+
+class LosTiempos(EnMame):
+    def test_mide_el_vector_de_cada_irq_y_el_perro_guardian(self):
+        for niveles, irq in (("43", "1 4 100 123456\n2 3 24000007 123456\n"), ("4", "1 100 123456\n")):
+            with self.subTest(niveles=niveles):
+                d, salida = self.en_mame("tiempos", NIVELES=niveles, MAME_IRQ="{d}/irq", MAME_WD="{d}/wd", MAME_FOTOGRAMAS="2")
+                self.assertEqual(leer(os.path.join(d, "irq")), irq)
+                self.assertEqual(leer(os.path.join(d, "wd")), "1 100 004002\n")
+                self.assertIn("SALIO true\tENTRADAS 0,1", salida)
+
+
+class ElVolcado(EnMame):
+    def correr(self, maquina, **entorno):
+        d, salida = self.en_mame(maquina, MAME_SALIDA="{d}", **entorno)
+        with open(os.path.join(d, "volcado.txt"), "rb") as f:
+            return d, f.read().decode("utf-8"), salida
 
     def test_un_68000_con_su_z80(self):
         d, volcado, salida = self.correr("68000", MAME_IRQS="4", MAME_BINARIOS="1")

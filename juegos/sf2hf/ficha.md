@@ -168,6 +168,8 @@ Street Fighter II': Hyper Fighting (USA 921209)
 
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
+- IRQ de nivel 2 en la línea 240, hasta que la CPU la atiende.
+- Sin perro guardián.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
 - Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set y están en su perfil (`juegos/sf2hf/src/sf2hf_juego.c`). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
 

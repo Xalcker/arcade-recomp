@@ -1,7 +1,7 @@
 /*
  * El programa que corre un juego sin ventana (<id>run), igual para todas las placas con 68000: con el intérprete, con el código
  * recompilado o con los dos a la vez, escribe el volcado del oráculo, el audio, las capturas y el estado guardado, y mide lo que
- * se compara con MAME. `<id>run --ayuda` dice todas sus opciones.
+ * se compara con MAME. Con --comprobar no corre el juego: comprueba las ROM. `<id>run --ayuda` dice todas sus opciones.
  *
  * El main está en run.c, que se compila con el tipo de cada placa (M68K_HOST, como nucleos/m68k y nucleos/bus). La placa
  * define run_placa: cómo se carga, qué entradas de prueba tiene, qué compara además del 68000 y las opciones que solo tienen
@@ -55,6 +55,15 @@ typedef struct {
     void (*poner)(struct M68K_HOST *g, long k, const RunOpciones *o);
 } RunEntrada;
 
+/* Una región de ROM dentro de la estructura de la placa, con el nombre que tiene en la ficha y en MAME:
+ * RUN_REGION("audiocpu", zrom) */
+typedef struct {
+    const char *nombre;
+    size_t desde, tam;
+} RunRegion;
+#define RUN_REGION(nombre, campo) \
+    { nombre, offsetof(struct M68K_HOST, campo), sizeof ((struct M68K_HOST *)0)->campo }
+
 typedef struct {
     /* --- Lo que dice toda placa --- */
     const ArcadeSets *sets;     /* la tabla del juego: de ahí salen la imagen, el audio, las IRQ y los jugadores de cada set */
@@ -89,6 +98,8 @@ typedef struct {
     uint32_t nvram_tam;
     const RunOpcion *opciones;
     int n_opciones;
+    const RunRegion *regiones;                          /* las ROM que no son del 68000, para --volcar */
+    int n_regiones;
 } RunPlaca;
 
 extern const RunPlaca run_placa;

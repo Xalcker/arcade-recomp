@@ -30,6 +30,7 @@ int kt2_run_cargar(Kt2 *g, const RunOpciones *o, const uint8_t *nvram, char *err
 
 int kt2_run_video(Kt2 *g, const RunOpciones *o, char *err, size_t errn)
 {
+    kt2_video_libre(vid);       /* --comprobar --todos llega aquí una vez por set */
     vid = kt2_video_nuevo();
     if (!vid) { snprintf(err, errn, "sin memoria"); return 1; }
     if (kt2_video_cargar(vid, o->carpeta, o->set, err, errn)) return 1;

@@ -30,6 +30,13 @@ cmake --build build/xmen
 Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `xmen` lo usa. Sin esa opción, o con
 otro set (`--set xmenj`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon: `-DARCADE_SET=xmenj`.
 
+En `xmen2pu` y `xmenua` el recompilador no encuentra solo la rutina de un enemigo y la corre el intérprete, con el mismo resultado.
+Para cubrirla, graba la traza de una partida en `build/xmen/trazas` (crea la carpeta) y repite los dos pasos del build:
+
+```powershell
+.\build\xmen\xmenrun.exe C:\ruta\a\roms\xmen --set xmenua --avanzar --frames 12000 --trace build\xmen\trazas\partida.trace
+```
+
 `xmen` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/xmen/`. Juegan hasta cuatro (dos en los sets
 `xmen2p*`), cada uno con su moneda y su Start; los botones son los tres de MAME, en su orden. F2 pone o quita el interruptor de

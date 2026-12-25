@@ -112,6 +112,10 @@ static const uint8_t *dibujar(Xmen *g, long k)
 static void medir_irq(Xmen *g) { g->al_leer_vector = run_vector; }
 static uint8_t *nvram(Xmen *g) { return g->ee.datos; }
 
+static const RunRegion REGIONES[] = {
+    RUN_REGION("audiocpu", zrom), RUN_REGION("k052109", tiles), RUN_REGION("k053246", sprites), RUN_REGION("k054539", pcm),
+};
+
 static void resumen(const Xmen *g, const char *set)
 {
     printf("%s: IRQ: nivel 3 %lu, nivel 5 %lu; reinicios del perro guardián: %lu;\n", set, (unsigned long)g->plan.atendidas[3],
@@ -127,5 +131,5 @@ const RunPlaca run_placa = {
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = xmen_oraculo_abrir,
     .estado = xmen_estado, .audio = xmen_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
-    .nvram = nvram, .nvram_tam = XM_NV_TAM,
+    .nvram = nvram, .nvram_tam = XM_NV_TAM, .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
 };

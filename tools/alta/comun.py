@@ -50,7 +50,7 @@ RE_SHA1 = re.compile(r"^[0-9a-f]{40}$")
 
 Rom = namedtuple("Rom", "nombre tam crc sha1 region offset estado merge")
 Maquina = namedtuple(
-    "Maquina", "nombre descripcion anio fabricante driver cloneof estado_driver roms chips displays input dips devices"
+    "Maquina", "nombre descripcion anio fabricante driver cloneof estado_driver roms chips displays input dips devices discos"
 )
 Chip = namedtuple("Chip", "tipo tag nombre reloj")
 Display = namedtuple("Display", "tag tipo rotate width height refresh pixclock htotal hbend hbstart vtotal vbend vbstart")
@@ -59,6 +59,18 @@ Entrada = namedtuple("Entrada", "jugadores monedas servicio controles")
 
 class ErrorHerramienta(Exception):
     """Un fallo que se explica al usuario en una línea, sin traza."""
+
+
+def cpu_principal(p):
+    """El Chip de la CPU principal de una Maquina, o None."""
+    cpus = [c for c in p.chips if c.tipo == "cpu"]
+    return next((c for c in cpus if c.tag == "maincpu"), cpus[0] if cpus else None)
+
+
+def otros_chips(p):
+    """Los demás, en el orden de MAME y sin los altavoces."""
+    principal = cpu_principal(p)
+    return [c for c in p.chips if c is not principal and c.nombre.lower() != "speaker"]
 
 
 # -- MAME ---------------------------------------------------------------------------------------------------------
@@ -170,6 +182,7 @@ def leer_xml(texto):
                 inp,
                 dips,
                 devices,
+                len(m.findall("disk")),
             )
         )
     if not maquinas:
@@ -281,6 +294,17 @@ def tabla_de_sets(cuerpo):
             errores.append("la tabla de sets no dice cuántos jugadores o botones tiene %s" % f.set)
         filas[f.set] = f
     return filas, errores
+
+
+# Las IRQ y el perro guardián, en «Vídeo»: una línea por cada uno, con las mismas palabras que escribe <id>run --describir
+_RE_IRQ = re.compile(r"^- IRQ de nivel ([1-7]) en la línea (\d+), hasta que (la CPU la atiende|el juego la reconoce)\.", re.MULTILINE)
+_RE_PERRO = re.compile(r"^- Perro guardián de ([\d.]+) s\.", re.MULTILINE)
+
+
+def tiempo_de_ficha(cuerpo):
+    """({nivel: (línea, quién suelta la IRQ)}, los segundos del perro guardián o None) del campo «Vídeo»."""
+    perro = _RE_PERRO.search(cuerpo)
+    return {int(n): (int(li), quien) for n, li, quien in _RE_IRQ.findall(cuerpo)}, perro.group(1) if perro else None
 
 
 _RE_REGION = re.compile(r"^- (?P<nombre>[a-z][a-z0-9_]*) (?P<fuente>[a-z][a-z0-9_]*) (?P<dir>[0-9a-fA-F]+) (?P<tam>[0-9a-fA-F]+)\s*$")

@@ -15,10 +15,16 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
+| `mame/volcar_programa.lua` | Lo que el 68000 y las demás CPU tienen en su espacio, para compararlo con lo que carga el juego | Sus regiones, en una tabla |
+| `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles y la dirección del perro |
 | `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan los diez juegos, también Simpsons | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
 | `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
 | `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |
+| `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
+| `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
+| `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana | Nada |
+| `plantilla/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py` | Lo que diga `POR COMPLETAR (Gn)` |
 
 Todo es código propio con licencia **MIT**. No contiene código de MAME. Cada cabecera explica sus reglas.
 
@@ -74,7 +80,7 @@ mismo ciclo en los dos.
 ## Los guiones de MAME
 
 Lo que se compara con MAME se escribe una vez en cada lado: `src/oraculo.c` en el recompilador y `mame/volcado_cuadros.lua` en MAME. En
-la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan tres archivos cortos:
+la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan archivos cortos:
 
 - **`volcado_cuadros.lua`** es una tabla: el nivel de la IRQ, las regiones y los accesos que se anotan. El de `juegos/snowbros` es el
   ejemplo corto, y las opciones están al inicio del guion común. Una región que cae dentro de otra (las `*_sin_pila`) se saca de ella,
@@ -83,15 +89,18 @@ la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan tres
 - **`entrada.lua`** dice dónde están los controles y tiene las reglas de la entrada de prueba, las mismas que el programa `<id>run`. La
   usan el volcado, las capturas y las medidas, así que se cambia en un solo sitio de cada lado.
 - **`captura.lua`** son dos líneas.
+- **`volcar_programa.lua`** y **`medir_tiempos.lua`** son otras dos tablas: lo primero es de G1 (las ROM en su sitio) y lo segundo, de G2.
 
 `MAME_ENTRADA` elige la entrada en todos; `MAME_JUGADORES` y `MAME_SEMILLA` son `--jugadores` y `--seed`. Los guiones que solo miden algo
-de una placa (`medir_*.lua`, `variantes.lua`, `volcar_*.lua`) siguen en cada una.
+de una placa (los demás `medir_*.lua`, `variantes.lua`, `volcar_paleta.lua`) siguen en cada una.
 
 `tests/test_guiones_mame.py` corre el volcado común en MAME con una máquina inventada (basta `MAME_EXE`, sin ninguna ROM).
 
 ## Cómo lo usa una placa nueva
 
-`juegos/snowbros/` es el ejemplo corto. `placas/cps1/` y `placas/konami-tmnt2/` son las placas que comparten varios juegos.
+`juegos/snowbros/` es el ejemplo corto. `placas/cps1/` y `placas/konami-tmnt2/` son las placas que comparten varios juegos. No se empieza
+de cero: `python tools/alta/nuevo_juego.py SET` escribe todo lo que sigue, compila desde el primer día y deja marcado lo que falta (el
+flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay en cada parte:
 
 1. **La máquina** (`<placa>_maquina.c`) y su nombre en `regiones.py` (`MAQUINA`, o `maquina(hz)` si la placa tiene varias).
 2. **La tabla de sets.** Escribe `tools/regiones.py` en la placa, o en el juego si la placa es solo suya: a qué región va cada una de
@@ -114,15 +123,18 @@ de una placa (`medir_*.lua`, `variantes.lua`, `volcar_*.lua`) siguen en cada una
 6. **El estado** (`<placa>_estado.c`) es una función que describe la placa con `estado_tramo`, `ESTADO_APARTE`,
    `estado_del_gabinete` y `estado_anillo`. **Un puntero nuevo en la estructura de la placa se aparta aquí**, y también
    `g->plan.fijo`. Si cambia la estructura, se sube la versión: un estado de antes se rechaza y dice por qué.
-7. **El run** (`tools/<placa>run.c`) define `run_placa`, sin `main`.
-8. **CMake:**
+7. **El run** (`tools/<placa>run.c`) define `run_placa`, sin `main`. Con `--comprobar` revisa las ROM de un set (o de `--todos`), el mapa
+   de memoria y el arranque del 68000, y escribe lo que ve cada CPU (`--volcar`) y lo que dan unas direcciones (`--leer`).
+8. **CMake.** Un juego con placa propia:
 
    ```cmake
-   include("${RAIZ}/nucleos/nucleos.cmake")
-   include("${RAIZ}/placas/comun/comun.cmake")
-   arcade_chasis(mijuego_core)                             # trae crc32, estado, png y sha1
-   arcade_run(mijuegorun mijuego_core tools/mijuegorun.c)
+   include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")
+   arcade_placa_propia(mijuego bus m68k m68k_irq m68k_placa z80 ym2151)
    ```
+
+   Una placa que comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` y `arcade_run`.
+9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
+   del programa inventado con el que se prueba el código recompilado sin ROM. Las dos que hay son `juegos/snowbros` y `juegos/xmen`.
 
 `run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (`M68K_HOST`), como `nucleos/m68k` y
 `nucleos/bus`. Los demás no saben qué placa los usa.
@@ -131,7 +143,7 @@ de una placa (`medir_*.lua`, `variantes.lua`, `volcar_*.lua`) siguen en cada una
 
 - **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí toma la
   descripción (`arcade_descripcion` en CMake) y el volcado de MAME; los archivos de cada set siguen en `src/machine/romsets.def`.
-- **Los programas `<id>check`:** cada uno comprueba cosas de su placa y son cortos.
+- **`cps1check` y `sscheck`:** comprueban también cosas de su placa. Los demás juegos con 68000 usan `<id>run --comprobar`.
 
 ## Lo que cambió respecto a los programas de antes
 
@@ -172,7 +184,7 @@ guardián salen idénticos en los 140 sets, y cambia esto:
 python -m unittest discover -s placas/comun/tests -p "test_*.py"
 ```
 
-No usan ROM. `tests/prueba/` es una placa inventada con la que se prueba el run entero (opciones, volcado, audio, capturas, estados y
+No usan ROM. (`tests/compuertas.py` no está en esa lista: lo corren las pruebas de cada juego.) `tests/prueba/` es una placa inventada con la que se prueba el run entero (opciones, volcado, audio, capturas, estados y
 los tres modos). `test_comun.py` comprueba además que las tablas estén al día con las fichas y que ninguna placa vuelva a escribir por
 su cuenta lo que hace el chasis. `test_planificador.c` prueba el planificador con esa placa: en qué ciclo cae cada línea, el orden de
 lo que pasa en el cuadro, quién suelta cada IRQ, cuándo la ve el 68000, el perro guardián y que el atajo dé lo mismo que mirar tras

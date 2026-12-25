@@ -310,6 +310,8 @@ Sunset Riders (4 Players ver UDA)
 
 - Pantalla `screen`: raster, 288x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 16 a 304, vertical visible 16 a 240.
+- IRQ de nivel 4 en la línea 240, hasta que el juego la reconoce.
+- Perro guardián de 3 s.
 - Línea en la que se pide la IRQ de vídeo: la 240, al empezar el vblank. El cuadro dura 270 336 ciclos del 68000 (264 líneas de 1024) y el primer vblank cae a un periodo del reset.
 - Chips: K052109 (tiles), K053244/K053245 (sprites), K053251 (prioridad) y paleta de 2048 colores con sombras, resaltes y atenuación (`placas/konami-tmnt2/src/kt2_video.c`).
 

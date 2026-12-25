@@ -144,6 +144,12 @@ class Run(unittest.TestCase):
                 (("--mode", "validate", "--wav", "x"), "corre dos placas"),
                 (("--mode", "validate", "--dump-frames", "x"), "corre dos placas"),
                 (("--anotar-ram", "101000"), "--anotar-ram va de 100000 a 100FFF"),
+                (("--todos",), "van con --comprobar"),
+                (("--leer", "0"), "van con --comprobar"),
+                (("--comprobar", "--todos", "--set", "prueba"), "--todos"),
+                (("--comprobar", "--todos", "--volcar", "x"), "--todos"),
+                (("--comprobar", "--instrucciones", "-1"), "--instrucciones cuenta desde 0"),
+                (("--comprobar", "--leer", "10,xx"), "--leer es una lista de direcciones"),
                 (("--seed", "13"), "con la semilla 13 no")):
             with self.subTest(args=args):
                 r = self.correr(*args, codigo=2)
@@ -151,7 +157,8 @@ class Run(unittest.TestCase):
                 self.assertIn("uso: pruebarun CARPETA [opciones]", r.stderr)
                 self.assertEqual(r.stdout, "")
         self.assertIn("falta la CARPETA", self.correr(roms=False, codigo=2).stderr)
-        self.assertIn("no va con --imagen", self.correr("--imagen", self.imagen, "--png", "x", roms=False, codigo=2).stderr)
+        for o in (("--png", "x"), ("--comprobar",)):
+            self.assertIn("no va con --imagen", self.correr("--imagen", self.imagen, *o, roms=False, codigo=2).stderr)
 
     def test_lo_que_falla_sale_con_1_y_su_mensaje(self):
         no = self.en("no_existe/x")
@@ -182,6 +189,36 @@ class Run(unittest.TestCase):
         for modo in ("recomp", "validate"):
             r = self.correr("--mode", modo, exe=self.sin_recomp, codigo=1)
             self.assertIn("este pruebarun no trae el código recompilado (se compila con -DARCADE_ROMS=...)", r.stderr)
+
+    def carpeta_con(self, programa):
+        """Otra carpeta de ROM con ese programa."""
+        os.mkdir(self.en("roms"))
+        with open(self.en("roms/prueba.bin"), "wb") as f:
+            f.write(programa)
+        return self.en("roms")
+
+    def test_comprobar_las_rom_de_un_set_y_lo_que_ve_el_68000(self):
+        r = self.correr("--comprobar", "--volcar", self.en("v"), "--leer", "000100,200000,fffffe", "--instrucciones", 1000)
+        self.assertRegex(r.stdout, r"\Aprueba: 1 archivos correctos \(tamaño, CRC-32 y SHA-1\); el 68000 arranca en PC=000100 con SSP=101000\n")
+        self.assertIn("leer 000100 16=46fc 8=46\n", r.stdout)
+        self.assertIn("leer 200000 16=0000 8=00\n", r.stdout)
+        self.assertRegex(r.stdout, r"\nprueba: 1000 instrucciones: PC=\w{6} .*accesos sin dispositivo: 0")
+        self.assertEqual(self.leer("v.rom"), programa())
+        self.assertEqual(self.leer("v.nvram"), b"\xff" * 4)
+        self.assertNotIn("fotogramas", r.stdout)
+
+    def test_comprobar_todos_los_sets(self):
+        # el vídeo de pruebaj falla, y una ROM mala también se dice por set
+        r = self.correr("--comprobar", "--todos", codigo=1)
+        self.assertIn("pruebaj: FALLA: ese set no tiene gráficos\n", r.stdout)
+        self.assertTrue(r.stdout.endswith("1 de 2 sets correctos\n"), r.stdout)
+        mala = bytearray(programa())
+        mala[0x800] = 1
+        r = self.correr(self.carpeta_con(mala), "--comprobar", "--todos", roms=False, codigo=1)
+        self.assertRegex(r.stdout, r"\Aprueba: FALLA: prueba\.bin: CRC-32 \w{8}, se esperaba \w{8} ")
+        self.assertTrue(r.stdout.endswith("0 de 2 sets correctos\n"), r.stdout)
+        r = self.correr(self.en("no_existe"), "--comprobar", roms=False, codigo=1)
+        self.assertRegex(r.stdout, r"\Aprueba: FALLA: no se pudo abrir ")
 
     def test_corre_los_fotogramas_pedidos_con_la_entrada_que_toca(self):
         r = self.correr("--ram-final", self.en("ram"))

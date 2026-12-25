@@ -82,13 +82,17 @@ python -m unittest discover -s nucleos/m68k -p "test_*.py"
 
 ## Alta de un juego nuevo
 
-Un juego entra siempre con el mismo flujo: una ficha por juego, compuertas de G0 a G7 y evidencia contra MAME en cada una.
+Un juego se describe, como en MAME, y lo que comparten todos no se vuelve a escribir. Entra siempre con el mismo flujo: una ficha,
+compuertas de G0 a G7 y evidencia contra MAME en cada una.
 
-- [`docs/ALTA-JUEGO.md`](docs/ALTA-JUEGO.md): reglas, ficha, compuertas, qué debe emitir el oráculo y trampas ya conocidas. El skill `alta-juego` (en `.claude/skills/`) lo sigue paso a paso.
-- [`tools/alta/ficha_desde_mame.py`](tools/alta/ficha_desde_mame.py): genera `ficha.md` y `ESTADO.md` desde `mame -listxml`. [`tools/alta/validar_juego.py`](tools/alta/validar_juego.py): comprueba que la carpeta de un juego cumple el documento. Solo biblioteca estándar. Pruebas: `python -m unittest discover -s tools/alta -p "test_*.py"`.
+- [`docs/ALTA-JUEGO.md`](docs/ALTA-JUEGO.md): qué camino le toca (una placa que ya está o una propia), reglas y compuertas. El skill `alta-juego` (en `.claude/skills/`) lo sigue paso a paso. Lo que costó encontrar en los juegos anteriores está en [`docs/LECCIONES.md`](docs/LECCIONES.md), y cómo se muda un juego o una placa, en [`docs/MUDAR-JUEGO.md`](docs/MUDAR-JUEGO.md).
+- [`tools/alta/nuevo_juego.py`](tools/alta/nuevo_juego.py): dice qué placa le toca y qué chips faltan (`--informe`), y crea la carpeta con su ficha y un esqueleto que ya compila. [`tools/alta/validar_juego.py`](tools/alta/validar_juego.py): comprueba que la carpeta cumple el documento. Solo biblioteca estándar. Pruebas: `python -m unittest discover -s tools/alta -p "test_*.py"`.
 
 ```powershell
-python tools/alta/ficha_desde_mame.py ssriders --clones todos --carpeta juegos --mame C:\ruta\a\mame.exe
+python tools/alta/nuevo_juego.py ssriders --informe --mame C:\ruta\a\mame.exe
+```
+
+```powershell
 python tools/alta/validar_juego.py juegos/ssriders --roms D:\roms\ssriders --mame C:\ruta\a\mame.exe
 ```
 
@@ -98,7 +102,7 @@ TMNT2 y Sunset Riders son de la misma placa (`konami/tmnt2.cpp` en MAME): desde 
 [`placas/konami-tmnt2/`](placas/konami-tmnt2/), y en `juegos/tmnt2/` y `juegos/ssriders/` queda lo propio de cada uno (sus sets, su protección, sus
 formatos de archivo y sus programas).
 
-**G1 de TMNT2 (CPU y ROM):** [`placas/konami-tmnt2/`](placas/konami-tmnt2/) (entonces en `juegos/tmnt2/src/`) trae la placa, su bus (ROM de 1 MB y RAM de 16 KB; lo demás, sin dispositivo hasta G2), el cargador de los 7 sets (tamaño, CRC-32 y SHA-1 de los 13 archivos de cada uno) y `tools/tmnt2check.c`. Como vive en este repo, usa `nucleos/m68k` y `nucleos/sha1` directamente, sin copiarlos. Con tus ROM, MAME y las SingleStepTests: los 7 sets coinciden, el 68000 arranca en 0x001000 con la pila en 0x104B00 y corre 200 000 instrucciones sin excepciones, su ROM es byte a byte la que ve MAME 0.289 y pasa 1 000 058 de 1 000 058 SingleStepTests con la cabecera de su placa.
+**G1 de TMNT2 (CPU y ROM):** [`placas/konami-tmnt2/`](placas/konami-tmnt2/) (entonces en `juegos/tmnt2/src/`) trae la placa, su bus (ROM de 1 MB y RAM de 16 KB; lo demás, sin dispositivo hasta G2), el cargador de los 7 sets (tamaño, CRC-32 y SHA-1 de los 13 archivos de cada uno) y su comprobador (hoy, `tmnt2run --comprobar`). Como vive en este repo, usa `nucleos/m68k` y `nucleos/sha1` directamente, sin copiarlos. Con tus ROM, MAME y las SingleStepTests: los 7 sets coinciden, el 68000 arranca en 0x001000 con la pila en 0x104B00 y corre 200 000 instrucciones sin excepciones, su ROM es byte a byte la que ve MAME 0.289 y pasa 1 000 058 de 1 000 058 SingleStepTests con la cabecera de su placa.
 
 ```powershell
 python -m unittest discover -s juegos/tmnt2/tests -p "test_*.py"

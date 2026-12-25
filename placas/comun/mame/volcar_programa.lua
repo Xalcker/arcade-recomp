@@ -1,0 +1,55 @@
+-- Lo que MAME ve de las ROM de un juego (G1), para compararlo con `<id>run --comprobar --volcar PREFIJO --leer DIR,DIR...`: el
+-- programa tal como lo lee la CPU principal, las demás regiones y unas lecturas sueltas. El guion de cada juego
+-- (mame/volcar_programa.lua) solo pone su tabla:
+--
+--   dofile(aqui .. "../../../placas/comun/mame/volcar_programa.lua") {
+--     programa = { 0x000000, 0x03FFFF },         -- por dónde ve su ROM la CPU principal: la primera y la última dirección
+--     regiones = { "soundcpu", "gfx1" },         -- las demás, con el nombre de la ficha: las de RunPlaca.regiones
+--   }
+--
+--   cpu   (opcional) la CPU principal, ":maincpu" si no se dice
+--
+-- Variables de entorno:
+--
+--   MAME_SALIDA     prefijo de lo que escribe: SALIDA.rom, una SALIDA.<región> por región y SALIDA.txt, con una línea
+--                   `leer DIR 16=VVVV 8=VV` por lectura
+--   MAME_LECTURAS   direcciones hexadecimales separadas por comas. Leer un chip puede tener efectos: se eligen direcciones sin
+--                   dispositivo, aunque caigan entre las de la E/S
+--   MAME_REGIONES   0 = no vuelca las regiones, solo el programa y las lecturas (1)
+--
+--   mame snowbros -rompath "RUTA/roms/snowbros;RUTA/roms" -video none -sound none -seconds_to_run 1 -autoboot_delay 0
+--        -autoboot_script juegos/snowbros/mame/volcar_programa.lua
+return function(t)
+  local maquina = manager.machine
+  local salida = assert(os.getenv("MAME_SALIDA"), "volcar_programa.lua: falta MAME_SALIDA")
+  local espacio = maquina.devices[t.cpu or ":maincpu"].spaces["program"]
+
+  local function escribir(extension, texto)
+    local f = assert(io.open(salida .. "." .. extension, "wb"))
+    f:write(texto)
+    f:close()
+  end
+
+  local function region(etiqueta)
+    local r = assert(maquina.memory.regions[":" .. etiqueta], "volcar_programa.lua: MAME no tiene la región " .. etiqueta)
+    local trozos, bytes = {}, {}
+    for desde = 0, r.size - 1, 4096 do
+      local n = math.min(4096, r.size - desde)
+      for i = 1, n do bytes[i] = r:read_u8(desde + i - 1) end
+      trozos[#trozos + 1] = string.char(table.unpack(bytes, 1, n))
+    end
+    return table.concat(trozos)
+  end
+
+  escribir("rom", espacio:read_range(t.programa[1], t.programa[2], 8))
+  if os.getenv("MAME_REGIONES") ~= "0" then
+    for _, etiqueta in ipairs(t.regiones or {}) do escribir(etiqueta, region(etiqueta)) end
+  end
+  local lecturas = {}
+  for dir in string.gmatch(os.getenv("MAME_LECTURAS") or "", "[^,]+") do
+    local a = tonumber(dir, 16)
+    lecturas[#lecturas + 1] = string.format("leer %06x 16=%04x 8=%02x\n", a, espacio:read_u16(a), espacio:read_u8(a))
+  end
+  escribir("txt", table.concat(lecturas))
+  maquina:exit()
+end
