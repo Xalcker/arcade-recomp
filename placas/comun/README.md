@@ -15,6 +15,9 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
+| `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan los diez juegos, también Simpsons | La misma tabla, en Lua |
+| `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
+| `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
 | `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |
 
 Todo es código propio con licencia **MIT**. No contiene código de MAME. Cada cabecera explica sus reglas.
@@ -68,6 +71,24 @@ cuadro.
 El intérprete y el código recompilado pasan por la misma función, `plan_despues`, tras cada instrucción. Por eso las IRQ caen en el
 mismo ciclo en los dos.
 
+## Los guiones de MAME
+
+Lo que se compara con MAME se escribe una vez en cada lado: `src/oraculo.c` en el recompilador y `mame/volcado_cuadros.lua` en MAME. En
+la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan tres archivos cortos:
+
+- **`volcado_cuadros.lua`** es una tabla: el nivel de la IRQ, las regiones y los accesos que se anotan. El de `juegos/snowbros` es el
+  ejemplo corto, y las opciones están al inicio del guion común. Una región que cae dentro de otra (las `*_sin_pila`) se saca de ella,
+  y el hash de lo que no cambió de un cuadro a otro no se recalcula: el mismo volcado de X-Men bajó de 16 a 6 segundos, y el de `sf2`, de
+  10 a 4.
+- **`entrada.lua`** dice dónde están los controles y tiene las reglas de la entrada de prueba, las mismas que el programa `<id>run`. La
+  usan el volcado, las capturas y las medidas, así que se cambia en un solo sitio de cada lado.
+- **`captura.lua`** son dos líneas.
+
+`MAME_ENTRADA` elige la entrada en todos; `MAME_JUGADORES` y `MAME_SEMILLA` son `--jugadores` y `--seed`. Los guiones que solo miden algo
+de una placa (`medir_*.lua`, `variantes.lua`, `volcar_*.lua`) siguen en cada una.
+
+`tests/test_guiones_mame.py` corre el volcado común en MAME con una máquina inventada (basta `MAME_EXE`, sin ninguna ROM).
+
 ## Cómo lo usa una placa nueva
 
 `juegos/snowbros/` es el ejemplo corto. `placas/cps1/` y `placas/konami-tmnt2/` son las placas que comparten varios juegos.
@@ -89,7 +110,7 @@ mismo ciclo en los dos.
 4. **El tiempo** (`<placa>_placa.c`): la estructura de la placa lleva un campo `Planificador plan` y los que pide `planificador.h`; se
    define `plan_placa`, y encender y reiniciar llaman a `plan_encender` y a `plan_reiniciar`.
 5. **El oráculo** (`<placa>_oraculo.c`) llena una `OraculoForma` y la abre. A qué cuadro pertenece lo que hace la CPU de sonido y
-   cuándo se le mira la RAM lo sigue resolviendo la placa, porque depende de sus relojes.
+   cuándo se le mira la RAM lo sigue resolviendo la placa, porque depende de sus relojes. En `mame/`, los tres guiones de arriba.
 6. **El estado** (`<placa>_estado.c`) es una función que describe la placa con `estado_tramo`, `ESTADO_APARTE`,
    `estado_del_gabinete` y `estado_anillo`. **Un puntero nuevo en la estructura de la placa se aparta aquí**, y también
    `g->plan.fijo`. Si cambia la estructura, se sube la versión: un estado de antes se rechaza y dice por qué.
@@ -108,8 +129,8 @@ mismo ciclo en los dos.
 
 ## Qué queda fuera
 
-- **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí solo toma
-  la descripción (`arcade_descripcion` en CMake); los archivos de cada set siguen en `src/machine/romsets.def`.
+- **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí toma la
+  descripción (`arcade_descripcion` en CMake) y el volcado de MAME; los archivos de cada set siguen en `src/machine/romsets.def`.
 - **Los programas `<id>check`:** cada uno comprueba cosas de su placa y son cortos.
 
 ## Lo que cambió respecto a los programas de antes

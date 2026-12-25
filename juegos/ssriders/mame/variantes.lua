@@ -12,16 +12,7 @@
 -- juego en los bits del EEPROM) y el registro 5 en cada cuadro
 -- por si el juego no los reescribe (hace falta: el juego deja 0x1C0200 con dim_c = 0x10 y no lo vuelve a escribir).
 -- Los manejadores de los taps van en una variable global: si Lua los recoge, MAME los quita sin avisar.
-local ports = manager.machine.ioport.ports
-local function campo(puerto, mascara)
-  for _, f in pairs(ports[puerto].fields) do
-    if f.mask == mascara then return f end
-  end
-end
-local moneda = campo(":COINS", 0x01)
-local p1 = {}
-for b = 0, 5 do p1[b] = campo(":P1", 1 << b) end
-
+local entrada = dofile((debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or "") .. "entrada.lua")
 local pantalla = manager.machine.screens[":screen"]
 local cpu = manager.machine.devices[":maincpu"].spaces["program"]
 
@@ -61,12 +52,7 @@ end)
 
 local function paso()
   local k = pantalla:frame_number()
-  moneda:set_value((k % 500 >= 100 and k % 500 < 103) and 1 or 0)
-  local m = 1 << (((k // 40) * 7 + 1) % 8)
-  local pulsado = (k % 40 < 8)
-  if k >= 800 and k < 810 then m = 0x10; pulsado = true end
-  for b = 0, 5 do p1[b]:set_value((pulsado and (m & (1 << b)) ~= 0) and 1 or 0) end
-
+  if entrada.poner then entrada.poner(k) end
   if k >= 1509 and (k + 1) % 10 == 0 and k <= 1859 then
     manager.machine.video:snapshot()
   end

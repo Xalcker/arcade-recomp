@@ -3,8 +3,8 @@
  * `ssrun --ayuda` dice las opciones; --recomp y --diff son los nombres que tenían --mode recomp y --mode validate.
  *
  * Las entradas dependen solo del cuadro y de la semilla, no del azar de la corrida: así, una traza y una corrida de prueba con
- * otra semilla recorren código distinto, que es lo que mide el criterio de G3. Las repiten los guiones de mame/ (captura.lua, con
- * MAME_JUEGO).
+ * otra semilla recorren código distinto, que es lo que mide el criterio de G3. Las repite mame/entrada.lua, que usan
+ * todos los guiones de MAME (MAME_ENTRADA=ficha, juego o juego2).
  */
 #include <stdio.h>
 #include <string.h>
