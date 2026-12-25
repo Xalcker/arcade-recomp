@@ -2,20 +2,34 @@
  * La CPU principal de una placa, como la ve el chasis. El planificador (planificador.c) y el programa sin ventana (run.c) no
  * nombran a ninguna: usan PLACA, la estructura de la placa, y las funciones cpu_* de CPU_HEADER.
  *
- *   PLACA          el tipo de la placa (el M68K_HOST de su m68k_host.h)
+ *   PLACA          el tipo de la placa (el M68K_HOST de su m68k_host.h, o el Z80_HOST de su z80_host.h)
  *   PLACA_HEADER   su cabecera
  *   CPU_HEADER     las cpu_* de esa CPU, en línea; se incluye después de PLACA_HEADER
  *
- * Para otra CPU se escribe otro cpu_<nombre>.h con lo mismo que cpu_68000.h, que dice qué hace cada función.
+ * Es el 68000, o el Z80 si se compila con PLACA_CPU_Z80 (lo pone arcade_chasis, en comun.cmake). Una placa con un 68000 y un Z80 de
+ * sonido es de las primeras. Para otra CPU se escribe otro cpu_<nombre>.h con lo mismo que cpu_68000.h, que dice qué hace cada
+ * función.
  */
 #ifndef CPU_H
 #define CPU_H
+
+#ifdef PLACA_CPU_Z80
+
+#include "z80.h"
+
+#define PLACA        Z80_HOST
+#define PLACA_HEADER Z80_HOST_HEADER
+#define CPU_HEADER   "cpu_z80.h"
+
+#else
 
 #include "m68k.h"
 
 #define PLACA        M68K_HOST
 #define PLACA_HEADER M68K_HOST_HEADER
 #define CPU_HEADER   "cpu_68000.h"
+
+#endif
 
 struct PLACA;
 

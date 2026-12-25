@@ -39,7 +39,7 @@ SIN_NUCLEO = re.compile(r"^(screen|palette|speaker|gfxdecode|watchdog|timer|nvra
                         r"input_merger_\w+|ls\d+|ticket_dispenser)$")
 # Los que en nucleos/ se llaman de otra forma
 NUCLEO = {"m68000": "m68k", "k053246": "k053247"}
-CPU_68000 = "Motorola MC68000"
+CPU_68000, CPU_Z80 = "Motorola MC68000", "Zilog Z80"
 # Lo que admite el contrato de la ventana (frontal/arcade_juego.h) y la tabla de la máquina (placas/comun/src/arcade_maquina.h)
 JUGADORES, BOTONES, CHIPS = 4, 6, 6
 CONTROLES = {"joy", "only_buttons"}
@@ -109,9 +109,12 @@ class Informe:
 
     def lo_que_no_cabe(self, maquinas):
         p = self.p
-        if self.cpu and self.cpu.nombre != CPU_68000:
-            yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000. Simpsons es el "
-                   "único juego con otra y trae su propio chasis" % self.cpu.nombre)
+        if self.cpu and self.cpu.nombre == CPU_Z80:
+            yield ("la CPU principal es un Z80: el chasis ya lo corre, pero el esqueleto que se escribe aquí todavía es para el 68000, y la "
+                   "placa se empieza a mano (placas/comun/README.md)")
+        elif self.cpu and self.cpu.nombre != CPU_68000:
+            yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000 y el Z80. "
+                   "Simpsons es el único juego con otra y trae su propio chasis" % self.cpu.nombre)
         n = sum(1 for c in p.chips if c.nombre == CPU_68000)
         if n > 1:
             yield "tiene %d MC68000 y el chasis lleva uno" % n

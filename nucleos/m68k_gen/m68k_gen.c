@@ -4,19 +4,11 @@
  * descubrimiento, las tablas de saltos, las anclas de estados, la partición en funciones y la emisión) está aquí; lo que sí
  * (el mapa de memoria, los vectores y la carga del programa) llega en el M68kGenPlaca.
  */
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#include <direct.h>
-#define MKDIR(p) _mkdir(p)
-#else
-#include <sys/stat.h>
-#define MKDIR(p) mkdir(p, 0755)
-#endif
-
+#include "../gen/gen.h"
 #include "m68k_dis.h"
 #include "m68k_gen.h"
 #include "m68k_ops.h"
@@ -41,9 +33,6 @@ static size_t rom_size;
 static size_t prog_size;                /* lo que mide el programa; rom_size llega hasta la última copia en RAM */
 static M68kGenCopia copia[M68K_GEN_COPIAS];
 static int ncopias;
-static int verbose;
-static int use_tables = 1;          /* --no-tables: sin las heurísticas de tablas de saltos */
-static int use_spec = 1;            /* --no-spec: sin los punteros sueltos */
 
 /* Por palabra de ROM (desplazamiento / 2). En el 68000 de la placa el desplazamiento es la dirección. */
 static u8  *is_ins;                 /* empieza una instrucción ahí */
@@ -53,17 +42,6 @@ static u8  *how_at, *origin;
 
 static unsigned stat_insns, stat_bytes, stat_seeds, stat_trace, stat_ind, stat_unresolved;
 static unsigned stat_tables, stat_table_entries, stat_runs, stat_run_entries, stat_imm, stat_after;
-
-static void die(const char *fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    fprintf(stderr, "%s: ", placa->programa);
-    vfprintf(stderr, fmt, ap);
-    fprintf(stderr, "\n");
-    va_end(ap);
-    exit(1);
-}
 
 /* La cola del descubrimiento (la que usa m68k_recomp.h, común con GENRecomp y NEORecomp) */
 typedef struct { u32 off, addr, from; u8 how; } Work;
@@ -117,6 +95,7 @@ static int sane_abs(u32 a, int is_long)
 }
 
 /* Lo común con GENRecomp y NEORecomp (nucleos/m68k/m68k_recomp.h): la cola, operandos, historial, tablas */
+#define die gen_morir
 #include "m68k_recomp.h"
 
 static void follow(u32 off, u32 addr, u32 target)
@@ -125,7 +104,7 @@ static void follow(u32 off, u32 addr, u32 target)
     if (t >= 0) push_work((u32)t, target);
     else {
         stat_unresolved++;
-        if (verbose) printf("  $%06X: destino $%06X fuera de la ROM\n", addr, target & 0xFFFFFF);
+        if (gen_op.detalles) printf("  $%06X: destino $%06X fuera de la ROM\n", addr, target & 0xFFFFFF);
     }
 }
 
@@ -228,7 +207,7 @@ static void scan_offset_table(u32 src_off, u32 src_addr, u32 base, int paso)
         push_work((u32)to, t);
         good++;
     }
-    if (verbose) printf("  $%06X: tabla de desplazamientos en $%06X, %d entradas\n", src_addr, base, good);
+    if (gen_op.detalles) printf("  $%06X: tabla de desplazamientos en $%06X, %d entradas\n", src_addr, base, good);
     if (good) { stat_tables++; stat_table_entries += (unsigned)good; }
     cur_how = saved;
 }
@@ -257,7 +236,7 @@ static int scan_branch_table(u32 src_off, u32 src_addr, u32 base)
         push_work((u32)p, a);
         good++;
     }
-    if (verbose) printf("  $%06X: tabla de saltos en $%06X, %d entradas\n", src_addr, base, good);
+    if (gen_op.detalles) printf("  $%06X: tabla de saltos en $%06X, %d entradas\n", src_addr, base, good);
     if (good) { stat_tables++; stat_table_entries += (unsigned)good; }
     cur_how = saved;
     return good;
@@ -284,7 +263,7 @@ static void scan_ptr_table(u32 src_off, u32 src_addr, u32 base)
         push_work((u32)to, t);
         good++;
     }
-    if (verbose) printf("  $%06X: tabla de punteros en $%06X, %d entradas\n", src_addr, base, good);
+    if (gen_op.detalles) printf("  $%06X: tabla de punteros en $%06X, %d entradas\n", src_addr, base, good);
     if (good) { stat_tables++; stat_table_entries += (unsigned)good; }
     cur_how = saved;
 }
@@ -413,7 +392,7 @@ static void scan_pointer_runs(void)
     cur_from = NO_PARENT;
     size_t lim = prog_size < ROM_LINEAR ? prog_size : ROM_LINEAR;
     u8 *ok = calloc(lim / 2 + 1, 1);     /* 0 sin calcular, 1 sí, 2 no */
-    if (!ok) die("sin memoria");
+    if (!ok) gen_morir("sin memoria");
     for (int stride = 4; stride <= 8; stride += 2) {
         for (size_t start = placa->codigo_desde; start < placa->codigo_desde + (size_t)stride && start + 4 <= lim; start += 2) {
             int run = 0;
@@ -463,7 +442,7 @@ static void scan_state_anchors(void)
 /* Después de un final de rutina (RTS, JMP, BRA...) suele empezar otra: si lo que sigue parece código, se toma */
 static void after_end(u32 off, u32 addr, int len)
 {
-    if (!use_spec) return;
+    if (gen_op.sin_sueltos) return;
     u32 n = off + (u32)len, a = addr + (u32)len;
     if (n + 2 > rom_size || (n ^ off) & ~(BANK_SIZE - 1) || is_ins[n >> 1]) return;
     if (!plausible(n, a, 1)) return;
@@ -542,11 +521,11 @@ static void walk(Work wk)
             if (t >= 0) {
                 follow(off, addr, (u32)t);
                 /* LEA tabla,An / JMP despachador: la tabla la usa el destino, así que se siembra desde el sitio que la pasa */
-                long to = use_tables && nhist > 1 ? target_offset(off, addr, (u32)t) : -1;
+                long to = !gen_op.sin_tablas && nhist > 1 ? target_offset(off, addr, (u32)t) : -1;
                 int an = to >= 0 ? dispatcher_areg((u32)to) : -1;
                 if (an >= 0 && romw(hist[nhist - 2]) == (u16)(0x41F9 | an << 9)) scan_ptr_table(off, addr, roml(hist[nhist - 2] + 2));
             }
-            else if (use_tables) analyze_indirect(off, addr, op);
+            else if (!gen_op.sin_tablas) analyze_indirect(off, addr, op);
             if (kind == K_JMP) { after_end(off, addr, len); return; }
             break; }
         case K_RTS: case K_RTE: case K_RTR:
@@ -555,7 +534,7 @@ static void walk(Work wk)
         case K_ILLEGAL: case K_LINEA: case K_LINEF:
             return;
         case K_MOVE: case K_MOVEA: case K_PEA: case K_LEA:
-            if (use_spec) immediate_pointer(off, addr, op);
+            if (!gen_op.sin_sueltos) immediate_pointer(off, addr, op);
             break;
         default:
             break;
@@ -582,8 +561,8 @@ static void discover(void)
     for (;;) {
         drain();
         unsigned before = stat_insns;
-        if (use_spec && use_tables && !runs_done) { runs_done = 1; scan_pointer_runs(); }
-        if (use_spec && !anchors_done) { anchors_done = 1; scan_state_anchors(); }
+        if (!gen_op.sin_sueltos && !gen_op.sin_tablas && !runs_done) { runs_done = 1; scan_pointer_runs(); }
+        if (!gen_op.sin_sueltos && !anchors_done) { anchors_done = 1; scan_state_anchors(); }
         drain();
         if (stat_insns == before) break;
     }
@@ -605,28 +584,17 @@ static void seed_vectors(void)
         u32 a = roml((size_t)v * 4) & 0xFFFFFF;
         long off = (a & 1) || a < placa->codigo_desde ? -1 : gen_code_offset(a);
         if (off < 0) continue;
-        if (verbose) printf("vector %2d = $%06X\n", v, a);
+        if (gen_op.detalles) printf("vector %2d = $%06X\n", v, a);
         seed((u32)off, a, HOW_VECTOR);
     }
 }
 
-/* Traza del intérprete: una línea "BB:DDDDDD" (hexadecimal) por instrucción de ROM ejecutada. BB es la ventana de 512 KB de la
- * dirección, como en GENRecomp; aquí basta con la dirección. */
-static void load_trace(const char *path)
+/* Una instrucción de la traza del intérprete */
+static void de_la_traza(u32 addr)
 {
-    FILE *f = fopen(path, "r");
-    if (!f) die("no se pudo abrir la traza %s", path);
-    char line[128];
-    while (fgets(line, sizeof line, f)) {
-        unsigned long bank, addr;
-        if (sscanf(line, "%lx:%lx", &bank, &addr) != 2) continue;
-        (void)bank;
-        if (addr < rom_size && !(addr & 1)) {
-            if (!is_ins[addr >> 1]) stat_trace++;
-            seed((u32)addr, (u32)addr, HOW_TRACE);
-        }
-    }
-    fclose(f);
+    if (addr >= rom_size || (addr & 1)) return;
+    if (!is_ins[addr >> 1]) stat_trace++;
+    seed(addr, addr, HOW_TRACE);
 }
 
 /* ------------------------------------------------------------------ */
@@ -642,14 +610,14 @@ static void partition(void)
 {
     size_t cap = 0;
     fn_of = calloc(rom_size / 2 + 1, sizeof *fn_of);
-    if (!fn_of) die("sin memoria");
+    if (!fn_of) gen_morir("sin memoria");
     size_t i = 0;
     while (i < rom_size) {
         if (!is_ins[i >> 1]) { i += 2; continue; }
         if (nfuncs == cap) {
             cap = cap ? cap * 2 : 256;
             funcs = realloc(funcs, cap * sizeof *funcs);
-            if (!funcs) die("sin memoria");
+            if (!funcs) gen_morir("sin memoria");
         }
         Func *f = &funcs[nfuncs++];
         *f = (Func){ (u32)i, (u32)i, 1 };
@@ -759,67 +727,11 @@ static void emit_function(FILE *f, size_t idx)
     fprintf(f, "}\n\n");
 }
 
-/* Un archivo de salida. Se escribe aparte (<nombre>.nuevo) y solo sustituye al que había si salió distinto: el que sale igual
- * conserva su fecha y el build no lo recompila. En binario, para que los bytes sean los mismos en todos los sistemas */
-typedef struct {
-    FILE *f;
-    char path[1024], nuevo[1040];
-} Salida;
-
-static Salida open_out(const char *dir, const char *name)
-{
-    Salida s;
-    snprintf(s.path, sizeof s.path, "%s/%s", dir, name);
-    snprintf(s.nuevo, sizeof s.nuevo, "%s.nuevo", s.path);
-    s.f = fopen(s.nuevo, "wb");
-    if (!s.f) die("no se pudo crear %s", s.nuevo);
-    return s;
-}
-
-static int mismo_contenido(const char *a, const char *b)
-{
-    FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
-    int igual = fa && fb;
-    for (size_t na = 1; igual && na;) {
-        char ba[4096], bb[4096];
-        na = fread(ba, 1, sizeof ba, fa);
-        size_t nb = fread(bb, 1, sizeof bb, fb);
-        igual = na == nb && !memcmp(ba, bb, na) && !ferror(fa) && !ferror(fb);
-    }
-    if (fa) fclose(fa);
-    if (fb) fclose(fb);
-    return igual;
-}
-
-static void close_out(Salida *s)
-{
-    int mal = ferror(s->f);
-    if (fclose(s->f) != 0 || mal) {
-        remove(s->nuevo);
-        die("no se pudo escribir %s", s->nuevo);
-    }
-    if (mismo_contenido(s->nuevo, s->path)) {
-        remove(s->nuevo);
-        return;
-    }
-    remove(s->path);                    /* en Windows, rename no sustituye a un archivo que ya existe */
-    if (rename(s->nuevo, s->path) != 0) die("no se pudo crear %s", s->path);
-}
-
-static void make_dir(const char *path)
-{
-    char tmp[1024];
-    snprintf(tmp, sizeof tmp, "%s", path);
-    for (char *p = tmp + 1; *p; p++)
-        if (*p == '/' || *p == '\\') { char s = *p; *p = 0; MKDIR(tmp); *p = s; }
-    MKDIR(tmp);
-}
-
-static void emit_header(const char *dir)
+static void emit_header(void)
 {
     char nombre[64];
     snprintf(nombre, sizeof nombre, "%s_gen.h", placa->prefijo);
-    Salida s = open_out(dir, nombre);
+    GenSalida s = gen_abrir(nombre);
     FILE *h = s.f;
     /* Cada código de operación que aparece en un archivo tiene ahí su función, con la k_* en línea y el código constante: el
      * compilador resuelve la decodificación y queda la instrucción sola. En línea en cada instrucción no se puede: con ~400 por
@@ -831,7 +743,7 @@ static void emit_header(const char *dir)
             placa->programa, placa->prefijo, placa->tipo);
     for (size_t i = 0; i < nfuncs; i++) fprintf(h, "int f_%06X(%s *g);\n", funcs[i].lo, placa->tipo);
     fprintf(h, "\n#endif\n");
-    close_out(&s);
+    gen_cerrar(&s);
 }
 
 /* Los códigos de operación de las funciones [lo, hi), cada uno con su OP(), en orden */
@@ -847,28 +759,28 @@ static void emit_ops(FILE *f, size_t lo, size_t hi)
     fprintf(f, "\n");
 }
 
-/* Las funciones van en M68K_GEN_ARCHIVOS archivos, en orden: el reparto es por número de funciones */
-static void emit_code(const char *dir)
+/* Las funciones van en GEN_ARCHIVOS archivos, en orden: el reparto es por número de funciones */
+static void emit_code(void)
 {
-    for (unsigned part = 0; part < M68K_GEN_ARCHIVOS; part++) {
+    for (unsigned part = 0; part < GEN_ARCHIVOS; part++) {
         char name[64];
         snprintf(name, sizeof name, "code_%02u.c", part);
-        Salida s = open_out(dir, name);
+        GenSalida s = gen_abrir(name);
         FILE *f = s.f;
         fprintf(f, "/* Generado por %s: no editar. */\n#include \"%s_gen.h\"\n\n"
                    "static const u16 noext[1] __attribute__((unused));   /* instrucciones sin palabras de extensión */\n\n",
                 placa->programa, placa->prefijo);
-        size_t lo = nfuncs * part / M68K_GEN_ARCHIVOS, hi = nfuncs * (part + 1) / M68K_GEN_ARCHIVOS;
+        size_t lo = nfuncs * part / GEN_ARCHIVOS, hi = nfuncs * (part + 1) / GEN_ARCHIVOS;
         emit_ops(f, lo, hi);
         for (size_t i = lo; i < hi; i++) emit_function(f, i);
-        close_out(&s);
+        gen_cerrar(&s);
     }
 }
 
 /* El despachador: por función, su rango y la tabla de páginas de 1 KB, para encontrar la función de un PC */
-static void emit_dispatch(const char *dir)
+static void emit_dispatch(void)
 {
-    Salida s = open_out(dir, "dispatch.c");
+    GenSalida s = gen_abrir("dispatch.c");
     FILE *f = s.f;
     size_t nf = nfuncs ? nfuncs : 1;
     fprintf(f, "/* Generado por %s: no editar. */\n#include \"%s_gen.h\"\n\n#define NFUNCS %zu\n\n", placa->programa,
@@ -926,20 +838,12 @@ static void emit_dispatch(const char *dir)
         fprintf(f, "    if (pc >= 0x%zXu && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
                    "        return ram_lookup(g, pc);\n", prog_size);
     fprintf(f, "    return (i < NFUNCS && f_lo[i] <= pc) ? f_fn[i] : 0;\n}\n");
-    close_out(&s);
+    gen_cerrar(&s);
 }
 
 /* ------------------------------------------------------------------ */
 /* Programa principal                                                  */
 /* ------------------------------------------------------------------ */
-
-static void uso(FILE *f)
-{
-    fprintf(f, "uso: %s <carpeta del set padre %s> -o <carpeta de salida> [--set NOMBRE] [--trace archivo]... [--no-tables] "
-               "[--no-spec] [-v]\n"
-               "     %s --imagen ARCHIVO -o <carpeta de salida> ...   (una imagen cruda del programa, sin ROM de ningún juego)\n",
-            placa->programa, placa->set_padre, placa->programa);
-}
 
 /* La imagen que se analiza: el programa y, cada una en su dirección de RAM, las rutinas que el programa arma allí */
 static void poner_copias(void)
@@ -962,7 +866,7 @@ static void poner_copias(void)
     ncopias = n;
     if (!n) return;
     uint8_t *imagen = calloc(fin, 1);
-    if (!imagen) die("sin memoria");
+    if (!imagen) gen_morir("sin memoria");
     memcpy(imagen, rom, prog_size);
     for (int i = 0; i < n; i++) memcpy(imagen + copia[i].destino, copia[i].bytes, copia[i].largo);
     rom = imagen;
@@ -972,32 +876,11 @@ static void poner_copias(void)
 int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
 {
     placa = p;
-    const char *carpeta = NULL, *out = NULL, *set = NULL, *imagen = NULL;
-    const char *traces[64];
-    int ntraces = 0;
-    for (int i = 1; i < argc; i++) {
-        const char *a = argv[i];
-        if (!strcmp(a, "-h") || !strcmp(a, "--help")) { uso(stdout); return 0; }
-        if (!strcmp(a, "-v")) { verbose = 1; continue; }
-        if (!strcmp(a, "--no-tables")) { use_tables = 0; continue; }
-        if (!strcmp(a, "--no-spec")) { use_spec = 0; continue; }
-        if (i + 1 < argc && !strcmp(a, "-o")) { out = argv[++i]; continue; }
-        if (i + 1 < argc && !strcmp(a, "--set")) { set = argv[++i]; continue; }
-        if (i + 1 < argc && !strcmp(a, "--imagen")) { imagen = argv[++i]; continue; }
-        if (i + 1 < argc && !strcmp(a, "--trace")) {
-            if (ntraces == 64) die("demasiadas trazas");
-            traces[ntraces++] = argv[++i];
-            continue;
-        }
-        if (a[0] == '-') { fprintf(stderr, "opción desconocida: %s\n", a); uso(stderr); return 2; }
-        if (carpeta) { fprintf(stderr, "argumento de más: %s\n", a); return 2; }
-        carpeta = a;
-    }
-    if ((!carpeta) == (!imagen) || !out) { uso(stderr); return 2; }
-    if (!set) set = imagen ? "imagen" : placa->set_padre;
+    const int fin = gen_opciones(argc, argv, p->programa, p->set_padre);
+    if (fin >= 0) return fin;
 
     char err[1200] = "";
-    if (placa->cargar(carpeta, set, imagen, &rom, &rom_size, err, sizeof err) != 0) {
+    if (placa->cargar(gen_op.carpeta, gen_op.set, gen_op.imagen, &rom, &rom_size, err, sizeof err) != 0) {
         fprintf(stderr, "%s: %s\n", placa->programa, err);
         return 1;
     }
@@ -1010,10 +893,10 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
     parent = malloc(words * sizeof *parent);
     how_at = calloc(words, 1);
     origin = calloc(words, 1);
-    if (!is_ins || !ins_addr || !parent || !how_at || !origin) die("sin memoria");
+    if (!is_ins || !ins_addr || !parent || !how_at || !origin) gen_morir("sin memoria");
     for (size_t i = 0; i < words; i++) parent[i] = NO_PARENT;
-    printf("%s: programa de %zu KB, %s\n", set, prog_size / 1024,
-           imagen ? "imagen sin verificar (--imagen)" : "carga verificada con CRC-32 y SHA-1");
+    printf("%s: programa de %zu KB, %s\n", gen_op.set, prog_size / 1024,
+           gen_op.imagen ? "imagen sin verificar (--imagen)" : "carga verificada con CRC-32 y SHA-1");
 
     /* Primero sin traza, y después con las trazas que se le pasen */
     seed_vectors();
@@ -1023,24 +906,24 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
     }
     discover();
     unsigned base_insns = stat_insns;
-    for (int i = 0; i < ntraces; i++) load_trace(traces[i]);
+    for (int i = 0; i < gen_op.n_trazas; i++) gen_leer_traza(gen_op.trazas[i], de_la_traza);
     discover();
     printf("código: %u instrucciones (%u bytes, %.2f%% del programa)", stat_insns, stat_bytes,
            100.0 * stat_bytes / (double)prog_size);
-    if (ntraces)
+    if (gen_op.n_trazas)
         printf(", %u más al repetir el descubrimiento con las trazas (%u entradas de traza sin descubrir antes)",
                stat_insns - base_insns, stat_trace);
     printf("\n");
-    if (verbose)
+    if (gen_op.detalles)
         printf("semillas: %u; saltos indirectos: %u, destinos fuera del programa: %u; tablas: %u (%u entradas), "
                "tablas sueltas: %u (%u entradas), punteros inmediatos: %u, tras un final: %u\n", stat_seeds, stat_ind,
                stat_unresolved, stat_tables, stat_table_entries, stat_runs, stat_run_entries, stat_imm, stat_after);
 
     partition();
-    make_dir(out);
-    emit_header(out);
-    emit_code(out);
-    emit_dispatch(out);
-    printf("%zu funciones en %s (%s_gen.h, code_00..%02d.c, dispatch.c)\n", nfuncs, out, placa->prefijo, M68K_GEN_ARCHIVOS - 1);
+    gen_crear_carpeta();
+    emit_header();
+    emit_code();
+    emit_dispatch();
+    printf("%zu funciones en %s (%s_gen.h, code_00..%02d.c, dispatch.c)\n", nfuncs, gen_op.salida, placa->prefijo, GEN_ARCHIVOS - 1);
     return 0;
 }

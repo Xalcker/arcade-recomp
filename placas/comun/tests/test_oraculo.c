@@ -127,6 +127,26 @@ static void maximo(const char *carpeta)
     zram[0] = 0;
 }
 
+/* Una CPU principal de 16 bits de dirección, como el Z80: 4 cifras en todo, y escrituras de un byte */
+static void de_16_bits(void)
+{
+    static const OraculoObserva OBS[] = { { 'W', "main", 0x5000, 0x5001, 0 }, { 'R', "main", 0x5040, 0x5040, 0 } };
+    OraculoForma f = { .juego = "prueba", .set = "prueba", .de_16_bits = 1, .nivel = 1, .vector = 0x38, .observa = OBS, .n_observa = 2 };
+    oraculo_region(&f, "ram", "main", 0x4000, sizeof ram, ram, 0);
+    OK(oraculo_abrir(ruta, &f, &placa, 0) == 0);
+    oraculo_escritura8(&placa, 0x5001, 0xAB);
+    oraculo_escritura8(&placa, 0x5002, 0xAB);
+    oraculo_escritura8(&otra, 0x5001, 0xAB);
+    oraculo_lectura(&placa, 0x5040, 0xCD, 1);
+    oraculo_irq(&placa, 1);
+    tras_instruccion(&placa);
+    oraculo_cerrar(1);
+    OK(!strcmp(leer(ruta),
+        "# oraculo 1\n# juego prueba\n# set prueba\n# emisor recomp pruebarun\n# irq main 0038\n# hash adler32\n"
+        "# region ram main 4000 8\n# observa W main 5000 5001\n# observa R main 5040 5040\n"
+        "W 0 main 5001 ab\nR 0 main 5040 cd\nH 1 00800025\n# fin cuadros 1 fotogramas 1\n"));
+}
+
 static void limites(const char *carpeta)
 {
     OraculoForma f = forma_de_prueba();
@@ -148,6 +168,7 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     snprintf(ruta, sizeof ruta, "%s/volcado.txt", argv[1]);
     volcado();
+    de_16_bits();
     maximo(argv[1]);
     limites(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);

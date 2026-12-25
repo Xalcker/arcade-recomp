@@ -7,7 +7,7 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 |---|---|
 | Este | Las reglas, el orden y cuándo está hecha cada cosa |
 | [`ESTANDAR.md`](ESTANDAR.md) | Qué forma tiene un juego y quién hace qué |
-| [`placas/comun/README.md`](../placas/comun/README.md) | El chasis: cómo se describe una placa con 68000 |
+| [`placas/comun/README.md`](../placas/comun/README.md) | El chasis: cómo se describe una placa |
 | [`ORACULO.md`](ORACULO.md) | El volcado con el que se compara con MAME |
 | [`LECCIONES.md`](LECCIONES.md) | Lo que costó encontrar en los juegos anteriores, por tema. **Lee la parte de cada compuerta antes de empezarla** |
 | [`MUDAR-JUEGO.md`](MUDAR-JUEGO.md) | Traer un juego que ya funciona, o llevar a `placas/` la placa de uno |
@@ -50,7 +50,7 @@ CPU principal y del driver de MAME:
 | **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2` |
 | **B. Placa propia** | Un 68000 de un driver que el repo no tiene | La placa: su mapa, sus chips, su vídeo y su mezcla. Lo demás es el chasis | `juegos/snowbros`; `juegos/xmen` si trae chips de Konami |
 | **C. La placa está en otro juego** | Un juego la tiene en su propia carpeta | Nada todavía: antes se lleva a `placas/`, en su propio PR ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)), y luego es el camino A | `placas/konami-tmnt2`, que se juntó así |
-| **D. Sin chasis** | La CPU principal no es un 68000 | Todo lo que el chasis no cubre. Antes de escribir se decide contigo cómo se corre esa CPU | `juegos/simpsons`, el único |
+| **D. Sin esqueleto** | La CPU principal no es un 68000 | Con un Z80, lo mismo que en B, sobre el chasis pero sin plantilla todavía. Con otra CPU, todo lo que el chasis no cubre: antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, el único |
 
 Si el informe se equivoca (dos placas distintas que comparten archivo en MAME), el camino se elige con `--placa`.
 

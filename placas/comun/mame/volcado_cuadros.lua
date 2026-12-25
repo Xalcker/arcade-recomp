@@ -3,8 +3,9 @@
 -- esa tabla salen la cabecera, las líneas H y los sucesos. El ejemplo corto es el de juegos/snowbros.
 --
 --   juego      el id del juego en este repo
---   irq        el nivel de la IRQ del 68000 que marca el cuadro o, con una CPU de 8 bits:
---   vector     la dirección de su vector de IRQ
+--   irq        el nivel de la IRQ del 68000 que marca el cuadro o, con una CPU de 8 bits, una de estas dos:
+--   vector     la dirección donde está la de su rutina de IRQ: el vector de un 6809 o la entrada de la tabla de un Z80 en IM 2
+--   rutina     la de la rutina, si es fija: 0x38 en un Z80 en IM 1
 --   cpus       las etiquetas de MAME ({ main = ":maincpu", audio = ":audiocpu" })
 --   regiones   { nombre, cpu, dirección, tamaño }; con al_vblank = true, como estaba al empezar el último vblank. La que cae dentro
 --              de otra anterior (las *_sin_pila) se saca de ella y no va en los binarios
@@ -83,16 +84,16 @@ return function(forma)
   local function direccion(e) return e.address_mask > 0xFFFF and "%06x" or "%04x" end
 
   -- Dónde se nota la entrada a la IRQ. El 68000 lee su autovector con el PC puesto en él; una CPU de 8 bits lee el primer código de
-  -- la rutina con el PC ya en el byte siguiente. En otras lecturas de esa dirección (una suma de comprobación de la ROM, por
-  -- ejemplo), el PC está en otro sitio
+  -- la rutina, con el PC en él (Z80) o ya en el byte siguiente (6809). En otras lecturas de esa dirección (una suma de comprobación
+  -- de la ROM, por ejemplo), el PC está en otro sitio
   local main = espacio("main")
   local punto, rutina, pc_en
   if forma.irq then
     punto = 0x60 + 4 * forma.irq
     rutina, pc_en = main:read_u32(punto), punto
   else
-    rutina = main:read_u16(forma.vector)
-    punto, pc_en = rutina, rutina + 1
+    rutina = forma.rutina or main:read_u16(forma.vector)
+    punto, pc_en = rutina, cpus.main.state["IM"] and rutina or rutina + 1       -- IM: es un Z80
   end
 
   local regiones = {}

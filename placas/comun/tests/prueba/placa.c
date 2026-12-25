@@ -2,11 +2,29 @@
  * Una placa inventada para probar el run común (placas/comun/src/run.c) sin las ROM de ningún juego. El programa lo arma
  * test_run.py, que da su CRC-32 y su SHA-1 al compilar. Lo que hace de «código recompilado» es el mismo intérprete, contado como
  * nativo: con --romper K se equivoca en ese cuadro y con --interpretar lo deja todo sin contar.
+ *
+ * Con PLACA_CPU_Z80 lleva un Z80, con lo mismo en otras direcciones. Las diferencias están juntas, en «La placa».
  */
 #include <stdio.h>
 #include <string.h>
 
+#ifdef PLACA_CPU_Z80
+#include "bus_z80.h"
+#define CPU_DE_LA_PLACA "Zilog Z80"
+#define NIVEL    1              /* el de su IRQ, y el de la segunda que tiene el clon */
+#define NIVEL_J  1
+#define VECTOR   0x38
+#define DIR_RAM  0x4000
+#define DIR_PERRO 0x5002
+#else
 #include "bus.h"
+#define CPU_DE_LA_PLACA "Motorola MC68000"
+#define NIVEL    4
+#define NIVEL_J  2
+#define VECTOR   0x200
+#define DIR_RAM  0x100000
+#define DIR_PERRO 0x300000
+#endif
 #include "oraculo.h"
 #include "run.h"
 
@@ -17,17 +35,17 @@ static const RomTrozo COMUNES[] = {
 };
 /* Cuadros de 2000 ciclos: 10 líneas de 200 */
 static const ArcadeMaquina MAQUINA = {
-    .chip = { { "maincpu", "Motorola MC68000", 120000 }, { "ymsnd", "YM2151 OPM", 3579545 } },
+    .chip = { { "maincpu", CPU_DE_LA_PLACA, 120000 }, { "ymsnd", "YM2151 OPM", 3579545 } },
     .ancho = 4, .alto = 2, .audio_hz = 6000,
     .pantalla = { .pixel_hz = 600, .pixeles = 1, .lineas = 10, .vblank = 0, .cuadro = 0 },
-    .irq = { { 0, 4, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
+    .irq = { { 0, NIVEL, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
 };
 /* El clon tiene otra máquina: el run tiene que tomar la del set que corre, no la del padre */
 static const ArcadeMaquina MAQUINA_J = {
-    .chip = { { "maincpu", "Motorola MC68000", 120000 } },
+    .chip = { { "maincpu", CPU_DE_LA_PLACA, 120000 } },
     .ancho = 4, .alto = 2, .audio_hz = 3000,
     .pantalla = { .pixel_hz = 600, .pixeles = 1, .lineas = 10, .vblank = 0, .cuadro = 0 },
-    .irq = { { 0, 4, ARCADE_HOLD_LINE }, { 5, 2, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
+    .irq = { { 0, NIVEL, ARCADE_HOLD_LINE }, { 5, NIVEL_J, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
 };
 /* Los dos llevan solo la ROM común */
 static const ArcadeSet SETS[] = {
@@ -37,6 +55,27 @@ static const ArcadeSet SETS[] = {
 static const ArcadeSets JUEGO = { "prueba", SETS, 2, COMUNES, 1 };
 
 /* --- La placa --- */
+
+#ifdef PLACA_CPU_Z80
+
+unsigned char prueba_vector(const Prueba *g) { return g->vector; }
+
+static u8 leer_mando(Prueba *g, u16 a) { return (u8)(a & 1 ? g->mando >> 8 : g->mando); }
+static void tocar_perro(Prueba *g, u16 a, u8 d) { (void)a; (void)d; plan_perro_tocar(g); }
+static void al_escribir(Prueba *g, u16 a, u8 d) { oraculo_escritura8(g, a, d); }
+static void poner_vector(Prueba *g, u16 a, u8 d) { (void)a; g->vector = d; }
+
+static const BusZ80Rango RANGOS[] = {
+    BUS_Z80_ROM(0x0000, 0x0FFF, 0, rom, NULL),
+    BUS_Z80_RAM(0x4000, 0x4FFF, 0, ram, NULL),
+    BUS_Z80_ES (0x5000, 0x5001, 0, leer_mando, NULL),
+    BUS_Z80_ES (0x5002, 0x5002, 0, NULL, tocar_perro),
+};
+static const BusZ80Rango PUERTOS[] = { BUS_Z80_ES(0x00, 0x00, 0, NULL, poner_vector) };
+const BusZ80Mapa z80_mapa = { .rangos = RANGOS, .n = BUS_Z80_FILAS(RANGOS), .mascara = 0xFFFF, .al_escribir = al_escribir };
+const BusZ80Mapa z80_puertos = { .rangos = PUERTOS, .n = BUS_Z80_FILAS(PUERTOS), .mascara = 0xFF };
+
+#else
 
 static u16 vector_leer(Prueba *g, u32 a, u16 m)
 {
@@ -60,6 +99,8 @@ const BusMapa m68k_mapa = { .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .al_escrib
 
 void m68k_reset_line(Prueba *g) { (void)g; }
 
+#endif
+
 static void volcado(Prueba *g) { if (oraculo_toca(g) && oraculo_cabe()) oraculo_muestra(); }
 static void fin(Prueba *g) { g->aud_n += 100; }
 
@@ -75,13 +116,19 @@ static void equivocarse(Prueba *g)
     switch (romper_que) {
     case 0: g->ram[0x80] ^= 1; break;
     case 1: g->cyc += 2; break;
+#ifdef PLACA_CPU_Z80
+    case 2: g->cpu.ix ^= 1; break;
+    case 4: g->cpu.halted ^= 1; break;
+    case 8: g->cpu.wz ^= 1; break;
+#else
     case 2: g->cpu.a[3] ^= 1; break;
-    case 3: g->cpu.pc ^= 2; break;
     case 4: g->cpu.stopped ^= 1; break;
+    case 8: g->exc_count[4]++; break;
+#endif
+    case 3: g->cpu.pc ^= 2; break;
     case 5: g->mando ^= 1; break;
     case 6: g->cuadros++; break;
     case 7: g->unmapped++; break;
-    case 8: g->exc_count[4]++; break;
     default: g->plan.perro_ciclo++; break;
     }
 }
@@ -98,8 +145,13 @@ static void cuadro_nativo(Prueba *g)
     if ((long)g->cuadros == romper + 1) equivocarse(g);
 }
 
+#ifndef PLACA_CPU_Z80
 /* Este programa mide las IRQ al leer el vector y el que no lleva código recompilado, al atenderlas */
 static void medir_irq(Prueba *g) { g->al_leer_vector = run_vector; }
+#define MEDIR_IRQ medir_irq
+#else
+#define MEDIR_IRQ NULL
+#endif
 #endif
 
 /* --- Lo que pide el run --- */
@@ -121,9 +173,10 @@ static const char *comparar(const Prueba *a, const Prueba *b) { return a->mando 
 
 static int volcar(Prueba *g, const char *ruta, const char *set, uint64_t maximo)
 {
-    static const OraculoObserva OBSERVA[] = { { 'W', "main", 0x300000, 0x300001, 1 } };
-    OraculoForma f = { .juego = "prueba", .set = set, .nivel = 4, .vector = 0x200, .observa = OBSERVA, .n_observa = 1 };
-    oraculo_region(&f, "ram", "main", 0x100000, sizeof g->ram, g->ram, 1);
+    static const OraculoObserva OBSERVA[] = { { 'W', "main", DIR_PERRO, DIR_PERRO | 1, 1 } };
+    OraculoForma f = { .juego = "prueba", .set = set, .nivel = NIVEL, .vector = VECTOR, .observa = OBSERVA, .n_observa = 1,
+                       .de_16_bits = DIR_RAM < 0x10000 };
+    oraculo_region(&f, "ram", "main", DIR_RAM, sizeof g->ram, g->ram, 1);
     return oraculo_abrir(ruta, &f, g, maximo);
 }
 
@@ -135,7 +188,9 @@ static void estado(Prueba *g, EstadoPlaca *e)
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
     estado_tramo(e, g, sizeof *g);
+#ifndef PLACA_CPU_Z80
     ESTADO_APARTE(e, g->jb);
+#endif
     ESTADO_APARTE(e, g->trace);
     ESTADO_APARTE(e, g->plan.fijo);
     ESTADO_APARTE(e, g->al_leer_vector);
@@ -193,10 +248,10 @@ static const RunOpcion OPCIONES[] = {
 const RunPlaca run_placa = {
     .sets = &JUEGO,
 #ifdef PRUEBA_CON_RECOMP
-    .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo, .medir_irq = medir_irq,
+    .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo, .medir_irq = MEDIR_IRQ,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 #endif
-    .frames = 20, .ram_base = 0x100000, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
+    .frames = 20, .ram_base = DIR_RAM, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar,
     .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar, .nvram = nvram, .nvram_tam = 4,
     .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),

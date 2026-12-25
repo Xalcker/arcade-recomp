@@ -10,6 +10,10 @@
 #include "oraculo.h"
 #include "planificador.h"
 
+#ifdef CPU_DEFINIR
+CPU_DEFINIR     /* lo que esa CPU no define en su núcleo */
+#endif
+
 typedef struct PLACA Placa;
 
 /* --- De líneas a ciclos --- */
@@ -197,7 +201,6 @@ void plan_encender(Placa *g, const ArcadeMaquina *maquina)
     g->unmapped = 0;
     g->ult_sin_dispositivo = 0;
     g->cuadros = 0;
-    g->met_c0 = 0;
     plan_reiniciar(g);
     cpu_poner_en_fase(g);
 }

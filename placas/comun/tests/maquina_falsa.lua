@@ -2,11 +2,13 @@
 -- cree que habla con MAME, y aquí se le dan a mano las memorias, los accesos y los fotogramas.
 --
 --   COMUN          la carpeta placas/comun/mame
---   MAQUINA        68000 (volcado_cuadros.lua, con bus de 16 bits y un Z80), ocho (el mismo, con una CPU de 8 bits), programa
---                  (volcar_programa.lua) o tiempos (medir_tiempos.lua, con los NIVELES de esa variable)
+--   MAQUINA        68000 (volcado_cuadros.lua, con bus de 16 bits y un Z80), ocho (el mismo, con una CPU de 8 bits), z80 (el mismo,
+--                  con un Z80 en el modo IM), programa (volcar_programa.lua), tramos (el mismo, con la ROM en dos), tiempos
+--                  (medir_tiempos.lua, con los NIVELES de esa variable) o tiempos_z80 (el mismo, con un Z80 en el modo IM)
 local real = manager.machine
 local que = os.getenv("MAQUINA")
-local maquina68 = que ~= "ocho"
+local im = tonumber(os.getenv("IM") or "")
+local maquina68 = que ~= "ocho" and not im
 
 local function memoria(ancho, mascara)
   local m = { data_width = ancho, address_mask = mascara, bytes = {}, taps = {} }
@@ -17,7 +19,10 @@ local function memoria(ancho, mascara)
     return v
   end
   function m:read_u8(dir) return self:leer(dir, 1) end
-  function m:read_u16(dir) return self:leer(dir, 2) end
+  function m:read_u16(dir)
+    local v = self:leer(dir, 2)
+    return im and (v & 0xFF) << 8 | v >> 8 or v         -- el Z80, con el byte bajo delante
+  end
   function m:read_u32(dir) return self:leer(dir, 4) end
   function m:read_range(desde, hasta)
     local t = {}
@@ -44,13 +49,15 @@ end
 local main = memoria(maquina68 and 16 or 8, maquina68 and 0xFFFFFF or 0xFFFF)
 local audio, io = memoria(8, 0xFFFF), memoria(8, 0xFF)          -- los puertos solo decodifican 8 bits, como en Snow Bros
 local pc, k, fotograma, parar, fuera = { value = 0 }, 0, nil, nil, false
-local sp, hora = { value = 0x100800 }, { seconds = 0, attoseconds = 0 }
+local sp, hora = { value = im and 0x4FFE or 0x100800 }, { seconds = 0, attoseconds = 0 }
+local curpc = { value = 0 }
+local estado = { PC = pc, SP = sp, CURPC = im and curpc, IM = im and { value = im } }
 
 -- En _G: MAME corre este guion con un entorno propio, y el que se carga con dofile ve el de verdad
 local de_verdad = { manager = manager, emu = emu }
 _G.manager = { machine = {
   screens = { [":screen"] = { frame_number = function() return k end } },
-  devices = { [":maincpu"] = { spaces = { program = main }, state = { PC = pc, SP = sp } }, [":audiocpu"] = { spaces = { program = audio, io = io } } },
+  devices = { [":maincpu"] = { spaces = { program = main }, state = estado }, [":audiocpu"] = { spaces = { program = audio, io = io } } },
   memory = { regions = { [":gfx"] = { size = 5000, read_u8 = function(_, i) return i * 3 & 0xFF end } } },
   time = hora,
   exit = function() fuera = true end,
@@ -64,12 +71,41 @@ local function un_fotograma()
 end
 
 local entradas = {}
-local guion = ({ programa = "volcar_programa.lua", tiempos = "medir_tiempos.lua" })[que] or "volcado_cuadros.lua"
+local guion = ({ programa = "volcar_programa.lua", tramos = "volcar_programa.lua", tiempos = "medir_tiempos.lua",
+                 tiempos_z80 = "medir_tiempos.lua" })[que] or "volcado_cuadros.lua"
 local comun = dofile(os.getenv("COMUN") .. "/" .. guion)
 local ok, e = pcall(function()
-  if que == "programa" then
+  local rutina = im == 2 and 0x1234 or 0x38             -- la de la IRQ de un Z80
+  if im == 2 then main:poner(0x3FFC, 0x34, 0x12) end
+  local de_im = im == 2 and { vector = 0x3FFC } or { rutina = 0x38 }
+  if que == "programa" or que == "tramos" then
     for i = 0, 0xFFF do main:poner(i, i // 16 + i & 0xFF) end
-    comun { programa = { 0, 0xFFF }, regiones = { "gfx" } }
+    comun { programa = que == "tramos" and { { 0x10, 0x11 }, { 0x14, 0x15 }, { 0x16, 0x16 } } or { 0, 0xFFF }, regiones = { "gfx" } }
+  elseif que == "tiempos_z80" then
+    de_im.reloj, de_im.perro = 3072000, 0x50C0
+    comun(de_im)
+    main:poner(0x4FFE, 0x56, 0x34)                      -- el PC que apiló la IRQ
+    hora.attoseconds = 13 * 325520833333 + 5            -- 13 ciclos
+    pc.value = 0x300B
+    main:acceso("R", rutina, 0)                         -- una suma de la ROM: no es una IRQ
+    pc.value = rutina
+    main:acceso("R", rutina, 0)
+    pc.value, curpc.value = 0x2003, 0x2000
+    main:acceso("W", 0x50C0, 0)
+    main:acceso("W", 0x50C1, 0)                         -- el de al lado no es el perro
+    un_fotograma()
+  elseif que == "z80" then
+    main:poner(0x4000, 0x61)
+    de_im.juego, de_im.cpus, de_im.regiones = "z80", { main = ":maincpu" }, { { "ram", "main", 0x4000, 1 } }
+    de_im.observa = { { "W", "main", 0x5000, 0x5000 } }
+    comun(de_im)
+    pc.value = 0x300B
+    main:acceso("R", rutina, 0)
+    pc.value = rutina
+    main:acceso("R", rutina, 0)
+    main:acceso("W", 0x5000, 1)
+    un_fotograma()
+    parar()
   elseif que == "tiempos" then
     local niveles = {}
     for n in os.getenv("NIVELES"):gmatch("%d") do niveles[#niveles + 1] = tonumber(n) end

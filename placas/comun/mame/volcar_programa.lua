@@ -3,7 +3,8 @@
 -- (mame/volcar_programa.lua) solo pone su tabla:
 --
 --   dofile(aqui .. "../../../placas/comun/mame/volcar_programa.lua") {
---     programa = { 0x000000, 0x03FFFF },         -- por dónde ve su ROM la CPU principal: la primera y la última dirección
+--     programa = { 0x000000, 0x03FFFF },         -- por dónde ve su ROM la CPU principal: la primera y la última dirección. Si la
+--                                                -- tiene en varios tramos, { { 0x0000, 0x3FFF }, { 0x8000, 0xBFFF } }; lo de en medio, en 0
 --     regiones = { "soundcpu", "gfx1" },         -- las demás, con el nombre de la ficha: las de RunPlaca.regiones
 --   }
 --
@@ -41,7 +42,12 @@ return function(t)
     return table.concat(trozos)
   end
 
-  escribir("rom", espacio:read_range(t.programa[1], t.programa[2], 8))
+  local tramos, rom, siguiente = type(t.programa[1]) == "table" and t.programa or { t.programa }, {}, nil
+  for _, r in ipairs(tramos) do
+    rom[#rom + 1] = string.rep("\0", r[1] - (siguiente or r[1])) .. espacio:read_range(r[1], r[2], 8)
+    siguiente = r[2] + 1
+  end
+  escribir("rom", table.concat(rom))
   if os.getenv("MAME_REGIONES") ~= "0" then
     for _, etiqueta in ipairs(t.regiones or {}) do escribir(etiqueta, region(etiqueta)) end
   end

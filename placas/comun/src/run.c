@@ -347,7 +347,7 @@ static void anotar_irq(const Placa *p, int nivel, uint32_t pc)
     fprintf(f_irq, "%llu %06X\n", (unsigned long long)p->cyc, (unsigned)(pc & 0xFFFFFFu));
 }
 
-static void anotar_al_atender(Placa *p, int nivel) { anotar_irq(p, nivel, cpu_pc(p)); }
+static void anotar_al_atender(Placa *p, int nivel) { anotar_irq(p, nivel, cpu_pc_interrumpido(p)); }
 
 void run_vector(Placa *p, int nivel) { anotar_irq(p, nivel, cpu_pc_apilado(p, p->ram, run_placa.ram_base, sizeof p->ram)); }
 

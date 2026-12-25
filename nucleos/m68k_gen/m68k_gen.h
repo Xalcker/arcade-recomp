@@ -4,11 +4,7 @@
  * código constante. Cada placa pone lo suyo en un M68kGenPlaca y un programa de pocas líneas (placas/cps1/tools/cps1recomp.c).
  * Procedencia en PROCEDENCIA.md.
  *
- *   <programa> <carpeta del set padre> -o <carpeta de salida> [--set NOMBRE] [--trace ARCHIVO]... [--no-tables] [--no-spec] [-v]
- *   <programa> --imagen ARCHIVO -o <carpeta de salida> ...   (una imagen cruda del programa, sin ROM de ningún juego)
- *
- * Escribe en la carpeta de salida: <prefijo>_gen.h, dispatch.c y M68K_GEN_ARCHIVOS archivos code_NN.c (algunos pueden quedar
- * casi vacíos); el que sale igual que el que ya estaba no se toca y conserva su fecha. El código generado incluye
+ * Cómo se usa y qué archivos escribe es lo mismo en todos los recompiladores: nucleos/gen/gen.h. El código generado incluye
  * <prefijo>_recomp.h, que es de la placa: dice qué hace tras cada instrucción e incluye nucleos/m68k_placa/m68k_placa.h, que
  * define lo que el código generado necesita:
  *
@@ -26,8 +22,6 @@
 
 #include "bus.h"
 
-/* Archivos code_NN.c que se escriben: fijos, para que quien compila sepa sus nombres (nucleos/nucleos.cmake lee este número) */
-#define M68K_GEN_ARCHIVOS 32
 #define M68K_GEN_COPIAS 8
 
 /* Una rutina que el programa arma en la RAM y ejecuta ahí: dónde queda y con qué bytes (en el orden del bus) */

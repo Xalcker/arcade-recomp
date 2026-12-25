@@ -291,7 +291,7 @@ La pila está al final de la RAM de trabajo: se deja fuera 0x5DB0-0x5FFF. Por qu
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (KONAMI CPU) | Código propio (`src/cpu/` y el recompilador, `tools/recomp/`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | `simpsons-arcade-recomp` `d75fee6` |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm; el adaptador de la placa es `src/sound/ym2151.c` | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
 | Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME; los puertos con la CPU principal son `src/sound/k053260.c` | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
 | Chips de vídeo y de E/S | Código propio (`src/video/`, `src/machine/simpsons.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | `simpsons-arcade-recomp` `d75fee6` |

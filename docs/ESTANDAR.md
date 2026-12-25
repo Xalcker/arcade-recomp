@@ -27,7 +27,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `GAME(año, set, padre, …, fabricante, título, marcas)` | Una fila `GAME()` por set en `src/<id>_sets.c`, generada desde `ficha.md`; las funciones están en `driver.c` |
 | `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella sale también `juego.json` |
 | Configuración de la máquina (CPU, chips, pantalla, sonido) | Su `ArcadeMaquina` ([`placas/comun`](../placas/comun/README.md)): chips, relojes, imagen, audio, la pantalla línea a línea, en cuál sale cada IRQ y el perro guardián. Lo que hace cada chip está en la placa, sobre `nucleos/` |
-| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para las placas con 68000, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. Simpsons, con otra CPU, tiene el suyo |
+| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para las placas con 68000 o con Z80, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. Simpsons, con otra CPU, tiene el suyo |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
 | Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
 | Un ejecutable y un `rompath` | [`arcade`](../arcade/README.md) y sus carpetas de ROM |
@@ -40,7 +40,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | [`arcade/`](../arcade/README.md), el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
 | `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio; en `cps1`, el perfil de cada set, y la placa no nombra a ninguno |
-| [`placas/comun/`](../placas/comun/README.md), el chasis | La forma de describir un juego como tabla, que usan todos, y lo que toda placa con 68000 necesita y no es de ninguna: el cargador de sets por regiones, el planificador, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
+| [`placas/comun/`](../placas/comun/README.md), el chasis | La forma de describir un juego como tabla, que usan todos, y lo que toda placa con 68000 o con Z80 necesita y no es de ninguna: el cargador de sets por regiones, el planificador, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
 
 No se repiten núcleos ni placas, como en MAME: una CPU o un chip tiene un solo núcleo en `nucleos/`, y lo que le falte se le
 agrega ahí.

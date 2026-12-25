@@ -1,4 +1,4 @@
-"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego de 68000 con placa propia, iguales para todos.
+"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego con placa propia, de 68000 o de Z80, iguales para todos.
 
 El tests/test_<id>.py de cada juego hereda de Compuertas, pone sus datos y agrega lo que solo tiene él:
 
@@ -16,7 +16,8 @@ inventado y el driver. Con variables de entorno, además:
                  todos y una partida larga
   MAME_EXE       (con <ID>_ROMS) MAME 0.289: las regiones, el volcado del oráculo, el audio, los ciclos y las capturas de MAME contra las
                  del juego. La carpeta tiene que llamarse como el padre, o MAME_ROMPATH decirle a MAME dónde están
-  SST_M68K       la carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp)
+  SST_M68K       la carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp). Las del Z80 no
+                 dependen de la placa: las corre nucleos/z80
 
 El código que se genera sale de tus ROM: cada prueba lo escribe en una carpeta temporal y lo borra.
 """
@@ -123,6 +124,50 @@ def programa(ram, pila, desde, irqs, perro=None, manejadores=None, antes=(), vac
     return bytes(m)
 
 
+def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=None, perro=None, antes=(), vacio=None):
+    """El mismo programa para una placa con un Z80, en las primeras 4 KB. Su IRQ es una sola:
+
+      desde       dónde empieza el bucle; el manejador va en desde + 0x80 y la subrutina, en desde + 0x100
+      vector      None, IM 1; o (dirección, puerto), IM 2: dónde está su entrada de la tabla, y el puerto por el que la placa espera
+                  el byte bajo de esa dirección
+      reconoce    la dirección que la suelta al escribirla, o None si la suelta la CPU
+      perro, antes, vacio     como en programa()
+    """
+    m = bytearray(0x1000)
+
+    def w(pc, codigo, direccion=None):
+        c = bytes.fromhex(codigo) + (struct.pack("<H", direccion) if direccion is not None else b"")
+        m[pc:pc + len(c)] = c
+        return pc + len(c)
+
+    pc = w(0, "F3 31", pila)                                            # di / ld sp,pila
+    for direccion, byte in antes:
+        pc = w(w(pc, "3E %02X" % byte), "32", direccion)                # ld a,byte / ld (direccion),a
+    if vector:
+        donde, puerto = vector
+        pc = w(pc, "3E %02X ED 47 3E %02X D3 %02X ED 5E" % (donde >> 8, donde & 0xFF, puerto))      # ld i,a / out (puerto),a / im 2
+        m[donde:donde + 2] = struct.pack("<H", desde + 0x80)
+    else:
+        pc = w(pc, "ED 56")                                             # im 1
+    pc = w(pc, "FB C3", desde)                                          # ei / jp desde
+    if pc > 0x38:
+        raise AssertionError("lo de `antes` no cabe delante de la rutina de IM 1")
+    w(0x38, "C3", desde + 0x80)
+    pc = w(w(desde, "2A", ram + 0x10), "23 22", ram + 0x10)             # ld hl,(vueltas) / inc hl / ld (vueltas),hl
+    pc = w(pc, "CD", desde + 0x100)                                     # call subrutina
+    if perro is not None:
+        pc = w(w(pc, "3A", ram), "FE 96 30 03 32", perro)               # ld a,(cuenta) / cp 150 / jr nc,+3 / ld (perro),a
+    if vacio is not None:
+        pc = w(pc, "3A", vacio)                                         # ld a,(vacio)
+    w(pc, "C3", desde)                                                  # jp desde
+    pc = w(w(desde + 0x80, "F5 E5 2A", ram), "23 22", ram)              # push af / push hl / ld hl,(cuenta) / inc hl / ld (cuenta),hl
+    if reconoce is not None:
+        pc = w(pc, "32", reconoce)                                      # ld (reconoce),a
+    w(pc, "E1 F1 FB ED 4D")                                             # pop hl / pop af / ei / reti
+    w(desde + 0x100, "C6 03 C9")                                        # add a,3 / ret
+    return bytes(m)
+
+
 class Juego:
     """Lo que las pruebas necesitan saber de un juego, sacado de su carpeta."""
 
@@ -133,9 +178,12 @@ class Juego:
         if not cmake:
             raise AssertionError("el CMakeLists.txt de %s no llama arcade_placa_propia(%s ...)" % (self.id, self.id))
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in cmake.group(1).split()]
+        self.z80 = "m68k" not in cmake.group(1).split()                 # su CPU principal, con la misma regla que placa_propia.cmake
         self.fuentes = sorted(glob.glob(self.en("src", "*.c"))) + chasis.FUENTES
         self.fuentes += [f for n in nucleos for f in sorted(glob.glob(os.path.join(n, "*.c"))) if not os.path.basename(f).startswith("test_")]
-        self.incluir = [self.en("src")] + chasis.INCLUIR + nucleos
+        self.incluir = [self.en("src")] + chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.z80 else [])
+        self.definir = ["-DPLACA_CPU_Z80"] if self.z80 else []
+        self.generador = os.path.join(chasis.NUCLEOS, "z80_gen" if self.z80 else "m68k_gen")
         self.macro = self.id.upper()
         self.sets = {s["set"]: s for s in json.loads(leer(self.en("juego.json")))["sets"]}
         self.padre = next(iter(self.sets))
@@ -156,7 +204,7 @@ class Compilador:
         self.placa = self.objetos(juego.fuentes)
 
     def objetos(self, fuentes, opciones=(), incluir=(), generado=False):
-        orden = [self.cc, "-std=c99", "-D_CRT_SECURE_NO_WARNINGS"]
+        orden = [self.cc, "-std=c99", "-D_CRT_SECURE_NO_WARNINGS"] + self.juego.definir
         # El código generado trae etiquetas y variables sin usar: es lo esperable
         orden += ["-O1", "-w"] if generado else ["-O2", "-Wall", "-Wextra"]
         for d in list(incluir) + self.juego.incluir:
@@ -198,7 +246,7 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     JUEGO = None                    # su carpeta. Lo único obligatorio
     LECTURAS = ""                   # direcciones sin dispositivo que tienen que leerse como en MAME (hexadecimales, con comas)
-    INSTRUCCIONES = 200000          # las que el 68000 corre desde el reset de cada set, sin IRQ, sin dar ninguna excepción
+    INSTRUCCIONES = 200000          # las que la CPU corre desde el reset de cada set, sin IRQ, sin dar ninguna excepción
     ARRANQUE = 300                  # los fotogramas que el juego pasa sin IRQ al encender
     CUADROS, CUADROS_CLON = 6000, 600           # los que se comparan con el volcado de MAME, del padre y de cada clon
     FOTOGRAMAS_TIEMPOS = 1500       # en los que se miden los ciclos
@@ -212,7 +260,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     CON_TRAZA = ()                  # los sets que en G3 necesitan la traza de una partida, porque el análisis no ve todo su código
     CUADROS_DRIVER = 2100           # cuando la prueba del driver ya está jugando
     DESFASE_AUDIO = 0               # cuántas muestras después que en MAME puede empezar el primer sonido
-    PROGRAMA = None                 # los argumentos de programa(), arriba
+    PROGRAMA = None                 # los argumentos de programa() o, con un Z80, de programa_z80(), arriba
 
     @classmethod
     def setUpClass(cls):
@@ -270,7 +318,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.assertNotIn("ERROR", r.stdout)
 
     def sin_el_ultimo_del_sonido(self, ruta, cuadros):
-        """MAME cierra su volcado al entrar el 68000 en la última IRQ, antes de que la CPU de sonido corra ese tramo: lo que ella
+        """MAME cierra su volcado al entrar la CPU en la última IRQ, antes de que la CPU de sonido corra ese tramo: lo que ella
         escribe en el último cuadro no se compara."""
         copia = ruta + ".sin_ultimo"
         with open(ruta, encoding="utf-8") as f, open(copia, "w", encoding="utf-8", newline="\n") as g:
@@ -338,9 +386,9 @@ class Compuertas(chasis.TablaDeLaFicha):
     def recompilar(self, nombre, *opciones):
         """La carpeta con el código que genera <id>recomp."""
         if not hasattr(type(self), "recomp"):
-            gen = os.path.join(chasis.NUCLEOS, "m68k_gen")
-            type(self).recomp = self.compilador.programa(self.juego.id + "recomp",
-                                                         [self.juego.en("tools", self.juego.id + "recomp.c"), os.path.join(gen, "m68k_gen.c")],
+            gen = self.juego.generador
+            fuente = os.path.join(gen, os.path.basename(gen) + ".c")
+            type(self).recomp = self.compilador.programa(self.juego.id + "recomp", [self.juego.en("tools", self.juego.id + "recomp.c"), fuente],
                                                          incluir=[gen])
         carpeta = os.path.join(self.dir.name, "gen-" + nombre)
         self.correr(*opciones, "-o", carpeta, exe=self.recomp)
@@ -366,7 +414,7 @@ class Compuertas(chasis.TablaDeLaFicha):
                          r"\d+ comprobaciones, 0 fallos")
 
     @compuerta(1)
-    def test_g1_las_rom_de_cada_set_y_el_68000_desde_el_reset(self):
+    def test_g1_las_rom_de_cada_set_y_la_cpu_desde_el_reset(self):
         n = len(self.juego.sets)
         salida = self.correr(self.roms(), "--comprobar", "--todos", "--instrucciones", self.INSTRUCCIONES)
         self.assertIn("%d de %d sets correctos" % (n, n), salida)
@@ -395,6 +443,8 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     @compuerta(1)
     def test_g1_el_68000_con_la_cabecera_de_la_placa_pasa_las_sst(self):
+        if self.juego.z80:
+            self.skipTest("la CPU de %s es un Z80, y sus SingleStepTests son las de nucleos/z80 (SST_Z80)" % self.juego.id)
         carpeta = os.environ.get("SST_M68K")
         if not carpeta or not os.path.isdir(carpeta):
             self.skipTest("define SST_M68K con la carpeta testroms/680x0/68000/v1 de las SingleStepTests")
@@ -453,7 +503,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         tmp = self.tmp()
         imagen = os.path.join(tmp, "programa.bin")
         with open(imagen, "wb") as f:
-            f.write(programa(**self.PROGRAMA))
+            f.write((programa_z80 if self.juego.z80 else programa)(**self.PROGRAMA))
         exe = self.compilador.run(self.recompilar("inventado", "--imagen", imagen))
         salida = self.correr("--imagen", imagen, "--mode", "validate", "--frames", 400, "--sin-entrada", exe=exe)
         self.assertIn("sin diferencias en 400 fotogramas", salida)
@@ -470,7 +520,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         # la traza del intérprete la entiende el generador, también sin lo que él descubre solo
         traza = os.path.join(tmp, "programa.trace")
         self.correr("--imagen", imagen, "--frames", 400, "--trace", traza)
-        self.assertIn("00:%06X" % self.PROGRAMA["desde"], leer(traza).split())
+        self.assertIn("00:%06X" % self.PROGRAMA.get("desde", 0x100), leer(traza).split())
         self.recompilar("con_traza", "--imagen", imagen, "--no-tables", "--no-spec", "--trace", traza)
 
     @compuerta(3)

@@ -63,6 +63,11 @@ class EnC(unittest.TestCase):
             with self.subTest(opciones=opciones):
                 self.correr("test_planificador", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, opciones)
 
+    def test_el_planificador_con_un_z80(self):
+        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus_z80", "z80", "z80_placa", "m68k")]        # m68k, por metrica.h
+        fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:2]]
+        self.correr("test_planificador_z80", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, ("-DPLACA_CPU_Z80",))
+
 
 class Tablas(unittest.TestCase):
     def test_las_tablas_de_todos_los_juegos_estan_al_dia(self):

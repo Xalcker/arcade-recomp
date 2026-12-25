@@ -8,7 +8,7 @@
  *
  * La placa:
  *   - lleva en su estructura un campo `Planificador plan`, y además cpu, cyc, cuadros (los terminados), unmapped,
- *     ult_sin_dispositivo, met_c0 y los que pide su CPU (cpu_68000.h);
+ *     ult_sin_dispositivo y los que pide su CPU (cpu_68000.h o cpu_z80.h);
  *   - define plan_placa, con lo que solo ella sabe hacer (abajo);
  *   - llama a plan_encender al encender y a plan_reiniciar al reiniciar;
  *   - avisa desde su bus con plan_perro_tocar y, si alguna IRQ la suelta el juego, con plan_irq_soltar.
@@ -16,7 +16,7 @@
  * planificador.c se compila con el tipo de cada placa (PLACA, como run.c). La cabecera de la placa puede
  * definir, antes de incluir esta:
  *
- *   PLAN_SIN_TIEMPOS_DE_MAME      la placa no usa m68k_tiempo.h ni lleva sus campos: las IRQ se ven al acabar la instrucción en la
+ *   PLAN_SIN_TIEMPOS_DE_MAME      con un 68000, la placa no usa m68k_tiempo.h ni lleva sus campos: las IRQ se ven al acabar la instrucción en la
  *                                 que se piden, y la entrada dura lo que cuenta el núcleo;
  *   PLAN_TRAS_INSTRUCCION(g)      lo que la placa hace tras cada instrucción, antes de decidir nada. Sale caro: casi todas se
  *                                 ahorran esto poniendo sus chips al día solo cuando alguien los mira.

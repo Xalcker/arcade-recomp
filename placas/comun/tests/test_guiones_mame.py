@@ -91,6 +91,11 @@ class ElPrograma(EnMame):
         d, _ = self.en_mame("programa", MAME_SALIDA="{d}/x", MAME_REGIONES="0")
         self.assertEqual(sorted(os.path.basename(x) for x in glob.glob(os.path.join(d, "x.*"))), ["x.rom", "x.txt"])
 
+    def test_la_rom_en_varios_tramos_y_ceros_en_medio(self):
+        d, _ = self.en_mame("tramos", MAME_SALIDA="{d}/x", MAME_REGIONES="0")
+        with open(os.path.join(d, "x.rom"), "rb") as f:
+            self.assertEqual(f.read(), bytes([0x11, 0x12, 0, 0, 0x15, 0x16, 0x17]))
+
 
 class LosTiempos(EnMame):
     def test_mide_el_vector_de_cada_irq_y_el_perro_guardian(self):
@@ -100,6 +105,14 @@ class LosTiempos(EnMame):
                 self.assertEqual(leer(os.path.join(d, "irq")), irq)
                 self.assertEqual(leer(os.path.join(d, "wd")), "1 100 004002\n")
                 self.assertIn("SALIO true\tENTRADAS 0,1", salida)
+
+
+    def test_un_z80(self):
+        for im in "12":
+            with self.subTest(im=im):
+                d, _ = self.en_mame("tiempos_z80", IM=im, MAME_IRQ="{d}/irq", MAME_WD="{d}/wd", MAME_FOTOGRAMAS="1")
+                self.assertEqual(leer(os.path.join(d, "irq")), "1 13 003456\n")
+                self.assertEqual(leer(os.path.join(d, "wd")), "1 13 002000\n")
 
 
 class ElVolcado(EnMame):
@@ -139,6 +152,14 @@ class ElVolcado(EnMame):
             "H 1 e40c292c",                                                 # el FNV-1a de «a»
             "R 1 main 1fc4 7f", "# fin cuadros 1 fotogramas 1", ""])
         self.assertIn("SALIO false", salida)
+
+    def test_un_z80(self):
+        for im, rutina in (("1", "0038"), ("2", "1234")):
+            with self.subTest(im=im):
+                _, volcado, _ = self.correr("z80", IM=im)
+                self.assertEqual(volcado.split("\n")[4:], [
+                    "# irq main " + rutina, "# hash adler32", "# region ram main 4000 1", "# observa W main 5000 5000",
+                    "H 1 00620062", "W 1 main 5000 01", "# fin cuadros 1 fotogramas 1", ""])
 
     def test_las_opciones_y_el_formato(self):
         completo = self.correr("68000", MAME_IRQS="4")[1]

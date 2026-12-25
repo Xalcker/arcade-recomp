@@ -40,8 +40,8 @@ void oraculo_region(OraculoForma *fo, const char *nombre, const char *cpu, uint3
     fo->n_regiones++;                   /* también las que no caben: oraculo_abrir lo nota */
 }
 
-/* Las direcciones del 68000 van con 6 cifras y las de la CPU de sonido con 4 */
-static int cifras(const char *cpu) { return strcmp(cpu, "main") ? 4 : 6; }
+/* Las direcciones de la CPU principal van con 6 cifras, o con 4 si es de 16 bits, y las de la CPU de sonido con 4 */
+static int cifras(const char *cpu) { return forma.de_16_bits || strcmp(cpu, "main") ? 4 : 6; }
 
 int oraculo_abrir(const char *ruta, const OraculoForma *fo, const void *g, uint64_t max_cuadros)
 {
@@ -60,7 +60,7 @@ int oraculo_abrir(const char *ruta, const OraculoForma *fo, const void *g, uint6
     fprintf(f, "# oraculo 1\n# juego %s\n# set %s\n# emisor recomp ", forma.juego, forma.set);
     if (forma.programa) fprintf(f, "%s\n", forma.programa);
     else fprintf(f, "%srun\n", forma.juego);
-    if (!forma.sin_vector) fprintf(f, "# irq main %06x\n", (unsigned)forma.vector);
+    if (!forma.sin_vector) fprintf(f, "# irq main %0*x\n", cifras("main"), (unsigned)forma.vector);
     fprintf(f, "# hash adler32\n");
     for (int i = 0; i < forma.n_regiones; i++) {
         const OraculoRegion *r = &forma.regiones[i];
@@ -146,7 +146,7 @@ static int observado(char tipo, const char *cpu, uint32_t a)
 
 static void suceso(char tipo, uint32_t a, unsigned dato, int bytes)
 {
-    fprintf(f, "%c %llu main %06x %0*x\n", tipo, (unsigned long long)cuadros, (unsigned)a, 2 * bytes, dato);
+    fprintf(f, "%c %llu main %0*x %0*x\n", tipo, (unsigned long long)cuadros, cifras("main"), (unsigned)a, 2 * bytes, dato);
 }
 
 void oraculo_escritura(const void *g, uint32_t a, uint16_t dato, uint16_t mascara)
@@ -155,6 +155,11 @@ void oraculo_escritura(const void *g, uint32_t a, uint16_t dato, uint16_t mascar
     if (mascara == 0xFFFFu) suceso('W', a, dato, 2);
     else if (mascara == 0x00FFu) suceso('W', a + 1, dato & 0xFFu, 1);
     else suceso('W', a, dato >> 8, 1);
+}
+
+void oraculo_escritura8(const void *g, uint32_t a, uint8_t dato)
+{
+    if (oraculo_anota(g) && observado('W', "main", a)) suceso('W', a, dato, 1);
 }
 
 void oraculo_lectura(const void *g, uint32_t a, uint16_t valor, int bytes)

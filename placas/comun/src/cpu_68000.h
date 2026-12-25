@@ -1,7 +1,7 @@
 /*
  * El 68000 como CPU principal (ver cpu.h): lo que piden el planificador y run.c, sobre nucleos/m68k.
  *
- * La placa lleva en su estructura cpu (M68k), cyc, jb, exc_count y los tres campos de m68k_tiempo.h. Si define
+ * La placa lleva en su estructura cpu (M68k), cyc, jb, trace, exc_count, met_c0 y los tres campos de m68k_tiempo.h. Si define
  * PLAN_SIN_TIEMPOS_DE_MAME (planificador.h), no lleva esos tres: las IRQ se ven al acabar la instrucción en la que se piden.
  */
 #ifndef CPU_68000_H
@@ -84,6 +84,7 @@ static inline void cpu_limpiar(struct PLACA *g)
 {
     memset(g->exc_count, 0, sizeof g->exc_count);
     g->jb = NULL;
+    g->met_c0 = 0;
 }
 
 /* La IRQ que ve la CPU: su nivel, o 0 */
@@ -166,6 +167,9 @@ static inline uint32_t cpu_pc_apilado(const struct PLACA *g, const uint8_t *ram,
     for (uint32_t i = 2; i < 6; i++) pc = pc << 8 | ram[(g->cpu.a[7] + i - base) & (tam - 1u)];
     return pc & 0xFFFFFFu;
 }
+
+/* Ese PC, visto desde CPU_AL_ATENDER */
+static inline uint32_t cpu_pc_interrumpido(const struct PLACA *g) { return cpu_pc(g); }
 
 /* Lo menos que mide una instrucción en bytes: la traza lleva una entrada por cada uno de esos tramos de la ROM */
 #define CPU_INS_MIN 2

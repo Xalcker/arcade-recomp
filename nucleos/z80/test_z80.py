@@ -3,15 +3,15 @@
     python -m unittest discover -s nucleos/z80 -p "test_*.py"
 
 Siempre corren (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan las de C): las comprobaciones en C de
-`test_z80.c`, y que los tres archivos del núcleo son exactamente los que anota PROCEDENCIA.md (el blob de git de cada uno).
+`test_z80.c`, y que los archivos del núcleo son exactamente los que anota PROCEDENCIA.md (el blob de git de cada uno).
 Con variables de entorno, además:
 
   SST_Z80          carpeta con los *.json.gz de las SingleStepTests del Z80 (testroms/z80/v1 de retrorecomp): corre las
                    1 604 000 pruebas contra el núcleo (unos 40 s) y exige el resultado documentado en PROCEDENCIA.md.
   RETRORECOMP_ROOT raíz del clon de retrorecomp: comprueba que los blobs de origen existen en su historial.
-  SUNSET_ROOT      raíz del repo de Sunset Riders: comprueba que su copia del núcleo (src/nucleos/z80, o src/cpu/z80 si todavía
-                   no lo adoptó) es idéntica a la de aquí.
-  SIMPSONS_ROOT    raíz del repo de Simpsons: comprueba que su copia del núcleo (src/nucleos/z80) es idéntica a la de aquí.
+  SUNSET_ROOT      raíz del repo que tenía Sunset Riders: comprueba que su copia del núcleo (src/nucleos/z80, o src/cpu/z80 si
+                   todavía no lo adoptó) es la versión anterior, sin cambios.
+  SIMPSONS_ROOT    raíz del repo que tenía Simpsons: lo mismo con la suya (src/nucleos/z80).
 """
 import hashlib
 import json
@@ -25,7 +25,10 @@ import unittest
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(os.path.dirname(AQUI))
 SST = os.path.join(RAIZ, "tools", "inventario", "z80_sst.py")
-ARCHIVOS = ("z80.c", "z80.h", "z80_ops.h")
+ARCHIVOS = ("z80.c", "z80.h", "z80_ops.h", "z80_recomp.h", "z80_heuristicas.h")
+# La versión que se quedó en los repos de antes de Sunset y Simpsons, que hoy viven aquí y compilan esta carpeta
+ANTERIOR = {"z80.c": "d972b15f1e9cdac25b6cae3409824f20f881e499", "z80.h": "84e694b192b5a70725f90ee5cc010cc422f62b60",
+            "z80_ops.h": "311c73f107704df547fc7b347670bed9df64eb3d"}
 
 
 def compilador():
@@ -90,7 +93,8 @@ class Procedencia(unittest.TestCase):
     def test_la_procedencia_anota_el_commit_y_la_licencia(self):
         with open(os.path.join(AQUI, "PROCEDENCIA.md"), encoding="utf-8") as f:
             texto = f.read()
-        for dato in ("5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f", "19df6b85b0f2a306aa0cb8bb4ef3585694370e0c", "MIT"):
+        for dato in ("e6ec57a29983ef8dedec2348b8579d193115470e", "5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f",
+                     "19df6b85b0f2a306aa0cb8bb4ef3585694370e0c", "MIT", *ANTERIOR.values()):
             self.assertIn(dato, texto)
 
     def test_el_origen_existe(self):
@@ -103,8 +107,8 @@ class Procedencia(unittest.TestCase):
 
 
 class Adopcion(unittest.TestCase):
-    """Los juegos que usan el núcleo común llevan una copia sin cambios, en src/nucleos/z80 (Sunset, antes de adoptarlo
-    con esa ruta, la tenía en src/cpu/z80)."""
+    """Los repos de antes de los juegos llevan una copia sin cambios de la versión anterior, en src/nucleos/z80 (Sunset, antes de
+    adoptarlo con esa ruta, la tenía en src/cpu/z80)."""
 
     def comprobar_copia(self, variable, juego, rutas):
         raiz = os.environ.get(variable)
@@ -112,9 +116,8 @@ class Adopcion(unittest.TestCase):
             self.skipTest("define %s con la raíz del repo de %s" % (variable, juego))
         copia = next((c for c in (os.path.join(raiz, *r) for r in rutas) if os.path.isfile(os.path.join(c, "z80.c"))), None)
         self.assertIsNotNone(copia, "%s no tiene el núcleo en %s" % (juego, " ni en ".join("/".join(r) for r in rutas)))
-        for nombre in ARCHIVOS:
-            self.assertEqual(blob_git(os.path.join(copia, nombre)), blob_git(os.path.join(AQUI, nombre)),
-                             "%s de %s ya no es igual al del núcleo común" % (nombre, juego))
+        for nombre, blob in ANTERIOR.items():
+            self.assertEqual(blob_git(os.path.join(copia, nombre)), blob, "%s de %s ya no es el del núcleo común" % (nombre, juego))
 
     def test_sunset_tiene_la_copia_exacta(self):
         self.comprobar_copia("SUNSET_ROOT", "Sunset", (("src", "nucleos", "z80"), ("src", "cpu", "z80")))
