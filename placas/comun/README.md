@@ -11,6 +11,7 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve el 68000 y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
+| `src/cpu.h` y `src/cpu_68000.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es | Nada |
 | `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado: `AFTER`, `LEAVE` y el despachador | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
@@ -69,6 +70,8 @@ cuadro.
 - **El perro guardián** es `perro_ms`. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
   terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
+- **La CPU principal** está aparte, en `cpu_68000.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
+  planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
 - **Los tiempos finos del 68000** ([`m68k_tiempo.h`](../../nucleos/m68k_placa/m68k_tiempo.h)) ya están puestos: cuándo ve la CPU
   una IRQ, la espera del reloj E y las instrucciones que duran distinto. `konami-tmnt2` no los usa
   (`PLAN_SIN_TIEMPOS_DE_MAME`): se midió contra MAME sin ellos, y ponérselos cambiaría sus salidas.
@@ -136,8 +139,8 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
    del programa inventado con el que se prueba el código recompilado sin ROM. Las dos que hay son `juegos/snowbros` y `juegos/xmen`.
 
-`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (`M68K_HOST`), como `nucleos/m68k` y
-`nucleos/bus`. Los demás no saben qué placa los usa.
+`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h`, que en
+el chasis se llama `PLACA`), como `nucleos/m68k` y `nucleos/bus`. Los demás no saben qué placa los usa.
 
 ## Qué queda fuera
 
