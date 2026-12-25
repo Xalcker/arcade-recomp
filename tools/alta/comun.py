@@ -240,6 +240,49 @@ def parsear_ficha(texto):
     return titulo, campos, sets, errores
 
 
+FilaSet = namedtuple("FilaSet", "set padre anio fabricante jugadores botones titulo")
+ENCABEZADO_SETS = (
+    "| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |",
+    "|---|---|---|---|---|---|---|",
+)
+
+
+def fila_de_set(m):
+    """La fila de una Maquina en la tabla de sets de la ficha. Lo que MAME no dice queda como «?»."""
+    botones = [int(b) for _, _, b, _ in (m.input.controles if m.input else []) if b]
+    jugadores = (m.input.jugadores if m.input else "") or "?"
+    return FilaSet(m.nombre, m.cloneof or None, m.anio or "?", m.fabricante or "?", jugadores, str(max(botones)) if botones else "?",
+                   m.descripcion or "?")
+
+
+def escribir_fila_set(f):
+    return "| %s | %s | %s | %s | %s | %s | %s |" % (f.set, f.padre or "-", f.anio, f.fabricante, f.jugadores, f.botones, f.titulo)
+
+
+def tabla_de_sets(cuerpo):
+    """({set: FilaSet}, [errores de forma]) de la tabla que abre «Sets», antes de los archivos del primero."""
+    filas = {}
+    errores = []
+    for linea in cuerpo.splitlines():
+        if linea.startswith("### "):
+            break
+        if not linea.startswith("|"):
+            continue
+        celdas = [c.strip() for c in linea.strip().strip("|").split("|")]
+        if celdas[0] == "Set" or set(celdas[0]) <= set("-"):
+            continue
+        if len(celdas) != 7 or not all(celdas):
+            errores.append("fila de la tabla de sets mal formada: %s" % linea.strip())
+            continue
+        f = FilaSet(celdas[0], None if celdas[1] == "-" else celdas[1], *celdas[2:])
+        if f.set in filas:
+            errores.append("el set %s aparece más de una vez en la tabla de sets" % f.set)
+        if not (f.jugadores.isdigit() and f.botones.isdigit()):
+            errores.append("la tabla de sets no dice cuántos jugadores o botones tiene %s" % f.set)
+        filas[f.set] = f
+    return filas, errores
+
+
 _RE_REGION = re.compile(r"^- (?P<nombre>[a-z][a-z0-9_]*) (?P<fuente>[a-z][a-z0-9_]*) (?P<dir>[0-9a-fA-F]+) (?P<tam>[0-9a-fA-F]+)\s*$")
 
 

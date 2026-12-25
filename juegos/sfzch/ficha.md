@@ -11,6 +11,12 @@ sfzch
 Padre: sfzch — Street Fighter Zero (CPS Changer, Japan 951020) (1995, Capcom).
 Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| sfzch | - | 1995 | Capcom | 2 | 6 | Street Fighter Zero (CPS Changer, Japan 951020) |
+| sfach | sfzch | 1995 | Capcom | 2 | 6 | Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727) |
+| sfzbch | sfzch | 1995 | Capcom | 2 | 6 | Street Fighter Zero (CPS Changer, Brazil 950727) |
+
 ### sfzch (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

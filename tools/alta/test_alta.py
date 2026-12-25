@@ -137,6 +137,12 @@ class PruebasFicha(Base):
         self.assertEqual(sets["demoa"][0], "demo")
         self.assertEqual([r.nombre for r in sets["demoa"][1]], ["demoa1.bin", "demo2.bin"])
         self.assertEqual(sets["demoa"][1][1].merge, "demo2.bin")
+        tabla, errores = comun.tabla_de_sets(campos["Sets"])
+        self.assertEqual(errores, [])
+        _, maquinas = comun.leer_xml(xml_demo())
+        self.assertEqual(tabla, {m.nombre: comun.fila_de_set(m) for m in maquinas})
+        self.assertEqual(tabla["demo"][1:6], (None, "1990", "Prueba", "2", "2"))
+        self.assertEqual(tabla["demoa"].padre, "demo")
         self.assertIn("un tramo por cada lado", campos["Regiones del oráculo"])
         self.assertIn("er5911_8", campos["Almacenamiento"])
         self.assertIn(comun.PENDIENTE, campos["CPU principal"])
@@ -409,6 +415,44 @@ class PruebasValidar(Base):
         rc, salida, _ = self.validar("--xml", self.xml)
         self.assertEqual(rc, 1)
         self.assertIn("la ficha no coincide con MAME: demo: difiere en demo1.bin", salida)
+
+    def _cambiar_fila(self, viejo, nuevo):
+        """Cambia algo de la tabla de sets, que va antes que las listas de archivos."""
+        tabla, corte, resto = self.leer("ficha.md").partition("\n### ")
+        self.assertIn(viejo, tabla)
+        self.escribir("ficha.md", tabla.replace(viejo, nuevo, 1) + corte + resto)
+
+    def test_la_tabla_de_sets_contra_mame(self):
+        self._cambiar_fila("| 1990 |", "| 1991 |")
+        self.assertEqual(self.validar()[0], 0)      # sin MAME no hay con qué comparar el año
+        rc, salida, _ = self.validar("--xml", self.xml)
+        self.assertEqual(rc, 1)
+        self.assertIn("la ficha no coincide con MAME: demo: difiere su fila en la tabla de sets", salida)
+
+    def test_la_tabla_de_sets_y_las_listas_tienen_los_mismos(self):
+        fila = next(li for li in self.leer("ficha.md").split("\n") if li.startswith("| demoa | demo |"))
+        self._cambiar_fila(fila + "\n", "")
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("la tabla de sets y las listas de archivos no tienen los mismos: demoa", salida)
+
+    def test_la_tabla_de_sets_con_otro_padre(self):
+        self._cambiar_fila("| demoa | demo |", "| demoa | - |")
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 1)
+        self.assertIn("en la tabla de sets, el padre de demoa es «-» y en su lista de archivos es «demo»", salida)
+
+    def test_una_fila_mal_formada_en_la_tabla_de_sets(self):
+        fila = next(li for li in self.leer("ficha.md").split("\n") if li.startswith("| demoa | demo |"))
+        for mala, dice in ((fila + " de más |", "mal formada"), (fila + "\n" + fila, "aparece más de una vez"),
+                           (fila.replace("| 2 | 2 |", "| 2 | ? |"), "no dice cuántos jugadores o botones tiene demoa")):
+            with self.subTest(dice=dice):
+                self.assertNotEqual(mala, fila)
+                self._cambiar_fila(fila, mala)
+                rc, salida, _ = self.validar()
+                self.assertEqual(rc, 1)
+                self.assertIn(dice, salida)
+                self._cambiar_fila(mala, fila)
 
     def _completar_regiones(self):
         texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")

@@ -11,6 +11,16 @@ tmnt2
 Padre: tmnt2 — Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UAA) (1991, Konami).
 Driver en MAME: `konami/tmnt2.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| tmnt2 | - | 1991 | Konami | 4 | 2 | Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UAA) |
+| tmht22pe | tmnt2 | 1991 | Konami | 2 | 2 | Teenage Mutant Hero Turtles: Turtles in Time (2 Players ver EBA) |
+| tmht24pe | tmnt2 | 1991 | Konami | 4 | 2 | Teenage Mutant Hero Turtles: Turtles in Time (4 Players ver EAA) |
+| tmnt22pu | tmnt2 | 1991 | Konami | 2 | 2 | Teenage Mutant Ninja Turtles: Turtles in Time (2 Players ver UDA) |
+| tmnt24pu | tmnt2 | 1991 | Konami | 4 | 2 | Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UEA) |
+| tmnt2a | tmnt2 | 1991 | Konami | 4 | 2 | Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver ADA) |
+| tmnt2o | tmnt2 | 1991 | Konami | 4 | 2 | Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA) |
+
 ### tmnt2 (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

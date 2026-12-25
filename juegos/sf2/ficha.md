@@ -11,6 +11,45 @@ sf2
 Padre: sf2 — Street Fighter II: The World Warrior (World 910522) (1991, Capcom).
 Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| sf2 | - | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910522) |
+| sf2ea | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910204) |
+| sf2eb | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910214) |
+| sf2ebbl | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1) |
+| sf2ebbl2 | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3) |
+| sf2ebbl3 | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4) |
+| sf2ed | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910318) |
+| sf2ee | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910228) |
+| sf2ef | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910411) |
+| sf2em | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910129) |
+| sf2en | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (World 910204, conversion) |
+| sf2j | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 911210, CPS-B-13) |
+| sf2j17 | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 911210, CPS-B-17) |
+| sf2ja | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 910214) |
+| sf2jc | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 910306) |
+| sf2jf | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 910411) |
+| sf2jh | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 910522) |
+| sf2jl | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (Japan 920312) |
+| sf2qp1 | sf2 | 1991 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (Quicken Pt-I, bootleg) |
+| sf2qp2 | sf2 | 1991 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (Quicken, bootleg) |
+| sf2rk | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (RK, bootleg) |
+| sf2rules | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (bootleg with rules screen) |
+| sf2stt | sf2 | 1992 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2) |
+| sf2thndr | sf2 | 1991 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1) |
+| sf2thndr2 | sf2 | 1991 | bootleg | 2 | 6 | Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 2) |
+| sf2ua | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910206) |
+| sf2ub | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910214) |
+| sf2uc | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910306) |
+| sf2ud | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910318) |
+| sf2ue | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910228) |
+| sf2uf | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910411) |
+| sf2ug | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910522, Rev. G) |
+| sf2uh | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910522, Rev. H) |
+| sf2ui | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 910522, Rev. I) |
+| sf2uk | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 911101) |
+| sf2um | sf2 | 1991 | Capcom | 2 | 6 | Street Fighter II: The World Warrior (USA 920312) |
+
 ### sf2 (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

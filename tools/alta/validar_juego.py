@@ -157,6 +157,16 @@ def comprobar_ficha(texto, id_carpeta, cerrada, estricto, inf):
         for n, (p, _) in sets.items():
             if p is not None and p != padres[0]:
                 inf.error("ficha.md: %s dice ser clon de %s y el padre es %s" % (n, p, padres[0]))
+    tabla, errores = comun.tabla_de_sets(campos["Sets"])
+    for e in errores:
+        inf.error("ficha.md: %s" % e)
+    if set(tabla) != set(sets):
+        inf.error("ficha.md: la tabla de sets y las listas de archivos no tienen los mismos: %s"
+                  % _listado(sorted(set(tabla) ^ set(sets))))
+    for n in sorted(set(tabla) & set(sets)):
+        if tabla[n].padre != sets[n][0]:
+            inf.error("ficha.md: en la tabla de sets, el padre de %s es «%s» y en su lista de archivos es «%s»"
+                      % (n, tabla[n].padre or "-", sets[n][0] or "-"))
     malos = []
     for n, (_, roms) in sets.items():
         if not roms:
@@ -299,7 +309,7 @@ def comprobar_roms(carpeta_roms, sets, permitir_faltantes, inf):
 
 
 # -- contra MAME ---------------------------------------------------------------------------------------------------------
-def comprobar_contra_mame(sets, args, inf):
+def comprobar_contra_mame(campos, sets, args, inf):
     if args.xml:
         with open(args.xml, encoding="utf-8", errors="replace") as f:
             _, maquinas = comun.leer_xml(f.read())
@@ -307,12 +317,15 @@ def comprobar_contra_mame(sets, args, inf):
         mame = comun.encontrar_mame(args.mame)
         _, maquinas = comun.leer_xml(comun.mame_listxml(mame, list(sets)))
     por_nombre = {m.nombre: m for m in maquinas}
+    tabla, _ = comun.tabla_de_sets(campos["Sets"])
     diferencias = []
     for nombre, (_, roms) in sets.items():
         m = por_nombre.get(nombre)
         if m is None:
             diferencias.append("%s: MAME no lo conoce" % nombre)
             continue
+        if nombre in tabla and tabla[nombre] != comun.fila_de_set(m):
+            diferencias.append("%s: difiere su fila en la tabla de sets" % nombre)
         ficha = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in roms]
         mame_ = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in m.roms]
         if ficha != mame_:
@@ -395,7 +408,7 @@ def main(argv=None):
             if args.roms:
                 comprobar_roms(args.roms, resultado[1], args.permitir_faltantes, inf)
             if args.mame or args.xml:
-                comprobar_contra_mame(resultado[1], args, inf)
+                comprobar_contra_mame(resultado[0], resultado[1], args, inf)
             for v in args.volcado:
                 comprobar_volcado(v, id_carpeta, resultado[1], resultado[2], inf)
         elif args.roms or args.mame or args.xml or args.volcado:
