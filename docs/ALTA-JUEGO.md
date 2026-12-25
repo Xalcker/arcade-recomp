@@ -366,6 +366,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 ### G6 en la práctica (lo que salió con CPS1)
 
+- **Los guiones de MAME del juego son cortos:** `mame/volcado_cuadros.lua` es una tabla, `mame/captura.lua` son dos líneas y
+  `mame/entrada.lua` tiene sus reglas; lo demás está en [`placas/comun/mame`](../placas/comun/README.md#los-guiones-de-mame).
 - **La entrada de juego va en un solo sitio de cada lado:** `<juego>run` (`--pelear` para los de lucha, `--avanzar` para los de
   caminar y pegar, las dos con `--jugadores N`) y `mame/entrada.lua` (`MAME_ENTRADA=pelear` o `avanzar`), que cargan el volcado y
   las capturas. `--seed` cambia sus tiempos, y con ellos la partida.

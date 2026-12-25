@@ -5,7 +5,7 @@
  *                [--shot archivo.png] [--shot-every N] [--cov archivo] [--coin-at N] [--wav archivo]
  *                [--start-at N] [--autoplay] [--players N]
  *                [--dump-frames archivo [--dump-samples N] [--dump-chips] [--dump-reads N]]  volcado por cuadro (formato v1 del oráculo,
- *                                    el de mame/mame_frames.lua); --dump-samples corta tras N entradas a la IRQ (cuadros),
+ *                                    el de mame/volcado_cuadros.lua); --dump-samples corta tras N entradas a la IRQ (cuadros),
  *                                    como MAME; --dump-chips anota también las escrituras del Z80 a los chips de sonido;
  *                                    --dump-reads N, las N primeras lecturas de 0x1F81 y 0x1FCA (128 por omisión)
  *                [--state archivo --save-at N --load-at N]

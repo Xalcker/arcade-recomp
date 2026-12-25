@@ -141,7 +141,8 @@ class ConMame(Video):
 
     def test_40_capturas_con_una_entrada_al_azar_son_las_de_mame(self):
         mame, rompath = self.preparar()
-        ref = self.capturas_de_mame(mame, rompath, "tmnt2", "captura.lua", "m2", MAME_CADA=100, MAME_CUADROS=4000, MAME_JUEGO=1, MAME_SEMILLA=3)
+        ref = self.capturas_de_mame(mame, rompath, "tmnt2", "captura.lua", "m2", MAME_CADA=100, MAME_CUADROS=4000, MAME_ENTRADA="azar",
+                                    MAME_SEMILLA=3)
         propias, _ = self.png("p2", "--frames", 4001, "--cada", 100, "--juego", "--seed", 3)
         self.comparar(ref, propias, 40, "--cada", 100)
 

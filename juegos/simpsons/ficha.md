@@ -267,7 +267,7 @@ The Simpsons (4 Players World, set 3)
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 2 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): ninguna. Se comparan el arranque y la demostración, sin monedas ni botones (`mame/mame_frames.lua` no inyecta entradas).
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): ninguna. Se comparan el arranque y la demostración, sin monedas ni botones (`mame/volcado_cuadros.lua` no inyecta entradas).
 
 ## Cuadro del oráculo
 

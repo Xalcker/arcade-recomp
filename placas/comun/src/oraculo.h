@@ -1,5 +1,5 @@
 /*
- * Volcado por cuadro del oráculo (formato v1, docs/ORACULO.md): el mismo que escribe el mame/volcado_cuadros.lua de cada placa.
+ * Volcado por cuadro del oráculo (formato v1, docs/ORACULO.md): el mismo que escribe en MAME ../mame/volcado_cuadros.lua.
  *
  * Un cuadro es cada entrada del 68000 a la IRQ que la placa declara. La muestra se toma con el contexto ya apilado y antes de
  * la primera instrucción del manejador, que es lo que se ve justo tras la instrucción en que se atendió la IRQ.

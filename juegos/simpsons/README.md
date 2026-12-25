@@ -148,14 +148,14 @@ Cada versión tiene su cobertura en `coverage/`. Para una versión nueva convien
 
 ### Comparar con MAME
 
-`--dump-frames` de `simpsons-cli` y [`mame/mame_frames.lua`](mame/mame_frames.lua) (MAME 0.289, set `simpsons`) escriben el formato v1 del oráculo ([docs/ORACULO.md](../../docs/ORACULO.md)). El «cuadro» cuenta las entradas a la IRQ de la CPU principal, no los fotogramas de vídeo; las regiones son las de la [ficha](ficha.md).
+`--dump-frames` de `simpsons-cli` y [`mame/volcado_cuadros.lua`](mame/volcado_cuadros.lua) (MAME 0.289, set `simpsons`) escriben el formato v1 del oráculo ([docs/ORACULO.md](../../docs/ORACULO.md)). El «cuadro» cuenta las entradas a la IRQ de la CPU principal, no los fotogramas de vídeo; las regiones son las de la [ficha](ficha.md).
 
 ```powershell
 .\build\simpsons\simpsons-cli.exe --rom-dir C:\ruta\roms\simpsons --dump-frames build\simpsons-recomp.txt --dump-samples 3000 --frames 100000
 ```
 
 ```powershell
-$env:SIMPSONS_DUMP = "build\simpsons-mame.txt"; $env:SIMPSONS_FRAMES = "3000"; & "C:\ruta\a\mame.exe" simpsons -rompath C:\ruta\roms -video none -sound none -nothrottle -str 120 -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script juegos\simpsons\mame\mame_frames.lua
+$env:MAME_VOLCADO = "build\simpsons-mame.txt"; $env:MAME_IRQS = "3000"; & "C:\ruta\a\mame.exe" simpsons -rompath C:\ruta\roms -video none -sound none -nothrottle -str 120 -cfg_directory build\mame\cfg -nvram_directory build\mame\nvram -autoboot_script juegos\simpsons\mame\volcado_cuadros.lua
 ```
 
 ```powershell

@@ -39,9 +39,9 @@ end)
 
 emu.register_frame_done(function()
   local ok, e = pcall(function()
-    local k = pantalla:frame_number() + 1
+    local k = pantalla:frame_number()
     if entrada.poner then entrada.poner(k) end
-    if k >= hasta then
+    if k + 1 >= hasta then
       firq:close()
       fwd:close()
       maquina:exit()

@@ -2,8 +2,8 @@
  * Lo que pone CPS1 en el programa sin ventana de sus juegos (sf2run, sf2cerun...; placas/comun/src/run.h). Cada juego lo compila
  * con su tabla de sets. `<id>run --ayuda` dice las opciones.
  *
- * Las entradas de prueba están repetidas en los guiones de MAME (mame/): la de la ficha en volcado_cuadros.lua, --pelear en
- * entrada.lua (MAME_ENTRADA=pelear) y --avanzar en avanzar.lua.
+ * Las entradas de prueba están repetidas en mame/entrada.lua, que usan todos los guiones de MAME (MAME_ENTRADA=ficha, pelear o
+ * avanzar).
  *
  * --estado-guardar no completa el audio del último fotograma, que sale en la corrida que cargue: el WAV de antes más el de
  * después es el de una corrida entera.

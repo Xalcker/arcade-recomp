@@ -1,6 +1,6 @@
 -- Snow Bros (G2.2): los ciclos del 68000 en MAME, para compararlos con los de snowbrosrun --medir-irq y --medir-watchdog.
 -- Escribe una línea por cada lectura del vector de una IRQ autovector (número, nivel, ciclo y PC apilado) en MAME_IRQ, y una
--- por cada toque al perro guardián (número, ciclo y PC) en MAME_WD. Con la entrada de prueba de la ficha.
+-- por cada toque al perro guardián (número, ciclo y PC) en MAME_WD. Con la entrada de prueba de entrada.lua.
 --
 --   MAME_IRQ, MAME_WD   los dos archivos
 --   MAME_FOTOGRAMAS     fotogramas tras los que MAME sale (1500)
@@ -8,16 +8,7 @@ local maquina = manager.machine
 local cpu_dev = maquina.devices[":maincpu"]
 local cpu = cpu_dev.spaces["program"]
 local pantalla = maquina.screens[":screen"]
-local ports = maquina.ioport.ports
-local function campo(puerto, mascara)
-  for _, f in pairs(ports[puerto].fields) do
-    if f.mask == mascara then return f end
-  end
-end
-local moneda = campo(":SYSTEM", 0x0400)
-local start = campo(":SYSTEM", 0x0100)
-local p1 = {}
-for b = 0, 6 do p1[b] = campo(":DSW1", 0x100 << b) end
+local entrada = dofile((debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or "") .. "entrada.lua")
 
 local firq = assert(io.open(assert(os.getenv("MAME_IRQ"), "falta MAME_IRQ"), "wb"))
 local fwd = assert(io.open(assert(os.getenv("MAME_WD"), "falta MAME_WD"), "wb"))
@@ -46,18 +37,11 @@ TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_write_tap(0x200000, 0x200001, "wd", 
   fwd:write(string.format("%d %d %06X\n", toques, ciclo(), cpu_dev.state["PC"].value & 0xFFFFFF))
 end)
 
-local function entrada(k)
-  moneda:set_value((k % 500 >= 300 and k % 500 < 303) and 1 or 0)
-  start:set_value((k % 500 >= 330 and k % 500 < 333) and 1 or 0)
-  local b = ((k // 40) * 7 + 1) % 8
-  for i = 0, 6 do p1[i]:set_value((k % 40 < 8 and i == b) and 1 or 0) end
-end
-
 emu.register_frame_done(function()
   local ok, e = pcall(function()
-    local k = pantalla:frame_number() + 1
-    entrada(k)
-    if k >= hasta then
+    local k = pantalla:frame_number()
+    if entrada.poner then entrada.poner(k) end
+    if k + 1 >= hasta then
       firq:close()
       fwd:close()
       maquina:exit()
