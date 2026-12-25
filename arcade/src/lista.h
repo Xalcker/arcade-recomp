@@ -9,8 +9,9 @@
 
 #include "catalogo.h"
 
-#define LISTA_ANCHO 480
-#define LISTA_ALTO  360
+#define LISTA_ANCHO   480
+#define LISTA_ALTO    360
+#define LISTA_DETALLE 14
 
 /* Cómo está un set; van de menos a más, y un juego muestra lo mejor que tenga entre los suyos */
 typedef enum { SET_SIN_MIRAR, SET_SIN_ROM, SET_INCOMPLETO, SET_COMPLETO, SET_LISTO } SetEstado;
@@ -35,9 +36,10 @@ typedef struct {
     int elegido;                /* el juego del que se ven las versiones */
     char mensaje[400];
     int malo;                   /* el mensaje es de algo que no se pudo hacer */
+    char falta[400];            /* lo que le falta al set en el que se está; se ve si no hay mensaje */
     char titulo[160];           /* de lo que se prepara */
     int hechos, total;          /* total 0: todavía no se sabe */
-    char detalle[14][240];      /* al fallar, lo último que se escribió */
+    char detalle[LISTA_DETALLE][240];      /* al fallar, lo último que se escribió */
     int n_detalle;
 } Lista;
 

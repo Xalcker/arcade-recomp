@@ -52,7 +52,7 @@ static void json(void)
 
 static const char zeta[] = JUEGO("zeta",
     SET("zeta", "null", "Alfa (World, set 1)", ROM("a.bin") ", {\"nombre\": \"b.bin\", \"tambien\": [\"c.bin\", \"d.bin\"], \"tam\": 32, \"crc\": \"00000001\"}") ","
-    SET("zetaj", "\"zeta\"", "Alfa (Japan)", ROM("a.bin")) "," SET("zetab", "\"zeta\"", "Alfa Dos (bootleg)", ROM("a.bin")) ","
+    SET("zetaj", "\"zeta\"", "Alfa (Japan)", ROM("a.bin")) "," SET("azul", "\"zeta\"", "Alfa Dos (bootleg)", ROM("a.bin")) ","
     SET("zetac", "\"zeta\"", "Alfa", ROM("a.bin")));
 static const char alfa[] = JUEGO("alfa", SET("alfa", "null", "Zeta: El Regreso", ROM("z.bin")));
 
@@ -65,7 +65,7 @@ static void catalogo(void)
     catalogo_ordenar(&c);
     CHECK(c.n == 2 && igual(c.juego[0].id, "zeta"), "por título, no por id");
     const CatJuego *z = &c.juego[0];
-    CHECK(z->n == 4 && igual(z->sets[0].set, "zeta") && igual(z->sets[1].set, "zetab") && igual(z->sets[3].set, "zetaj"), "el padre primero");
+    CHECK(z->n == 4 && igual(z->sets[0].set, "zeta") && igual(z->sets[1].set, "azul") && igual(z->sets[3].set, "zetaj"), "el padre primero");
     CHECK(!z->sets[0].padre && igual(z->sets[1].padre, "zeta") && z->sets[0].jugadores == 2 && z->sets[0].botones == 1, "la fila");
     const CatRom *r = z->sets[0].roms;
     CHECK(z->sets[0].n_roms == 2 && r[0].crc == 0x0123ABCDu && r[0].tam == 16 && !r[0].n_tambien, "un archivo");
@@ -155,8 +155,14 @@ static void lista(void)
     catalogo_agregar(&c, "alfa", alfa, err, sizeof err);
     catalogo_ordenar(&c);
     CHECK(!lista_nueva(&l, &c, roms) && lista_juego(&l) == 0 && lista_version(&l) == 0, "empieza en el primero");
-    CHECK(dibujar(&l) > 500, "se ve algo");
-    CHECK(pulsar(&l, MI_ACEPTAR, 1) == LISTA_ABRIR, "Enter abre");
+    int sin_nota = dibujar(&l);
+    CHECK(sin_nota > 500, "se ve algo");
+    snprintf(l.falta, sizeof l.falta, "faltan 1 de 2 archivos");
+    int con_nota = dibujar(&l);
+    lista_mensaje(&l, 0, "Hola");
+    CHECK(con_nota > sin_nota && dibujar(&l) < con_nota, "lo que falta se ve si no hay mensaje");
+    CHECK(pulsar(&l, MI_ACEPTAR, 1) == LISTA_ABRIR && dibujar(&l) == con_nota, "Enter abre, y lo que falta sigue ahí");
+    l.falta[0] = 0;
 
     /* se abre el padre; si no tiene sus ROM, la primera versión que las tenga */
     l.estado[0][0] = SET_INCOMPLETO;

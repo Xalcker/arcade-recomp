@@ -70,6 +70,8 @@ python tools/inventario/m68k_sst.py --sst C:\ruta\680x0\68000\v1 --nucleo nucleo
 
 ## Jugar
 
+Lo más cómodo es [`arcade`](../../arcade/README.md), que lo prepara y lo abre: `arcade ssriders`. Si lo compilaste a mano:
+
 ```powershell
 .\build\ssriders\ssriders.exe C:\ruta\roms\ssriders
 ```

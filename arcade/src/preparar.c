@@ -1,6 +1,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 #include "comprobar.h"
 #include "preparar.h"
 
@@ -18,6 +23,50 @@ void preparar_ejecutable(const CatJuego *j, const CatSet *s, char *dst, size_t n
 #endif
 }
 
+/*
+ * Detener CMake o Ninja. En macOS y Linux basta la señal: Ninja detiene lo que lanzó y borra lo que quedó a medias. En Windows no
+ * hay señal, y detenerlo a la fuerza dejaría corriendo a clang y a los generadores; por eso van todos en un grupo que se cierra
+ * entero, también si `arcade` se cae. Lo que quede a medias, Ninja lo rehace: no llegó a anotarlo.
+ */
+#ifdef _WIN32
+static void agrupar(Preparacion *p)
+{
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limites = { 0 };
+    DWORD pid = (DWORD)SDL_GetNumberProperty(SDL_GetProcessProperties(p->proceso), SDL_PROP_PROCESS_PID_NUMBER, 0);
+    HANDLE proceso = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, pid);
+    p->grupo = CreateJobObjectW(NULL, NULL);
+    limites.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (p->grupo && proceso) {
+        SetInformationJobObject(p->grupo, JobObjectExtendedLimitInformation, &limites, sizeof limites);
+        AssignProcessToJobObject(p->grupo, proceso);
+    }
+    if (proceso) CloseHandle(proceso);
+}
+
+static void detener(Preparacion *p)
+{
+    SDL_KillProcess(p->proceso, true);          /* por si no se pudo agrupar */
+    if (p->grupo) TerminateJobObject(p->grupo, 1);
+}
+
+static void desagrupar(Preparacion *p)
+{
+    if (p->grupo) CloseHandle(p->grupo);
+    p->grupo = NULL;
+}
+#else
+static void agrupar(Preparacion *p) { (void)p; }
+static void detener(Preparacion *p) { SDL_KillProcess(p->proceso, false); }
+static void desagrupar(Preparacion *p) { (void)p; }
+#endif
+
+static void olvidar(Preparacion *p)
+{
+    SDL_DestroyProcess(p->proceso);
+    p->proceso = NULL;
+    desagrupar(p);
+}
+
 /* Lo arranca con su salida y sus errores juntos, para leerlos aquí. 0 si va bien */
 static int lanzar(Preparacion *p, const char *const *args)
 {
@@ -32,6 +81,7 @@ static int lanzar(Preparacion *p, const char *const *args)
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
     p->proceso = SDL_CreateProcessWithProperties(props);
+    if (p->proceso) agrupar(p);
     SDL_DestroyProperties(props);
     SDL_DestroyEnvironment(entorno);
     p->media_n = 0;
@@ -112,8 +162,7 @@ PrepararEstado preparar_seguir(Preparacion *p)
     if (!SDL_WaitProcess(p->proceso, false, &codigo)) return PREPARAR_SIGUE;
     while (leer(p)) {}                          /* lo que escribió entre la lectura y el final */
     linea(p);
-    SDL_DestroyProcess(p->proceso);
-    p->proceso = NULL;
+    olvidar(p);
     if (!codigo && !p->paso) {
         char build[160];
         carpeta_de(p->set, build, sizeof build);
@@ -132,10 +181,9 @@ PrepararEstado preparar_seguir(Preparacion *p)
 void preparar_cancelar(Preparacion *p)
 {
     if (p->proceso) {
-        SDL_KillProcess(p->proceso, false);     /* sin forzar, Ninja cierra antes lo que tenga abierto (en Windows no hay otra) */
+        detener(p);
         SDL_WaitProcess(p->proceso, true, NULL);
-        SDL_DestroyProcess(p->proceso);
-        p->proceso = NULL;
+        olvidar(p);
     }
     if (p->archivo) SDL_CloseIO(p->archivo);
     p->archivo = NULL;

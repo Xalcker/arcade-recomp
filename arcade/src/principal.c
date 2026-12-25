@@ -285,7 +285,7 @@ static struct {
     int j, i;                       /* el set que se prepara o se juega */
     char carpeta[RUTA_MAX];         /* y la de sus ROM */
     int mirar_j, mirar_i;           /* hasta dónde se han buscado las ROM */
-    int visto_j, visto_i;           /* el set del que se dijo qué le falta */
+    int visto_j, visto_i, visto_estado;     /* el set del que se sabe qué le falta, y cómo estaba */
     Uint32 evento_carpeta;          /* una carpeta elegida; data1: la ruta, para SDL_free */
     int soltar;                     /* lo que siga pulsado de antes no cuenta */
 } v;
@@ -344,21 +344,20 @@ static void mirar(int todos)
 static void volver_a_mirar(void)
 {
     v.mirar_j = v.mirar_i = 0;
-    v.visto_j = -1;
+    v.visto_estado = -1;
 }
 
-/* Al pararse en un set sin sus ROM, qué le falta */
-static void decir_que_falta(void)
+/* Lo que le falta al set en el que se está, si es otro que la vuelta anterior o acaba de saberse */
+static void que_falta(void)
 {
-    int j = lista_juego(&v.lista), i = lista_version(&v.lista);
-    Comprobacion c;
-    if (j < 0) { v.visto_j = -1; return; }
-    int estado = v.lista.estado[j][i];
-    if (estado == SET_SIN_MIRAR || (j == v.visto_j && i == v.visto_i)) return;
+    int j = lista_juego(&v.lista), i = lista_version(&v.lista), estado = j < 0 ? SET_SIN_MIRAR : v.lista.estado[j][i];
+    Comprobacion c = { 0 };
+    if (j == v.visto_j && i == v.visto_i && estado == v.visto_estado) return;
     v.visto_j = j;
     v.visto_i = i;
-    if (estado < SET_COMPLETO && !v.lista.mensaje[0] && comprobar_set(&a.cat.juego[j], &a.cat.juego[j].sets[i], a.roms, 0, &c))
-        lista_mensaje(&v.lista, 1, c.motivo);
+    v.visto_estado = estado;
+    if (estado == SET_SIN_ROM || estado == SET_INCOMPLETO) comprobar_set(&a.cat.juego[j], &a.cat.juego[j].sets[i], a.roms, 0, &c);
+    snprintf(v.lista.falta, sizeof v.lista.falta, "%s", c.motivo);
 }
 
 static void empezar(int jj, int i)
@@ -405,6 +404,17 @@ static void al_cerrarse_el_juego(int codigo)
     if (codigo) aviso(1, "El juego se cerró con un error (código %d)", codigo);
 }
 
+/* Las rutas de los errores, desde la raíz del repo: si no, no dejan sitio para lo que dicen */
+static void sin_la_raiz(const char *linea, char *dst, size_t n)
+{
+    size_t raiz = strlen(a.raiz), usado = 0;
+    while (*linea && usado + 1 < n) {
+        if (!strncmp(linea, a.raiz, raiz) && linea[raiz] == '/') linea += raiz + 1;
+        else dst[usado++] = *linea++;
+    }
+    dst[usado] = 0;
+}
+
 static void seguir_preparando(int cancelar)
 {
     PrepararEstado como = cancelar ? PREPARAR_MAL : preparar_seguir(&v.prep);
@@ -423,9 +433,10 @@ static void seguir_preparando(int cancelar)
         aviso(0, "%s", "Cancelado. La próxima vez sigue desde donde iba.");
         return;
     }
+    const char *linea;
     v.lista.pagina = LISTA_FALLO;
-    for (v.lista.n_detalle = 0; preparar_linea(&v.prep, v.lista.n_detalle); v.lista.n_detalle++)
-        snprintf(v.lista.detalle[v.lista.n_detalle], sizeof v.lista.detalle[0], "%s", preparar_linea(&v.prep, v.lista.n_detalle));
+    for (v.lista.n_detalle = 0; v.lista.n_detalle < LISTA_DETALLE && (linea = preparar_linea(&v.prep, v.lista.n_detalle)); v.lista.n_detalle++)
+        sin_la_raiz(linea, v.lista.detalle[v.lista.n_detalle], sizeof v.lista.detalle[0]);
     aviso(1, "No se pudo preparar. Esto es lo último que se escribió; todo está en %s", v.prep.registro);
 }
 
@@ -499,7 +510,7 @@ static int ventana(const char *ruta_guion, long cuadros_max, const char *ruta_fo
     if (ruta_guion && arcade_guion_leer(&guion, ruta_guion, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
     if (lista_nueva(&v.lista, &a.cat, a.roms)) { fprintf(stderr, "sin memoria\n"); return 1; }
     if (abrir_ventana(escala, completa || a.cfg.completa)) return 1;
-    v.visto_j = -1;
+    v.visto_estado = -1;
     while (!salir && (cuadros_max <= 0 || vuelta < cuadros_max)) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
@@ -532,7 +543,7 @@ static int ventana(const char *ruta_guion, long cuadros_max, const char *ruta_fo
             mirar(ruta_guion != NULL);
             if (ordenes & AC_ORDEN(AC_SALIR)) break;
             if (hacer(lista_entrada(&v.lista, teclas))) break;
-            decir_que_falta();
+            que_falta();
             vuelta++;
         }
         if (v.estado == JUGANDO) continue;

@@ -9,7 +9,9 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 import zlib
 
@@ -53,6 +55,20 @@ int main(int argc, char **argv)
 # Una orden del build que tarda: da tiempo a cancelar
 LENTO = """add_custom_command(OUTPUT lento.txt COMMAND ${CMAKE_COMMAND} -E sleep 2 COMMAND ${CMAKE_COMMAND} -E touch lento.txt)
 add_custom_target(espera DEPENDS lento.txt)"""
+
+# Un paso de 20 s que deja un punto cada décima y «fin» al acabar; si existe `rapido`, no espera
+LATIDOS = """import os, time
+rapido = os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rapido"))
+with open("latidos.txt", "w") as f:
+    for i in range(0 if rapido else 200):
+        f.write(".")
+        f.flush()
+        time.sleep(0.1)
+    f.write("fin")
+open("lento.txt", "w").close()
+"""
+CON_LATIDOS = """add_custom_command(OUTPUT lento.txt COMMAND "%s" "${CMAKE_CURRENT_SOURCE_DIR}/lento.py")
+add_custom_target(espera DEPENDS lento.txt)""" % sys.executable.replace(os.sep, "/")
 
 
 def correr(comando, **mas):
@@ -221,6 +237,15 @@ class Programa(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("mentiraj: completo (%s)" % self.roms.replace(os.sep, "/"), r.stdout)
 
+    def test_otros_nombres_y_la_carpeta_de_otro_clon(self):
+        """El cargador también busca con los otros nombres que da la ficha y en las carpetas de los demás sets."""
+        self.juego("raro", [("raro", "Gama", [rom("r.bin", A, "viejo.bin", "nuevo.bin")]), ("rarob", "Gama (B)", [rom("s.bin", B)]),
+                            ("raroc", "Gama (C)", [rom("s.bin", B)])])
+        escribir(os.path.join(self.roms, "raro", "nuevo.bin"), A)
+        escribir(os.path.join(self.roms, "raro", "raroc", "s.bin"), B)
+        r = self.arcade("--verificar", "raro", "rarob", "raroc")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_carpetas_de_rom(self):
         lejos = os.path.join(self.repo, "lejos")
         shutil.move(self.roms, lejos)
@@ -261,6 +286,13 @@ class Programa(unittest.TestCase):
         self.assertIn("Building C object", preparar())
         self.assertEqual(self.abiertos(), [])
 
+    def test_compila_solo_lo_del_juego(self):
+        """Las herramientas de un juego no hacen falta para jugar: si una no compila, el juego se abre igual."""
+        self.juego("mentira", [("mentira", "Beta", [rom("a.bin", A)])], mas="add_executable(herramienta herramienta.c)")
+        escribir(os.path.join(self.repo, "juegos", "mentira", "herramienta.c"), "no compila\n")
+        r = self.arcade("mentira")
+        self.assertEqual((r.returncode, len(self.abiertos())), (0, 1), r.stderr)
+
     def test_si_no_compila_dice_por_que(self):
         self.juego("mentira", [("mentira", "Beta", [rom("a.bin", A)])], fuente="int main(void) { return falta_esto; }\n")
         r = self.arcade("mentira")
@@ -297,11 +329,43 @@ class Programa(unittest.TestCase):
     def test_cancelar(self):
         escribir(os.path.join(self.repo, "juegos", "mentira", "CMakeLists.txt"),
                  CMAKE % {"id": "mentira", "mas": LENTO} + "add_dependencies(mentira espera)\n")
+        build = os.path.join(self.repo, "build", "juegos", "mentira")
         self.ventana("2 3 m_aba\n4 5 m_aceptar\n8 9 m_atras\n")
         self.assertEqual(self.abiertos(), [])
-        self.assertTrue(os.path.isfile(os.path.join(self.repo, "build", "juegos", "mentira", "arcade.log")))
+        self.assertTrue(os.path.isfile(os.path.join(build, "arcade.log")))
+        time.sleep(3)                       # lo que tardaría CMake en acabar si siguiera por su cuenta
+        self.assertFalse(os.path.exists(os.path.join(build, "build.ninja")))
         self.ventana("2 3 m_aba\n4 5 m_aceptar\n")
         self.assertEqual(len(self.abiertos()), 1)
+
+    def test_cancelar_detiene_lo_que_lanzo_ninja(self):
+        juego, build = (os.path.join(self.repo, x, "mentira") for x in ("juegos", os.path.join("build", "juegos")))
+        rapido, latidos = os.path.join(juego, "rapido"), os.path.join(build, "latidos.txt")
+        escribir(os.path.join(juego, "lento.py"), LATIDOS)
+        escribir(os.path.join(juego, "CMakeLists.txt"), CMAKE % {"id": "mentira", "mas": CON_LATIDOS} + "add_dependencies(mentira espera)\n")
+        escribir(rapido, "")
+        self.assertEqual(self.arcade("--preparar", "mentira").returncode, 0)     # así, la siguiente vez CMake acaba enseguida
+        os.remove(rapido)
+        os.remove(os.path.join(build, "lento.txt"))
+        self.ventana("2 3 m_aba\n4 5 m_aceptar\n300 301 m_atras\n")
+        tamano = os.path.getsize(latidos)
+        time.sleep(1)
+        with open(latidos, encoding="utf-8") as f:
+            texto = f.read()
+        self.assertTrue(texto.startswith("."), "se canceló antes de que Ninja empezara")
+        self.assertEqual((len(texto), texto.strip(".")), (tamano, ""))
+        escribir(rapido, "")
+        self.ventana("2 3 m_aba\n4 5 m_aceptar\n")
+        self.assertEqual(len(self.abiertos()), 1)
+
+    def test_si_no_compila_la_ventana_sigue(self):
+        self.juego("mentira", [("mentira", "Beta", [rom("a.bin", A)])], fuente="int main(void) { return falta_esto; }\n")
+        self.juego("tercero", [("tercero", "Gama", [rom("a.bin", A)])])
+        escribir(os.path.join(self.roms, "tercero", "a.bin"), A)
+        # Enter en el que falla, cualquier otra tecla no hace nada, Enter vuelve a la lista y se abre el de abajo
+        r = self.ventana(self.pasos("m_aba", "m_aceptar", "m_aba", "m_aceptar", "m_aba", "m_aceptar"))
+        self.assertIn("No se pudo preparar", r.stderr)
+        self.assertEqual([a[0] for a in self.abiertos()], ["tercero"], r.stderr)
 
     def test_salir(self):
         # Esc lleva a «Salir» y otra vez Esc sale; si no saliera, el último paso abriría el juego

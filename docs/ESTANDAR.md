@@ -29,14 +29,14 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para las placas con 68000, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. Simpsons, con otra CPU, tiene el suyo |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
 | Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
-| Un ejecutable y un `rompath` | `arcade` y una carpeta de ROMs |
+| Un ejecutable y un `rompath` | [`arcade`](../arcade/README.md) y sus carpetas de ROM |
 
 ## Quién hace qué
 
 | Parte | Hace |
 |---|---|
 | `frontal/`, la biblioteca común | La ventana con SDL3 (escala, 4:3, pantalla completa); el audio y su remuestreo; teclado y mandos, con remapeo; el menú del juego; estados por ranura y rebobinado; pausa y avance rápido; dónde se guardan EEPROM, estados y configuración; la línea de comandos y el modo sin ventana para el oráculo. Pone el `main` de cada juego |
-| `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
+| [`arcade/`](../arcade/README.md), el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
 | `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio; en `cps1`, el perfil de cada set, y la placa no nombra a ninguno |
 | [`placas/comun/`](../placas/comun/README.md), el chasis | La forma de describir un juego como tabla, que usan todos, y lo que toda placa con 68000 necesita y no es de ninguna: el cargador de sets por regiones, el planificador, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
@@ -71,13 +71,14 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
 
 1. `arcade` lee los `juegos/*/juego.json`.
 2. Busca las ROM del set y comprueba nombre, tamaño y CRC.
-3. Corre CMake y Ninja en `build/<id>/<set>/`. Si nada cambió desde la última vez, no recompila; si cambió lo común, recompila eso y
+3. Corre CMake y Ninja en `build/juegos/<set>/`. Si nada cambió desde la última vez, no recompila; si cambió lo común, recompila eso y
    vuelve a enlazar.
 4. Lanza el ejecutable y, cuando se cierra, vuelve a la lista.
 
 - **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. A CMake se le dice igual en
   todos los juegos: `-DARCADE_ROMS=` (la carpeta del set padre, la misma que recibe el juego) y `-DARCADE_SET=`.
-- «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga.
+- «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga. *Pendiente:* hoy se sale con
+  «Salir» y se vuelve a la lista.
 - `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
 - El código generado y los ejecutables nunca se versionan.
 - Sin ROM un juego compila igual, con el intérprete, para que las pruebas corran en cualquier equipo.
@@ -103,12 +104,12 @@ juegos/<id>/
 
 ## Las ROMs
 
-Una sola carpeta, como el `rompath` de MAME: `<roms>/<set>/`; lo que no esté ahí se busca en la del padre. También se aceptan los
-clones en `<padre>/<clon>/`, como están hoy.
+Una o varias carpetas, como el `rompath` de MAME: `<roms>/<set>/`; lo que no esté ahí se busca en la del padre. También se aceptan los
+clones en `<padre>/<clon>/`. Descomprimidas: los `.zip` todavía no se leen.
 
 ## Lo que cambia en las compuertas
 
-- **G1** incluye `juego.json` y el driver. Mientras `arcade` no exista, el driver de la ventana puede entrar en G7.
+- **G1** incluye `juego.json`. El driver de la ventana puede entrar en G7.
 - **G7** pasa de «entrada en el launcher» a «aparece en `arcade`, se prepara y se abre con la ventana común».
 
 ## Orden de trabajo
@@ -133,7 +134,9 @@ después.
      ancha; con las mismas entradas guarda el mismo estado que el núcleo anterior. No pasaron a la ventana común la prueba de sonido y
      música (un programa aparte en la anterior) ni lo que era del launcher y queda para `arcade`: «Volver al launcher», la carpeta de
      ROMs, la versión, la escala y el modo de la CPU (hoy, opciones de la línea de órdenes).
-4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Hasta entonces cada juego se compila con CMake y se abre directo.
+4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Cada juego se sigue pudiendo compilar con CMake y abrir directo.
+   - *Hecho (25 de diciembre de 2026):* prepara y abre los diez juegos; con las mismas entradas guardan el mismo estado que
+     compilados a mano. Quedan «Volver al launcher» con «Continuar», leer `.zip` y probarlo en macOS.
 
 Los programas sin ventana (`simpsons-cli`, `ssrun`, `tmnt2run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
 volcados.

@@ -119,8 +119,8 @@ la vez.
 
 Antes de acotar una diferencia se prueban los arreglos ya conocidos (los apartados «en la práctica»; con un 68000, las tres
 cosas de tiempo de «G2 en la práctica (lo que salió con CPS1)»). Lo que quede acotado sin preguntarte, como una diferencia
-que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`. Mientras no exista el launcher (`arcade`), toda
-G7 queda `acotada` por ese punto: el juego se abre con la ventana común.
+que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`. La G7 pide además que
+el juego aparezca en [`arcade`](../arcade/README.md), se prepare y se abra desde ahí: `arcade --preparar <id>` y `arcade <id>`.
 
 Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechazas juntas las que estén por aceptar.
 

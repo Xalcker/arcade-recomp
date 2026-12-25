@@ -249,8 +249,8 @@ static void ficha(const Lista *l, const Lienzo *t)
     snprintf(texto, sizeof texto, "%d %s, %d %s. %d de %d versiones con sus ROM", s->jugadores, s->jugadores == 1 ? "jugador" : "jugadores",
              s->botones, s->botones == 1 ? "botón" : "botones", tiene, juego->n);
     corto(t, 12, y + 2 * FILA_H, texto, COLUMNAS, COL_TEXTO);
-    if (s->sin_volcado && !l->mensaje[0])
-        corto(t, 12, y + 3 * FILA_H, "Le falta un chip que nadie ha volcado: puede no arrancar", COLUMNAS, COL_MALO);
+    const char *nota = l->falta[0] ? l->falta : s->sin_volcado ? "A este set le falta un chip que nadie ha volcado: puede no arrancar" : "";
+    if (!l->mensaje[0]) parrafo(t, 12, y + 3 * FILA_H + 4, nota, COLUMNAS, 3, COL_MALO);
 }
 
 static void preparando(const Lista *l, const Lienzo *t)
@@ -270,9 +270,17 @@ static void preparando(const Lista *l, const Lienzo *t)
 
 static void fallo(const Lista *l, const Lienzo *t)
 {
-    int y = LISTA_Y;
-    y += FILA_H * parrafo(t, 12, y, l->mensaje, COLUMNAS, 3, COL_MALO) + 6;
-    for (int i = 0; i < l->n_detalle; i++) corto(t, 12, y + i * FILA_H, l->detalle[i], COLUMNAS, COL_TEXTO);
+    int y = LISTA_Y + FILA_H * parrafo(t, 12, LISTA_Y, l->mensaje, COLUMNAS, 3, COL_MALO) + 6;
+    int caben = (LISTA_ALTO - 20 - y) / FILA_H, renglones[LISTA_DETALLE], primera = l->n_detalle;
+    while (primera > 0) {                /* si no caben todas, las últimas: ahí está el error */
+        const char *s = l->detalle[primera - 1];
+        int r = 1 + (s[bytes_de(s, COLUMNAS)] != 0) + (s[bytes_de(s, 2 * COLUMNAS - 10)] != 0);
+        if (r > caben) break;
+        caben -= r;
+        renglones[--primera] = r;
+    }
+    for (int i = primera; i < l->n_detalle; i++)
+        y += FILA_H * parrafo(t, 12, y, l->detalle[i], COLUMNAS, renglones[i], COL_TEXTO);
 }
 
 void lista_dibujar(const Lista *l, uint32_t *capa)

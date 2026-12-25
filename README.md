@@ -4,6 +4,26 @@ Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de 
 
 **Estado (23 de diciembre de 2026):** en este repo viven diez juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas (G0, G1, G3 y G6 hechas; G2, G4, G5 y G7 acotadas). [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; con las mismas ROMs, sus volcados, su audio y sus capturas salen idénticos byte a byte a los de antes, y sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)).
 
+## Jugar
+
+[`arcade/`](arcade/README.md) es el programa que se abre: lista los juegos, busca tus ROM, recompila el que elijas y lo lanza. Con CMake, Ninja, clang y SDL 3 instalados:
+
+```powershell
+$env:SDL3_DIR = 'C:\ruta\a\SDL3-3.4.22\cmake'
+```
+
+```powershell
+cmake -S arcade -B build/arcade -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+```
+
+```powershell
+cmake --build build/arcade
+```
+
+```powershell
+.\build\arcade\arcade.exe
+```
+
 ## Oráculo (fase 1)
 
 Todo recompilador se compara con MAME cuadro a cuadro con el mismo formato de volcado y el mismo comparador:
@@ -100,7 +120,7 @@ Sin ROM corren 11 de las 24 pruebas de `test_tmnt2.py` y las 7 de `test_tmnt2_si
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los diez juegos: Simpsons, Sunset Riders, TMNT2, Final Fight, los tres Street Fighter II, Street Fighter Alpha, Snow Bros y X-Men. El plan completo, con el programa `arcade` que los lista, recompila y lanza, está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los diez juegos: Simpsons, Sunset Riders, TMNT2, Final Fight, los tres Street Fighter II, Street Fighter Alpha, Snow Bros y X-Men. Cómo encaja todo está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 
@@ -110,7 +130,7 @@ Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusi
 python tools/pruebas.py
 ```
 
-Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/`, `placas/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `SNOWBROS_ROMS`, `XMEN_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
+Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/`, `arcade/`, `placas/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `SNOWBROS_ROMS`, `XMEN_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 

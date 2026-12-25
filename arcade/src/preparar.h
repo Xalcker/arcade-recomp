@@ -23,6 +23,7 @@ typedef struct {
     char registro[200];         /* el archivo con todo */
     /* suyo */
     SDL_Process *proceso;
+    void *grupo;                /* en Windows, ese programa y todo lo que lanza */
     SDL_IOStream *archivo;
     char media[PREPARAR_LARGO]; /* la línea que va llegando */
     size_t media_n;
