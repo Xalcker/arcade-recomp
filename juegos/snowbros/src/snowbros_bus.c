@@ -5,7 +5,6 @@
 #include "bus.h"
 #include "snowbros.h"
 #include "snowbros_oraculo.h"
-#include "snowbros_placa.h"
 #include "snowbros_sonido.h"
 
 /* Los vectores. La medida de la IRQ: la lectura del vector autovector (niveles 2 a 4, 0x68-0x70) */
@@ -19,7 +18,7 @@ static u16 vector_leer(Snowbros *g, u32 a, u16 mascara)
 static void perro_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
     (void)a; (void)dato; (void)mascara;
-    snowbros_perro(g);
+    plan_perro_tocar(g);
 }
 
 /* Los latches con el Z80, en el byte impar */
@@ -85,7 +84,7 @@ static void sprites_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 static void irq_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
     (void)dato; (void)mascara;
-    snowbros_irq_reconocer(g, a < 0x900000u ? 4 : a < 0xA00000u ? 3 : 2);
+    plan_irq_soltar(g, a < 0x900000u ? 4 : a < 0xA00000u ? 3 : 2);
 }
 
 static const BusRango RANGOS[] = {

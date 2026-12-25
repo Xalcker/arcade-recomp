@@ -153,7 +153,7 @@ static void cargador(const char *dir)
         { "g.bin", 0, TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
         { "otro.bin", "p.bin", TAM, crc_a, sha_a, GFX, ROM_LINEAL, 0, 0, 2, 4 },
     };
-    static const ArcadeMaquina maquina = { .ancho = 8, .alto = 8, .cuadros_por_segundo = 60.0, .audio_hz = 48000 };
+    static const ArcadeMaquina maquina = { .ancho = 8, .alto = 8, .audio_hz = 48000 };
     const ArcadeSet sets[] = {
         GAME("1990", padre, NULL,    maquina, 2, 3, 0, "Nadie", "Un juego (World)", 0),
         GAME("1991", clon,  "padre", maquina, 4, 6, 5, "Otro",  "Un juego (Japan)", 1),

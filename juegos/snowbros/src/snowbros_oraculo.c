@@ -2,7 +2,6 @@
  * El volcado del oráculo en Snow Bros. Ver snowbros_oraculo.h y docs/ORACULO.md.
  */
 #include "snowbros_oraculo.h"
-#include "snowbros_placa.h"
 #include "snowbros_sonido.h"
 
 static const OraculoObserva OBSERVA[] = {
@@ -44,7 +43,7 @@ void snowbros_oraculo_despues(Snowbros *g)
      * MAME cuando el 68000 lee el vector: el de la línea en que se pidió la IRQ, con su fracción (MAME para ahí las dos CPU,
      * aunque el Z80 quede a media instrucción). Si la IRQ llevaba rato pendiente (al arrancar), la última línea antes de la
      * lectura */
-    u64 linea = (g->irq_ciclo[4] * SB_LINEAS_POR_SEG + SB_RELOJ - 1u) / SB_RELOJ;
+    u64 linea = (g->plan.irq_ciclo[4] * SB_LINEAS_POR_SEG + SB_RELOJ - 1u) / SB_RELOJ;
     u64 ultima = (g->cyc - 60u) * SB_LINEAS_POR_SEG / SB_RELOJ;
     if (ultima > linea) linea = ultima;
     corte = (linea * SB_Z80_HZ + SB_LINEAS_POR_SEG - 1u) / SB_LINEAS_POR_SEG;

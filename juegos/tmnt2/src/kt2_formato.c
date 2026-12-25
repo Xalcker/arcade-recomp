@@ -1,11 +1,11 @@
 /*
  * Los formatos de archivo de TMNT2: el estado guardado (kt2_estado.h), que es el envoltorio común (nucleos/estado) con la
- * magia «TM2S» y la versión 1, y lo que declara el volcado del oráculo (kt2_oraculo.h).
+ * magia «TM2S» y la versión 2, y lo que declara el volcado del oráculo (kt2_oraculo.h).
  */
 #include "kt2_estado.h"
 #include "kt2_oraculo.h"
 
-const Kt2Formato kt2_formato = { 0x53324D54u, 1u, NULL };       /* «TM2S» */
+const Kt2Formato kt2_formato = { 0x53324D54u, 2u };     /* «TM2S» */
 
 /*
  * La RAM principal sin el contexto de la CPU interrumpida. Comparando la RAM de MAME y la de aquí en 1500 entradas a la IRQ,

@@ -544,7 +544,7 @@ static void sacar_audio(int tirar)
 
 static void esperar_reloj(void)
 {
-    Uint64 periodo = (Uint64)(1e9 / p.maquina->cuadros_por_segundo), ahora = SDL_GetTicksNS();
+    Uint64 periodo = (Uint64)(1e9 / arcade_cuadros_por_segundo(p.maquina)), ahora = SDL_GetTicksNS();
     if (!p.proximo || ahora > p.proximo + 5 * periodo) p.proximo = ahora;
     if (ahora < p.proximo) SDL_DelayPrecise(p.proximo - ahora);
     p.proximo += periodo;
@@ -553,7 +553,7 @@ static void esperar_reloj(void)
 static void esperar(void)
 {
     if (!p.audio) { esperar_reloj(); return; }
-    int cuadro_bytes = (int)(p.maquina->audio_hz / p.maquina->cuadros_por_segundo) * 4;
+    int cuadro_bytes = (int)(p.maquina->audio_hz / arcade_cuadros_por_segundo(p.maquina)) * 4;
     Uint64 desde = SDL_GetTicks();
     p.proximo = 0;
     while (SDL_GetAudioStreamQueued(p.audio) > CUADROS_EN_COLA * cuadro_bytes) {
@@ -828,7 +828,7 @@ int main(int argc, char **argv)
         if (ruta_guion) nueva = leer_guion(&guion, pulsada);
         else leer_controles(pulsada);
         unsigned ordenes = arcade_ordenes(antes, pulsada);
-        double ahora = ruta_guion ? (double)p.cuadro / p.maquina->cuadros_por_segundo : (double)SDL_GetTicks() / 1000.0;
+        double ahora = ruta_guion ? (double)p.cuadro / arcade_cuadros_por_segundo(p.maquina) : (double)SDL_GetTicks() / 1000.0;
         if (ordenes & AC_ORDEN(AC_SALIR)) break;
 
         if (p.en_menu && p.menu.esperando) {           /* nada más que la tecla nueva, o cancelar */

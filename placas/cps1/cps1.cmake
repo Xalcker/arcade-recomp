@@ -85,7 +85,7 @@ function(cps1_recompilado id)
   arcade_recompilado(${id}_recompilado
     RECOMPILADOR ${id}recomp
     NUCLEO ${id}_core
-    DESPACHADOR "${CPS1_DIR}/src/cps1_recomp.c"
+    DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO cps1
     ROMS "${CPS1_ROMS}/${id}"
     SET "${set_}"

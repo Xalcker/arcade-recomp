@@ -19,6 +19,7 @@
 #include "m68k.h"
 #include "m68k_vectores.h"      /* las IRQ por autovector de nivel 3 (inicio del vblank) y 5 (línea 0) */
 #include "metrica.h"
+#include "planificador.h"
 #include "xmen_sonido.h"
 
 typedef uint8_t  u8;
@@ -85,25 +86,15 @@ typedef struct Xmen {
     K053251 k053251;            /* prioridad y bases de color */
     Er5911  ee;                 /* EEPROM */
 
-    /* Control de cuadro e IRQ (xmen_placa.c) */
+    /* Tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */
-    u64  fin_cuadro;            /* ciclo en que empieza el vblank siguiente */
-    int  evento;                /* 1 cuando ya se pidió la IRQ de la línea 0 de este cuadro */
-    u8   irq_pend;              /* bit n = la línea de nivel n está pedida */
-    u64  irq_ciclo[8];          /* ciclo en que se pidió cada una */
+    Planificador plan;          /* el cuadro, las IRQ y el perro guardián (placas/comun) */
     u64  irq_hasta;             /* hasta qué ciclo ve una IRQ la instrucción que terminó */
     u64  ins_ini;               /* ciclo en que empezó la instrucción en curso */
     u16  ins_op;                /* su código */
-    u32  entradas, entradas_vistas; /* entradas a una IRQ, para saber si el paso fue una */
-    u32  irq_por_nivel[8];      /* estadística */
-    u64  wd_ini;                /* ciclo del último toque al perro guardián */
-    u8   wd_armado;             /* MAME lo arma con el primer toque */
-    u32  wd_reinicios;          /* reinicios que provocó */
-    u8   reinicio_wd;           /* 1 si el último xmen_despues reinició el 68000 (lo mira el código recompilado) */
     u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
 
-    /* ganchos de medida (NULL si no se usan) */
-    void (*al_tocar_wd)(struct Xmen *g);
+    /* para medir (NULL si no se usa) */
     void (*al_leer_vector)(struct Xmen *g, int nivel);
 
     /* Las ROM van al final: el estado guardado copia lo que hay antes */

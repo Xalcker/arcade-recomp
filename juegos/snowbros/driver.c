@@ -76,9 +76,9 @@ static void cuadro(void *p, const ArcadeEntradas *e)
     Maquina *m = p;
     controles(m, e);
 #ifdef SNOWBROS_CON_RECOMP
-    if (m->usar_recomp) { snowbros_cuadro_nativo(&m->g); return; }
+    if (m->usar_recomp) { plan_cuadro_nativo(&m->g); return; }
 #endif
-    snowbros_cuadro(&m->g);
+    plan_cuadro(&m->g);
 }
 
 static const uint32_t *imagen(void *p)
@@ -126,7 +126,7 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 
 static void resumen(const void *p, char *dst, size_t n)
 {
-    snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.wd_reinicios);
+    snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
 }
 
 static int servicio(void *p)

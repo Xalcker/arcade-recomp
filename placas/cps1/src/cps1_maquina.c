@@ -6,7 +6,7 @@
 #include "cps1_sonido.h"
 #include "cps1_video.h"
 
-/* La imagen sale a 59,64 cuadros por segundo: 8 MHz de píxel y 512 x 262 por cuadro. La única IRQ es la del vblank */
+/* La única IRQ es la del vblank */
 #define MAQUINA(hz) { \
     .chip = { \
         { "maincpu", "Motorola MC68000", hz }, \
@@ -14,8 +14,9 @@
         { "2151", "YM2151 OPM", CPS1_Z80_HZ }, \
         { "oki", "OKI MSM6295 ADPCM", CPS1_OKI_RELOJ }, \
     }, \
-    .ancho = CPS1_ANCHO, .alto = CPS1_ALTO, .cuadros_por_segundo = 8000000.0 / (512.0 * 262.0), .audio_hz = CPS1_AUD_HZ, \
-    .irqs = 1u << 2, \
+    .ancho = CPS1_ANCHO, .alto = CPS1_ALTO, .audio_hz = CPS1_AUD_HZ, \
+    .pantalla = { .pixel_hz = 8000000, .pixeles = 512, .lineas = 262, .vblank = 240, .cuadro = 240 }, \
+    .irq = { { 240, 2, ARCADE_HOLD_LINE } }, \
 }
 
 const ArcadeMaquina cps1_10mhz = MAQUINA(10000000u);

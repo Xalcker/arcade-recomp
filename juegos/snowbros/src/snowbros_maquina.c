@@ -3,7 +3,6 @@
  * (línea 240) y la 4 y la 3 salen en las líneas 32 y 128.
  */
 #include "snowbros_load.h"
-#include "snowbros_placa.h"
 #include "snowbros_video.h"
 
 const ArcadeMaquina snowbros_maquina = {
@@ -12,6 +11,9 @@ const ArcadeMaquina snowbros_maquina = {
         { "soundcpu", "Zilog Z80",       SB_Z80_HZ },
         { "ymsnd",   "YM3812 OPL2",      SB_Z80_HZ / 2 },
     },
-    .ancho = SB_ANCHO, .alto = SB_ALTO, .cuadros_por_segundo = (double)SB_LINEAS_POR_SEG / SB_LINEAS, .audio_hz = SB_AUD_HZ,
-    .irqs = 1u << 4 | 1u << 3 | 1u << 2,
+    .ancho = SB_ANCHO, .alto = SB_ALTO, .audio_hz = SB_AUD_HZ,
+    /* MAME la describe por sus 57,5 cuadros por segundo, de 262 líneas */
+    .pantalla = { .pixel_hz = SB_LINEAS_POR_SEG, .pixeles = 1, .lineas = 262, .vblank = 240, .cuadro = 240 },
+    .irq = { { 32, 4, ARCADE_ASSERT_LINE }, { 128, 3, ARCADE_ASSERT_LINE }, { 240, 2, ARCADE_ASSERT_LINE } },
+    .perro_ms = 3000,
 };

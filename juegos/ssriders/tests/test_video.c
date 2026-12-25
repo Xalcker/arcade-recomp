@@ -98,7 +98,7 @@ static void con_roms(const char *carpeta)
 
     static u8 rgb[KT2_ANCHO * KT2_ALTO * 3];
     CHECK(kt2_video_dibujar(v, rgb, NULL) == 0);                   /* sin foto todavía */
-    for (long k = 0; k < 750; k++) { entrada(&g, k); kt2_cuadro(&g); }
+    for (long k = 0; k < 750; k++) { entrada(&g, k); plan_cuadro(&g); }
     unsigned nimp = 0;
     CHECK(kt2_video_dibujar(v, rgb, &nimp) == 1);
     CHECK(nimp == 0);
@@ -135,7 +135,7 @@ static void con_roms(const char *carpeta)
         int forzar = -1;
         for (int j = 0; j < 4; j++) if (var[j].cuadro == k) forzar = j;
         if (forzar >= 0) kt2_video_forzar(v, 1, var[forzar].dv, var[forzar].dc, var[forzar].en, var[forzar].sombra);
-        kt2_cuadro(&g);
+        plan_cuadro(&g);
         if (forzar >= 0) {
             unsigned sombra, resalte, atenuado;
             CHECK(kt2_video_dibujar(v, rgb2, &nimp) == 1);

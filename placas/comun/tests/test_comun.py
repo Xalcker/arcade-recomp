@@ -28,16 +28,16 @@ def ejecutar(cmd, **kw):
 class EnC(unittest.TestCase):
     """Cada pieza del chasis con un juego o una placa inventados. El run está en test_run.py."""
 
-    def correr(self, nombre):
+    def correr(self, nombre, fuentes=(), incluir=(), opciones=()):
         cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
         if not cc:
             self.skipTest("sin compilador de C")
         with tempfile.TemporaryDirectory() as d:
             exe = os.path.join(d, nombre + (".exe" if os.name == "nt" else ""))
             cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]
-            for i in chasis.INCLUIR:
+            for i in chasis.INCLUIR + list(incluir):
                 cmd += ["-I", i]
-            c = ejecutar(cmd + ["-o", exe, os.path.join(AQUI, nombre + ".c")] + chasis.FUENTES)
+            c = ejecutar(cmd + list(opciones) + ["-o", exe, os.path.join(AQUI, nombre + ".c")] + list(fuentes or chasis.SIN_PLACA))
             self.assertEqual((c.returncode, c.stderr.strip() if "clang" in os.path.basename(cc) else ""), (0, ""), c.stderr)
             carpeta = os.path.join(d, "vacia")
             os.mkdir(carpeta)
@@ -53,6 +53,14 @@ class EnC(unittest.TestCase):
 
     def test_el_estado_guardado(self):
         self.correr("test_estado_placa")
+
+    def test_el_planificador(self):
+        """Con los tiempos del 68000 de MAME y sin ellos, que es como lo lleva konami-tmnt2."""
+        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]
+        fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:3]]
+        for opciones in ((), ("-DPRUEBA_CON_OPCIONES",)):
+            with self.subTest(opciones=opciones):
+                self.correr("test_planificador", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, opciones)
 
 
 class Tablas(unittest.TestCase):
@@ -117,6 +125,14 @@ class Capas(unittest.TestCase):
                     for texto, que in prohibido.items():
                         self.assertFalse(texto in codigo, "%s/%s %s por su cuenta" % (rel, n, que))
         self.assertGreater(vistos, 40)
+
+    def test_el_estado_aparta_lo_que_no_es_del_planificador(self):
+        """plan.fijo lleva punteros: si una placa lo guardara, su estado no serviría en otra corrida del programa."""
+        vistos = [r for b in ("placas/*/src", "juegos/*/src") for r in glob.glob(os.path.join(chasis.RAIZ, *b.split("/"), "*_estado.c"))]
+        self.assertEqual(len(vistos), 4)
+        for ruta in vistos:
+            with open(ruta, encoding="utf-8") as f:
+                self.assertIn("ESTADO_APARTE(e, g->plan.fijo);", f.read(), ruta)
 
 
 class Archivos(unittest.TestCase):

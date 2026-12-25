@@ -10,21 +10,24 @@
 #include "oraculo.h"
 #include "run.h"
 
-#define CUADRO 2000u            /* ciclos */
-
 /* --- Los sets --- */
 
 static const RomTrozo COMUNES[] = {
     { "prueba.bin", 0, 0x1000, PRUEBA_CRC, PRUEBA_SHA1, 0, ROM_LINEAL, 0, 0, 0x1000, 0 },
 };
+/* Cuadros de 2000 ciclos: 10 líneas de 200 */
 static const ArcadeMaquina MAQUINA = {
     .chip = { { "maincpu", "Motorola MC68000", 120000 }, { "ymsnd", "YM2151 OPM", 3579545 } },
-    .ancho = 4, .alto = 2, .cuadros_por_segundo = 60.0, .audio_hz = 6000, .irqs = 1u << 4,
+    .ancho = 4, .alto = 2, .audio_hz = 6000,
+    .pantalla = { .pixel_hz = 600, .pixeles = 1, .lineas = 10, .vblank = 0, .cuadro = 0 },
+    .irq = { { 0, 4, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
 };
 /* El clon tiene otra máquina: el run tiene que tomar la del set que corre, no la del padre */
 static const ArcadeMaquina MAQUINA_J = {
     .chip = { { "maincpu", "Motorola MC68000", 120000 } },
-    .ancho = 4, .alto = 2, .cuadros_por_segundo = 60.0, .audio_hz = 3000, .irqs = 1u << 4 | 1u << 2,
+    .ancho = 4, .alto = 2, .audio_hz = 3000,
+    .pantalla = { .pixel_hz = 600, .pixeles = 1, .lineas = 10, .vblank = 0, .cuadro = 0 },
+    .irq = { { 0, 4, ARCADE_HOLD_LINE }, { 5, 2, ARCADE_HOLD_LINE } }, .perro_ms = 1000,
 };
 /* Los dos llevan solo la ROM común */
 static const ArcadeSet SETS[] = {
@@ -35,12 +38,20 @@ static const ArcadeSets JUEGO = { "prueba", SETS, 2, COMUNES, 1 };
 
 /* --- La placa --- */
 
+static u16 vector_leer(Prueba *g, u32 a, u16 m)
+{
+    if (g->al_leer_vector && m == BUS_PALABRA && a >= 0x64u && a <= 0x7Cu && !(a & 3)) g->al_leer_vector(g, (int)(a - 0x60u) / 4);
+    a &= ~1u;
+    return (u16)(g->rom[a] << 8 | g->rom[a + 1]);
+}
+
 static u16 leer_mando(Prueba *g, u32 a, u16 m) { (void)a; (void)m; return g->mando; }
-static void tocar_perro(Prueba *g, u32 a, u16 d, u16 m) { (void)a; (void)d; (void)m; run_watchdog(g); }
+static void tocar_perro(Prueba *g, u32 a, u16 d, u16 m) { (void)a; (void)d; (void)m; plan_perro_tocar(g); }
 static void al_escribir(Prueba *g, u32 a, u16 d, u16 m) { oraculo_escritura(g, a & ~1u, d, m); }
 
 static const BusRango RANGOS[] = {
-    BUS_ROM(0x000000, 0x000FFF, rom, NULL, NULL),
+    BUS_ROM(0x000000, 0x0000BF, rom, vector_leer, NULL),
+    BUS_ROM(0x0000C0, 0x000FFF, rom[0xC0], NULL, NULL),
     BUS_RAM(0x100000, 0x100FFF, ram, NULL, NULL),
     BUS_ES (0x200000, 0x200001, leer_mando, NULL),
     BUS_ES (0x300000, 0x300001, NULL, tocar_perro),
@@ -49,34 +60,10 @@ const BusMapa m68k_mapa = { .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .al_escrib
 
 void m68k_reset_line(Prueba *g) { (void)g; }
 
-static int con_irq_por_vector;
+static void volcado(Prueba *g) { if (oraculo_toca(g) && oraculo_cabe()) oraculo_muestra(); }
+static void fin(Prueba *g) { g->aud_n += 100; }
 
-void m68k_int_ack(Prueba *g, int nivel)
-{
-    g->cpu.ipl = 0;
-    g->atendida = (u8)nivel;
-    oraculo_irq(g, nivel);
-    if (!con_irq_por_vector) run_irq(g, nivel);
-}
-
-static int despues(Prueba *g)
-{
-    if (g->atendida && con_irq_por_vector) run_vector(g, g->atendida);      /* ya con el SR y el PC en la pila */
-    g->atendida = 0;
-    if (oraculo_toca(g) && oraculo_cabe()) oraculo_muestra();
-    if (g->cyc < (g->cuadros + 1) * CUADRO) return 0;
-    g->cpu.ipl = 4;
-    g->aud_n += 100;
-    return 1;
-}
-
-static void inicio(Prueba *g) { (void)g; }
-
-static void cuadro(Prueba *g)
-{
-    m68k_run(g, despues);
-    g->cuadros++;
-}
+const PlanPlaca plan_placa = { .reiniciar = plan_reiniciar, .fin = fin, .volcado = volcado };
 
 #ifdef PRUEBA_CON_RECOMP
 static long romper = -1, romper_que;
@@ -94,14 +81,15 @@ static void equivocarse(Prueba *g)
     case 5: g->mando ^= 1; break;
     case 6: g->cuadros++; break;
     case 7: g->unmapped++; break;
-    default: g->exc_count[4]++; break;
+    case 8: g->exc_count[4]++; break;
+    default: g->plan.perro_ciclo++; break;
     }
 }
 
 static void cuadro_nativo(Prueba *g)
 {
     const unsigned long long antes = metrica.ins_int;
-    cuadro(g);
+    plan_cuadro(g);
     if (interpretar) metrica_motivo(g, MOTIVO_FALTA, 0x104);
     else {
         metrica.ins_nat += metrica.ins_int - antes;
@@ -109,6 +97,9 @@ static void cuadro_nativo(Prueba *g)
     }
     if ((long)g->cuadros == romper + 1) equivocarse(g);
 }
+
+/* Este programa mide las IRQ al leer el vector y el que no lleva código recompilado, al atenderlas */
+static void medir_irq(Prueba *g) { g->al_leer_vector = run_vector; }
 #endif
 
 /* --- Lo que pide el run --- */
@@ -121,7 +112,8 @@ static int cargar(Prueba *g, const RunOpciones *o, const uint8_t *nvram, char *e
                   : roms_cargar(&JUEGO, o->carpeta, o->set, &rom, 1, err, errn)) return 1;
     if (nvram) memcpy(g->nv, nvram, sizeof g->nv);
     else memset(g->nv, 0xFF, sizeof g->nv);
-    m68k_reset(g);
+    const ArcadeSet *s = arcade_set(&JUEGO, o->set, NULL, 0);
+    plan_encender(g, s ? s->maquina : &MAQUINA);
     return 0;
 }
 
@@ -145,6 +137,8 @@ static void estado(Prueba *g, EstadoPlaca *e)
     estado_tramo(e, g, sizeof *g);
     ESTADO_APARTE(e, g->jb);
     ESTADO_APARTE(e, g->trace);
+    ESTADO_APARTE(e, g->plan.fijo);
+    ESTADO_APARTE(e, g->al_leer_vector);
     ESTADO_APARTE(e, g->rom);
 }
 
@@ -172,8 +166,6 @@ static const uint8_t *dibujar(Prueba *g, long k)
     return hay_video && k >= 0 ? rgb : NULL;
 }
 
-static void medir_irq(Prueba *g) { (void)g; }
-static void medir_watchdog(Prueba *g) { (void)g; }
 static uint8_t *nvram(Prueba *g) { return g->nv; }
 static void antes(Prueba *g, long k) { if (k == 3) g->nv[0] = 0x33; }
 static void terminar(Prueba *g) { g->aud_n += 10; }
@@ -188,23 +180,21 @@ static const RunEntrada ENTRADAS[] = {
     { "--jugar", "juega", 1, jugar },
     { "--otra", "juega de otra forma", 1, jugar },
 };
-static const RunOpcion OPCIONES[] = {
 #ifdef PRUEBA_CON_RECOMP
+static const RunOpcion OPCIONES[] = {
     { "--romper", RUN_NUM, &romper, 0, "K", "el código recompilado se equivoca en el fotograma K" },
     { "--romper-que", RUN_NUM, &romper_que, 0, "N", "en qué: 0 es la RAM; las demás, en equivocarse()" },
     { "--interpretar", RUN_SI, &interpretar, 1, NULL, "nada cuenta como nativo" },
-#endif
-    { "--por-vector", RUN_SI, &con_irq_por_vector, 1, NULL, "la IRQ se anota con el PC de la pila" },
 };
+#endif
 
 const RunPlaca run_placa = {
     .sets = &JUEGO,
 #ifdef PRUEBA_CON_RECOMP
-    .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo,
+    .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo, .medir_irq = medir_irq,
+    .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 #endif
     .con_roms = "PRUEBA_ROMS", .frames = 20, .ram_base = 0x100000, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = cuadro, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio,
-    .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen, .revisar = revisar, .video = video, .antes = antes,
-    .terminar = terminar, .medir_watchdog = medir_watchdog, .inicio = inicio, .despues = despues, .nvram = nvram, .nvram_tam = 4,
-    .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
+    .cargar = cargar, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar,
+    .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar, .nvram = nvram, .nvram_tam = 4,
 };

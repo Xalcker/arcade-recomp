@@ -1,5 +1,5 @@
 # El chasis que comparten las placas con 68000 (placas/comun): el cargador de ROM por regiones, el volcado del oráculo, el
-# estado guardado y el programa que corre el juego sin ventana. Lo incluye el .cmake de cada placa o el CMakeLists.txt de un
+# estado guardado, el planificador y el programa que corre el juego sin ventana. Lo incluye el .cmake de cada placa o el CMakeLists.txt de un
 # juego con placa propia, después de nucleos/nucleos.cmake:
 #
 #   include("${RAIZ}/placas/comun/comun.cmake")
@@ -8,6 +8,9 @@
 #
 # Un juego con otra CPU (Simpsons) toma solo la descripción de su máquina y de sus sets: arcade_descripcion(mijuego_core).
 include_guard(GLOBAL)
+
+# El cuadro con el código recompilado, para el DESPACHADOR de arcade_recompilado (nucleos/nucleos.cmake)
+set(ARCADE_DESPACHADOR "${CMAKE_CURRENT_LIST_DIR}/src/planificador_recomp.c")
 
 # La descripción de un juego (src/arcade_maquina.h), que piden la ventana común y los programas sin ella
 function(arcade_descripcion objetivo)
@@ -20,7 +23,8 @@ endfunction()
 function(arcade_chasis objetivo)
   set(carpeta "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src")
   arcade_descripcion(${objetivo})
-  target_sources(${objetivo} PRIVATE "${carpeta}/roms.c" "${carpeta}/oraculo.c" "${carpeta}/estado_placa.c")
+  target_sources(${objetivo} PRIVATE "${carpeta}/roms.c" "${carpeta}/oraculo.c" "${carpeta}/estado_placa.c"
+    "${carpeta}/planificador.c")
   arcade_nucleos(${objetivo} crc32 estado png sha1)
 endfunction()
 

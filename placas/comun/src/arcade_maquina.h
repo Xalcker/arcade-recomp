@@ -3,7 +3,10 @@
  *
  *   const ArcadeMaquina mijuego_maquina = {
  *       .chip = { { "maincpu", "Motorola MC68000", MI_RELOJ }, { "audiocpu", "Zilog Z80", MI_Z80_HZ } },
- *       .ancho = MI_ANCHO, .alto = MI_ALTO, .cuadros_por_segundo = 60.0, .audio_hz = MI_AUD_HZ, .irqs = 1u << 4,
+ *       .ancho = MI_ANCHO, .alto = MI_ALTO, .audio_hz = MI_AUD_HZ,
+ *       .pantalla = { .pixel_hz = 6000000, .pixeles = 384, .lineas = 264, .vblank = 240, .cuadro = 240 },
+ *       .irq = { { 240, 4, ARCADE_HOLD_LINE }, { 32, 2, ARCADE_ASSERT_LINE } },
+ *       .perro_ms = 3000,
  *   };
  *
  *   static const ArcadeSet sets[] = {
@@ -12,9 +15,10 @@
  *   };
  *
  * La máquina la escribe la placa, una sola vez y con las constantes con las que corre. Los sets salen de la ficha.md de cada
- * juego: los genera placas/comun/tools/sets_desde_ficha.py. La ventana común (frontal/) y <id>run toman todo de aquí.
+ * juego: los genera placas/comun/tools/sets_desde_ficha.py. La ventana común (frontal/) y <id>run toman todo de aquí, y en las
+ * placas con 68000 el planificador (planificador.h) saca de la pantalla y de las IRQ cuándo pasa cada cosa.
  *
- * Aquí solo hay lo que algún programa usa. No sabe nada de ninguna CPU ni de ninguna placa: sirve para todos los juegos.
+ * Aquí solo hay lo que algún programa usa, y nada de ninguna placa: sirve para todos los juegos, también los que no llevan 68000.
  */
 #ifndef ARCADE_MAQUINA_H
 #define ARCADE_MAQUINA_H
@@ -29,16 +33,44 @@ typedef struct {
     uint32_t hz;                /* su reloj en MAME */
 } ArcadeChip;
 
+/* La pantalla, como el set_raw de MAME: el reloj de los píxeles, los que tiene una línea y las líneas que tiene un cuadro, las dos
+ * cuentas con el borrado. La máquina que MAME describe por sus cuadros por segundo (set_refresh_hz) pone aquí las líneas por
+ * segundo y 1 píxel por línea */
+typedef struct {
+    uint32_t pixel_hz, pixeles, lineas;
+    uint32_t vblank;                /* la línea en que empieza el vblank */
+    uint32_t cuadro;                /* la línea en que empieza el cuadro que corre la placa, que es cuando se leen los mandos: la del
+                                     * vblank, como en MAME, o la 0 en la placa que se midió así */
+} ArcadePantalla;
+
+/* Una IRQ que la placa pide en una línea de cada cuadro, y quién la suelta. Los nombres son los de MAME */
+enum {
+    ARCADE_HOLD_LINE,               /* la CPU, al atenderla */
+    ARCADE_ASSERT_LINE              /* el juego, al reconocerla en la placa: hasta entonces sigue pedida */
+};
+typedef struct {
+    uint16_t linea;
+    uint8_t nivel;                  /* el del 68000, de 1 a 7 */
+    uint8_t modo;
+} ArcadeIrq;
+
 #define ARCADE_CHIPS 6
+#define ARCADE_IRQS  4
 
 typedef struct {
     ArcadeChip chip[ARCADE_CHIPS];  /* las CPU y los chips de sonido; la CPU principal es el 0 y tras el último va uno vacío */
     int ancho, alto;                /* píxeles de la imagen; se muestra en 4:3 */
-    double cuadros_por_segundo;
     int audio_hz;                   /* muestras estéreo por segundo */
-    unsigned irqs;                  /* los niveles de IRQ de la CPU principal que usa el juego: el bit n es el nivel n. 0 si la CPU
-                                     * no tiene niveles, como la de Simpsons */
+    ArcadePantalla pantalla;
+    ArcadeIrq irq[ARCADE_IRQS];     /* en cualquier orden; tras la última, una con el nivel 0. Ninguna si la CPU no tiene niveles,
+                                     * como la de Simpsons */
+    uint32_t perro_ms;              /* el perro guardián reinicia la placa si el juego no lo toca en este tiempo. 0: no tiene */
 } ArcadeMaquina;
+
+double arcade_cuadros_por_segundo(const ArcadeMaquina *m);
+
+/* Los niveles de IRQ que usa: el bit n es el nivel n */
+unsigned arcade_niveles_irq(const ArcadeMaquina *m);
 
 struct RomTrozo;                    /* placas/comun/src/roms.h */
 

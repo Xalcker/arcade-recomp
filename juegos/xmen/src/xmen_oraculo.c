@@ -69,10 +69,10 @@ void xmen_oraculo_despues(Xmen *g)
 void xmen_oraculo_audio(Xmen *g, u16 dir, u8 dato, u64 t)
 {
     if (!oraculo_anota(g)) return;
-    if (t >= g->fin_cuadro / 2u && !(vblank_sin_contar && vblank_ciclo == g->fin_cuadro)) {    /* ya pasó el próximo vblank */
+    if (t >= g->plan.fin / 2u && !(vblank_sin_contar && vblank_ciclo == g->plan.fin)) {    /* ya pasó el próximo vblank */
         soltar_espera(g);
         vblank_sin_contar = 1;
-        vblank_ciclo = g->fin_cuadro;
+        vblank_ciclo = g->plan.fin;
     }
     if (vblank_sin_contar && (g->cyc - vblank_ciclo >= UNA_LINEA || en_espera == EN_ESPERA)) soltar_espera(g);
     if (!vblank_sin_contar) {
@@ -86,8 +86,8 @@ void xmen_oraculo_audio(Xmen *g, u16 dir, u8 dato, u64 t)
 void xmen_oraculo_vblank(Xmen *g)
 {
     if (!oraculo_anota(g)) return;
-    if (vblank_ciclo != g->fin_cuadro) soltar_espera(g);     /* quedaban de un vblank al que el 68000 no entró */
-    xmen_sonido_foto(g, g->fin_cuadro, zram_vblank);
+    if (vblank_ciclo != g->plan.fin) soltar_espera(g);     /* quedaban de un vblank al que el 68000 no entró */
+    xmen_sonido_foto(g, g->plan.fin, zram_vblank);
     vblank_sin_contar = 1;
-    vblank_ciclo = g->fin_cuadro;
+    vblank_ciclo = g->plan.fin;
 }

@@ -51,13 +51,3 @@ const BusMapa m68k_mapa = {
 
 /* Instrucción RESET: en estos arcades no hay un periférico que deba reiniciarse aquí (como en MAME) */
 void m68k_reset_line(Kt2 *g) { (void)g; }
-
-/* La IRQ de nivel 4 sigue activa hasta que el juego baja el bit 2 de 0x1D00 (kt2_io.c), como el chip; el aviso es el del
- * volcado del oráculo: la muestra del cuadro se toma en kt2_despues, que corre justo después */
-void (*kt2_gancho_irq)(Kt2 *g, int level);
-
-void m68k_int_ack(Kt2 *g, int level)
-{
-    if (oraculo_activo) oraculo_irq(g, level);
-    if (kt2_gancho_irq) kt2_gancho_irq(g, level);
-}

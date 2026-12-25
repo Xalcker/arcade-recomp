@@ -214,58 +214,12 @@ static void rechazos(const char *carpeta)
     OK(estado_placa_cargar(&e, ruta, err, sizeof err) == 1 && strstr(err, "a.est: ") && INTACTA());
 }
 
-/* Un formato propio, como el de Sunset Riders: el bloque tal cual, con el programa delante */
-static size_t cota_propia(size_t n) { return n + 4; }
-
-static size_t escribir_propio(uint8_t *dst, size_t cabe, uint32_t programa, const uint8_t *datos, size_t n)
-{
-    if (cabe < n + 4) return 0;
-    memcpy(dst, &programa, 4);
-    memcpy(dst + 4, datos, n);
-    return n + 4;
-}
-
-static int leer_propio(uint8_t *datos, size_t n, const uint8_t *src, size_t tam, uint32_t programa, char *err, size_t errn)
-{
-    if (tam != n + 4 || memcmp(src, &programa, 4)) { snprintf(err, errn, "no es de los suyos"); return 1; }
-    memcpy(datos, src + 4, n);
-    return 0;
-}
-
-static void formato_propio(const char *carpeta)
-{
-    static const EstadoFormato F = { cota_propia, escribir_propio, leer_propio };
-    static uint8_t b[4096];
-    char err[1000] = "", ruta[600];
-    EstadoPlaca e;
-    llenar(5);
-    describir(&e);
-    e.formato = &F;
-    OK(estado_placa_tam(&e) == sizeof p + sizeof s + 4);
-    const size_t n = estado_placa_escribir(&e, b, sizeof b);
-    OK(n == sizeof p + sizeof s + 4);
-    llenar(9);
-    describir(&e);
-    e.formato = &F;
-    OK(estado_placa_leer(&e, b, n, err, sizeof err) == 0 && p.ciclos == 5000 && p.interruptores == 9);
-    OK(estado_placa_leer(&e, b, n - 1, err, sizeof err) == 1 && !strcmp(err, "no es de los suyos"));
-
-    /* A un archivo que ya mide lo máximo también se le nota un byte de más */
-    snprintf(ruta, sizeof ruta, "%s/propio.est", carpeta);
-    OK(estado_placa_guardar(&e, ruta, err, sizeof err) == 0 && estado_placa_cargar(&e, ruta, err, sizeof err) == 0);
-    FILE *f = fopen(ruta, "ab");
-    OK(f != NULL);
-    if (f) { fputc(0, f); fclose(f); }
-    OK(estado_placa_cargar(&e, ruta, err, sizeof err) == 1 && strstr(err, "no es de los suyos"));
-}
-
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
     ida_y_vuelta();
     anillos();
     rechazos(argv[1]);
-    formato_propio(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos != 0;
 }

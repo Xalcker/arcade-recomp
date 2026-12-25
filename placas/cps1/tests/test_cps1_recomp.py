@@ -28,6 +28,8 @@ from test_cps1 import (AQUI, CPS1CHECK, CPS1RUN, FUENTES, INCLUIR, JUEGOS, NO_AR
                        compilar, del_juego, ejecutar)
 from test_cps1_partida import GANA
 
+import chasis  # su carpeta ya la puso test_cps1 en sys.path
+
 sys.path.insert(0, os.path.join(NUCLEOS, "m68k_gen", "pruebas"))
 import programa  # noqa: E402
 
@@ -56,7 +58,7 @@ def construir_run(cc, gen, juego, exe, set_=None):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
-    fuentes += FUENTES + CPS1RUN + [os.path.join(PLACA, "src", "cps1_recomp.c")] + del_juego(juego)
+    fuentes += FUENTES + CPS1RUN + [chasis.RECOMP] + del_juego(juego)
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]

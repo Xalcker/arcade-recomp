@@ -4,10 +4,10 @@
  * se compara con MAME. `<id>run --ayuda` dice todas sus opciones.
  *
  * El main está en run.c, que se compila con el tipo de cada placa (M68K_HOST, como nucleos/m68k y nucleos/bus). La placa
- * define run_placa: cómo se carga y se corre, qué entradas de prueba tiene, qué compara además del 68000 y las opciones que
- * solo tienen sentido en ella. En CMake, arcade_run(<id>run <id>_core tools/<placa>run.c).
+ * define run_placa: cómo se carga, qué entradas de prueba tiene, qué compara además del 68000 y las opciones que solo tienen
+ * sentido en ella. El cuadro lo corre el planificador (planificador.h). En CMake, arcade_run(<id>run <id>_core tools/<placa>run.c).
  *
- * De la estructura de la placa usa cpu, cyc, cuadros, rom, ram, trace, exc_count, unmapped y ult_sin_dispositivo.
+ * De la estructura de la placa usa cpu, cyc, cuadros, plan, rom, ram, trace, exc_count, unmapped y ult_sin_dispositivo.
  */
 #ifndef RUN_H
 #define RUN_H
@@ -69,16 +69,14 @@ typedef struct {
     /* Carga el set (o la imagen) y enciende la placa. nvram: lo de --nvram (nvram_tam bytes) o NULL. 0 si va bien; si no, 1 y
      * un mensaje en err */
     int (*cargar)(struct M68K_HOST *g, const RunOpciones *o, const uint8_t *nvram, char *err, size_t errn);
-    void (*cuadro)(struct M68K_HOST *g);
-    void (*cuadro_nativo)(struct M68K_HOST *g);         /* NULL sin código recompilado */
-    /* Qué difiere entre las dos corridas de --mode validate, o NULL. El 68000, la RAM de trabajo, los ciclos y los contadores
-     * comunes ya están comparados */
+    void (*cuadro_nativo)(struct M68K_HOST *g);         /* plan_cuadro_nativo, o NULL sin código recompilado */
+    /* Qué difiere entre las dos corridas de --mode validate, o NULL. El 68000, la RAM de trabajo, los ciclos, el planificador y los
+     * contadores comunes ya están comparados */
     const char *(*comparar)(const struct M68K_HOST *a, const struct M68K_HOST *b);
     int (*oraculo)(struct M68K_HOST *g, const char *ruta, const char *set, uint64_t maximo);
     void (*estado)(struct M68K_HOST *g, EstadoPlaca *e);
     size_t (*audio)(struct M68K_HOST *g, int16_t *muestras, size_t max);        /* estéreo; cuántas entregó */
     const uint8_t *(*dibujar)(struct M68K_HOST *g, long k);     /* la imagen al terminar el fotograma k, o NULL si no hay */
-    void (*medir_irq)(struct M68K_HOST *g);             /* engancha run_irq o run_vector */
     void (*resumen)(const struct M68K_HOST *g, const char *set);        /* lo suyo, tras la línea común */
 
     /* --- Lo que solo tienen algunas: NULL (o 0) si no, y sus opciones no existen --- */
@@ -86,9 +84,8 @@ typedef struct {
     int (*video)(struct M68K_HOST *g, const RunOpciones *o, char *err, size_t errn);    /* antes de la primera imagen */
     void (*antes)(struct M68K_HOST *g, long k);         /* antes de cada fotograma, después de la entrada */
     void (*terminar)(struct M68K_HOST *g);              /* completa lo que la placa lleva con retraso, si no se guarda el estado */
-    void (*medir_watchdog)(struct M68K_HOST *g);        /* engancha run_watchdog */
-    void (*inicio)(struct M68K_HOST *g);                /* las dos partes de `cuadro`, para mirar las pilas entre instrucciones */
-    int (*despues)(struct M68K_HOST *g);
+    /* Engancha run_vector en su bus, para medir la IRQ al leer el vector, como el script de MAME. NULL: al atenderla */
+    void (*medir_irq)(struct M68K_HOST *g);
     uint8_t *(*nvram)(struct M68K_HOST *g);             /* la memoria que se conserva al apagar */
     uint32_t nvram_tam;
     const RunOpcion *opciones;
@@ -97,14 +94,8 @@ typedef struct {
 
 extern const RunPlaca run_placa;
 
-/* --- Los ganchos de las medidas: la placa los llama (o los pone en los suyos) y cada llamada es una línea del archivo --- */
-
-/* El 68000 empieza a atender la IRQ: `cpu.pc` es la instrucción que no corrió. «n ciclo pc», con el nivel detrás de n si el
- * juego usa más de uno */
-void run_irq(struct M68K_HOST *g, int nivel);
-/* Lo mismo cuando la placa se entera al leer el vector: el PC ya está en la pila, tras el SR */
+/* Lo que medir_irq engancha: el 68000 leyó el vector de la IRQ, así que el PC de la instrucción que no corrió ya está en la pila,
+ * tras el SR. Anota una línea «n ciclo pc», con el nivel detrás de n si el juego usa más de uno */
 void run_vector(struct M68K_HOST *g, int nivel);
-/* El juego toca el perro guardián: «n ciclo pc» */
-void run_watchdog(struct M68K_HOST *g);
 
 #endif

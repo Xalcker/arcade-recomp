@@ -26,6 +26,8 @@ import unittest
 from test_tmnt2 import (FUENTES, INCLUIR, JUEGO, PLACA, RAIZ, SETS, TMNT2RECOMP, TMNT2RUN, compilador, compilar, ejecutar,
                         python_oraculo, roms)
 
+import chasis  # su carpeta ya la puso test_tmnt2 en sys.path
+
 # Dos sets con el manejador de la IRQ en sitios distintos (0x003C42 y 0x003DD0): el generador no puede suponer uno.
 # TMNT2_SETS_RECOMP="tmnt2" los acota a uno (el padre) para repetir las pruebas rápido
 SETS_COMPILADOS = tuple(os.environ.get("TMNT2_SETS_RECOMP", "tmnt2,tmnt2a").split(","))
@@ -37,7 +39,7 @@ def compilar_generado(cc, gen, salida, set_="tmnt2"):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, "dispatch.c")] + sorted(os.path.join(gen, n) for n in os.listdir(gen) if re.fullmatch(r"code_\d\d\.c", n))
-    fuentes += FUENTES + [os.path.join(PLACA, "src", "kt2_recomp.c")] + TMNT2RUN
+    fuentes += FUENTES + [chasis.RECOMP] + TMNT2RUN
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]

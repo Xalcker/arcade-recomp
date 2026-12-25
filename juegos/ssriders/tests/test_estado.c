@@ -43,7 +43,7 @@ static void correr(Kt2 *p, long desde, long hasta)
     for (long k = desde; k < hasta; k++) {
         kt2_pulsar_monedas(p, 0x01, k % 500 >= 100 && k % 500 < 103);
         kt2_pulsar(p, 0, (u8)(1u << ((k / 40) % 8)), k % 40 < 8);
-        kt2_cuadro(p);
+        plan_cuadro(p);
     }
 }
 

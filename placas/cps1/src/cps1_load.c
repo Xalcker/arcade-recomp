@@ -28,8 +28,6 @@ static void regiones(Cps1 *g, RomRegion r[CPS1_REGIONES])
     r[CPS1_REG_OKI]  = (RomRegion){ g->oki, sizeof g->oki };
 }
 
-u32 cps1_ciclos_linea(const ArcadeMaquina *m) { return 64u * (m->chip[0].hz / 1000000u); }
-
 int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char *set, char *err, size_t errn)
 {
     const ArcadeSet *s = arcade_set(j->roms, set, err, errn);
@@ -43,7 +41,7 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     }
     g->placa = &p->es;
     g->video = &p->video;
-    g->linea = cps1_ciclos_linea(s->maquina);
+    g->maquina = s->maquina;
     g->gfx = malloc(j->gfx_tam);
     if (p->ram_extra) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
     if (!g->gfx || (p->ram_extra && !g->ext) || cps1_sonido_crear(g)) {

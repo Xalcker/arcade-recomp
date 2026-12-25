@@ -13,8 +13,10 @@ const ArcadeMaquina simpsons_maquina = {
         { "ymsnd",   "YM2151 OPM",         (uint32_t)Z80_CLOCK },
         { "k053260", "Konami 053260 KDSC", (uint32_t)Z80_CLOCK },
     },
-    .ancho = SCREEN_W, .alto = SCREEN_H, .cuadros_por_segundo = FRAME_RATE,
+    .ancho = SCREEN_W, .alto = SCREEN_H,
     .audio_hz = 55930,                                      /* 3579545 / 64, redondeado */
+    .pantalla = { .pixel_hz = 6000000, .pixeles = 384, .lineas = LINES_PER_FRAME, .vblank = VBLANK_LINE, .cuadro = 0 },
+    /* Su CPU no es un 68000: la IRQ del vblank y la FIRQ las lleva machine/simpsons.c */
 };
 
 const char *simpsons_titulo(const char *set)

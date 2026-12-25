@@ -32,6 +32,7 @@ def programa():
 
     struct.pack_into(">II", m, 0, 0x101000, 0x100)
     struct.pack_into(">I", m, 28 * 4, 0x200)            # nivel 4
+    struct.pack_into(">I", m, 26 * 4, 0x200)            # y 2, que solo lo usa el clon
     w(0x100, 0x46FC, 0x2000,                            # move #$2000,sr
       0x5279, 0x0010, 0x0010,                           # 104: addq.w #1,$100010
       0x33F9, 0x0020, 0x0000, 0x0010, 0x0012,           # move.w $200000,$100012
@@ -55,10 +56,10 @@ class Run(unittest.TestCase):
         for ruta in (os.path.join(cls.roms, "prueba.bin"), cls.imagen):
             with open(ruta, "wb") as f:
                 f.write(rom)
-        nucleos = [os.path.join(chasis.NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "m68k/m68k.c")]
+        nucleos = [os.path.join(chasis.NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c")]
         base = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-DPRUEBA_CRC=0x%08xu" % zlib.crc32(rom),
                 '-DPRUEBA_SHA1="%s"' % hashlib.sha1(rom).hexdigest()]
-        for i in [PLACA] + chasis.INCLUIR + [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_placa")]:
+        for i in [PLACA] + chasis.INCLUIR + [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]:
             base += ["-I", i]
         for nombre, extra in (("exe", ["-DPRUEBA_CON_RECOMP"]), ("sin_recomp", [])):
             exe = os.path.join(d, nombre + EXT)
@@ -97,7 +98,7 @@ class Run(unittest.TestCase):
     def test_la_ayuda_dice_todas_las_opciones(self):
         r = self.correr("--ayuda", roms=False)
         for o in ("--set NOMBRE", "--mode MODO", "--estado-cargar ARCHIVO", "--medir-watchdog ARCHIVO", "--pila", "--nvram ARCHIVO",
-                  "--romper K", "--por-vector", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA"):
+                  "--romper K", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA"):
             self.assertIn(o, r.stdout)
         self.assertEqual(r.stderr, "")
 
@@ -107,6 +108,9 @@ class Run(unittest.TestCase):
             "prueba: imagen de 4x2, 60.000000 cuadros por segundo, audio a 6000 Hz",
             "  maincpu       120000 Hz  Motorola MC68000",
             "  ymsnd        3579545 Hz  YM2151 OPM",
+            "  10 líneas por cuadro, vblank en la 0",
+            "  IRQ de nivel 4 en la línea 0, hasta que la CPU la atiende",
+            "  perro guardián de 1 s",
             "2 sets:",
             "  prueba       -         1990  jugadores: 2  botones: 1  Una prueba (World), Prueba",
             "  pruebaj      prueba    1991? jugadores: 4  botones: 3  Una prueba (Japan), Prueba"])
@@ -116,7 +120,7 @@ class Run(unittest.TestCase):
         self.correr("--set", "pruebaj", "--wav", self.en("j.wav"), "--medir-irq", self.en("j"))
         with wave.open(self.en("j.wav")) as w:
             self.assertEqual(w.getframerate(), 3000)
-        self.assertRegex(self.leer("j").decode(), r"\A1 4 \d+ 000[0-9A-F]{3}\n2 4 ")
+        self.assertRegex(self.leer("j").decode(), r"\A1 2 \d+ 000[0-9A-F]{3}\n2 4 \d+ 000[0-9A-F]{3}\n3 2 ")
 
     def test_lo_que_se_usa_mal_sale_con_2_y_dice_por_que(self):
         for args, dice in (
@@ -213,8 +217,11 @@ class Run(unittest.TestCase):
         self.assertEqual([x[0] for x in irq], ["1", "2", "3"])
         self.assertTrue(all(re.fullmatch(r"000[0-9A-F]{3}", x[2]) and 2000 * n <= int(x[1]) < 2000 * n + 100
                             for n, x in enumerate(irq, 1)), irq)
-        self.correr("--medir-irq", self.en("j"), "--por-vector", "--frames", 4)
-        self.assertEqual([x.split()[2] for x in self.leer("j").decode().splitlines()], [x[2] for x in irq])
+        # este programa las mide al leer el vector, y el otro, al atenderlas: el mismo PC y unos ciclos antes
+        self.correr("--medir-irq", self.en("j"), "--frames", 4, exe=self.sin_recomp)
+        al_atender = [x.split() for x in self.leer("j").decode().splitlines()]
+        self.assertEqual([x[2] for x in al_atender], [x[2] for x in irq])
+        self.assertTrue(all(0 < int(b[1]) - int(a[1]) < 50 for a, b in zip(al_atender, irq)), (al_atender, irq))
         self.assertRegex(self.leer("w").decode(), r"\A1 \d+ 0001[0-9A-F]{2}\n2 ")
         self.assertIn("ram 100001: fotograma 2: 01 -> 02\n", r.stdout)
         self.assertRegex(r.stdout, r"prueba: pilas: supervisor 100FFA-101000, usuario FFFFFFFF-000000\n")
@@ -270,7 +277,7 @@ class Run(unittest.TestCase):
         # validate deja probar otro set: si el código no es el suyo, lo dice al separarse
         self.correr("--mode", "validate", "--set", "pruebaj")
         for i, que in enumerate(("RAM de trabajo", "ciclos", "registros", "PC o SR", "IRQ pendiente o CPU detenido", "mando",
-                                 "fotogramas", "accesos sin dispositivo", "excepciones")):
+                                 "fotogramas", "accesos sin dispositivo", "excepciones", "perro guardián")):
             with self.subTest(que=que):
                 r = self.correr("--mode", "validate", "--romper", 6, "--romper-que", i, codigo=1)
                 self.assertRegex(r.stdout, "^DIFERENCIA en el fotograma 6: " + que +

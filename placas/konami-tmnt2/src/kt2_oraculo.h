@@ -13,8 +13,8 @@
  *
  * La RAM del Z80 es la del instante del vblank, no la de la entrada a la IRQ: MAME avanza el Z80 solo hasta el límite de cada
  * franja de tiempo, y el vblank (el temporizador que levanta la IRQ) es uno de esos límites; cuando el 68000 lee el vector,
- * unos µs después, el Z80 sigue donde estaba al empezar el vblank (docs/ORACULO.md). kt2_despues lleva el Z80 hasta el ciclo
- * del vblank, guarda su RAM (kt2_oraculo_vblank) y sigue.
+ * unos µs después, el Z80 sigue donde estaba al empezar el vblank (docs/ORACULO.md). kt2_tras_instruccion lleva el Z80 hasta el
+ * ciclo del vblank, guarda su RAM (kt2_oraculo_vblank) y sigue.
  */
 #ifndef KT2_ORACULO_H
 #define KT2_ORACULO_H
@@ -37,7 +37,7 @@ extern const Kt2Volcado kt2_volcado;
 
 /* Abre el volcado. set = nombre del set de MAME; max_cuadros = 0 no limita. 0 si va bien */
 int  kt2_oraculo_abrir(Kt2 *g, const char *ruta, const char *set, uint64_t max_cuadros);
-/* Tras cada instrucción (lo llama kt2_despues): si se atendió la IRQ, toma la muestra */
+/* Tras cada instrucción (lo llama el planificador): si se atendió la IRQ, toma la muestra */
 void kt2_oraculo_despues(Kt2 *g);
 /* El vblank empezó (el Z80 ya está al día hasta ese ciclo): guarda su RAM para la muestra de la IRQ siguiente */
 void kt2_oraculo_vblank(Kt2 *g);

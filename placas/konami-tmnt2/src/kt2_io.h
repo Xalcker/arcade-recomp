@@ -12,14 +12,9 @@ BusLeer     kt2_mandos_leer, kt2_monedas_leer, kt2_eeprom_leer, kt2_perro_leer, 
 BusEscribir kt2_eeprom_escribir, kt2_control_escribir, kt2_perro_escribir, kt2_proteccion_escribir, kt2_k053244_escribir,
             kt2_k053260_escribir, kt2_kludge_escribir, kt2_k053251_escribir, kt2_k052109_escribir, kt2_nada_escribir;
 
-/* NULL, o quien se entera de cada toque al watchdog (la medida de ciclos contra MAME, en tmnt2run) */
-extern void (*kt2_gancho_watchdog)(Kt2 *g);
-
 /* NULL, o quien se entera de cada escritura del 68000 a la paleta y a los chips (`a` alineada a palabra; `lanes`, los bytes
  * que cuentan: BUS_PAR, BUS_IMPAR o BUS_PALABRA): la medida del arranque contra MAME, en tmnt2run */
 extern void (*kt2_gancho_escritura)(Kt2 *g, u32 a, u16 dato, u16 lanes);
-/* NULL, o quien se entera de cada interrupción que atiende el 68000 (al empezar la entrada, con `cyc` en ese ciclo) */
-extern void (*kt2_gancho_irq)(Kt2 *g, int level);
 
 /* Pulsar (1) o soltar (0) botones: máscara con los bits del puerto (P1-P4: bits 0-7; monedas: bits 0-3 monedas, 4-7
  * servicios) */

@@ -1,15 +1,15 @@
 /*
- * Control de la placa konami-tmnt2: reset, cuadro, IRQ de vblank y watchdog. La pantalla, el K052109 y el watchdog son los
- * mismos en TMNT2 y en Sunset Riders: 384 x 264 a 6 MHz, vblank desde la línea 240.
+ * Control de la placa konami-tmnt2 (ver kt2_placa.h).
  */
 #include <string.h>
 
+#include "kt2_load.h"
 #include "kt2_oraculo.h"
 #include "kt2_placa.h"
 #include "kt2_sonido.h"
 #include "kt2_video.h"
 
-/* Borra todo lo que no viene de las ROM: la RAM, la memoria de los chips y las estadísticas */
+/* Borra lo que no viene de las ROM ni es del planificador: la RAM, la memoria de los chips y las estadísticas */
 static void borrar(Kt2 *g)
 {
     memset(g->ram, 0, sizeof g->ram);
@@ -24,86 +24,63 @@ static void borrar(Kt2 *g)
     memset(g->pulsado, 0, sizeof g->pulsado);
     g->monedas = 0;
     g->servicio = 0;
-    memset(g->exc_count, 0, sizeof g->exc_count);
-    g->cyc = 0;
-    g->jb = NULL;
-    g->unmapped = 0;
-    g->ult_sin_dispositivo = 0;
-    g->cuadro_ini = 0;
-    g->vblank_hecho = 0;
-    g->cuadros = 0;
-    g->reinicio_wd = 0;
-    g->est_irq = g->est_irq_ack = g->est_irq_reg_w = 0;
-    g->est_wd_toques = g->est_wd_reset = 0;
+    g->est_irq_ack = g->est_irq_reg_w = 0;
+    g->est_wd_toques = 0;
     g->est_sonido = g->est_sin_logica = 0;
     KT2_BORRAR_PROPIO(g);           /* lo que solo tiene el juego; lo del sonido lo borra kt2_sonido_encender */
+}
+
+/* Lo que se reinicia además del 68000, que ya hizo su reset. `ciclo`: el que era antes de él */
+static void reiniciar_chips(Kt2 *g, u64 ciclo)
+{
+    er5911_reset(&g->eeprom);
+    g->irq_k52109 = 0;
+    kt2_sonido_reiniciar(g);        /* MAME: el reinicio de la placa también reinicia el Z80 */
+    /* El watchdog cuenta desde el reinicio. En MAME no cuenta hasta el primer toque */
+    g->plan.perro_ciclo = ciclo;
+    g->plan.perro_armado = 1;
 }
 
 void kt2_encender(Kt2 *g, const u8 *eeprom)
 {
     if (KT2_ENCENDIDO_BORRA) borrar(g);
     er5911_init(&g->eeprom, eeprom);
-    kt2_sonido_encender(g);        /* el Z80, el YM2151 y el K053260 (y los latches del K053260) */
-    kt2_reset(g);
+    plan_encender(g, &kt2_maquina);
+    kt2_sonido_encender(g);         /* el Z80, el YM2151 y el K053260 (y los latches del K053260) */
+    reiniciar_chips(g, 0);
 }
 
 void kt2_reset(Kt2 *g)
 {
-    er5911_reset(&g->eeprom);
-    g->irq_k52109 = 0;
-    g->cpu.ipl = 0;
-    g->wd_ultimo = g->cyc;
-    m68k_reset(g);
-    kt2_sonido_reiniciar(g);       /* MAME: el reinicio de la placa también reinicia el Z80 */
+    const u64 ciclo = g->cyc;
+    plan_reiniciar(g);
+    reiniciar_chips(g, ciclo);
 }
 
-/* La IRQ de vblank: solo si el juego tiene habilitado el bit 2 de 0x1D00 */
-static void vblank_inicio(Kt2 *g)
+void kt2_tras_instruccion(Kt2 *g)
 {
-    if (g->video) kt2_video_vblank(g);          /* la foto del vídeo para el dibujo (MAME dibuja al empezar el vblank) */
-    if (g->irq_k52109 & 0x04u) {
-        g->cpu.ipl = 4;
-        g->est_irq++;
-    }
-}
-
-int kt2_despues(Kt2 *g)
-{
-    int64_t t = (int64_t)(g->cyc - g->cuadro_ini);    /* con signo: el primer cuadro empieza (nominal) después del reset */
-    if (oraculo_activo && !g->vblank_hecho && t >= (int64_t)KT2_CICLOS_VBLANK) {
-        /* La RAM del Z80 del volcado es la del instante del vblank (ver kt2_oraculo.h): el Z80 llega hasta ahí antes de seguir
-         * con el resto de la instrucción del 68000. No cambia el resultado: es el mismo avance en dos tramos. */
-        kt2_sonido_hasta(g, g->cuadro_ini + KT2_CICLOS_VBLANK);
+    if (oraculo_activo && !g->plan.evento && g->cyc >= g->plan.evento_ciclo) {
+        /* La RAM del Z80 del volcado es la del instante del vblank, el primer suceso del cuadro (ver kt2_oraculo.h): el Z80 llega
+         * hasta ahí antes de seguir con el resto de la instrucción del 68000. No cambia el resultado: es el mismo avance en dos
+         * tramos */
+        kt2_sonido_hasta(g, g->plan.evento_ciclo);
         kt2_oraculo_vblank(g);
     }
-    kt2_sonido_al_dia(g);          /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
-    if (oraculo_activo) kt2_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
-
-    if (!g->vblank_hecho && t >= (int64_t)KT2_CICLOS_VBLANK) {
-        g->vblank_hecho = 1;
-        vblank_inicio(g);
-    }
-    if (g->cyc - g->wd_ultimo >= KT2_CICLOS_WATCHDOG) {
-        g->est_wd_reset++;
-        g->reinicio_wd = 1;
-        kt2_reset(g);              /* MAME: schedule_soft_reset(); aquí, el reinicio del 68000 y de la EEPROM */
-    }
-    return t >= (int64_t)KT2_CICLOS_CUADRO;
+    kt2_sonido_al_dia(g);
 }
 
-void kt2_cuadro_inicio(Kt2 *g)
-{
-    /* Inicio nominal del cuadro (ver KT2_CICLOS_FASE): no g->cyc, que acumularía en cada cuadro lo que se pasa la última
-     * instrucción (~0,45 µs por cuadro: tras 1500 cuadros, 0,68 ms de deriva respecto a MAME) */
-    g->cuadro_ini = g->cuadros == 0 ? KT2_CICLOS_FASE : g->cuadro_ini + KT2_CICLOS_CUADRO;
-    g->vblank_hecho = 0;
-    if (g->video) kt2_video_inicio_cuadro(g);   /* el scroll se toma al terminar el vblank anterior */
-}
+/* La foto del vídeo para el dibujo: el scroll se toma al terminar el vblank y lo demás, al empezar el siguiente, que es cuando
+ * dibuja MAME */
+static void cuadro(Kt2 *g) { if (g->video) kt2_video_inicio_cuadro(g); }
+static void vblank(Kt2 *g) { if (g->video) kt2_video_vblank(g); }
 
-void kt2_cuadro(Kt2 *g)
-{
-    kt2_cuadro_inicio(g);
-    m68k_run(g, kt2_despues);
-    kt2_audio_hasta(g, g->cyc);    /* el audio llega hasta el final del cuadro aunque el Z80 no escriba */
-    g->cuadros++;
-}
+/* La IRQ de vblank, solo si el juego la tiene habilitada en el bit 2 de 0x1D00 */
+static int irq_abierta(const Kt2 *g, int nivel) { (void)nivel; return g->irq_k52109 >> 2 & 1; }
+
+/* El audio llega hasta el final del cuadro aunque el Z80 no escriba */
+static void fin(Kt2 *g) { kt2_audio_hasta(g, g->cyc); }
+
+const PlanPlaca plan_placa = {
+    .reiniciar = kt2_reset, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin,
+    .volcado = kt2_oraculo_despues,
+};

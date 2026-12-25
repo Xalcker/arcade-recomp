@@ -10,8 +10,6 @@
 #include "cps1_es.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
-#include "cps1_sonido.h"
-#include "m68k_tiempo.h"
 
 /* La ROM no se escribe, pero aquí el intento cuenta como sin dispositivo */
 static void rom_escribir(Cps1 *g, u32 a, u16 dato, u16 mascara)
@@ -27,7 +25,7 @@ static void rom_escribir(Cps1 *g, u32 a, u16 dato, u16 mascara)
  */
 static void cruzar_cuadro(Cps1 *g)
 {
-    if (!g->al_cruzar_cuadro || g->cyc - 4u < g->cuadro_ini + CPS1_CICLOS_CUADRO(g)) return;
+    if (!g->al_cruzar_cuadro || g->cyc - 4u < g->plan.fin) return;
     g->al_cruzar_cuadro(g);
     cps1_es_vblank(g);
 }
@@ -66,17 +64,3 @@ const BusMapa m68k_mapa = { .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = 0
 
 /* La instrucción RESET reinicia los periféricos: los que hay no tienen estado que reiniciar */
 void m68k_reset_line(struct M68K_HOST *g) { (void)g; }
-
-/* El CPU atiende la IRQ de vblank: la placa la retira (hasta entonces queda pedida). Es por autovector: espera al reloj E */
-void m68k_int_ack(struct M68K_HOST *g, int level)
-{
-    u64 fin_iack = m68k_reloj_e(g->cyc);
-    g->cyc = m68k_ciclo_tras_iack(fin_iack);
-    g->cpu.ipl = 0;
-    g->est_irq_ack++;
-    if (g->al_atender) g->al_atender(g, level);
-    if (oraculo_activo) {
-        cps1_sonido_foto(g, fin_iack);
-        oraculo_irq(g, level);
-    }
-}

@@ -48,9 +48,9 @@ int main(int argc, char **argv)
         kt2_encender(&g, eeprom);
         for (long k = 0; k < 700; k++) {
             kt2_pulsar_monedas(&g, 0x01, k >= 100 && k < 103);
-            kt2_cuadro(&g);
+            plan_cuadro(&g);
         }
-        if (g.est_wd_reset != 0) { fprintf(stderr, "FALLA: %s reinició el watchdog\n", set); fallos++; }
+        if (g.plan.reinicios != 0) { fprintf(stderr, "FALLA: %s reinició el watchdog\n", set); fallos++; }
         if (g.cyc < 700ull * 200000ull) { fprintf(stderr, "FALLA: %s no corrió los ciclos esperados\n", set); fallos++; }
         printf("%-12s ok (PC %06lX)\n", set, (unsigned long)g.cpu.pc);
     }

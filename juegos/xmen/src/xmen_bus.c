@@ -104,7 +104,7 @@ static u16 p1p3_leer(Xmen *g, u32 a, u16 mascara) { (void)a; (void)mascara; retu
 static void perro_escribir(Xmen *g, u32 a, u16 dato, u16 mascara)
 {
     (void)a; (void)dato; (void)mascara;
-    xmen_perro(g);
+    plan_perro_tocar(g);
 }
 
 /* El puerto de la EEPROM: start, servicio y los bits que salen del chip */
