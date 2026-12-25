@@ -15,7 +15,15 @@ Simpsons ya usa el YM2151 de ymfm: [PR #8](https://github.com/Xalcker/simpsons-a
 
 ## Referencias actuales de Simpsons
 
-Fijadas de nuevo el 20 de diciembre de 2026 con `main` de Simpsons en `8403af3` (incluye #11, #12 y #13), las ROM del set `simpsons` (14 archivos, CRC comprobados), el build `-DSIMPSONS_SETS=simpsons` y MAME 0.289. Con las ROM se pudieron calcular las que antes decían «falta averiguar». **Con el Z80 común** ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) cambian el volcado, el audio y las huellas de estado: las líneas «**Z80 común**» de abajo son las vigentes y el resto, las de antes de él.
+Fijadas de nuevo el 20 de diciembre de 2026 con `main` de Simpsons en `8403af3` (incluye #11, #12 y #13), las ROM del set `simpsons` (14 archivos, CRC comprobados), el build `-DSIMPSONS_SETS=simpsons` y MAME 0.289. Con las ROM se pudieron calcular las que antes decían «falta averiguar». **Con el Z80 común** ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) cambian el volcado, el audio y las huellas de estado: las líneas «**Z80 común**» de abajo valen hasta el 25 de diciembre de 2026 y el resto, hasta él.
+
+**Vigentes desde el 25 de diciembre de 2026**, con el primer periodo del temporizador B del YM2151 como MAME ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Mismas ROM y órdenes que abajo; con el código de justo antes salen las de «Z80 común». El tamaño y la firma del estado no cambian:
+
+- Volcado por cuadro del recompilador: `3c5d3a47ac483d30ab493fff98720c6c84fbfff8335febe7687b3aefdf81a674`. Contra MAME, `zram` empieza a diferir en el cuadro 4 (antes, en el 1) y `ram_sin_pila` difiere en 33 de 3600 cuadros (antes, en 34).
+- Huellas de estado final: interp `006a34294c2029fb` y recomp `7fbf8e683c6cad46` (600 cuadros); validate `74ca9e5375973bc0` (3000 cuadros).
+- `--hash-frames`: vídeo `fbb2b45c2a78f02e` (cambia un solo fotograma, el 567, en el arranque), audio `d0a5adbffd714b17`, estado `806f9d7b8626aa50`, total `2400e59f412777a5`; huella del estado final a los 3600 cuadros, `8b3026fbaef7b9f3`.
+
+Las anteriores:
 
 - **Volcado por cuadro** (3600 entradas, sin `--dump-chips`; es el v1 de [`ORACULO.md`](ORACULO.md), y el SHA-256 de `oraculo.py huella` no depende de la cabecera):
   - Recompilador (`simpsons-cli --mode recomp --frames 8000 --dump-frames ARCHIVO --dump-samples 3600`): `0a7942a09a7d0afbe23a43a7aa676bc53141782917ec477db48a99700d067c53`. **Con el Z80 común** ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)): `5e3370d6627cb4d7f9eefca968b8f02b772317f5e8cb540c91fdc0312b62f2c4`; en el formato anterior con CRLF (`legado --crlf`, 3737 líneas), `62a0d60ad6dfcc8ce8972908b6d56678c4074c8bc574191a93a5c8dcb576b4a1`. Contra MAME (`e22a6df5…`, sin cambios) queda igual de lejos: primera divergencia en el cuadro 1 (`ram` y `zram`), `ram_sin_pila` distinta en los mismos 34 de 3600 cuadros, y el mismo primer evento distinto de las escrituras del Z80 a los chips (el 23 321 del YM2151 y el 670 del K053260), con 238 324 escrituras al YM2151 y 10 815 al K053260 (antes 238 314 y 10 826) contra las 248 448 y 11 157 de MAME.
@@ -183,7 +191,6 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 
 - Los arneses de medición estaban en `scratchpad\bench`, que se borró. Los del Z80 y del K053260 se rehicieron y están en `tools/inventario/`; los del YM2151 contra ymfm (necesita las fuentes de ymfm) y del 68000 contra Musashi no se han recuperado.
 - Simpsons no tiene LICENSE. Hay que darle la misma que al monorepo (MIT) antes de copiar su código.
-- Simpsons no acorta el primer periodo del temporizador B del YM2151 ni modela su bit de ocupado, y los demás juegos sí: su música va un 5 % lenta respecto a MAME ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Con los temporizadores comunes es un cambio en `juegos/simpsons/src/sound/ym2151.c`.
+- Simpsons no modela el bit de ocupado del YM2151 y cuenta el tiempo de muestra en muestra, y los demás juegos no: acercarlo más a MAME exige guardar datos nuevos en el estado ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Su música iba un 5 % lenta por el primer periodo del temporizador B, y eso se corrigió el 25 de diciembre de 2026.
 - Sunset: el residuo de `zram` (138 de 6000 cuadros) tiene una hipótesis sin probar (la hora de cada escritura del Z80 se toma al empezar la instrucción y MAME usa el ciclo exacto del bus), y corregirlo exige tiempos de bus dentro de la instrucción en el núcleo del Z80. El bit de vblank del puerto de la EEPROM dura 24 líneas y en MAME 40. El audio de Sunset no se ha vuelto a comparar con `oraculo.py audio` tras los cambios de tiempo, y no se probaron los 13 sets con `--juego`.
 - Simpsons: no se ha comprobado si la regla de la RAM del Z80 en el vblank (ver `ORACULO.md`) también aplica a su `zram`, que tiene diferencias periódicas sin explicar.
-- El audio de Simpsons con el YM2151 nuevo no está comparado con MAME.

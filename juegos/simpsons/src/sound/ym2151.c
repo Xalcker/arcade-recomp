@@ -3,8 +3,9 @@
  * síntesis en opm.c y los temporizadores en opm_temporizadores.c, los dos con la lógica de ymfm (BSD-3-Clause), la que usa MAME.
  *
  * Una muestra son 64 ciclos del reloj del chip, y aquí el tiempo solo avanza de muestra en muestra: una escritura del Z80 cuenta
- * como hecha en la última generada. Tampoco se modela lo que sigue, que MAME sí hace: el primer periodo del temporizador B más
- * corto y el chip ocupado tras cada escritura (docs/INVENTARIO.md, «Sonido»).
+ * como hecha en la última generada. Tampoco se modela el chip ocupado tras cada escritura, que MAME sí. Las dos cosas acercarían un
+ * poco más la música a la de MAME, pero cambian lo que hay que guardar en el estado (docs/INVENTARIO.md, «Temporizadores del
+ * YM2151 en Simpsons»).
  */
 #include <string.h>
 
@@ -54,7 +55,8 @@ void ym2151_write(int port, uint8_t v)
     if (y->addr == 0x14) {
         OpmTemp t = temporizadores(y);
         opm_modo(&y->opm, v);
-        opm_temp_control(&t, &y->opm, v, 0, 0, 1);
+        /* +1: la muestra del instante 0, que MAME cuenta y aquí no se genera (como en placas/konami-tmnt2) */
+        opm_temp_control(&t, &y->opm, v, 0, y->opm.relojes + 1u, 1);
         anotar(y, &t, 0);
     } else {
         opm_escribir(&y->opm, y->addr, v);

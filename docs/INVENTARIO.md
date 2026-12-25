@@ -157,17 +157,22 @@ Entre el volcado de antes y el de ahora, las lecturas de `0x1FC4` y las escritur
 
 ### Temporizadores del YM2151 en Simpsons (25 de diciembre de 2026)
 
-Los temporizadores ya son los comunes (`nucleos/ym2151/opm_temporizadores.c`), y Simpsons los usa de modo que su salida no cambia: de muestra en muestra, con el primer periodo del B entero y sin el ocupado. Con eso se pudieron probar, en una copia, los dos candidatos del YM2151. Mismas opciones que arriba (`--mode recomp`, 3600 entradas a la IRQ, con `--dump-chips`) y MAME 0.289:
+Los temporizadores ya son los comunes (`nucleos/ym2151/opm_temporizadores.c`), y Simpsons empezó a usarlos sin cambiar su salida: de muestra en muestra, con el primer periodo del B entero y sin el ocupado. Con eso se pudieron probar, en una copia, los dos candidatos del YM2151. Mismas opciones que arriba (`--mode recomp`, 3600 entradas a la IRQ, con `--dump-chips`) y MAME 0.289:
 
-| | Hoy | Primer periodo del B como MAME | Eso y el ocupado | Todo en ciclos del chip | MAME |
+| | Antes | **Primer periodo del B como MAME (lo que quedó)** | Eso y el ocupado | Todo en ciclos del chip | MAME |
 |---|---|---|---|---|---|
-| Escrituras al YM2151 | 238 324 | 248 674 | 248 510 | 248 434 | 248 448 |
-| Iguales a las de MAME desde el principio | 23 836 | 25 132 (hasta el cuadro 11) | 25 132 | 25 132 | |
-| Escrituras al K053260 | 10 815 | 11 184 | 11 152 | 11 174 | 11 157 |
-| Iguales a las de MAME desde el principio | 669 | 1087 (hasta el cuadro 12) | 1087 | 1087 | |
-| Veces que el programa carga el temporizador B | 32 301 | 34 023 | 33 996 | 33 961 | 33 976 |
+| Escrituras al YM2151 | 238 324 | **248 674** | 248 510 | 248 434 | 248 448 |
+| Iguales a las de MAME desde el principio | 23 836 | **25 132** (hasta el cuadro 11) | 25 132 | 25 132 | |
+| Escrituras al K053260 | 10 815 | **11 184** | 11 152 | 11 174 | 11 157 |
+| Iguales a las de MAME desde el principio | 669 | **1087** (hasta el cuadro 12) | 1087 | 1087 | |
+| Veces que el programa carga el temporizador B | 32 301 | **34 023** | 33 996 | 33 961 | 33 976 |
+| Audio de 71,10 s contra MAME: RMS | 1,029 | **1,011** | 1,012 | 1,012 | |
+| Correlación del nivel por segundo | 0,821 | **0,998** | 1,000 | 1,000 | |
+| Correlación de la envolvente de 10 ms | 0,726 | **0,908** | 0,924 | 0,955 | |
 
-**Conclusión:** la causa principal es el primer periodo del temporizador B. El programa del Z80 lo para y lo vuelve a cargar en cada paso, así que todos sus periodos son «el primero»: sin el ajuste de MAME, la música va un 5 % lenta. El ocupado y contar en ciclos afinan el resto. Ninguno se aplicó: cambian el sonido del juego. Lo que queda distinto desde el cuadro 11 no se investigó.
+**Conclusión:** la causa principal es el primer periodo del temporizador B. El programa del Z80 lo para y lo vuelve a cargar en cada paso, así que todos sus periodos son «el primero»: sin el ajuste de MAME, la música iba un 5 % lenta. **Aplicado ese mismo día** (`juegos/simpsons/src/sound/ym2151.c`). El ocupado y contar en ciclos afinan el resto y no se aplicaron, porque habría que guardarlos en el estado y su formato no cambia. Lo que queda distinto desde el cuadro 11 no se investigó.
+
+En los nueve sets (1200 entradas `simpsons` y `simpsons2p`, 900 los demás), contra MAME: la correlación por segundo pasa de 0,968-0,988 a 0,999-1,000 y la de la envolvente, de 0,814-0,889 a 0,907-0,942. Las lecturas y escrituras de la CPU principal que anota el volcado son las mismas que antes, y la imagen también, salvo el fotograma 567 de `simpsons`, `simpsons4pe` y `simpsons4pe2`: es el instante en que el arranque cambia de pantalla.
 
 ## YM2151
 
@@ -177,7 +182,7 @@ en este equipo, y no se repitió.
 
 **Temporizadores y estado** (`ym2151.c` contra `ss_sonido.c`): ver «Sonido». Aquí solo la lista: en Simpsons los temporizadores cuentan muestras y se mueven al generarlas; el periodo del B es `(256 − NB) × 16` muestras sin el ajuste del primer
 periodo; no hay bit de ocupado. En Sunset, los dos se cuentan en ciclos del 68000 con la parte fraccionaria arrastrada, el primer periodo del B lleva `(total_clocks + 1) & 15` y el bit 7 del estado es el ocupado durante 64 ciclos del chip. **Desde el 25 de diciembre de 2026 la lógica es una sola**,
-`nucleos/ym2151/opm_temporizadores.c`, para todos los juegos; lo que Simpsons no modela lo decide su adaptador.
+`nucleos/ym2151/opm_temporizadores.c`, para todos los juegos, y Simpsons también acorta el primer periodo del B; el ocupado, que no modela, lo decide su adaptador.
 
 ## K053260
 
@@ -275,7 +280,7 @@ Para comprobarlo se compiló una copia de trabajo con tres mezclas elegibles y s
 
 - **Las rutas de MAME dejan el nivel casi igual al de MAME:** de 1,704 a 1,029 veces el RMS. Por bandas, de +0,1 a +1,0 dB (la mayor, en 8 kHz), contra de +4,2 a +4,9 dB antes. El balance izquierda/derecha también sale como el de MAME, que no es 1: como solo se conecta la salida izquierda del YM2151,
   la derecha (`yr`) no suena, y en la mezcla anterior sí.
-- **Queda un 3 % de más y, por segundo, un cociente entre 0,78 y 1,22.** Ya no es de ganancia: la correlación por segundo y la de la envolvente (0,727) no mejoran, y lo más probable es que el YM2151 de Simpsons y el de MAME no vayan alineados (los temporizadores de Simpsons cuentan muestras, ver «Sonido»); eso no se aisló.
+- **Queda un 3 % de más y, por segundo, un cociente entre 0,78 y 1,22.** Ya no es de ganancia: la correlación por segundo y la de la envolvente (0,727) no mejoran, y lo más probable es que el YM2151 de Simpsons y el de MAME no vayan alineados (los temporizadores de Simpsons cuentan muestras, ver «Sonido»); eso no se aisló. *El 25 de diciembre de 2026 se encontró la causa (ver «Temporizadores del YM2151 en Simpsons»): queda un 1 % y, por segundo, entre 0,98 y 1,04.*
 - **El volcado de cuadros no cambia con la mezcla** (idéntico byte a byte al de `main`): solo cambian el audio y la huella del estado final, que incluye el audio.
 - **El cambio está en [Simpsons #13](https://github.com/Xalcker/simpsons-arcade-recomp/pull/13)** (una línea en `sound_line`, con la mezcla de la fila «Rutas de MAME»); su audio es byte a byte el de esa fila. El audio del juego queda a la mitad de volumen, que es el de MAME.
 
