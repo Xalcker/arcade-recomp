@@ -1,6 +1,6 @@
 ---
 name: alta-juego
-description: Agrega un arcade nuevo al monorepo arcade-recomp con el flujo estándar (ficha, compuertas G0 a G7, oráculo contra MAME y ESTADO.md). Úsalo cuando el usuario pida agregar, dar de alta o recompilar otro juego, o retomar uno que ya tiene carpeta en juegos/.
+description: Agrega un arcade nuevo al monorepo arcade-recomp con el flujo estándar (informe de placa y chips, esqueleto sobre el chasis común, compuertas G0 a G7 contra MAME y ESTADO.md). Úsalo cuando el usuario pida agregar, dar de alta o recompilar otro juego, saber qué haría falta para uno, o retomar uno que ya tiene carpeta en juegos/.
 ---
 
 # Alta de un juego
@@ -8,47 +8,66 @@ description: Agrega un arcade nuevo al monorepo arcade-recomp con el flujo está
 Sigue `docs/ALTA-JUEGO.md` al pie de la letra. Ese documento manda; esta hoja solo dice cómo llevarlo a cabo.
 Responde en español neutro de México, con tuteo.
 
-## Antes de empezar
+La idea que lo ordena todo: **un juego se describe, no se programa desde cero**, como un driver de MAME. El cargador, el
+planificador, el oráculo, el estado, el programa sin ventana, la ventana, el build y las pruebas de cada compuerta ya
+existen. Si te ves escribiendo algo que otro juego ya tiene, para: va en `nucleos/` o en `placas/`.
 
-1. Lee `docs/ALTA-JUEGO.md`, `docs/ORACULO.md` y `docs/PLAN.md`. Si existe `juegos/<id>/ESTADO.md`, léelo: retomas desde la
-   primera compuerta que no esté «hecha» o «acotada». No repitas las que ya están cerradas.
+## Si retomas un juego
+
+Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «hecha» o «acotada». No repitas las cerradas.
+`python tools/alta/validar_juego.py juegos/<id>` dice qué `POR COMPLETAR (Gn)` quedan y dónde.
+
+## Si es nuevo
+
+1. Lee `docs/ALTA-JUEGO.md`, `docs/ESTANDAR.md` y `placas/comun/README.md`. Mira qué sistema es (Windows o macOS) y qué
+   Python hay.
 2. Pide al usuario solo lo que el flujo no puede averiguar: el set padre de MAME, los clones que quiere y dónde están las
-   ROMs. Todo lo demás sale de `mame -listxml` y del código de los juegos que ya existen.
-   Si el juego es nuevo, la ficha y `ESTADO.md` se crean con
-   `python tools/alta/ficha_desde_mame.py SET --clones todos --carpeta juegos` (con `--mame RUTA` si MAME no está en el
-   PATH). No rellenes a mano lo que la herramienta ya sabe y no pises una ficha existente.
-3. Comprueba el sistema (Windows o macOS) y qué Python hay instalado antes de ejecutar nada. No descargues intérpretes,
-   herramientas ni pruebas: pide permiso con nombre, origen y tamaño.
+   ROMs. Si ya lo dijo, o lo tienes en memoria, no lo pidas.
+3. Corre el informe, que no escribe nada: `python tools/alta/nuevo_juego.py SET --informe` (con `--mame RUTA` si MAME no
+   está en el PATH). Dice el camino, los chips que faltan y lo que no cabe.
+4. **Cuéntale al usuario el camino en pocas líneas** y sigue, salvo que caiga en una de estas:
+   - falta un núcleo y hay que descargarlo: pide permiso con nombre, origen, licencia y tamaño;
+   - la placa está dentro de otro juego (camino C): primero se lleva a `placas/`, en su propio PR (`docs/MUDAR-JUEGO.md`);
+   - la CPU principal no es un 68000 (camino D), o hay algo que «no cabe todavía»: explica qué habría que agregar a lo común y
+     acuerda con él cómo antes de escribirlo.
+5. Crea la carpeta: `python tools/alta/nuevo_juego.py SET --clones todos`. No escribas a mano lo que la herramienta escribe.
+6. Abre el modelo del camino y mantenlo a la vista: `juegos/ffight` si la placa ya existe; `juegos/snowbros` si es propia
+   (`juegos/xmen` si trae chips de Konami). Simpsons no es modelo de nada con un 68000.
 
-## Cómo se trabaja
+## Cada compuerta
 
-- **Una compuerta a la vez, en orden** (G4 y G5 pueden ir en paralelo). No empieces la siguiente sin la evidencia de la
-  anterior escrita en `ESTADO.md`.
-- **Cada compuerta, una rama y un PR pequeño.** Nunca directo en `main`. Cuando la compuerta pasa, haz commit, push y
-  fusión sin preguntar y sigue con la siguiente; cuándo pasa y cuándo parar está en «De corrido» de `docs/ALTA-JUEGO.md`.
-- **Evidencia, no opinión:** guarda el comando exacto y su resultado. Un volcado se valida con `oraculo.py validar` y se
-  compara con `oraculo.py comparar`.
-- **Antes de cerrar una compuerta** corre `python tools/alta/validar_juego.py juegos/<id>` (con `--roms`, `--mame` y
-  `--volcado` cuando apliquen). Si da errores, la compuerta no se marca `hecha` ni `acotada`. Los `POR COMPLETAR` de la
-  ficha se rellenan con datos medidos, nunca inventados.
-- **Si algo no se cumple,** no lo ocultes ni lo maquilles: describe qué difiere, desde qué cuadro y la causa que mediste.
-  Si cae en una parada de «De corrido», pregunta al usuario si lo da por «acotado»; si no, márcalo `acotada`, escribe «por
-  aceptar» y sigue. No sigas con una divergencia sin explicar.
-- **Congruencia con los demás juegos:** antes de inventar una opción, un nombre o una región, mira cómo lo hacen
-  `simpsons` y `ssriders`. Usa los mismos nombres de opciones de línea de comandos y el mismo formato de oráculo.
-- **MAME** es referencia de datos y comportamiento. No copies su código. Anota la procedencia y la licencia de cada
-  componente en la ficha.
-- **Archivos:** LF (CRLF solo en `.bat`, `.cmd` y `.ps1`); nada de ROMs, código generado ni arte en el repo; escribe
-  archivos con las herramientas de escritura, no con heredoc ni `echo`. Si un diff muestra cambios en todas las líneas,
-  detente y avisa.
+- **Una a la vez, en orden** (G4 y G5 pueden ir en paralelo). Pasa su fila a `en curso`: eso activa sus pruebas.
+- **Lee su parte de `docs/LECCIONES.md` antes de empezar.** Casi toda diferencia con MAME que parece del azar ya tiene ahí su
+  causa. Vuelve a ella antes de acotar algo.
+- **Rellena sus `POR COMPLETAR (Gn)` con datos medidos,** nunca inventados. Lo medido va a la ficha.
+- **Compara todos los sets,** no solo el padre.
+- **Las pruebas comunes no se copian ni se aflojan.** En `tests/test_<id>.py` van los números del juego y lo que solo tiene
+  él. Si la común no sirve para el caso, cámbiala para todos.
+- **Congruencia:** antes de inventar una opción, un nombre o una región, mira cómo se llama en el modelo.
+- **Cierra con** las pruebas del juego, `validar_juego.py` sin errores y `python tools/pruebas.py`, todo con las ROM y MAME.
+  Guarda en la fila el comando exacto y su resultado.
+- **Rama y PR pequeño.** Nunca directo en `main`. Cuando la compuerta pasa, haz commit, push y fusión sin preguntar y sigue
+  con la siguiente; cuándo pasa y cuándo parar está en «De corrido» de `docs/ALTA-JUEGO.md`.
+- **Si algo no se cumple,** no lo ocultes ni lo maquilles: di qué difiere, desde qué cuadro y la causa que mediste. Si cae en
+  una parada de «De corrido», pregunta al usuario si lo da por «acotado»; si no, márcalo `acotada`, escribe «por aceptar» y
+  sigue. No sigas con una divergencia sin explicar.
+- **Lo que costó encontrar** se agrega a `docs/LECCIONES.md`, en su tema, en el mismo PR.
+
+## Lo que no se hace
+
+- Copiar código de MAME. Es referencia de datos y comportamiento; la procedencia y la licencia de cada componente van en la
+  ficha.
+- Descargar intérpretes, herramientas o pruebas sin permiso.
+- Versionar ROMs, código generado o arte. Los archivos van en LF (CRLF solo en `.bat`, `.cmd` y `.ps1`) y se escriben con las
+  herramientas de escritura, no con heredoc ni `echo`. Si un diff muestra cambios en todas las líneas, detente y avisa.
 
 ## Qué entregas al terminar cada compuerta
 
 1. El código o los documentos de esa compuerta, en una rama nueva, con su PR fusionado si pasó.
-2. La fila de la compuerta en `juegos/<id>/ESTADO.md` con estado, evidencia, fecha y lo que quede pendiente o acotado.
+2. Su fila en `juegos/<id>/ESTADO.md` con estado, evidencia, fecha y lo que quede pendiente o acotado.
 3. Un resumen corto al usuario: qué quedó hecho, qué falló y qué no pudiste verificar.
 
 ## Si el flujo se queda corto
 
-El flujo es v0. Si el juego trae algo que no cabe (otra CPU, otra protección, otro tipo de cuadro), no improvises en
-silencio: describe el hueco al usuario y propón el cambio a `docs/ALTA-JUEGO.md` en su propio PR.
+Si el juego trae algo que no cabe (otra protección, otro tipo de cuadro), no improvises en silencio: describe el hueco al
+usuario y propón el cambio a lo común, y a `docs/ALTA-JUEGO.md`, en su propio PR.

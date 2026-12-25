@@ -1,6 +1,6 @@
 /*
  * Los tiempos del 68000 que MAME 0.289 tiene y nucleos/m68k no: lo que hace falta para que una IRQ se atienda en la misma
- * instrucción que en MAME. Se midieron con CPS1 (docs/ALTA-JUEGO.md, «G2 en la práctica»); una placa los usa si los necesita
+ * instrucción que en MAME. Se midieron con CPS1 (docs/LECCIONES.md, «Arranque y tiempos»); una placa los usa si los necesita
  * (konami-tmnt2 no: cumple sus compuertas sin ellos).
  *
  *   - la IRQ por autovector espera al reloj E (m68k_reloj_e);
