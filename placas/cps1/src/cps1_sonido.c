@@ -132,7 +132,7 @@ static void sucesos(Cps1 *g, u64 t)
             s->cola_n--;
         } else if (primero == t_ym) {
             if (opm_temp_csm(&s->temp, &s->opm)) ym_hasta(s, t_ym);
-            opm_temp_vencer(&s->temp, &s->opm);
+            opm_temp_vencer(&s->temp, &s->opm, 1u);
         } else {
             mezclar(g, s->actualizaciones + 1u);
         }
@@ -180,11 +180,11 @@ static void chips_escribir(Cps1 *g, u16 a, u8 v)
         ym_hasta(s, t);
         if (s->ym_dir == 0x14) {
             opm_modo(&s->opm, v);
-            opm_temp_control(&s->temp, &s->opm, v, t);
+            opm_temp_control(&s->temp, &s->opm, v, t, s->opm.relojes, 1u);
         } else {
             opm_escribir(&s->opm, s->ym_dir, v);
         }
-        opm_temp_ocupar(&s->temp, t);
+        opm_temp_ocupar(&s->temp, t, 1u);
         break;
     case 0xF002:
         s->est_oki++;

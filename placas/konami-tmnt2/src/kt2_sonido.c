@@ -11,10 +11,8 @@
  * pide NMI desde su pin SH1, que sube cada 4 disparos de 16 ticks de su reloj; solo la subida llega al Z80 (sh1_cb =
  * z80_nmi_w).
  *
- * YM2151: sus temporizadores A y B y los flags de estado, que el programa del Z80 espera en un bucle, están aquí; la síntesis
- * es nucleos/ym2151. Los periodos son los de ymfm (BSD-3): A = (1024 - NA) x 64 ciclos del YM; B = (256 - NB) x 1024 menos
- * (muestras & 15) x 64 en la carga. Tras cada escritura el chip queda ocupado 64 ciclos del YM (bit 7 del estado). La IRQ
- * del YM no está conectada en ninguno de los dos juegos (MAME no le pone irq_handler).
+ * YM2151: el chip es nucleos/ym2151, con sus temporizadores A y B y el estado que el programa del Z80 espera en un bucle. Su
+ * IRQ no está conectada en ninguno de los dos juegos (MAME no le pone irq_handler).
  * K053260: las voces están en el núcleo común (nucleos/k053260/k260.c). Los dos chips generan una muestra cada 64 ciclos de
  * su reloj (3,579545 MHz): el audio se genera de forma perezosa, hasta el instante de cada escritura del Z80 y al final del
  * cuadro.
@@ -29,8 +27,7 @@
 
 #include "kt2_oraculo.h"
 #include "kt2_sonido.h"
-
-#define KT2_NUNCA (~(u64)0)       /* temporizador parado */
+#include "opm_temporizadores.h"
 
 /* Ciclo del 68000 en que dispara el temporizador n del K053260 (el primero es n = 0): 16 ticks por disparo */
 static u64 disparo_en(u32 n)
@@ -38,39 +35,14 @@ static u64 disparo_en(u32 n)
     return (u64)16u * (n + 1u) * KT2_RELOJ_68000 / KT2_CLK_K053260;
 }
 
-/* Ciclos del 68000 que tardan `ciclos_ym` ciclos del reloj del YM2151 */
-static u64 ym_en_cyc(u64 ciclos_ym)
-{
-    return ciclos_ym * KT2_RELOJ_68000 / KT2_CLK_YM;
-}
-
-/* Periodo del timer A en ciclos del YM: NA = registros 0x10 (8 bits altos) y 0x11 (2 bits bajos) */
-static u64 ciclos_a(const Kt2 *g)
-{
-    unsigned na = (unsigned)g->opm.reg[0x10] << 2 | (g->opm.reg[0x11] & 3u);
-    return (u64)(1024u - na) * 64u;
-}
-
-/* Periodo del timer B en ciclos del YM: NB = registro 0x12 */
-static u64 ciclos_b(const Kt2 *g)
-{
-    return (u64)(256u - g->opm.reg[0x12]) * 1024u;
-}
-
-/* Ciclos del 68000 que dura un periodo de `ciclos_ym` ciclos del YM, sin perder la parte fraccionaria: el resto (en
- * 1/KT2_CLK_YM de ciclo) se arrastra al periodo siguiente. Con ym_en_cyc cada desbordamiento perdía hasta un ciclo, y como el
- * programa del Z80 sigue estos timers la deriva llegaba a ~10 ppm (0,28 ms tras 29 s respecto a MAME, medido en Sunset). */
-static u64 periodo_ym(u64 *resto, u64 ciclos_ym)
-{
-    u64 num = *resto + ciclos_ym * KT2_RELOJ_68000;
-    *resto = num % KT2_CLK_YM;
-    return num / KT2_CLK_YM;
-}
-
 /* --- Audio: una muestra cada 64 ciclos del reloj de los chips --- */
 
+/* Lo que corre pocas veces, aparte: dentro de z80_read y del bucle del Z80, cada byte leído guardaba y restauraba los registros
+ * que usa el generador de audio */
+#define APARTE __attribute__((noinline))
+
 /* Genera las muestras que corresponden hasta el ciclo del 68000 dado */
-void kt2_audio_hasta(Kt2 *g, u64 ciclo)
+APARTE void kt2_audio_hasta(Kt2 *g, u64 ciclo)
 {
     u64 n = ciclo * KT2_CLK_YM / (64u * KT2_RELOJ_68000);
     while (g->aud_n < n) {
@@ -139,65 +111,70 @@ static void k_z80_wr(Kt2 *g, u16 off, u8 v)
     k260_escribir(&g->k260, (u8)off, v);
 }
 
-/* --- YM2151 (temporizadores, flags y ocupado; la síntesis es nucleos/ym2151) --- */
+/* --- YM2151, temporizadores y estado (nucleos/ym2151/opm_temporizadores.h) ---
+ * Cuentan en 1/KT2_CLK_YM de ciclo del 68000, donde un ciclo del chip es entero. En ciclos del 68000 cada desbordamiento perdía
+ * hasta uno, y como el programa del Z80 los sigue la deriva llegaba a ~10 ppm (0,28 ms tras 29 s respecto a MAME, medido en
+ * Sunset). */
 
-/* Escritura del registro 0x14: flags de reset (bits 4 y 5), carga de los timers (bits 0 y 1). Cargar un timer que ya corre no
- * lo reinicia. Cuando el bit de carga se baja, el timer se para. */
-static void ym_control(Kt2 *g, u8 v)
+#define YM_CICLO KT2_RELOJ_68000
+
+static u64 ym_instante(u64 ciclo) { return ciclo * KT2_CLK_YM; }
+
+static u64 ym_juntar(u64 ciclo, u64 resto) { return ciclo == OPM_NUNCA ? OPM_NUNCA : ym_instante(ciclo) + resto; }
+
+static void ym_separar(u64 t, u64 *ciclo, u64 *resto)
 {
-    u64 ahora = g->zreloj;
-    if (v & 0x10u) g->ym_estado &= (u8)~0x01u;
-    if (v & 0x20u) g->ym_estado &= (u8)~0x02u;
-    if (v & 0x01u) {
-        if (g->ym_a_proximo == KT2_NUNCA) {
-            g->ym_a_resto = 0;
-            g->ym_a_proximo = ahora + periodo_ym(&g->ym_a_resto, ciclos_a(g));
-        }
-    }
-    else g->ym_a_proximo = KT2_NUNCA;
-    if (v & 0x02u) {
-        if (g->ym_b_proximo == KT2_NUNCA) {
-            /* el multiplicador de 16 corre libre: el primer tick es más corto en (muestras & 15) muestras. En MAME ese contador
-             * (m_total_clocks) cuenta también la muestra del instante 0, así que al escribir en el instante t vale
-             * floor(t * fm) + 1 y no floor(t * fm), que es lo que lleva kt2_audio_hasta (medido en Sunset contra MAME: sin el
-             * +1 el primer periodo salía una muestra, 17,9 µs, más largo y el Z80 iba 18 µs por detrás del de MAME para
-             * siempre). */
-            u64 ciclos = ((u64)(256u - g->opm.reg[0x12]) * 16u - ((g->opm.relojes + 1u) & 15u)) * 64u;
-            g->ym_b_resto = 0;
-            g->ym_b_proximo = ahora + periodo_ym(&g->ym_b_resto, ciclos);
-        }
-    }
-    else g->ym_b_proximo = KT2_NUNCA;
+    *ciclo = t == OPM_NUNCA ? OPM_NUNCA : t / KT2_CLK_YM;
+    if (t != OPM_NUNCA) *resto = t % KT2_CLK_YM;
 }
 
-/* Desbordamiento de un timer: pone su flag si el bit de enable del 0x14 está activo (como ymfm) y vuelve a contar desde el
- * periodo anterior, para que no se acumule deriva. */
-static void ym_desborde(Kt2 *g, int b, u64 t)
+/* La placa los guarda en ciclos enteros y su resto: es el formato de los estados que ya están guardados */
+static OpmTemp ym_temporizadores(const Kt2 *g)
 {
-    if (!b) {
-        if (g->opm.reg[0x14] & 0x04u) g->ym_estado |= 0x01u;
-        if (g->opm.reg[0x14] & 0x80u) {     /* modo CSM: el desbordamiento del timer A toca todos los canales */
-            kt2_audio_hasta(g, t);
-            opm_csm(&g->opm);
-        }
-        g->ym_a_proximo = t + periodo_ym(&g->ym_a_resto, ciclos_a(g));
-    } else {
-        if (g->opm.reg[0x14] & 0x08u) g->ym_estado |= 0x02u;
-        g->ym_b_proximo = t + periodo_ym(&g->ym_b_resto, ciclos_b(g));
-    }
+    OpmTemp t = { ym_juntar(g->ym_a_proximo, g->ym_a_resto), ym_juntar(g->ym_b_proximo, g->ym_b_resto),
+                  ym_instante(g->ym_ocupado_fin), g->ym_estado };
+    return t;
+}
+
+static void ym_anotar(Kt2 *g, const OpmTemp *t)
+{
+    ym_separar(t->a, &g->ym_a_proximo, &g->ym_a_resto);
+    ym_separar(t->b, &g->ym_b_proximo, &g->ym_b_resto);
+    g->ym_ocupado_fin = t->ocupado_fin / KT2_CLK_YM;
+    g->ym_estado = t->estado;
+}
+
+/* El desbordamiento que cae en el ciclo dado */
+static APARTE void ym_desborde(Kt2 *g, u64 ciclo)
+{
+    OpmTemp t = ym_temporizadores(g);
+    if (opm_temp_csm(&t, &g->opm)) kt2_audio_hasta(g, ciclo);
+    opm_temp_vencer(&t, &g->opm, YM_CICLO);
+    ym_anotar(g, &t);
 }
 
 static void ym_escribir_dato(Kt2 *g, u8 v)
 {
+    OpmTemp t = ym_temporizadores(g);
+    const u64 ahora = ym_instante(g->zreloj);
     g->est_z80_ym++;
     kt2_audio_hasta(g, g->zreloj);
     if (g->ym_dir == 0x14) {
         opm_modo(&g->opm, v);
-        ym_control(g, v);
+        /* kt2_audio_hasta no cuenta la muestra del instante 0, y MAME sí: es el +1. Sin él, el primer periodo de B salía una
+         * muestra (17,9 µs) más largo y el Z80 iba 18 µs por detrás del de MAME para siempre (medido en Sunset) */
+        opm_temp_control(&t, &g->opm, v, ahora, g->opm.relojes + 1u, YM_CICLO);
     } else {
         opm_escribir(&g->opm, g->ym_dir, v);
     }
-    g->ym_ocupado_fin = g->zreloj + ym_en_cyc(64u);      /* ymfm_set_busy_end(32 * prescaler 2) */
+    opm_temp_ocupar(&t, ahora, YM_CICLO);
+    ym_anotar(g, &t);
+}
+
+static u8 ym_leer_estado(const Kt2 *g)
+{
+    const OpmTemp t = ym_temporizadores(g);
+    return opm_temp_estado(&t, ym_instante(g->zreloj));
 }
 
 /* --- Bus del Z80 (núcleo común: z80.h) --- */
@@ -209,7 +186,7 @@ uint8_t z80_read(Kt2 *g, uint16_t a)
     if (a == 0xF800u || a == 0xF801u) {
         g->est_z80_ym++;
         if (a == 0xF800u) return 0xFF;
-        return (u8)(g->ym_estado | (g->zreloj < g->ym_ocupado_fin ? 0x80u : 0u));
+        return ym_leer_estado(g);
     }
     if (a >= 0xFA00u && a <= 0xFA2Fu) return k_z80_rd(g, (u16)(a - 0xFA00u));
     sin_dispositivo(g, a);
@@ -308,10 +285,9 @@ void kt2_sonido_reiniciar(Kt2 *g)
     opm_reiniciar(&g->opm);
     k260_reiniciar(&g->k260);
     g->ym_dir = 0;
-    g->ym_estado = 0;
-    g->ym_ocupado_fin = 0;
-    g->ym_a_proximo = KT2_NUNCA;
-    g->ym_b_proximo = KT2_NUNCA;
+    OpmTemp t;
+    opm_temp_iniciar(&t);
+    ym_anotar(g, &t);
     g->ym_a_resto = 0;
     g->ym_b_resto = 0;
 }
@@ -339,14 +315,12 @@ void kt2_sonido_encender(Kt2 *g)
 void kt2_sonido_hasta(Kt2 *g, u64 limite)
 {
     for (;;) {
-        /* el próximo suceso: disparo del K053260 (0) o desbordamiento del timer A (1) o del B (2) */
-        u64 t = g->k_proximo;
-        int quien = 0;
-        if (g->ym_a_proximo < t) { t = g->ym_a_proximo; quien = 1; }
-        if (g->ym_b_proximo < t) { t = g->ym_b_proximo; quien = 2; }
+        /* el próximo suceso: un disparo del K053260 o un desbordamiento del YM2151 */
+        const u64 t_ym = g->ym_a_proximo < g->ym_b_proximo ? g->ym_a_proximo : g->ym_b_proximo;
+        const u64 t = t_ym < g->k_proximo ? t_ym : g->k_proximo;
         if (t <= g->zreloj) {
-            if (quien == 0) disparo(g);
-            else ym_desborde(g, quien == 2, t);
+            if (t_ym < g->k_proximo) ym_desborde(g, t);
+            else disparo(g);
             continue;
         }
         if (g->zreloj >= limite) break;

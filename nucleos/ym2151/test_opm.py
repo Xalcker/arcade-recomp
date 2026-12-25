@@ -51,11 +51,27 @@ class Nucleo(unittest.TestCase):
         self.assertIn("opm_temporizadores: ok", r.stdout)
 
 
+class UnSoloChip(unittest.TestCase):
+    def test_nadie_mas_calcula_los_periodos(self):
+        """Los temporizadores son de aquí: una placa que lea sus registros (0x10 a 0x12) está haciendo otra copia."""
+        raiz = os.path.dirname(os.path.dirname(AQUI))
+        vistos = 0
+        for carpeta in ("juegos", "placas"):
+            for base, _, archivos in os.walk(os.path.join(raiz, carpeta)):
+                for nombre in archivos:
+                    if nombre.endswith((".c", ".h")) and os.path.basename(base) != "tests":
+                        with open(os.path.join(base, nombre), encoding="utf-8", errors="replace") as f:
+                            texto = f.read()
+                        vistos += "opm_temp_vencer(" in texto
+                        self.assertNotRegex(texto, r"opm\.reg\[0x1[0-2]\]", os.path.join(base, nombre))
+        self.assertEqual(vistos, 4, "las placas con YM2151: CPS1, konami-tmnt2, X-Men y Simpsons")
+
+
 class Licencia(unittest.TestCase):
-    """El aviso BSD-3-Clause de ymfm tiene que seguir completo en los dos archivos que lo llevan."""
+    """El aviso BSD-3-Clause de ymfm tiene que seguir completo en los archivos que lo llevan."""
 
     FRAGMENTOS = (
-        "BSD 3-Clause License",
+        "BSD-3-Clause",
         "Copyright (c) 2021, Aaron Giles",
         "Redistribution and use in source and binary forms",
         "retain the above copyright notice",
@@ -64,12 +80,12 @@ class Licencia(unittest.TestCase):
     )
 
     def test_aviso_completo(self):
-        for nombre in ("opm.c", "opm_tablas.h"):
+        for nombre in ("opm.c", "opm_tablas.h", "opm_temporizadores.c"):
             with open(os.path.join(AQUI, nombre), encoding="utf-8") as f:
                 texto = f.read()
-            texto = re.sub(r"\s*\n\s*\*\s*", " ", texto)   # une las líneas del comentario
+            texto = re.sub(r"\s*\n\s*\*\s*", " ", texto).lower()    # une las líneas del comentario
             for fragmento in self.FRAGMENTOS:
-                self.assertIn(fragmento, texto, "%s ya no trae «%s»" % (nombre, fragmento))
+                self.assertIn(fragmento.lower(), texto, "%s ya no trae «%s»" % (nombre, fragmento))
 
     def test_procedencia_anota_el_origen(self):
         with open(os.path.join(AQUI, "PROCEDENCIA.md"), encoding="utf-8") as f:

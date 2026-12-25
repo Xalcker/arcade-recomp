@@ -183,7 +183,7 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 
 - Los arneses de medición estaban en `scratchpad\bench`, que se borró. Los del Z80 y del K053260 se rehicieron y están en `tools/inventario/`; los del YM2151 contra ymfm (necesita las fuentes de ymfm) y del 68000 contra Musashi no se han recuperado.
 - Simpsons no tiene LICENSE. Hay que darle la misma que al monorepo (MIT) antes de copiar su código.
-- Simpsons no modela el bit de ocupado del YM2151; Sunset sí.
+- Simpsons no acorta el primer periodo del temporizador B del YM2151 ni modela su bit de ocupado, y los demás juegos sí: su música va un 5 % lenta respecto a MAME ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Con los temporizadores comunes es un cambio en `juegos/simpsons/src/sound/ym2151.c`.
 - Sunset: el residuo de `zram` (138 de 6000 cuadros) tiene una hipótesis sin probar (la hora de cada escritura del Z80 se toma al empezar la instrucción y MAME usa el ciclo exacto del bus), y corregirlo exige tiempos de bus dentro de la instrucción en el núcleo del Z80. El bit de vblank del puerto de la EEPROM dura 24 líneas y en MAME 40. El audio de Sunset no se ha vuelto a comparar con `oraculo.py audio` tras los cambios de tiempo, y no se probaron los 13 sets con `--juego`.
 - Simpsons: no se ha comprobado si la regla de la RAM del Z80 en el vblank (ver `ORACULO.md`) también aplica a su `zram`, que tiene diferencias periódicas sin explicar.
 - El audio de Simpsons con el YM2151 nuevo no está comparado con MAME.

@@ -567,6 +567,17 @@ static void t_sonido(void)
     CHECK((g.ym_estado & 1) == 0, "timer A con NA de 10 bits: todavía no (periodo de 286 ciclos)");
     kt2_sonido_hasta(&g, 288);
     CHECK((g.ym_estado & 1) == 1, "timer A con NA de 10 bits: los 2 bits bajos del registro 0x11 cuentan");
+    kt2_sonido_hasta(&g, 286100);                                 /* 1000 periodos de 286,07: perdiendo la fracción irían 70 ciclos antes */
+    CHECK(g.ym_a_proximo == 1001ull * 64u * KT2_RELOJ_68000 / KT2_CLK_YM, "timer A: sin deriva tras 1000 periodos (%llu)",
+          (unsigned long long)g.ym_a_proximo);
+    for (int csm = 0; csm < 2; csm++) {                           /* en modo CSM el desbordamiento de A toca las teclas */
+        kt2_encender(&g, NULL);
+        z80_write(&g, 0xF800, 0x10); z80_write(&g, 0xF801, 0xFF);
+        z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, csm ? 0x81 : 0x01);
+        kt2_sonido_hasta(&g, 1200);
+        CHECK(g.aud_n == (csm ? 3u : 0u), "CSM %d: el audio de antes de las teclas se genera al desbordar (%llu muestras)", csm,
+              (unsigned long long)g.aud_n);
+    }
     kt2_encender(&g, NULL);
     z80_write(&g, 0xF800, 0x12); z80_write(&g, 0xF801, 0xFF);     /* NB = 255: un periodo de 1024 ciclos del YM (4577 del 68000) */
     z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x0A);     /* carga B y enable de la bandera B */

@@ -1,11 +1,17 @@
 /*
- * Yamaha YM2151 (OPM): registros que escribe el Z80, temporizadores A y B y el bit de estado.
- * La síntesis (8 canales FM de 4 operadores) está en opm.c, un port de ymfm (BSD-3-Clause), el núcleo que usa MAME.
- * Una muestra son 64 ciclos del reloj del chip; los temporizadores cuentan muestras.
+ * El YM2151 (OPM) de la placa: los puertos que escribe y lee el Z80 y una muestra a la vez. El chip está en nucleos/ym2151: la
+ * síntesis en opm.c y los temporizadores en opm_temporizadores.c, los dos con la lógica de ymfm (BSD-3-Clause), la que usa MAME.
+ *
+ * Una muestra son 64 ciclos del reloj del chip, y aquí el tiempo solo avanza de muestra en muestra: una escritura del Z80 cuenta
+ * como hecha en la última generada. Tampoco se modela lo que sigue, que MAME sí hace: el primer periodo del temporizador B más
+ * corto y el chip ocupado tras cada escritura (docs/INVENTARIO.md, «Sonido»).
  */
 #include <string.h>
 
+#include "opm_temporizadores.h"
 #include "ym2151.h"
+
+#define CICLOS_MUESTRA 64u
 
 YM2151 g_ym2151;
 
@@ -16,21 +22,26 @@ void ym2151_init(double clock)
     opm_iniciar(&g_ym2151.opm);
 }
 
-/* Escritura del registro 0x14: flags de reset (bits 4 y 5) y carga de los temporizadores (bits 0 y 1).
- * Cargar un temporizador que ya corre no lo reinicia; al bajar el bit de carga, se para. */
-static void escribir_modo(YM2151 *y, uint8_t v)
+/* En YM2151 los temporizadores van como las muestras que les faltan, que es el formato de los estados ya guardados. El núcleo
+ * los lleva como el ciclo en que vencen, contado aquí desde la última muestra generada */
+static uint64_t ciclo_de(int faltan) { return faltan > 0 ? (uint64_t)faltan * CICLOS_MUESTRA : OPM_NUNCA; }
+
+static OpmTemp temporizadores(const YM2151 *y)
 {
-    opm_modo(&y->opm, v);
-    if (v & 0x10) y->status &= (uint8_t)~1;
-    if (v & 0x20) y->status &= (uint8_t)~2;
-    if ((v & 1) && y->timer_a <= 0)
-        y->timer_a = 1024 - ((y->opm.reg[0x10] << 2) | (y->opm.reg[0x11] & 3));
-    if (!(v & 1))
-        y->timer_a = 0;
-    if ((v & 2) && y->timer_b <= 0)
-        y->timer_b = (256 - y->opm.reg[0x12]) * 16;
-    if (!(v & 2))
-        y->timer_b = 0;
+    OpmTemp t = { ciclo_de(y->timer_a), ciclo_de(y->timer_b), 0, y->status };
+    return t;
+}
+
+static int faltan_desde(uint64_t ahora, uint64_t vence)
+{
+    return vence == OPM_NUNCA ? 0 : (int)((vence - ahora) / CICLOS_MUESTRA);
+}
+
+static void anotar(YM2151 *y, const OpmTemp *t, uint64_t ahora)
+{
+    y->timer_a = faltan_desde(ahora, t->a);
+    y->timer_b = faltan_desde(ahora, t->b);
+    y->status = t->estado;
 }
 
 void ym2151_write(int port, uint8_t v)
@@ -40,10 +51,14 @@ void ym2151_write(int port, uint8_t v)
         y->addr = v;
         return;
     }
-    if (y->addr == 0x14)
-        escribir_modo(y, v);
-    else
+    if (y->addr == 0x14) {
+        OpmTemp t = temporizadores(y);
+        opm_modo(&y->opm, v);
+        opm_temp_control(&t, &y->opm, v, 0, 0, 1);
+        anotar(y, &t, 0);
+    } else {
         opm_escribir(&y->opm, y->addr, v);
+    }
 }
 
 uint8_t ym2151_read(void)
@@ -51,27 +66,14 @@ uint8_t ym2151_read(void)
     return g_ym2151.status;
 }
 
-/* Temporizadores, contados en muestras. Al desbordar, ponen su flag si está activo; el modo CSM del timer A
- * toca todos los canales. */
-static void timers_tick(YM2151 *y)
-{
-    uint8_t ctl = y->opm.reg[0x14];
-    if (y->timer_a > 0 && --y->timer_a == 0) {
-        if (ctl & 4) y->status |= 1;
-        y->timer_a = 1024 - ((y->opm.reg[0x10] << 2) | (y->opm.reg[0x11] & 3));
-        if (ctl & 0x80) opm_csm(&y->opm);
-    }
-    if (y->timer_b > 0 && --y->timer_b == 0) {
-        if (ctl & 8) y->status |= 2;
-        y->timer_b = (256 - y->opm.reg[0x12]) * 16;
-    }
-}
-
 void ym2151_sample(int32_t *outl, int32_t *outr)
 {
     YM2151 *y = &g_ym2151;
     int32_t s[2];
-    timers_tick(y);
+    OpmTemp t = temporizadores(y);
+    while (opm_temp_siguiente(&t) <= CICLOS_MUESTRA)
+        opm_temp_vencer(&t, &y->opm, 1);
+    anotar(y, &t, CICLOS_MUESTRA);
     opm_muestra(&y->opm, s);
     *outl = s[0];
     *outr = s[1];
