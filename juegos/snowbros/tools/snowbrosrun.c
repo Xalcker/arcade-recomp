@@ -105,7 +105,6 @@ const RunPlaca run_placa = {
 #ifdef SNOWBROS_CON_RECOMP
     .set_recomp = SNOWBROS_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
-    .con_roms = "SNOWBROS_ROMS",
     .frames = 600, .ram_base = SB_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,

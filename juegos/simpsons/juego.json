@@ -1,0 +1,195 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "simpsons",
+  "sets": [
+    {
+      "set": "simpsons", "padre": null, "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (4 Players World, set 1)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-g01.17c", "tambien": ["1 e. devices.17c"], "tam": 131072, "crc": "9f843def"},
+        {"nombre": "072-j13.13c", "tam": 131072, "crc": "aade2abd"},
+        {"nombre": "072-j12.15c", "tam": 131072, "crc": "479e12f2"},
+        {"nombre": "072-e03.6g", "tambien": ["5 e. devices.6g"], "tam": 131072, "crc": "866b7a35"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons.12c.nv", "tambien": ["simpsons4pa.12c.nv", "simpsons4pe.12c.nv", "simpsons4pe2.12c.nv"], "tam": 128, "crc": "ec3f0449"}
+      ]
+    },
+    {
+      "set": "simpsons2p", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (2 Players World, set 1)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-p01.17c", "tam": 131072, "crc": "07ceeaea"},
+        {"nombre": "072-013.13c", "tambien": ["072-113.13c"], "tam": 131072, "crc": "8781105a"},
+        {"nombre": "072-012.15c", "tam": 131072, "crc": "244f9289"},
+        {"nombre": "072-g03.6g", "tam": 131072, "crc": "76c1850c"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons2p.12c.nv", "tambien": ["simpsons2p2.12c.nv", "simpsons2pa.12c.nv"], "tam": 128, "crc": "fbac4e30"}
+      ]
+    },
+    {
+      "set": "simpsons2p2", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (2 Players World, set 2)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-p01.17c", "tam": 131072, "crc": "07ceeaea"},
+        {"nombre": "072-_13.13c", "tam": 131072, "crc": "54e6df66"},
+        {"nombre": "072-_12.15c", "tam": 131072, "crc": "96636225"},
+        {"nombre": "072-g03.6g", "tam": 131072, "crc": "76c1850c"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons2p2.12c.nv", "tambien": ["simpsons2p.12c.nv", "simpsons2pa.12c.nv"], "tam": 128, "crc": "fbac4e30"}
+      ]
+    },
+    {
+      "set": "simpsons2p3", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (2 Players World, set 3)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-p01.17c", "tam": 131072, "crc": "07ceeaea"},
+        {"nombre": "4.13c", "tam": 131072, "crc": "c3040e4f"},
+        {"nombre": "3.15c", "tam": 131072, "crc": "eb4f5781"},
+        {"nombre": "072-g03.6g", "tam": 131072, "crc": "76c1850c"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons2p.12c.nv", "tambien": ["simpsons2p2.12c.nv", "simpsons2pa.12c.nv"], "tam": 128, "crc": "fbac4e30"}
+      ]
+    },
+    {
+      "set": "simpsons2pa", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (2 Players Asia)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-p01.17c", "tam": 131072, "crc": "07ceeaea"},
+        {"nombre": "072-113.13c", "tambien": ["072-013.13c"], "tam": 131072, "crc": "8781105a"},
+        {"nombre": "072-112.15c", "tam": 131072, "crc": "3bd69404"},
+        {"nombre": "072-e03.6g", "tambien": ["5 e. devices.6g"], "tam": 131072, "crc": "866b7a35"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons2pa.12c.nv", "tambien": ["simpsons2p.12c.nv", "simpsons2p2.12c.nv"], "tam": 128, "crc": "fbac4e30"}
+      ]
+    },
+    {
+      "set": "simpsons2pj", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (2 Players Japan)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-s02.16c", "tam": 131072, "crc": "265f7a47"},
+        {"nombre": "072-t01.17c", "tam": 131072, "crc": "91de5c2d"},
+        {"nombre": "072-213.13c", "tam": 131072, "crc": "b326a9ae"},
+        {"nombre": "072-212.15c", "tam": 131072, "crc": "584d9d37"},
+        {"nombre": "072-g03.6g", "tam": 131072, "crc": "76c1850c"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons2pj.12c.nv", "tam": 128, "crc": "3550a54e"}
+      ]
+    },
+    {
+      "set": "simpsons4pa", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (4 Players Asia)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-v02.16c", "tambien": ["072-g02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-v01.17c", "tam": 131072, "crc": "effd6c09"},
+        {"nombre": "072-x13.13c", "tam": 131072, "crc": "3304abb9"},
+        {"nombre": "072-x12.15c", "tam": 131072, "crc": "fa4fca12"},
+        {"nombre": "072-g03.6g", "tam": 131072, "crc": "76c1850c"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons4pa.12c.nv", "tambien": ["simpsons.12c.nv", "simpsons4pe.12c.nv", "simpsons4pe2.12c.nv"], "tam": 128, "crc": "ec3f0449"}
+      ]
+    },
+    {
+      "set": "simpsons4pe", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (4 Players World, set 2)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "072-g02.16c", "tambien": ["072-v02.16c", "2 e. devices.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "072-g01.17c", "tambien": ["1 e. devices.17c"], "tam": 131072, "crc": "9f843def"},
+        {"nombre": "072-m13.13c", "tam": 131072, "crc": "f36c9423"},
+        {"nombre": "072-l12.15c", "tam": 131072, "crc": "84f9d9ba"},
+        {"nombre": "072-e03.6g", "tambien": ["5 e. devices.6g"], "tam": 131072, "crc": "866b7a35"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons4pe.12c.nv", "tambien": ["simpsons.12c.nv", "simpsons4pa.12c.nv", "simpsons4pe2.12c.nv"], "tam": 128, "crc": "ec3f0449"}
+      ]
+    },
+    {
+      "set": "simpsons4pe2", "padre": "simpsons", "anio": "1991", "fabricante": "Konami",
+      "titulo": "The Simpsons (4 Players World, set 3)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "2 e. devices.16c", "tambien": ["072-g02.16c", "072-v02.16c"], "tam": 131072, "crc": "580ce1d6"},
+        {"nombre": "1 e. devices.17c", "tambien": ["072-g01.17c"], "tam": 131072, "crc": "9f843def"},
+        {"nombre": "4 e. devices.13c", "tam": 131072, "crc": "5f0ada6a"},
+        {"nombre": "3 e. devices.15c", "tam": 131072, "crc": "22d00d1f"},
+        {"nombre": "5 e. devices.6g", "tambien": ["072-e03.6g"], "tam": 131072, "crc": "866b7a35"},
+        {"nombre": "072-b07.18h", "tam": 524288, "crc": "ba1ec910"},
+        {"nombre": "072-b06.16h", "tam": 524288, "crc": "cf2bbcab"},
+        {"nombre": "072-b08.3n", "tam": 1048576, "crc": "7de500ad"},
+        {"nombre": "072-b09.8n", "tam": 1048576, "crc": "aa085093"},
+        {"nombre": "072-b10.12n", "tam": 1048576, "crc": "577dbd53"},
+        {"nombre": "072-b11.16l", "tam": 1048576, "crc": "55fab05d"},
+        {"nombre": "072-d05.1f", "tam": 1048576, "crc": "1397a73b"},
+        {"nombre": "072-d04.1d", "tam": 262144, "crc": "78778013"},
+        {"nombre": "simpsons4pe2.12c.nv", "tambien": ["simpsons.12c.nv", "simpsons4pa.12c.nv", "simpsons4pe.12c.nv"], "tam": 128, "crc": "ec3f0449"}
+      ]
+    }
+  ]
+}

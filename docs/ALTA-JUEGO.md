@@ -147,8 +147,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   también le falta a él.
 - **Lo que no es de la placa ya está hecho:** el cargador, el planificador, el volcado del oráculo, el estado guardado y el programa
   sin ventana son el chasis común, [`placas/comun`](../placas/comun/README.md), y una placa nueva solo se describe. En G1 toca la
-  máquina (`<placa>_maquina.c`, con sus líneas y sus IRQ), `regiones.py`, la tabla que genera
-  `placas/comun/tools/sets_desde_ficha.py` y un `<placa>_load.c` corto. `plan_placa`, el oráculo y el `run` entran en G2, y el
+  máquina (`<placa>_maquina.c`, con sus líneas y sus IRQ), `regiones.py`, la tabla y el `juego.json` que genera
+  `placas/comun/tools/sets_desde_ficha.py`, y un `<placa>_load.c` corto. `plan_placa`, el oráculo y el `run` entran en G2, y el
   estado, en G7. Si a una placa le falta algo, se agrega al chasis: no se copia.
 
 ### G2 en la práctica (lo que salió con TMNT2)

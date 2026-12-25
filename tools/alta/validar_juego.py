@@ -6,8 +6,9 @@
 
 Siempre comprueba: que existan ficha.md y ESTADO.md; que la ficha tenga todos los campos y que lo que ya debe estar
 completo según las compuertas cerradas no tenga POR COMPLETAR; que los sets lleven CRC-32 y SHA-1 bien formados; que
-ESTADO.md tenga las ocho compuertas, con evidencia, fecha y PR en las cerradas y con el orden de dependencias; que no haya
-ROMs, código generado ni arte en la carpeta; y que los archivos tengan los finales de línea del repo.
+ESTADO.md tenga las ocho compuertas, con evidencia, fecha y PR en las cerradas y con el orden de dependencias; que desde G1
+haya juego.json (que esté al día lo comprueba sets_desde_ficha.py --comprobar); que no haya ROMs, código generado ni arte en
+la carpeta; y que los archivos tengan los finales de línea del repo.
 Opcional: --roms (CRC y SHA-1 de las ROMs en disco), --mame o --xml (la ficha coincide con MAME) y --volcado (un
 volcado del oráculo coincide con la ficha).
 Códigos de salida: 0 sin errores (puede haber avisos), 1 con errores, 2 uso incorrecto.
@@ -402,6 +403,8 @@ def main(argv=None):
     if resultado:
         _, sets, regiones = resultado
         nombres_rom = {r.nombre for _, roms in sets.values() for r in roms}
+    if cerrada >= 1 and not os.path.isfile(os.path.join(carpeta, "juego.json")):
+        inf.error("G1 está cerrada y falta juego.json: lo escribe placas/comun/tools/sets_desde_ficha.py %s" % id_carpeta)
     comprobar_archivos(carpeta, nombres_rom, inf)
     try:
         if resultado:

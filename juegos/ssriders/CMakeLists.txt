@@ -1,12 +1,12 @@
 # Sunset Riders: los programas del juego sobre la placa konami-tmnt2 (placas/konami-tmnt2) y los núcleos comunes del repo.
 #
-#   cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSS_ROMS=RUTA/roms/ssriders
+#   cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=RUTA/roms/ssriders
 #   cmake --build build/ssriders
 #   ctest --test-dir build/ssriders
 #
-# Sin SS_ROMS se compilan sscheck, ssrecomp, ssrun, las pruebas sin ROM y ssriders (el juego con la ventana común, si se
-# encuentra SDL3; SDL3_DIR dice dónde) con el intérprete. Con SS_ROMS (la carpeta del set ssriders), ssrecomp genera el C del
-# 68000 de SS_SET durante el build, ssrun y ssriders lo usan y se agregan las pruebas que usan las ROM. El código generado no se
+# Sin ARCADE_ROMS se compilan sscheck, ssrecomp, ssrun, las pruebas sin ROM y ssriders (el juego con la ventana común, si se
+# encuentra SDL3; SDL3_DIR dice dónde) con el intérprete. Con ARCADE_ROMS (la carpeta del set ssriders), ssrecomp genera el C del
+# 68000 de ARCADE_SET durante el build, ssrun y ssriders lo usan y se agregan las pruebas que usan las ROM. El código generado no se
 # versiona y queda en la carpeta del build.
 cmake_minimum_required(VERSION 3.20)
 project(sunsetriders C)
@@ -47,20 +47,16 @@ add_test(NAME estado COMMAND test_estado)
 add_test(NAME sets COMMAND test_sets)
 add_test(NAME video COMMAND test_video)
 
-set(SS_ROMS "" CACHE PATH "Carpeta del set ssriders, para generar el código recompilado")
-set(SS_SET "ssriders" CACHE STRING "Set del que se genera el código recompilado")
-set(SS_TRAZAS_DIR "${CMAKE_BINARY_DIR}/ssrecomp/trazas" CACHE PATH "Trazas (*.trace) que ssrecomp suma al descubrimiento")
-
-if(SS_ROMS)
-  kt2_recompilado(ssriders ss ss_recomp_rt "${SS_ROMS}" "${SS_SET}" "${CMAKE_BINARY_DIR}/ssrecomp/gen" "${SS_TRAZAS_DIR}")
+if(ARCADE_ROMS)
+  kt2_recompilado(ssriders ss ss_recomp_rt "${CMAKE_BINARY_DIR}/ssrecomp/gen")
 
   # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
-  add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --set "${SS_SET}" --mode validate --frames 300)
+  add_test(NAME recomp_diff COMMAND ssrun "${ARCADE_ROMS}" --set "${ARCADE_SET}" --mode validate --frames 300)
   # El dibujo con tus gráficos: la pantalla de Konami con PRESS START tiene que dar siempre la misma imagen
-  add_test(NAME video_roms COMMAND test_video "${SS_ROMS}")
+  add_test(NAME video_roms COMMAND test_video "${ARCADE_ROMS}")
   # Los 13 sets de MAME, cada uno con su EEPROM; los que no estén en la carpeta hacen fallar la prueba
-  add_test(NAME sets_roms COMMAND test_sets "${SS_ROMS}")
-  add_test(NAME estado_roms COMMAND test_estado "${SS_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
+  add_test(NAME sets_roms COMMAND test_sets "${ARCADE_ROMS}")
+  add_test(NAME estado_roms COMMAND test_estado "${ARCADE_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 else()
-  message(STATUS "Sin SS_ROMS: no se genera el código recompilado ni se agregan las pruebas con ROM")
+  message(STATUS "Sin ARCADE_ROMS: no se genera el código recompilado ni se agregan las pruebas con ROM")
 endif()

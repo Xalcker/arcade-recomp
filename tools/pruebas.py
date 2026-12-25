@@ -17,10 +17,17 @@ import subprocess
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Los juegos cuyo CMakeLists.txt acepta la carpeta de ROMs con una variable del mismo nombre que la de entorno
-ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS",
-        "sf2": "CPS1_ROMS", "sf2ce": "CPS1_ROMS", "sf2hf": "CPS1_ROMS", "sfzch": "CPS1_ROMS", "ffight": "CPS1_ROMS",
-        "snowbros": "SNOWBROS_ROMS", "xmen": "XMEN_ROMS"}
+# La variable de entorno con la carpeta de ROMs de cada juego: la del set padre. Los demás son de CPS1 y comparten CPS1_ROMS, la
+# carpeta que contiene la de cada uno
+ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS", "snowbros": "SNOWBROS_ROMS", "xmen": "XMEN_ROMS"}
+
+
+def roms_de(juego, entorno):
+    """La carpeta del set padre, para ARCADE_ROMS de CMake, o "" si no se dio."""
+    roms = entorno.get(ROMS.get(juego, "CPS1_ROMS"), "")
+    if roms and juego not in ROMS:
+        roms = os.path.join(roms, juego)
+    return os.path.abspath(roms).replace(os.sep, "/") if roms else ""
 
 
 def correr(comando, entorno):
@@ -58,10 +65,8 @@ def compilaciones(entorno, fallos):
             if re.search(r"^project\([^)]*\bCXX\b", f.read(), re.MULTILINE):
                 # El C y el C++ con el mismo compilador, o los objetos pueden no enlazar entre sí
                 configurar.append("-DCMAKE_CXX_COMPILER=clang++")
-        if juego in ROMS:
-            # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
-            roms = entorno.get(ROMS[juego], "")
-            configurar.append("-D%s=%s" % (ROMS[juego], os.path.abspath(roms).replace(os.sep, "/") if roms else ""))
+        # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
+        configurar.append("-DARCADE_ROMS=%s" % roms_de(juego, entorno))
         print("\n== compilación de %s" % juego, flush=True)
         pasos = (configurar, ["cmake", "--build", build], ["ctest", "--test-dir", build, "--output-on-failure"])
         if not all(correr(paso, entorno) for paso in pasos):

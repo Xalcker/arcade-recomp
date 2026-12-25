@@ -28,7 +28,7 @@ class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
 
 class Archivos(unittest.TestCase):
     def test_finales_de_linea_lf_y_solo_texto(self):
-        textos = {".c", ".h", ".py", ".lua", ".md"}
+        textos = {".c", ".h", ".py", ".lua", ".md", ".json"}
         for raiz, carpetas, nombres in os.walk(JUEGO):
             carpetas[:] = [c for c in carpetas if c not in ("__pycache__", "roms")]
             for n in nombres:

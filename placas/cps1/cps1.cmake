@@ -24,6 +24,7 @@ include("${RAIZ}/placas/comun/comun.cmake")
 enable_testing()
 
 function(cps1_juego id)
+  arcade_opciones(${id})
   add_library(${id}_core STATIC
     "${CPS1_DIR}/src/cps1_bus.c"
     "${CPS1_DIR}/src/cps1_es.c"
@@ -46,12 +47,11 @@ function(cps1_juego id)
   # El recompilador del 68000 (G3): el generador común con lo de la placa
   arcade_recompilador(${id}recomp ${id}_core "${CPS1_DIR}/tools/cps1recomp.c")
 
-  # Corre el juego y escribe el volcado del oráculo: con el intérprete (G2) y, con CPS1_ROMS, también con su código
+  # Corre el juego y escribe el volcado del oráculo: con el intérprete (G2) y, con ARCADE_ROMS, también con su código
   # recompilado (G3)
   arcade_run(${id}run ${id}_core "${CPS1_DIR}/tools/cps1run.c")
 
   set(programas ${id}run)
-  set(set_ ${id})
   # El juego con la ventana común (frontal, sobre SDL3): juegos/<id>/driver.c es lo único que pone cada juego
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/driver.c")
     include("${RAIZ}/frontal/frontal.cmake")
@@ -62,14 +62,11 @@ function(cps1_juego id)
     endif()
   endif()
 
-  if(CPS1_ROMS)
+  if(ARCADE_ROMS)
     cps1_recompilado(${id} ${programas})
-    if(CPS1_SET)
-      set(set_ "${CPS1_SET}")
-    endif()
   endif()
   if(TARGET ${id} AND TARGET arcade_frontal)
-    target_compile_definitions(${id} PRIVATE CPS1_SET_RECOMP="${set_}")
+    target_compile_definitions(${id} PRIVATE CPS1_SET_RECOMP="${ARCADE_SET}")
   endif()
 
   # Sin ROM solo se puede listar la tabla de sets; el cargador y el bus se prueban en placas/cps1/tests
@@ -78,24 +75,15 @@ endfunction()
 
 # El código recompilado de un set, generado durante el build desde las ROM del usuario, para los programas que se pasen
 function(cps1_recompilado id)
-  set(set_ "${CPS1_SET}")
-  if(NOT set_)
-    set(set_ ${id})
-  endif()
   arcade_recompilado(${id}_recompilado
     RECOMPILADOR ${id}recomp
     NUCLEO ${id}_core
     DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO cps1
-    ROMS "${CPS1_ROMS}/${id}"
-    SET "${set_}"
+    ROMS "${ARCADE_ROMS}"
+    SET "${ARCADE_SET}"
     GEN_DIR "${CMAKE_BINARY_DIR}/gen"
-    TRAZAS_DIR "${CPS1_TRAZAS_DIR}"
     PROGRAMAS ${ARGN}
     DEFINICIONES CPS1_CON_RECOMP)
-  target_compile_definitions(${id}run PRIVATE CPS1_SET_RECOMP="${set_}")
+  target_compile_definitions(${id}run PRIVATE CPS1_SET_RECOMP="${ARCADE_SET}")
 endfunction()
-
-set(CPS1_ROMS "" CACHE PATH "Carpeta que contiene sf2/, sf2ce/...: con ella se genera el código recompilado")
-set(CPS1_SET "" CACHE STRING "Set del que se genera el código recompilado (vacío: el padre)")
-set(CPS1_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de <juego>run --trace) para el descubrimiento")

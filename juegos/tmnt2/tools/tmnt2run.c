@@ -133,6 +133,6 @@ static void resumen(const Kt2 *g, const char *set)
 }
 
 const RunPlaca run_placa = {
-    KT2_RUN, .con_roms = "TMNT2_ROMS", .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
+    KT2_RUN, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
     .resumen = resumen, .revisar = revisar, .antes = kt2_run_antes, .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

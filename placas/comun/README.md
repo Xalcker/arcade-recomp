@@ -9,7 +9,7 @@ oráculos, cuatro estados y cinco programas `run`).
 |---|---|---|
 | `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan los diez juegos, también Simpsons | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
-| `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
+| `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve el 68000 y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
 | `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado: `AFTER`, `LEAVE` y el despachador | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
@@ -75,13 +75,14 @@ mismo ciclo en los dos.
 1. **La máquina** (`<placa>_maquina.c`) y su nombre en `regiones.py` (`MAQUINA`, o `maquina(hz)` si la placa tiene varias).
 2. **La tabla de sets.** Escribe `tools/regiones.py` en la placa, o en el juego si la placa es solo suya: a qué región va cada una de
    la ficha y de qué forma entran sus bytes. Lo que un set de una placa compartida carga distinto va en `juegos/<id>/tools/rarezas.py`
-   (`sf2ce` es el ejemplo). Los juegos de una placa no se anotan: son los que incluyen su `.cmake`. Luego genera la tabla:
+   (`sf2ce` es el ejemplo). Los juegos de una placa no se anotan: son los que incluyen su `.cmake`. Luego genera la tabla y el
+   `juego.json`, que es lo que lee `arcade`:
 
    ```powershell
    python placas/comun/tools/sets_desde_ficha.py mijuego
    ```
 
-   Con `--comprobar` no escribe y dice si alguna tabla no está al día. La tabla se versiona y no se edita a mano.
+   Con `--comprobar` no escribe y dice si algo no está al día. Los dos archivos se versionan y no se editan a mano.
 3. **El cargador** (`<placa>_load.c`) arma sus `RomRegion` y llama a `roms_cargar`. Después hace lo que es de la placa: descifrar,
    decodificar gráficos o poner los interruptores de fábrica. Lo que un set tiene distinto va en los bits de `ArcadeSet.opciones`; si
    es mucho, como en CPS1, en un perfil que define cada juego (`placas/cps1/src/cps1_juego.h`).

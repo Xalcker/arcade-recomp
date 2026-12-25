@@ -5,6 +5,7 @@
 Hace falta un compilador de C (clang, gcc o cc); sin él se saltan las pruebas en C.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -67,6 +68,33 @@ class Tablas(unittest.TestCase):
     def test_las_tablas_de_todos_los_juegos_estan_al_dia(self):
         r = ejecutar([sys.executable, GENERADOR, "--comprobar"], env=dict(os.environ, PYTHONUTF8="1"))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_juego_json_dice_lo_de_la_ficha(self):
+        """Con el padre primero, y solo con los archivos que pide el cargador: los que la placa no lee no hacen falta para jugar."""
+        for juego, placa in sorted(sets_desde_ficha.placas().items()):
+            with self.subTest(juego=juego):
+                carpeta = os.path.join(chasis.RAIZ, "juegos", juego)
+                with open(os.path.join(carpeta, "juego.json"), encoding="utf-8") as f:
+                    datos = json.load(f)
+                with open(os.path.join(carpeta, "ficha.md"), encoding="utf-8") as f:
+                    _, campos, sets, _ = sets_desde_ficha.comun.parsear_ficha(f.read())
+                tabla, _ = sets_desde_ficha.comun.tabla_de_sets(campos["Sets"])
+                self.assertEqual((datos["id"], datos["sets"][0]["set"], datos["sets"][0]["padre"]), (juego, juego, None))
+                self.assertEqual({s["set"]: s["titulo"] for s in datos["sets"]}, {s: t.titulo for s, t in tabla.items()})
+                todos = {(r.nombre, r.tam, r.crc) for _, roms in sets.values() for r in roms}
+                for s in datos["sets"]:
+                    pide = {(r["nombre"], r["tam"], r["crc"]) for r in s["roms"]}
+                    self.assertEqual(len(pide), len(s["roms"]), "%s repite archivos" % s["set"])
+                    tiene = {(r.nombre, r.tam, r.crc): r for r in sets[s["set"]][1]}
+                    self.assertLessEqual(pide, set(tiene))
+                    for r in s["roms"]:
+                        merge = tiene[r["nombre"], r["tam"], r["crc"]].merge
+                        otros = [merge] if merge and merge != r["nombre"] else []
+                        if getattr(placa, "OTROS_NOMBRES", False):
+                            otros = sorted({n for n, tam, crc in todos if (tam, crc) == (r["tam"], r["crc"])} - {r["nombre"]})
+                        self.assertEqual(r.get("tambien", []), otros)
+                    for r in (tiene[k] for k in set(tiene) - pide):
+                        self.assertTrue(r.estado == "nodump" or r.region not in placa.REGIONES, "%s: falta %s" % (s["set"], r.nombre))
 
     def test_un_juego_que_no_existe(self):
         r = ejecutar([sys.executable, GENERADOR, "--comprobar", "pacman"], env=dict(os.environ, PYTHONUTF8="1"))

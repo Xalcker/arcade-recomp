@@ -39,14 +39,14 @@ endfunction()
 #   PREFIJO       el del M68kGenPlaca: el recompilador escribe <prefijo>_gen.h
 #   ROMS, SET     la carpeta del set padre y el set que se genera
 #   GEN_DIR       dónde queda lo generado
-#   TRAZAS_DIR    trazas (*.trace) que se suman al descubrimiento; una nueva se toma en el siguiente build
 #   PROGRAMAS     los que lo usan: se enlazan con la biblioteca
 #   DEFINICIONES  las macros con las que esos programas saben que lo tienen
 #
 # El recompilador enlaza la biblioteca de la placa, así que vuelve a correr con cualquier cambio en ella; como no reescribe lo
-# que sale igual, Ninja solo recompila los archivos generados que cambiaron.
+# que sale igual, Ninja solo recompila los archivos generados que cambiaron. Las trazas (*.trace) que haya en ARCADE_TRAZAS_DIR se
+# suman al descubrimiento; una nueva se toma en el siguiente build.
 function(arcade_recompilado biblioteca)
-  set(obligatorios RECOMPILADOR NUCLEO DESPACHADOR PREFIJO ROMS SET GEN_DIR TRAZAS_DIR)
+  set(obligatorios RECOMPILADOR NUCLEO DESPACHADOR PREFIJO ROMS SET GEN_DIR)
   cmake_parse_arguments(PARSE_ARGV 1 R "" "${obligatorios}" "PROGRAMAS;DEFINICIONES")
   foreach(o ${obligatorios})
     if("${R_${o}}" STREQUAL "")
@@ -76,7 +76,8 @@ function(arcade_recompilado biblioteca)
     list(APPEND generado "${R_GEN_DIR}/code_${i}.c")
   endforeach()
 
-  file(GLOB trazas CONFIGURE_DEPENDS "${R_TRAZAS_DIR}/*.trace")
+  set(ARCADE_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, del programa sin ventana con --trace)")
+  file(GLOB trazas CONFIGURE_DEPENDS "${ARCADE_TRAZAS_DIR}/*.trace")
   set(opciones_trazas)
   foreach(t ${trazas})
     list(APPEND opciones_trazas --trace "${t}")

@@ -1,0 +1,240 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "ssriders",
+  "sets": [
+    {
+      "set": "ssriders", "padre": null, "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver EAC)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064eac02.8e", "tam": 262144, "crc": "5a5425f4"},
+        {"nombre": "064eac03.8g", "tam": 262144, "crc": "093c00fb"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_eac.nv", "tam": 128, "crc": "f6d641a7"}
+      ]
+    },
+    {
+      "set": "ssridersabd", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (2 Players ver ABD)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064abd02.8e", "tam": 262144, "crc": "713406cb"},
+        {"nombre": "064abd03.8g", "tam": 262144, "crc": "680feb3c"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_abd.nv", "tam": 128, "crc": "bfdafedf"}
+      ]
+    },
+    {
+      "set": "ssridersadd", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver ADD)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064add02.8e", "tam": 262144, "crc": "06b0138e"},
+        {"nombre": "064add03.8g", "tam": 262144, "crc": "03eb8b91"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_add.nv", "tam": 128, "crc": "f06242d5"}
+      ]
+    },
+    {
+      "set": "ssriderseaa", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver EAA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064eaa02.8e", "tam": 262144, "crc": "4844660f"},
+        {"nombre": "064eaa03.8g", "tam": 262144, "crc": "0b9bcc7c"},
+        {"nombre": "064eaa04.10e", "tam": 131072, "crc": "5d917c1c"},
+        {"nombre": "064eaa05.10g", "tam": 131072, "crc": "f4647b74"},
+        {"nombre": "064eaa01.2f", "tam": 65536, "crc": "bce45d82"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_eaa.nv", "tam": 128, "crc": "74a45ef5"}
+      ]
+    },
+    {
+      "set": "ssridersebc", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (2 Players ver EBC)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064ebc02.8e", "tam": 262144, "crc": "9bd7d164"},
+        {"nombre": "064ebc03.8g", "tam": 262144, "crc": "40fd4165"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_ebc.nv", "tam": 128, "crc": "1918e90f"}
+      ]
+    },
+    {
+      "set": "ssridersebd", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (2 Players ver EBD)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064ebd02.8e", "tam": 262144, "crc": "8deef9ac"},
+        {"nombre": "064ebd03.8g", "tam": 262144, "crc": "2370c107"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_ebd.nv", "tam": 128, "crc": "cbc903f6"}
+      ]
+    },
+    {
+      "set": "ssridersjac", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver JAC)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064jac02.8e", "tam": 262144, "crc": "64a35f6f"},
+        {"nombre": "064jac03.8g", "tam": 262144, "crc": "b5957946"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_jac.nv", "tam": 128, "crc": "eeb0c55f"}
+      ]
+    },
+    {
+      "set": "ssridersjad", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver JAD)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064jad02.8e", "tam": 262144, "crc": "13709ee6"},
+        {"nombre": "064jad03.8g", "tam": 262144, "crc": "2fa32229"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_jad.nv", "tam": 128, "crc": "8962058c"}
+      ]
+    },
+    {
+      "set": "ssridersjbd", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (2 Players ver JBD)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064jbd02.8e", "tam": 262144, "crc": "7acdc1e3"},
+        {"nombre": "064jbd03.8g", "tam": 262144, "crc": "6a424918"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_jbd.nv", "tam": 128, "crc": "006200e3"}
+      ]
+    },
+    {
+      "set": "ssridersuab", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver UAB)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064uab02.8e", "tam": 262144, "crc": "f1a3c548"},
+        {"nombre": "064uab03.8g", "tam": 262144, "crc": "66a61287"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_uab.nv", "tam": 128, "crc": "fe08b210"}
+      ]
+    },
+    {
+      "set": "ssridersuac", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver UAC)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064uac02.8e", "tam": 262144, "crc": "870473b6"},
+        {"nombre": "064uac03.8g", "tam": 262144, "crc": "eadf289a"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_uac.nv", "tam": 128, "crc": "26c8f1a0"}
+      ]
+    },
+    {
+      "set": "ssridersubc", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (2 Players ver UBC)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064ubc02.8e", "tam": 262144, "crc": "aca7fda5"},
+        {"nombre": "064ubc03.8g", "tam": 262144, "crc": "bb1fdeff"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_ubc.nv", "tam": 128, "crc": "31c5504f"}
+      ]
+    },
+    {
+      "set": "ssridersuda", "padre": "ssriders", "anio": "1991", "fabricante": "Konami",
+      "titulo": "Sunset Riders (4 Players ver UDA)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "064uda02.8e", "tam": 262144, "crc": "5129a6b7"},
+        {"nombre": "064uda03.8g", "tam": 262144, "crc": "9f887214"},
+        {"nombre": "064eab04.10e", "tam": 131072, "crc": "ef2315bd"},
+        {"nombre": "064eab05.10g", "tam": 131072, "crc": "51d6fbc4"},
+        {"nombre": "064e01.2f", "tam": 65536, "crc": "44b9bc52"},
+        {"nombre": "064e12.16k", "tam": 524288, "crc": "e2bdc619"},
+        {"nombre": "064e11.12k", "tam": 524288, "crc": "2d8ca8b0"},
+        {"nombre": "064e09.7l", "tam": 1048576, "crc": "4160c372"},
+        {"nombre": "064e07.3l", "tam": 1048576, "crc": "64dd673c"},
+        {"nombre": "064e06.1d", "tam": 1048576, "crc": "59810df9"},
+        {"nombre": "ssriders_uda.nv", "tam": 128, "crc": "148c6d64"}
+      ]
+    }
+  ]
+}
