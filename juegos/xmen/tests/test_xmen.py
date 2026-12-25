@@ -44,7 +44,8 @@ NUCLEOS = ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
                                                    "xmen_video.c", "xmen_sets.c", "xmen_sonido.c", "xmen_estado.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS] + chasis.FUENTES
-INCLUIR = [os.path.join(JUEGO, "src")] + chasis.INCLUIR + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
+INCLUIR = [os.path.join(JUEGO, "src")] + chasis.INCLUIR + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS] + [
+    os.path.join(RAIZ, "nucleos", "m68k_placa")]       # solo cabeceras
 XMENRUN = [os.path.join(JUEGO, "tools", "xmenrun.c"), chasis.RUN]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS =("xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj", "xmenja", "xmenu", "xmenua")
