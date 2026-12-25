@@ -893,6 +893,9 @@ int main(int argc, char **argv)
         p.j->resumen(p.m, linea, sizeof linea);
         printf("%s\n", linea);
     }
+    /* No se deja para el final del proceso: en Windows, si una DLL (las de DirectX) espera al descargarse un candado que tenía un
+     * hilo ya muerto, el proceso termina ahí mismo, con su código de siempre y sin vaciar stdout */
+    fflush(stdout);
     if (ruta_foto && foto(ruta_foto)) { fprintf(stderr, "no se pudo guardar %s\n", ruta_foto); salida = 1; }
     guardar_nv();
     rebobinado_libre(p.rebobinado);

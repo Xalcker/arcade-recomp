@@ -19,6 +19,18 @@ def correr(comando, **mas):
     return subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, **mas)
 
 
+class Cuenta(dict):
+    """Lo que contó el juego. Si falta un dato (no salió la línea «contador=...»), la prueba falla enseñando qué pasó."""
+    def __init__(self, proceso):
+        super().__init__()
+        self.proceso = proceso
+
+    def __missing__(self, clave):
+        r = self.proceso
+        raise AssertionError("el juego no dijo «%s»\ncódigo de salida: %d\nstdout: %r\nstderr: %r"
+                             % (clave, r.returncode, r.stdout, r.stderr))
+
+
 @unittest.skipUnless(shutil.which("clang"), "hace falta clang")
 class Logica(unittest.TestCase):
     def sin_sdl(self, prueba, *fuentes):
@@ -76,10 +88,10 @@ class Ventana(unittest.TestCase):
         orden += [] if sonido else ["--sin-sonido"]
         entorno = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
         r = correr(orden + list(mas), env=entorno)
-        cuenta = {}
+        cuenta = Cuenta(r)
         for linea in r.stdout.splitlines():
             if linea.startswith("contador="):
-                cuenta = {k: int(v) for k, v in (p.split("=") for p in linea.split())}
+                cuenta.update((k, int(v)) for k, v in (p.split("=") for p in linea.split()))
         return r, cuenta
 
     def test_controles(self):
