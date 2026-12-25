@@ -50,7 +50,7 @@ class Logica(unittest.TestCase):
         self.sin_sdl("test_logica", "logica.c")
 
     def test_menu(self):
-        self.sin_sdl("test_menu", "menu.c")
+        self.sin_sdl("test_menu", "menu.c", "dibujo.c")
 
     def test_rebobinado(self):
         self.sin_sdl("test_rebobinado", "rebobinado.c")
@@ -330,6 +330,20 @@ class Ventana(unittest.TestCase):
                            for i, a in enumerate(["menu"] + ["m_aba"] * 4 + ["m_izq"])), 20, datos=d)
         with open(config, encoding="utf-8") as f:
             self.assertIn("j2_b3=C\n", f.read())
+
+    def test_las_carpetas_de_rom_no_se_pierden(self):
+        """Las usa el programa `arcade`; el juego, al guardar su volumen, las deja como estaban."""
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        roms = "roms=%s\n" % ";".join("C:/una carpeta larga con ñ/%03d" % i for i in range(50))
+        with open(os.path.join(d, "arcade.ini"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(roms)
+        r, _ = self.jugar("".join("%d %d %s\n" % (2 * i, 2 * i + 1, a)
+                                  for i, a in enumerate(["menu"] + ["m_aba"] * 4 + ["m_izq"])), 20, datos=d)
+        self.assertEqual(r.stderr, "")
+        with open(os.path.join(d, "arcade.ini"), encoding="utf-8") as f:
+            texto = f.read()
+        self.assertIn(roms, texto)
+        self.assertIn("volumen=95\n", texto)
 
     def test_volumen_y_menu_en_pantalla(self):
         d = tempfile.mkdtemp(dir=self.tmp.name)

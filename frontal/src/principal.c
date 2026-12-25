@@ -32,6 +32,8 @@
 
 #include "arcade_juego.h"
 #include "config.h"
+#include "controles.h"
+#include "foto.h"
 #include "logica.h"
 #include "menu.h"
 #include "rebobinado.h"
@@ -39,7 +41,6 @@
 #define NV_MAX           65536
 #define CUADROS_EN_COLA  4
 #define TROZO            1024              /* muestras estéreo que se piden de una vez */
-#define UMBRAL_EJE       16000             /* cuánto hay que mover la palanca de un mando */
 #define FOTO_CADA        4                 /* cuadros entre instantáneas del rebobinado */
 #define REBOBINADO_BYTES (64u << 20)       /* alrededor de un minuto de historia */
 #define VUELTAS_POR_PASO 2                 /* vueltas por instantánea que se retrocede: al doble de la velocidad del juego */
@@ -56,7 +57,6 @@ static struct {
     SDL_Renderer *render;
     SDL_Texture *textura, *capa;
     SDL_AudioStream *audio;
-    SDL_Gamepad *mando[ARCADE_JUGADORES];
     const char *set;
     char datos[512], ruta_config[600];
     Config cfg;
@@ -337,89 +337,6 @@ static void cambiar_ranura(int paso)
     nota(texto);
 }
 
-/* ---------- controles ---------- */
-static void mando_abrir(SDL_JoystickID id)
-{
-    for (int i = 0; i < ARCADE_JUGADORES; i++)
-        if (p.mando[i] && SDL_GetGamepadID(p.mando[i]) == id) return;
-    for (int i = 0; i < ARCADE_JUGADORES; i++)
-        if (!p.mando[i]) { p.mando[i] = SDL_OpenGamepad(id); return; }
-}
-
-static void mando_cerrar(SDL_JoystickID id)
-{
-    for (int i = 0; i < ARCADE_JUGADORES; i++)
-        if (p.mando[i] && SDL_GetGamepadID(p.mando[i]) == id) {
-            SDL_CloseGamepad(p.mando[i]);
-            p.mando[i] = NULL;
-        }
-}
-
-/* El mando i es el jugador i: cruceta o palanca izquierda; Start y Back (moneda); los botones de juego según cuántos tenga
- * (arcade_mando_botones). Cualquiera abre el menú con LB+RB y lo mueve: A acepta y B vuelve */
-static void leer_mando(int i, uint8_t pulsada[AC_TOTAL])
-{
-    static const struct { int accion; SDL_GamepadButton boton; } fijos[] = {
-        { AC_ARR, SDL_GAMEPAD_BUTTON_DPAD_UP },     { AC_ABA, SDL_GAMEPAD_BUTTON_DPAD_DOWN },
-        { AC_IZQ, SDL_GAMEPAD_BUTTON_DPAD_LEFT },   { AC_DER, SDL_GAMEPAD_BUTTON_DPAD_RIGHT },
-        { AC_START, SDL_GAMEPAD_BUTTON_START },     { AC_MONEDA, SDL_GAMEPAD_BUTTON_BACK },
-    };
-    static const struct { unsigned bit; SDL_GamepadButton boton; } de_juego[] = {
-        { MANDO_OESTE, SDL_GAMEPAD_BUTTON_WEST },   { MANDO_SUR, SDL_GAMEPAD_BUTTON_SOUTH },
-        { MANDO_ESTE, SDL_GAMEPAD_BUTTON_EAST },    { MANDO_NORTE, SDL_GAMEPAD_BUTTON_NORTH },
-        { MANDO_DERECHO, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
-    };
-    SDL_Gamepad *g = p.mando[i];
-    for (size_t b = 0; b < SDL_arraysize(fijos); b++)
-        if (SDL_GetGamepadButton(g, fijos[b].boton)) pulsada[AC_DE(i, fijos[b].accion)] = 1;
-    unsigned mando = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > UMBRAL_EJE ? MANDO_GATILLO : 0;
-    for (size_t b = 0; b < SDL_arraysize(de_juego); b++)
-        if (SDL_GetGamepadButton(g, de_juego[b].boton)) mando |= de_juego[b].bit;
-    unsigned juego = arcade_mando_botones(p.fila->botones, mando);
-    for (int k = 0; k < ARCADE_BOTONES; k++)
-        if (juego & (1u << k)) pulsada[AC_DE(i, AC_BOTON(k))] = 1;
-    int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
-    if (x < -UMBRAL_EJE) pulsada[AC_DE(i, AC_IZQ)] = 1;
-    if (x > UMBRAL_EJE) pulsada[AC_DE(i, AC_DER)] = 1;
-    if (y < -UMBRAL_EJE) pulsada[AC_DE(i, AC_ARR)] = 1;
-    if (y > UMBRAL_EJE) pulsada[AC_DE(i, AC_ABA)] = 1;
-
-    if (y < -UMBRAL_EJE || SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_UP)) pulsada[AC_M_ARR] = 1;
-    if (y > UMBRAL_EJE || SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) pulsada[AC_M_ABA] = 1;
-    if (x < -UMBRAL_EJE || SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) pulsada[AC_M_IZQ] = 1;
-    if (x > UMBRAL_EJE || SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) pulsada[AC_M_DER] = 1;
-    if (SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_SOUTH)) pulsada[AC_M_ACEPTAR] = 1;
-    if (SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_EAST)) pulsada[AC_M_ATRAS] = 1;
-    if (SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) &&
-        SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) pulsada[AC_MENU] = 1;
-}
-
-static void leer_controles(uint8_t pulsada[AC_TOTAL])
-{
-    int n = 0;
-    const bool *estado = SDL_GetKeyboardState(&n);
-    SDL_Keymod mod = SDL_GetModState();
-    for (int s = 0; s < n; s++)
-        if (estado[s]) config_tecla(&p.cfg, (SDL_Scancode)s, (mod & SDL_KMOD_SHIFT) != 0, pulsada);
-    if (mod & SDL_KMOD_ALT) pulsada[AC_M_ACEPTAR] = 0;       /* Alt+Enter es la pantalla completa */
-    for (int i = 0; i < ARCADE_JUGADORES; i++)
-        if (p.mando[i]) leer_mando(i, pulsada);
-}
-
-/* El guion en lugar del teclado y los mandos. Devuelve la tecla que empieza a pulsarse en esta vuelta, o ninguna */
-static SDL_Scancode leer_guion(const ArcadeGuion *g, uint8_t pulsada[AC_TOTAL])
-{
-    SDL_Scancode nueva = SDL_SCANCODE_UNKNOWN;
-    arcade_guion_aplicar(g, p.cuadro, pulsada);
-    for (int i = 0; i < g->n; i++) {
-        if (g->linea[i].accion >= 0 || p.cuadro < g->linea[i].desde || p.cuadro >= g->linea[i].hasta) continue;
-        SDL_Scancode s = SDL_GetScancodeFromName(g->linea[i].tecla);
-        config_tecla(&p.cfg, s, 0, pulsada);
-        if (p.cuadro == g->linea[i].desde) nueva = s;
-    }
-    return nueva;
-}
-
 static void alternar_pantalla(void)
 {
     p.cfg.completa = !(SDL_GetWindowFlags(p.ventana) & SDL_WINDOW_FULLSCREEN);
@@ -634,24 +551,6 @@ static void refrescar_imagen(void)
     SDL_UpdateTexture(p.textura, NULL, p.j->imagen(p.m), p.ancho * 4);
 }
 
-static int foto(const char *ruta)
-{
-    dibujar();
-    SDL_Surface *leida = SDL_RenderReadPixels(p.render, NULL);
-    SDL_Surface *rgb = leida ? SDL_ConvertSurface(leida, SDL_PIXELFORMAT_RGB24) : NULL;
-    FILE *f = rgb ? fopen(ruta, "wb") : NULL;
-    int mal = !f;
-    if (f) {
-        fprintf(f, "P6\n%d %d\n255\n", rgb->w, rgb->h);
-        for (int y = 0; y < rgb->h; y++)
-            if (fwrite((const uint8_t *)rgb->pixels + (size_t)y * (size_t)rgb->pitch, 3, (size_t)rgb->w, f) != (size_t)rgb->w) mal = 1;
-        if (fclose(f) != 0) mal = 1;
-    }
-    SDL_DestroySurface(rgb);
-    SDL_DestroySurface(leida);
-    return mal;
-}
-
 /* ---------- juego ---------- */
 static void jugar_un_cuadro(const ArcadeEntradas *e, int tirar_audio)
 {
@@ -815,8 +714,8 @@ int main(int argc, char **argv)
         SDL_Scancode nueva = SDL_SCANCODE_UNKNOWN;     /* la tecla que se acaba de pulsar, para asignarla */
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_EVENT_QUIT) salir = 1;
-            else if (ev.type == SDL_EVENT_GAMEPAD_ADDED) mando_abrir(ev.gdevice.which);
-            else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED) mando_cerrar(ev.gdevice.which);
+            else if (ev.type == SDL_EVENT_GAMEPAD_ADDED) controles_mando_abrir(ev.gdevice.which);
+            else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED) controles_mando_cerrar(ev.gdevice.which);
             else if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat) {
                 if (ev.key.scancode == SDL_SCANCODE_RETURN && (ev.key.mod & SDL_KMOD_ALT)) alternar_pantalla();
                 else if (!ruta_guion) nueva = ev.key.scancode;
@@ -825,8 +724,8 @@ int main(int argc, char **argv)
         if (salir) break;
 
         uint8_t pulsada[AC_TOTAL] = { 0 };
-        if (ruta_guion) nueva = leer_guion(&guion, pulsada);
-        else leer_controles(pulsada);
+        if (ruta_guion) nueva = controles_guion(&guion, p.cuadro, &p.cfg, pulsada);
+        else controles_leer(&p.cfg, p.fila->botones, pulsada);
         unsigned ordenes = arcade_ordenes(antes, pulsada);
         double ahora = ruta_guion ? (double)p.cuadro / arcade_cuadros_por_segundo(p.maquina) : (double)SDL_GetTicks() / 1000.0;
         if (ordenes & AC_ORDEN(AC_SALIR)) break;
@@ -906,12 +805,12 @@ int main(int argc, char **argv)
     /* No se deja para el final del proceso: en Windows, si una DLL (las de DirectX) espera al descargarse un candado que tenía un
      * hilo ya muerto, el proceso termina ahí mismo, con su código de siempre y sin vaciar stdout */
     fflush(stdout);
-    if (ruta_foto && foto(ruta_foto)) { fprintf(stderr, "no se pudo guardar %s\n", ruta_foto); salida = 1; }
+    if (ruta_foto) dibujar();
+    if (ruta_foto && foto_guardar(p.render, ruta_foto)) { fprintf(stderr, "no se pudo guardar %s\n", ruta_foto); salida = 1; }
     guardar_nv();
     rebobinado_libre(p.rebobinado);
     free(p.instantanea);
-    for (int i = 0; i < ARCADE_JUGADORES; i++)
-        if (p.mando[i]) SDL_CloseGamepad(p.mando[i]);
+    controles_cerrar();
     if (p.audio) SDL_DestroyAudioStream(p.audio);
     SDL_DestroyTexture(p.capa);
     SDL_DestroyTexture(p.textura);

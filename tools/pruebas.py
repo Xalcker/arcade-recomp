@@ -42,7 +42,7 @@ def en_raiz(*patron):
 def pruebas_de_python(entorno, fallos):
     carpetas = ["tools/alta", "tools/oraculo", "tools/inventario"]
     carpetas += [c for c in en_raiz("nucleos", "*") if os.path.isdir(os.path.join(RAIZ, c))]
-    carpetas += ["frontal/tests"]
+    carpetas += ["frontal/tests", "arcade/tests"]
     carpetas += en_raiz("placas", "*", "tests")
     carpetas += en_raiz("juegos", "*", "tests")
     for carpeta in carpetas:

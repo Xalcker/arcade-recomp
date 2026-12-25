@@ -12,7 +12,7 @@
  * píxeles de ancho, así que la columna 7 siempre queda libre.
  *
  * Los caracteres con acento (á é í ó ú ñ ü y sus mayúsculas) y ¿ ¡ no están en
- * esa tabla: menu.c los compone a partir del glifo base y de los patrones de
+ * esa tabla: dibujo.c los compone a partir del glifo base y de los patrones de
  * abajo.
  */
 #ifndef FONT8X8_H

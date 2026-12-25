@@ -1,6 +1,6 @@
 /*
- * La configuración común a todos los juegos (teclas de los jugadores, volumen, pantalla completa y suavizado de la imagen) y las
- * teclas fijas del programa.
+ * La configuración común a todos los juegos y al programa `arcade` (teclas de los jugadores, volumen, pantalla completa, suavizado
+ * de la imagen y carpetas de ROM) y las teclas fijas del programa.
  * Las teclas son por posición física (scancodes de SDL), no por la letra que traiga el teclado.
  */
 #ifndef ARCADE_CONFIG_H
@@ -10,11 +10,14 @@
 
 #include "logica.h"
 
+#define CONFIG_ROMS 2048
+
 typedef struct {
     int tecla[AC_TOTAL];          /* la de cada control de jugador (0 = ninguna); las órdenes no se asignan */
     int volumen;                  /* 0 a 100 */
     int completa;
     int suave;                    /* 1: imagen interpolada al escalar (se cambia en arcade.ini: filtro_suave) */
+    char roms[CONFIG_ROMS];       /* dónde busca `arcade` las ROM: carpetas separadas por «;», como el rompath de MAME */
 } Config;
 
 void config_fabrica(Config *c);
