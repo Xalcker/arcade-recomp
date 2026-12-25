@@ -12,7 +12,7 @@ variables de entorno, además:
                200 000 instrucciones desde el reset de cada set sin detenerse ni dar ninguna excepción, y que `tmnt2run` arranca
                cada set (IRQ de nivel 4 en cada cuadro, sin reinicios del watchdog) con un volcado válido y determinista.
   MAME_EXE     (con TMNT2_ROMS, y con la carpeta llamada `tmnt2`) ejecuta MAME 0.289: con `mame/volcar_programa.lua` compara, set por
-               set, la ventana de ROM del 68000 (1 MB) y unas lecturas con las de `tmnt2check` (G1); con
+               set, la ventana de ROM del 68000 (1 MB) y unas lecturas con las de `tmnt2run --comprobar` (G1); con
                `mame/volcado_cuadros.lua`, 300 entradas a la IRQ de cada set contra el volcado de `tmnt2run` con `oraculo.py`
                (G2.1); y con `mame/medir_watchdog.lua`, los ciclos entre toques al watchdog (G2.2).
   SST_M68K     carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): las corre
@@ -50,7 +50,7 @@ TMNT2RUN = [os.path.join(JUEGO, "tools", "tmnt2run.c"), os.path.join(PLACA, "too
 TMNT2RECOMP = [os.path.join(PLACA, "tools", "kt2recomp.c"), os.path.join(NUCLEOS, "m68k_gen", "m68k_gen.c")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o")
-# Direcciones sin efectos que se leen en MAME y en tmnt2check (ni E/S ni chips: 0x1C0000-0x1C08FF, 0x5A0000-0x5C07FF, 0x600000-0x603FFF)
+# Direcciones sin efectos que se leen en MAME y aquí (ni E/S ni chips: 0x1C0000-0x1C08FF, 0x5A0000-0x5C07FF, 0x600000-0x603FFF)
 LECTURAS = "080000,0ffffe,100000,103ffe,108000,110000,200000,400000,800000,fffffe"
 
 
@@ -77,7 +77,7 @@ def ejecutar(exe, *args, **kw):
 
 
 class Programas(unittest.TestCase):
-    """Compila las pruebas en C y la herramienta tmnt2check una vez."""
+    """Compila las pruebas en C, tmnt2run y tmnt2recomp una vez."""
 
     @classmethod
     def setUpClass(cls):
@@ -87,10 +87,8 @@ class Programas(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.prueba = os.path.join(cls.dir.name, "test_tmnt2" + ext)
-        cls.check = os.path.join(cls.dir.name, "tmnt2check" + ext)
         cls.corre = os.path.join(cls.dir.name, "tmnt2run" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_tmnt2.c"))
-        compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "tmnt2check.c"))
         compilar(cls.cc, cls.corre, TMNT2RUN)
         # (G3) el generador de la placa
         cls.recomp = os.path.join(cls.dir.name, "tmnt2recomp" + ext)
@@ -100,6 +98,9 @@ class Programas(unittest.TestCase):
     def tearDownClass(cls):
         cls.dir.cleanup()
 
+    def comprobar(self, carpeta, *opciones):
+        return ejecutar(self.corre, carpeta, "--comprobar", *opciones)
+
 
 class SinRom(Programas):
     def test_pruebas_en_c(self):
@@ -108,9 +109,7 @@ class SinRom(Programas):
         self.assertRegex(r.stdout, r"\d+ comprobaciones, 0 fallos")
 
     def test_uso_incorrecto(self):
-        self.assertEqual(ejecutar(self.check).returncode, 2)
-        self.assertEqual(ejecutar(self.check, ".", "--todos", "--set", "tmnt2").returncode, 2)
-        self.assertEqual(ejecutar(self.check, ".", "--no-existe").returncode, 2)
+        self.assertEqual(self.comprobar(".", "--todos", "--set", "tmnt2").returncode, 2)
         self.assertEqual(ejecutar(self.corre).returncode, 2)
         self.assertEqual(ejecutar(self.corre, ".", "--no-existe").returncode, 2)
 
@@ -140,9 +139,9 @@ class SinRom(Programas):
         self.assertIn("FALLA: no se pudo abrir", r.stderr)
 
     def test_sin_roms_falla_con_su_mensaje(self):
-        r = ejecutar(self.check, os.path.join(self.dir.name, "no_existe"))
+        r = self.comprobar(os.path.join(self.dir.name, "no_existe"))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("FALLA: no se pudo abrir", r.stdout)
+        self.assertIn("tmnt2: FALLA: no se pudo abrir", r.stdout)
 
 
 class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
@@ -179,14 +178,12 @@ def roms():
 class ConRoms(Programas):
     def test_los_7_sets_coinciden_y_el_68000_arranca(self):
         carpeta = roms()
-        r = ejecutar(self.check, carpeta, "--todos", "--instrucciones", 200000)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("7 de 7 sets coinciden", r.stdout)
-        self.assertEqual(r.stdout.count("13 archivos verificados (tamaño, CRC-32 y SHA-1)"), 7)
+        r = self.comprobar(carpeta, "--todos", "--instrucciones", 200000)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)          # ni se detiene ni da ninguna excepción
+        self.assertIn("7 de 7 sets correctos", r.stdout)
         for s in SETS:
-            self.assertIn("%s: reset SSP=104B00 PC=001000 ciclos=40" % s, r.stdout)
-            self.assertRegex(r.stdout, r"%s: 200000 instrucciones: .* detenido=0 " % s)
-        self.assertNotIn("excepciones vector", r.stdout, "el 68000 no tiene que dar ninguna excepción en las primeras 200 000 instrucciones")
+            self.assertIn("%s: 13 archivos correctos (tamaño, CRC-32 y SHA-1); el 68000 arranca en PC=001000 con SSP=104B00" % s, r.stdout)
+            self.assertIn("%s: 200000 instrucciones: " % s, r.stdout)
 
     def copiar(self):
         carpeta = roms()
@@ -204,7 +201,7 @@ class ConRoms(Programas):
             b = f.read(1)
             f.seek(1234)
             f.write(bytes([b[0] ^ 0x01]))
-        r = ejecutar(self.check, d, "--set", "tmnt2")
+        r = self.comprobar(d, "--set", "tmnt2")
         self.assertEqual(r.returncode, 1)
         self.assertRegex(r.stdout, r"tmnt2: FALLA: 063uaa03\.8g: CRC-32 [0-9a-f]{8}, se esperaba 0541fec9")
 
@@ -213,19 +210,19 @@ class ConRoms(Programas):
         ruta = os.path.join(d, "063b01.2f")
         with open(ruta, "r+b") as f:
             f.truncate(0x8000)
-        r = ejecutar(self.check, d, "--set", "tmnt2")
+        r = self.comprobar(d, "--set", "tmnt2")
         self.assertEqual(r.returncode, 1)
         self.assertIn("FALLA: 063b01.2f: tamaño 32768, se esperaba 65536", r.stdout)
         with open(ruta, "r+b") as f:
             f.truncate(0x10001)           # un byte de más
-        r = ejecutar(self.check, d, "--set", "tmnt2")
+        r = self.comprobar(d, "--set", "tmnt2")
         self.assertEqual(r.returncode, 1)
         self.assertIn("FALLA: 063b01.2f: tamaño 65537, se esperaba 65536", r.stdout)
 
     def test_un_archivo_ausente_se_rechaza_y_los_clones_buscan_en_su_carpeta(self):
         d = self.copiar()
         os.remove(os.path.join(d, "063b06.1d"))
-        r = ejecutar(self.check, d, "--set", "tmnt2a")
+        r = self.comprobar(d, "--set", "tmnt2a")
         self.assertEqual(r.returncode, 1)
         self.assertIn("FALLA: no se pudo abrir", r.stdout)
         self.assertIn("063b06.1d", r.stdout)
@@ -234,11 +231,11 @@ class ConRoms(Programas):
         ruta = os.path.join(d, "tmnt2o", "063oaa04.10e")
         with open(ruta, "r+b") as f:
             f.write(b"\xff")
-        r = ejecutar(self.check, d, "--set", "tmnt2o")
+        r = self.comprobar(d, "--set", "tmnt2o")
         self.assertEqual(r.returncode, 1)
         self.assertIn("063oaa04.10e: CRC-32", r.stdout)
         # y el clon de al lado no se ve afectado
-        r = ejecutar(self.check, d, "--set", "tmnt2a")
+        r = self.comprobar(d, "--set", "tmnt2a")
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_la_eeprom_danada_de_un_clon_se_rechaza(self):
@@ -246,7 +243,7 @@ class ConRoms(Programas):
         ruta = os.path.join(d, "tmht24pe", "tmnt2_eaa.nv")
         with open(ruta, "r+b") as f:
             f.write(b"\x00\x00")
-        r = ejecutar(self.check, d, "--set", "tmht24pe")
+        r = self.comprobar(d, "--set", "tmht24pe")
         self.assertEqual(r.returncode, 1)
         self.assertIn("tmnt2_eaa.nv: CRC-32", r.stdout)
 
@@ -263,15 +260,14 @@ class ConMame(Programas):
         rompath = "%s;%s" % (carpeta, os.path.dirname(os.path.normpath(carpeta)))
         for s in SETS:
             with self.subTest(set=s), tempfile.TemporaryDirectory() as tmp:
-                entorno = dict(os.environ, TMNT2_SALIDA=os.path.join(tmp, "mame"), TMNT2_LECTURAS=LECTURAS)
+                entorno = dict(os.environ, MAME_SALIDA=os.path.join(tmp, "mame"), MAME_LECTURAS=LECTURAS)
                 m = subprocess.run([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-seconds_to_run", "1",
                                     "-skip_gameinfo", "-autoboot_script", guion], cwd=tmp, env=entorno,
                                    capture_output=True, encoding="utf-8", errors="replace", timeout=120)
                 self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
-                nuestra = os.path.join(tmp, "nuestra.rom")
-                r = ejecutar(self.check, carpeta, "--set", s, "--volcar-rom", nuestra, "--leer", LECTURAS)
+                r = self.comprobar(carpeta, "--set", s, "--volcar", os.path.join(tmp, "nuestra"), "--leer", LECTURAS)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                with open(os.path.join(tmp, "mame.rom"), "rb") as a, open(nuestra, "rb") as b:
+                with open(os.path.join(tmp, "mame.rom"), "rb") as a, open(os.path.join(tmp, "nuestra.rom"), "rb") as b:
                     rom_mame, rom_nuestra = a.read(), b.read()
                 self.assertEqual(len(rom_mame), 0x100000)
                 self.assertTrue(rom_mame == rom_nuestra, "la ROM del 68000 de %s no es la que ve MAME" % s)

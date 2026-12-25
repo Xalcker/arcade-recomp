@@ -158,6 +158,7 @@ static Cps1Imagen *imagen;
 static int video(Cps1 *g, const RunOpciones *o, char *err, size_t errn)
 {
     (void)o;
+    cps1_imagen_liberar(imagen);        /* --comprobar --todos llega aquí una vez por set */
     imagen = cps1_imagen_crear(g);
     if (!imagen) snprintf(err, errn, "sin memoria para la imagen");
     return !imagen;

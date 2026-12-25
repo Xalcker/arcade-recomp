@@ -1,9 +1,9 @@
 # Lo que comparten los juegos de la placa konami-tmnt2 (TMNT2 y Sunset Riders, de konami/tmnt2.cpp en MAME): cada
 # juegos/<id>/CMakeLists.txt incluye este archivo y llama kt2_juego(<id> <programas>).
 #
-# De cada juego salen <programas>check (comprueba las ROM), <programas>recomp (el recompilador del 68000), el juego con la
-# ventana común (<id>, si se encuentra SDL3) y la prueba de su driver. Lo que pone el juego está en juegos/<id>/: su
-# kt2_juego.h, sus tablas de sets, su protección, sus formatos de archivo y sus programas.
+# De cada juego salen <programas>recomp (el recompilador del 68000), <programas>run (el juego sin ventana), el juego con la ventana
+# común (<id>, si se encuentra SDL3) y la prueba de su driver. Lo que pone el juego está en juegos/<id>/: su kt2_juego.h, sus
+# tablas de sets, su protección, sus formatos de archivo y sus programas.
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -24,9 +24,8 @@ include("${RAIZ}/placas/comun/comun.cmake")
 # Aquí y no dentro de la función: ahí no alcanza al directorio y ctest no encontraría las pruebas
 enable_testing()
 
-# La biblioteca <programas>_core con la placa y lo del juego, <programas>check, <programas>recomp, el juego con la ventana
-# común y la prueba del driver. El juego agrega después sus programas de diagnóstico y sus pruebas, y si tiene las ROM llama
-# kt2_recompilado
+# La biblioteca <programas>_core con la placa y lo del juego, <programas>recomp, <programas>run, el juego con la ventana común y la
+# prueba del driver. El juego agrega después sus programas de diagnóstico y sus pruebas, y si tiene las ROM llama kt2_recompilado
 function(kt2_juego id programas)
   arcade_opciones(${id})
   add_library(${programas}_core STATIC
@@ -48,10 +47,6 @@ function(kt2_juego id programas)
   if(UNIX)
     target_link_libraries(${programas}_core PUBLIC m)
   endif()
-
-  # Comprueba el programa de tus ROM (CRC-32 y SHA-1 de MAME) y corre unas instrucciones
-  add_executable(${programas}check tools/${programas}check.c)
-  target_link_libraries(${programas}check PRIVATE ${programas}_core)
 
   # El recompilador del 68000: el generador común con lo de la placa
   arcade_recompilador(${programas}recomp ${programas}_core "${KT2_DIR}/tools/kt2recomp.c")

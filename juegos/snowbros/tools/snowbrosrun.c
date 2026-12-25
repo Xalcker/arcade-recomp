@@ -94,6 +94,8 @@ static const uint8_t *dibujar(Snowbros *g, long k)
 
 static void medir_irq(Snowbros *g) { g->al_leer_vector = run_vector; }
 
+static const RunRegion REGIONES[] = { RUN_REGION("soundcpu", zrom), RUN_REGION("gfx1", gfx) };
+
 static void resumen(const Snowbros *g, const char *set)
 {
     printf("%s: irq nivel 4 %lu, nivel 3 %lu, nivel 2 %lu; reinicios_watchdog=%lu\n", set, (unsigned long)g->plan.atendidas[4],
@@ -109,5 +111,5 @@ const RunPlaca run_placa = {
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,
     .estado = snowbros_estado, .audio = snowbros_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
-    .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
+    .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES), .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
 };

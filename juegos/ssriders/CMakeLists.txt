@@ -13,9 +13,13 @@ project(sunsetriders C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/konami-tmnt2/kt2.cmake")
 
-# ss_core, sscheck, ssrecomp, ssrun, la prueba del driver y el juego con la ventana común
+# ss_core, ssrecomp, ssrun, la prueba del driver y el juego con la ventana común
 kt2_juego(ssriders ss)
 target_sources(ss_core PRIVATE src/ss_eeprom.c)
+
+# Comprueba el programa de tus ROM (CRC-32 y SHA-1 de MAME), corre unos cuadros y dice lo que midió
+add_executable(sscheck tools/sscheck.c)
+target_link_libraries(sscheck PRIVATE ss_core)
 
 # Pruebas sin ROMs: bus, entrelazado y CRC-32
 add_executable(test_load tests/test_load.c)
