@@ -140,6 +140,11 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   `CARPETA_DEL_PADRE/<clon>/` y el padre en `CARPETA_QUE_LA_CONTIENE/<padre>/` (la carpeta del padre tiene que llamarse como el set).
 - **Lo medido en MAME antes de escribir el bus:** qué se lee donde no hay dispositivo (0 en TMNT2; Sunset lee 0xFF), y cuánto
   de la ventana de ROM tiene datos.
+- **El bus de un 68000 es una tabla, no código:** `<juego>_bus.c` define `m68k_mapa` con una fila por zona, en el orden del
+  `address_map` de MAME, y las funciones de sus chips (`nucleos/bus/bus.h` explica las filas; `juegos/snowbros/src/snowbros_bus.c`
+  es un ejemplo corto). En `CMakeLists.txt` se agrega `bus` a `arcade_nucleos`, y la prueba en C de la placa comprueba que
+  `bus_error(&m68k_mapa)` da NULL. El mismo mapa va en el `M68kGenPlaca` del recompilador (G3): una zona que falte en la tabla
+  también le falta a él.
 
 ### G2 en la práctica (lo que salió con TMNT2)
 
@@ -181,7 +186,7 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 
 - **Es un port del recompilador del juego anterior, no uno nuevo:** `tmnt2recomp` salió de `ssrecomp` (Sunset),
   que sale de GENRecomp, y comparte con ellos `nucleos/m68k/m68k_recomp.h` y `m68k_ops.h`. Lo propio de cada placa son cuatro
-  cosas: lo que el análisis da por una dirección razonable (`sane_abs` y `abs_target`), los vectores que siembra (los 64 de la
+  cosas: lo que el análisis da por una dirección razonable (hoy, el mapa de `nucleos/bus`), los vectores que siembra (los 64 de la
   placa, no los 256 del 68000), el tamaño del programa (en TMNT2, 512 KB con datos en una ventana de 1 MB) y cómo se carga el set.
   Con el set padre: 34 077 instrucciones (29,6 % del programa) en 154 funciones y 32 archivos, 8 MB de C.
 - **El código generado no se versiona y vale para un solo set:** las pruebas lo generan en una carpeta temporal y lo borran

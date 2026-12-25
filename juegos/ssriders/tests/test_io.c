@@ -38,27 +38,27 @@ static void prueba_puertos(void)
     er5911_init(&g->eeprom, NULL);
 
     /* P1 en reposo: todo sin pulsar (activo bajo); el byte alto no existe */
-    CHECK(kt2_io_rd(g, 0x1C0000, KT2_LANE_PALABRA) == 0x00FF);
+    CHECK(m68k_rd16(g, 0x1C0000) == 0x00FF);
     kt2_pulsar(g, 0, 0x80, 1);                                   /* START1 */
-    CHECK(kt2_io_rd(g, 0x1C0000, KT2_LANE_PALABRA) == 0x007F);
+    CHECK(m68k_rd16(g, 0x1C0000) == 0x007F);
     kt2_pulsar(g, 0, 0x80, 0);
-    CHECK(kt2_io_rd(g, 0x1C0000, KT2_LANE_IMPAR) == 0x00FF);      /* byte impar: el valor en el byte bajo */
+    CHECK(m68k_rd8(g, 0x1C0001) == 0xFF);                        /* el valor está en el byte impar */
 
     /* Monedas: moneda 1 (bit 0) activa en baja */
     kt2_pulsar_monedas(g, 0x01, 1);
-    CHECK(kt2_io_rd(g, 0x1C0100, KT2_LANE_PALABRA) == 0x00FE);
+    CHECK(m68k_rd16(g, 0x1C0100) == 0x00FE);
     kt2_pulsar_monedas(g, 0x01, 0);
-    CHECK(kt2_io_rd(g, 0x1C0100, KT2_LANE_PALABRA) == 0x00FF);
+    CHECK(m68k_rd16(g, 0x1C0100) == 0x00FF);
 
     /* Puerto de la EEPROM en reposo: DO=1, RDY=1, bits 4-6 y 7 sin pulsar (1); bit 3 (NVBLK) a 1 fuera del
      * vblank y 0 durante él. Con el bit 7 a 1 en reposo, el valor es 0xFB fuera del vblank y 0xF3 dentro */
     g->cuadro_ini = 0;
     g->cyc = 100;
-    CHECK(kt2_io_rd(g, 0x1C0102, KT2_LANE_PALABRA) == 0x00FB);
+    CHECK(m68k_rd16(g, 0x1C0102) == 0x00FB);
     g->cyc = KT2_CICLOS_VBLANK + 10;
-    CHECK(kt2_io_rd(g, 0x1C0102, KT2_LANE_PALABRA) == 0x00F3);
+    CHECK(m68k_rd16(g, 0x1C0102) == 0x00F3);
     g->servicio = 1;                                            /* servicio pulsado: bit 7 a 0 */
-    CHECK((kt2_io_rd(g, 0x1C0102, KT2_LANE_PALABRA) & 0x80) == 0);
+    CHECK((m68k_rd16(g, 0x1C0102) & 0x80) == 0);
     g->servicio = 0;
 
     free(g);
@@ -182,6 +182,7 @@ static void prueba_watchdog(void)
 
 int main(void)
 {
+    CHECK(bus_error(&m68k_mapa) == NULL);
     prueba_puertos();
     prueba_k52109();
     prueba_proteccion();

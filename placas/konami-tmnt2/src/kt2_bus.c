@@ -1,99 +1,58 @@
 /*
- * Bus del 68000 de la placa konami-tmnt2. Lo llama el núcleo (nucleos/m68k); cada acceso cuesta 4 ciclos.
- * La ROM (solo lectura) y la RAM principal (0x104000-0x107FFF) se leen y escriben directo. Todo lo demás pasa a la E/S
- * (kt2_io.c). Lo que no tiene dispositivo se lee como KT2_BUS_VACIO y se cuenta en `unmapped`.
+ * El mapa del 68000 de la placa konami-tmnt2 (nucleos/bus), según tmnt2_main_map y ssriders_main_map de MAME
+ * (src/mame/konami/tmnt2.cpp). Lo que hace cada chip está en kt2_io.c. Lo que no tiene dispositivo se lee como KT2_BUS_VACIO y
+ * se cuenta en `unmapped`.
  */
+#include "bus.h"
 #include "kt2.h"
 #include "kt2_io.h"
 #include "kt2_oraculo.h"
 
-static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
+#define PROT_FIN (0x1C0800u + KT2_PROT_BYTES - 1u)
 
-/* Dónde cae una dirección de ROM o RAM, o NULL si es E/S o no hay dispositivo */
-static u8 *celda(Kt2 *g, uint32_t a)
+void (*kt2_gancho_escritura)(Kt2 *g, u32 a, u16 dato, u16 lanes);
+
+/* Lo que el volcado y la medida ven de una escritura: solo anotan lo que les toca */
+static void escritura(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
-    a &= 0xFFFFFFu;
-    if (a < KT2_ROM_TAM) return &g->rom[a];
-    if (a - KT2_RAM_BASE < KT2_RAM_TAM) return &g->ram[a - KT2_RAM_BASE];
-    return NULL;
+    a &= ~1u;
+    if (kt2_oraculo_activo) kt2_oraculo_w68k(g, a, dato, mascara);
+    if (kt2_gancho_escritura) kt2_gancho_escritura(g, a, dato, mascara);
 }
 
-static void sin_dispositivo(Kt2 *g, uint32_t a)
-{
-    g->unmapped++;
-    g->ult_sin_dispositivo = a & 0xFFFFFFu;
-}
+static const BusRango RANGOS[] = {
+    BUS_ROM(0x000000, KT2_ROM_TAM - 1u, rom, NULL,             NULL),
+    BUS_RAM(0x104000, 0x107FFF, ram,         NULL,             NULL),                    /* RAM principal */
+    BUS_RAM(0x140000, 0x140FFF, pal,         NULL,             escritura),
+    BUS_RAM(0x180000, 0x183FFF, spr,         NULL,             NULL),                    /* sprites */
+    BUS_ES (0x1C0000, 0x1C0007,              kt2_mandos_leer,  kt2_nada_escribir),       /* P1-P4 */
+    BUS_ES (0x1C0100, 0x1C0101,              kt2_monedas_leer, kt2_nada_escribir),
+    BUS_ES (0x1C0102, 0x1C0103,              kt2_eeprom_leer,  kt2_nada_escribir),
+    BUS_ES (0x1C0200, 0x1C0201,              kt2_nada_leer,    kt2_eeprom_escribir),     /* EEPROM y gráficos */
+    BUS_ES (0x1C0300, 0x1C0301,              kt2_nada_leer,    kt2_control_escribir),    /* monedas, RMRD, atenuación */
+    BUS_ES (0x1C0400, 0x1C0401,              kt2_perro_leer,   kt2_perro_escribir),
+    BUS_RAM(0x1C0500, 0x1C057F, ram1c,       NULL,             NULL),
+    BUS_ES (0x1C0800, PROT_FIN,              kt2_proteccion_leer, kt2_proteccion_escribir),
+    BUS_ES (0x5A0000, 0x5A001F,              kt2_k053244_leer, kt2_k053244_escribir),
+    BUS_ES (0x5C0600, 0x5C0603,              kt2_k053260_leer, kt2_k053260_escribir),
+    BUS_ES (0x5C0604, 0x5C0605,              kt2_nada_leer,    kt2_kludge_escribir),     /* la IRQ del Z80 */
+    BUS_ES (0x5C0700, 0x5C071F,              kt2_nada_leer,    kt2_k053251_escribir),
+    BUS_ES (0x600000, 0x603FFF,              kt2_k052109_leer, kt2_k052109_escribir),
+};
 
-uint16_t m68k_fetch(Kt2 *g, uint32_t a)
-{
-    g->cyc += 4;
-    u8 *p = celda(g, a);
-    if (!p) {
-        if (KT2_FETCH_ANOTA) sin_dispositivo(g, a);
-        else g->unmapped++;
-        return KT2_BUS_VACIO;
-    }
-    return be16(p);
-}
-
-uint8_t m68k_rd8(Kt2 *g, uint32_t a)
-{
-    g->cyc += 4;
-    u8 *p = celda(g, a);
-    if (p) return *p;
-    a &= 0xFFFFFFu;
-    if (!kt2_io_mapeada(a)) { sin_dispositivo(g, a); return (u8)KT2_BUS_VACIO; }
-    u16 w = kt2_io_rd(g, a & ~1u, (a & 1u) ? KT2_LANE_IMPAR : KT2_LANE_PAR);
-    u8 v = (a & 1u) ? (u8)w : (u8)(w >> 8);
 #ifdef KT2_ORACULO_LECTURAS
-    if (kt2_oraculo_activo) kt2_oraculo_r68k(g, a, v, 1);
-#endif
-    return v;
-}
-
-uint16_t m68k_rd16(Kt2 *g, uint32_t a)
+static void al_leer(Kt2 *g, u32 a, u16 v, int bytes)
 {
-    g->cyc += 4;
-    u8 *p = celda(g, a);
-    if (p) return be16(p);
-    a &= 0xFFFFFFu;
-    if (!kt2_io_mapeada(a)) { sin_dispositivo(g, a); return KT2_BUS_VACIO; }
-    u16 w = kt2_io_rd(g, a, KT2_LANE_PALABRA);
+    if (kt2_oraculo_activo) kt2_oraculo_r68k(g, a, v, bytes);
+}
+#endif
+
+const BusMapa m68k_mapa = {
+    .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = KT2_BUS_VACIO, .al_escribir = escritura,
 #ifdef KT2_ORACULO_LECTURAS
-    if (kt2_oraculo_activo) kt2_oraculo_r68k(g, a, w, 2);
+    .al_leer = al_leer,
 #endif
-    return w;
-}
-
-void m68k_wr8(Kt2 *g, uint32_t a, uint8_t v)
-{
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    if (a < KT2_ROM_TAM) return;                  /* la ROM no se escribe */
-    u8 *p = celda(g, a);
-    if (p) { *p = v; return; }
-    if (!kt2_io_mapeada(a)) { sin_dispositivo(g, a); return; }
-    if (a & 1u) kt2_io_wr(g, a & ~1u, v, KT2_LANE_IMPAR);
-    else        kt2_io_wr(g, a, (u16)((u16)v << 8), KT2_LANE_PAR);
-}
-
-void m68k_wr16(Kt2 *g, uint32_t a, uint16_t v)
-{
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    if (a < KT2_ROM_TAM) return;                  /* la ROM no se escribe */
-    u8 *p = celda(g, a);
-    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; return; }
-    if (!kt2_io_mapeada(a)) { sin_dispositivo(g, a); return; }
-    kt2_io_wr(g, a, v, KT2_LANE_PALABRA);
-}
-
-/* Sin ciclos ni cuenta: lo usa el núcleo al salir del código generado. Sin E/S: no tiene efectos */
-uint16_t m68k_peek16(Kt2 *g, uint32_t a)
-{
-    u8 *p = celda(g, a);
-    return p ? be16(p) : KT2_BUS_VACIO;
-}
+};
 
 /* Instrucción RESET: en estos arcades no hay un periférico que deba reiniciarse aquí (como en MAME) */
 void m68k_reset_line(Kt2 *g) { (void)g; }

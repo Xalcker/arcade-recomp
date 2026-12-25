@@ -41,13 +41,15 @@ import comun  # noqa: E402
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
                                                    "snowbros_oraculo.c", "snowbros_video.c", "snowbros_estado.c",
                                                    "snowbros_sonido.c")] + [
+    os.path.join(RAIZ, "nucleos", "bus", "bus.c"),
     os.path.join(RAIZ, "nucleos", "z80", "z80.c"), os.path.join(RAIZ, "nucleos", "ym3812", "opl2_temporizadores.c"),
     os.path.join(RAIZ, "nucleos", "ym3812", "opl2.c"), os.path.join(RAIZ, "nucleos", "remuestreo", "lofi.c"),
     os.path.join(RAIZ, "nucleos", "png", "png.c"),
     os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
     os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c"),
     os.path.join(RAIZ, "nucleos", "estado", "estado.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
+INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "bus"),
+           os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
            os.path.join(RAIZ, "nucleos", "m68k_placa"), os.path.join(RAIZ, "nucleos", "png"), os.path.join(RAIZ, "nucleos", "z80"),
            os.path.join(RAIZ, "nucleos", "ym3812"), os.path.join(RAIZ, "nucleos", "remuestreo"),
            os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32"), os.path.join(RAIZ, "nucleos", "estado")]

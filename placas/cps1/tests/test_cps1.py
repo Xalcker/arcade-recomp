@@ -73,10 +73,10 @@ FUENTES = [os.path.join(PLACA, "src", n + ".c")
            for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_oraculo", "cps1_placa", "cps1_sonido",
                      "cps1_video")]
 FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in (
-    "crc32/crc32.c", "estado/estado.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c", "okim6295/okim6295.c", "png/png.c",
-    "remuestreo/lofi.c", "sha1/sha1.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")]
+    "bus/bus.c", "crc32/crc32.c", "estado/estado.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c",
+    "okim6295/okim6295.c", "png/png.c", "remuestreo/lofi.c", "sha1/sha1.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")]
 INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in (
-    "crc32", "estado", "m68k", "m68k_irq", "m68k_placa", "okim6295", "png", "remuestreo", "sha1", "ym2151", "z80")]
+    "bus", "crc32", "estado", "m68k", "m68k_irq", "m68k_placa", "okim6295", "png", "remuestreo", "sha1", "ym2151", "z80")]
 
 
 def compilador():

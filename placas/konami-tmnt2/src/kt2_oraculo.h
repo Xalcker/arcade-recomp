@@ -53,7 +53,8 @@ void kt2_oraculo_irq(Kt2 *g, int nivel);
 void kt2_oraculo_despues(Kt2 *g);
 /* El vblank empezó (el Z80 ya está al día hasta ese ciclo): guarda su RAM para el volcado de la IRQ siguiente */
 void kt2_oraculo_vblank(Kt2 *g);
-/* Escritura del 68000 en la E/S: `a` alineada a palabra y `lanes` como en kt2_io_wr */
+/* Escritura del 68000 en la E/S: `a` alineada a palabra y `lanes`, los bytes que cuentan (BUS_PAR, BUS_IMPAR o
+ * BUS_PALABRA) */
 void kt2_oraculo_w68k(Kt2 *g, u32 a, u16 dato, u16 lanes);
 /* Escritura del Z80: solo anota las que declara la cabecera (YM2151, K053260 y 0xFC00) */
 void kt2_oraculo_wz80(Kt2 *g, u16 a, u8 v);

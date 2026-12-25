@@ -1,11 +1,11 @@
 # Generador de código del 68000: procedencia
 
 El recompilador estático del 68000 como núcleo común: lo que no depende de la placa (descubrimiento del código, tablas de
-saltos, anclas de estados, partición en funciones y emisión de C). Cada placa pone un `M68kGenPlaca` (`m68k_gen.h`) con las
-direcciones que usa, sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h` que dice qué hace tras cada
-instrucción e incluye lo común ([`nucleos/m68k_placa`](../m68k_placa/PROCEDENCIA.md)). Lo usan CPS1
-(`placas/cps1/tools/cps1recomp.c`), la placa de TMNT2 y Sunset Riders (`placas/konami-tmnt2/tools/kt2recomp.c`) y Snow Bros
-(`juegos/snowbros/tools/snowbrosrecomp.c`).
+saltos, anclas de estados, partición en funciones y emisión de C). Cada placa pone un `M68kGenPlaca` (`m68k_gen.h`) con su mapa de
+memoria ([`nucleos/bus`](../bus/PROCEDENCIA.md)), sus vectores y cómo se carga el programa, y en su carpeta un `<prefijo>_recomp.h`
+que dice qué hace tras cada instrucción e incluye lo común ([`nucleos/m68k_placa`](../m68k_placa/PROCEDENCIA.md)). Lo usan CPS1
+(`placas/cps1/tools/cps1recomp.c`), la placa de TMNT2 y Sunset Riders (`placas/konami-tmnt2/tools/kt2recomp.c`), Snow Bros
+(`juegos/snowbros/tools/snowbrosrecomp.c`) y X-Men (`juegos/xmen/tools/xmenrecomp.c`).
 
 ## De dónde sale
 
@@ -37,6 +37,10 @@ que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cma
 Desde el 24 de diciembre de 2026 cada instrucción llama a la función de su código de operación (`o_4E75`, que el archivo declara
 con `OP(4E75, RTS)`) y no a la `k_*` general: esa función es la `k_*` con el código constante, así que el compilador quita la
 decodificación. Lo que ejecuta cada instrucción es lo mismo. Con esto el código generado ya no define `M68K_INL`.
+
+Desde ese mismo día las direcciones que el análisis da por buenas son las del mapa de la placa (`mapa`, de `nucleos/bus`), y no dos
+funciones aparte en cada recompilador (`sane_abs` y `es_dispositivo`). El código generado es el mismo en todos los sets menos en
+`tmnt2`, que pierde tres instrucciones falsas ([detalle](../bus/PROCEDENCIA.md)).
 
 Desde el 23 de diciembre de 2026 TMNT2 y Sunset Riders usan este generador (`placas/konami-tmnt2/tools/kt2recomp.c`); sus
 recompiladores propios se borraron. Con sus ROM, las salidas y las cuentas de instrucciones nativas e interpretadas son las

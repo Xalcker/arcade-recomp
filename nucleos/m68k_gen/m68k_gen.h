@@ -24,6 +24,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "bus.h"
+
 /* Archivos code_NN.c que se escriben: fijos, para que quien compila sepa sus nombres (nucleos/nucleos.cmake lee este número) */
 #define M68K_GEN_ARCHIVOS 32
 #define M68K_GEN_COPIAS 8
@@ -41,10 +43,9 @@ typedef struct {
     const char *set_padre;      /* el set por omisión */
     int vectores;               /* entradas de la tabla de vectores que usa la placa: son las semillas del análisis */
     uint32_t codigo_desde;      /* la dirección más baja donde puede haber código (lo de antes es la tabla de vectores) */
-    /* ¿Una dirección absoluta que el programa usaría? (una que no, delata datos tomados por código) */
-    int (*sane_abs)(uint32_t a, int es_largo);
-    /* ¿RAM o un chip de la placa? Un acceso absoluto ahí es señal de que un tramo suelto es código */
-    int (*es_dispositivo)(uint32_t a);
+    /* El mapa de la placa (nucleos/bus): una dirección absoluta fuera de él delata datos tomados por código, y un acceso a su
+     * RAM o a sus chips es señal de que un tramo suelto es código */
+    const BusMapa *mapa;
     /* Carga el programa de un set, o una imagen cruda si `imagen` no es NULL. 0 si va bien, y deja el programa (en el orden
      * del bus) y su tamaño, que es par; el puntero vale hasta que el programa termina */
     int (*cargar)(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err,

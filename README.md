@@ -214,6 +214,12 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 python -m unittest discover -s nucleos/m68k_placa
 ```
 
+[`nucleos/bus/`](nucleos/bus/PROCEDENCIA.md): el mapa de memoria del 68000 de cada placa como una tabla, con una fila por zona. De ella salen las lecturas y escrituras del bus y las direcciones que el recompilador da por buenas. Pruebas:
+
+```powershell
+python -m unittest discover -s nucleos/bus
+```
+
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (TMNT2 y Sunset todavía usan el suyo).
 
 [`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (TMNT2 y Sunset todavía usan el suyo).

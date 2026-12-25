@@ -26,8 +26,6 @@
 
 /* Lo que se lee de una dirección sin dispositivo o que no se puede leer: todo unos */
 #define KT2_BUS_VACIO 0xFFFFu
-/* 1 si una lectura de programa sin dispositivo también anota la dirección en ult_sin_dispositivo */
-#define KT2_FETCH_ANOTA 0
 /* El vblank que ve el puerto 0x1C0102, con `t` en ciclos desde el inicio del cuadro (negativo antes del primero) */
 #define KT2_EN_VBLANK(t) ((t) >= (int64_t)KT2_CICLOS_VBLANK)
 
@@ -55,8 +53,6 @@
 /* El recompilador (kt2recomp.c) */
 #define KT2_RECOMP_PROGRAMA  "ssrecomp"
 #define KT2_RECOMP_VECTORES  256
-/* ¿RAM o un chip de la placa? Un acceso absoluto ahí es señal de que un tramo suelto es código */
-#define KT2_RECOMP_ES_DISPOSITIVO(a) (((a) >= 0x104000u && (a) < 0x700000u) || (a) >= 0xC00000u)
 
 struct Kt2 {
     KT2_CAMPOS_CPU

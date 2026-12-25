@@ -15,20 +15,6 @@
 
 static Cps1 g;          /* 4,5 MB: no cabe en la pila */
 
-/* RAM de trabajo y de vídeo, E/S y la RAM extra de algunos piratas */
-static int es_dispositivo(uint32_t a)
-{
-    return a - CPS1_ES_BASE < CPS1_ES_TAM || a - CPS1_VRAM_BASE < CPS1_VRAM_TAM || a - CPS1_EXT_BASE < CPS1_EXT_TAM ||
-           a >= CPS1_EXT2_BASE;
-}
-
-static int sane_abs(uint32_t a, int es_largo)
-{
-    if (es_largo && (a >> 24) != 0x00 && (a >> 24) != 0xFF) return 0;
-    a &= 0xFFFFFF;
-    return a < CPS1_PROG_TAM || es_dispositivo(a);
-}
-
 static int cargar(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err,
                   size_t errn)
 {
@@ -146,7 +132,7 @@ int main(int argc, char **argv)
         .programa = programa, .tipo = "Cps1", .prefijo = "cps1", .set_padre = cps1_juego.id, .vectores = VEC_COUNT,
         /* Los vectores 48-63 están reservados por Motorola y sf2ce pone ahí código (el arranque salta a 0x0000C0) */
         .codigo_desde = 0xC0,
-        .sane_abs = sane_abs, .es_dispositivo = es_dispositivo, .cargar = cargar, .copias = copias,
+        .mapa = &m68k_mapa, .cargar = cargar, .copias = copias,
     };
     return m68k_gen(argc, argv, &placa);
 }

@@ -29,8 +29,6 @@
 
 /* Lo que se lee de una dirección sin dispositivo o que no se puede leer: 0 (medido en MAME) */
 #define KT2_BUS_VACIO 0x0000u
-/* 1 si una lectura de programa sin dispositivo también anota la dirección en ult_sin_dispositivo */
-#define KT2_FETCH_ANOTA 1
 /* El vblank que ve el puerto 0x1C0102, con `t` en ciclos desde el inicio del cuadro (negativo antes del primero): MAME lo
  * marca desde la línea 240 hasta la 16 del cuadro siguiente. Medido en MAME: las primeras lecturas del arranque dan vblank
  * hasta pasar la línea 16 */
@@ -69,8 +67,6 @@
 /* El recompilador (kt2recomp.c) */
 #define KT2_RECOMP_PROGRAMA  "tmnt2recomp"
 #define KT2_RECOMP_VECTORES  64                     /* los que usa la placa: del 64 en adelante no hay quien los pida */
-/* ¿RAM o un chip de la placa? Un acceso absoluto ahí es señal de que un tramo suelto es código */
-#define KT2_RECOMP_ES_DISPOSITIVO(a) ((a) >= 0x104000u && (a) < 0x700000u)
 
 /*
  * G1 (CPU y ROM): la ROM del 68000, su RAM de trabajo y el bus. G2 (arranque): las entradas, las monedas, la EEPROM, el

@@ -32,26 +32,26 @@ static void sin_roms(void)
     /* La palabra i del chip es la palabra ((i & 7) << 1) | ((i >> 3) << 6) de la RAM de sprites */
     for (u32 w = 0; w < 0x2000u; w++) {
         u32 a = 0x180000u + 2 * w;
-        kt2_io_wr(&g, a, (u16)(0x1000u + w), KT2_LANE_PALABRA);
+        m68k_wr16(&g, a, (u16)(0x1000u + w));
     }
-    /* Escribir el registro 6 (byte par de 0x5A000C) copia la RAM al búfer */
-    kt2_io_wr(&g, 0x5A000Cu, 0x0000, KT2_LANE_PAR);
+    /* Escribir el registro 6 (0x5A000C) copia la RAM al búfer */
+    m68k_wr8(&g, 0x5A000Cu, 0x00);
     CHECK(g.k53245_buf[0] == 0x1000u + 0u);                       /* i = 0: palabra 0 */
     CHECK(g.k53245_buf[1] == 0x1000u + 2u);                       /* i = 1: palabra 2 */
     CHECK(g.k53245_buf[7] == 0x1000u + 14u);                      /* i = 7: palabra 14 */
     CHECK(g.k53245_buf[8] == 0x1000u + 64u);                      /* i = 8: palabra 64 */
     CHECK(g.k53245_buf[0x3FF] == 0x1000u + (14u | (127u << 6)));  /* la última */
 
-    /* El registro 7 (byte impar de 0x5A000C) limpia la primera palabra de cada sprite */
-    kt2_io_wr(&g, 0x5A000Cu, 0x0000, KT2_LANE_IMPAR);
+    /* El registro 7 (0x5A000D) limpia la primera palabra de cada sprite */
+    m68k_wr8(&g, 0x5A000Du, 0x00);
     CHECK(g.k53245_buf[0] == 0 && g.k53245_buf[8] == 0 && g.k53245_buf[0x3F8] == 0);
     CHECK(g.k53245_buf[1] == 0x1000u + 2u);
 
     /* A1 no está conectado: 0x5A000E es un espejo de 0x5A000C, y los registros se guardan en su dirección canónica */
-    kt2_io_wr(&g, 0x5A0000u, 0xAB00, KT2_LANE_PAR);
-    kt2_io_wr(&g, 0x5A0002u, 0xCD00, KT2_LANE_PAR);                 /* mismo registro 0 */
+    m68k_wr8(&g, 0x5A0000u, 0xAB);
+    m68k_wr8(&g, 0x5A0002u, 0xCD);                                /* mismo registro 0 */
     CHECK(g.k53244[0] == 0xCD);
-    CHECK((kt2_io_rd(&g, 0x5A0002u, KT2_LANE_PALABRA) >> 8) == 0xCD);
+    CHECK((m68k_rd16(&g, 0x5A0002u) >> 8) == 0xCD);
 
     /* Escribir en 0x1C0802 reparte prioridades de hardware (1, 2, 3...) según la prioridad lógica, que es el
      * byte alto de la palabra 3 de cada sprite: primero las de 1, luego las de 2, y así hasta 0x80 */
@@ -61,13 +61,13 @@ static void sin_roms(void)
     g.spr[128 * 3 + 6] = 0x02;
     g.spr[128 * 7 + 6] = 0x80;
     g.spr[128 * 4 + 6] = 0x03;                                    /* no es potencia de 2: no recibe prioridad */
-    kt2_io_wr(&g, 0x1C0802u, 0, KT2_LANE_PALABRA);
+    m68k_wr16(&g, 0x1C0802u, 0);
     CHECK(g.spr[128 * 9 + 1] == 1);
     CHECK(g.spr[128 * 3 + 1] == 2);
     CHECK(g.spr[128 * 5 + 1] == 3);
     CHECK(g.spr[128 * 7 + 1] == 4);
     CHECK(g.spr[128 * 4 + 1] == 0);
-    kt2_io_wr(&g, 0x1C0800u, 0, KT2_LANE_PALABRA);                  /* el otro registro no reparte nada */
+    m68k_wr16(&g, 0x1C0800u, 0);                                  /* el otro registro no reparte nada */
     CHECK(g.spr[128 * 9 + 1] == 1);
 }
 

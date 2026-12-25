@@ -75,10 +75,10 @@ static int escalar(int off, int zoom)
 void kt2_prot_escribir(Kt2 *g, u32 palabra, u16 dato, u16 lanes)
 {
     g->est_prot_escrituras++;
-    if (lanes & KT2_LANE_PAR)   g->prot[2 * palabra]     = (u8)(dato >> 8);
-    if (lanes & KT2_LANE_IMPAR) g->prot[2 * palabra + 1] = (u8)dato;
+    if (lanes & BUS_PAR)   g->prot[2 * palabra]     = (u8)(dato >> 8);
+    if (lanes & BUS_IMPAR) g->prot[2 * palabra + 1] = (u8)dato;
 
-    if (palabra != 12 || !(lanes & KT2_LANE_PAR)) return;
+    if (palabra != 12 || !(lanes & BUS_PAR)) return;
     if ((par(g, 8) & 0xFF00u) != 0x8200u) { g->est_prot_ignoradas++; return; }
 
     u32 origen = (u32)(par(g, 0) | (par(g, 1) & 0xFFu) << 16) >> 1;

@@ -34,7 +34,7 @@ class Generador(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         cls.exe = os.path.join(cls.dir.name, "pruebagen" + (".exe" if os.name == "nt" else ""))
         cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-o", cls.exe]
-        for d in (AQUI, M68K, os.path.join(M68K, "pruebas")):
+        for d in (AQUI, M68K, os.path.join(M68K, "pruebas"), os.path.join(os.path.dirname(AQUI), "bus")):
             cmd += ["-I", d]
         cmd += [os.path.join(AQUI, "pruebas", "placa_prueba.c"), os.path.join(AQUI, "m68k_gen.c"),
                 os.path.join(M68K, "m68k_dis.c"), os.path.join(M68K, "m68k.c")]

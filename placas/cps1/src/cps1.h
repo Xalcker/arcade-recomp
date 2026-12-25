@@ -39,9 +39,7 @@ typedef uint64_t u64;
 #define CPS1_VRAM_BASE    0x900000u
 #define CPS1_VRAM_TAM     0x30000u
 /* La RAM extra de algunos piratas, en un solo bloque: primero la de 0xE00000 y detrás la de 0xFEFF00 */
-#define CPS1_EXT_BASE     0xE00000u
 #define CPS1_EXT_TAM      0x100000u
-#define CPS1_EXT2_BASE    0xFEFF00u
 #define CPS1_EXT2_TAM     0x100u
 
 #define CPS1_ES_BASE      0x800000u
