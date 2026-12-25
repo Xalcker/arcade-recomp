@@ -310,6 +310,9 @@ X-Men (4 Players ver UEB)
 
 - Pantalla `screen`: raster, 304x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 8 a 312, vertical visible 16 a 240.
+- IRQ de nivel 5 en la línea 0, hasta que la CPU la atiende.
+- IRQ de nivel 3 en la línea 240, hasta que la CPU la atiende.
+- Perro guardián de 3 s.
 - Línea en la que se pide la IRQ de vídeo: la 240 (nivel 3, inicio del VBlank); otra de nivel 5 en la línea 0.
 - **Tiles (G4):** el K052109, con tres capas (FIX, A y B). La RAM extra de 0x4000-0x57FF lleva el byte alto del código de cada
   tile; el byte bajo está en 0x2000 y el atributo en 0x0000. El número de color es `(atributo & 0xF0) >> 4` en la capa FIX y

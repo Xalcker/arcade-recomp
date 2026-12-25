@@ -5,8 +5,8 @@
                                           [--carpeta juegos | -o ARCHIVO] [--forzar]
 
 Lo que MAME sabe (sets con CRC y SHA-1, CPU y chips con su reloj, pantalla, entradas, DIP) sale solo. Lo que MAME no sabe
-(mapa de memoria, IRQ, regiones del oráculo, procedencia) queda marcado con POR COMPLETAR para rellenarlo a mano.
-Con --carpeta escribe juegos/<id>/ficha.md y juegos/<id>/ESTADO.md. Nunca pisa un archivo que ya existe (usa --forzar).
+(mapa de memoria, IRQ, regiones del oráculo, procedencia) queda marcado con POR COMPLETAR para rellenarlo a mano. Para un juego nuevo,
+nuevo_juego.py hace esto y además su esqueleto. Con --carpeta escribe juegos/<id>/ficha.md y juegos/<id>/ESTADO.md. Nunca pisa un archivo que ya existe (usa --forzar).
 Solo biblioteca estándar; Python 3.8 o posterior. Flujo completo: docs/ALTA-JUEGO.md.
 """
 import argparse
@@ -52,8 +52,7 @@ def _seccion_sets(maquinas, padre):
 
 
 def _cpu_principal(p):
-    cpus = [c for c in p.chips if c.tipo == "cpu"]
-    principal = next((c for c in cpus if c.tag == "maincpu"), cpus[0] if cpus else None)
+    principal = comun.cpu_principal(p)
     filas = []
     if principal:
         filas.append("- Modelo según MAME: %s (`%s`)." % (principal.nombre, principal.tag))
@@ -66,11 +65,9 @@ def _cpu_principal(p):
     return "\n".join(filas), principal
 
 
-def _sonido_y_chips(p, principal):
+def _sonido_y_chips(p):
     filas = []
-    for c in p.chips:
-        if c is principal or c.nombre.lower() == "speaker":
-            continue
+    for c in comun.otros_chips(p):
         filas.append("- %s (`%s`, %s): %s." % (c.nombre, c.tag, c.tipo, _hz(c.reloj)))
     otros = [d for d in p.devices if d not in _GENERICOS]
     if otros:
@@ -85,13 +82,20 @@ def _video(p):
         filas.append(
             "- Pantalla `%s`: %s, %sx%s visibles, rotación %s, %s Hz." % (d.tag, d.tipo, d.width, d.height, d.rotate, d.refresh)
         )
-        filas.append(
-            "- Reloj de píxel %s Hz; total %sx%s; horizontal visible %s a %s, vertical visible %s a %s."
-            % (d.pixclock, d.htotal, d.vtotal, d.hbend, d.hbstart, d.vbend, d.vbstart)
-        )
+        if d.pixclock:
+            filas.append(
+                "- Reloj de píxel %s Hz; total %sx%s; horizontal visible %s a %s, vertical visible %s a %s."
+                % (d.pixclock, d.htotal, d.vtotal, d.hbend, d.hbstart, d.vbend, d.vbstart)
+            )
+        else:
+            filas.append("- Reloj de píxel: MAME no lo declara (define la pantalla por su frecuencia y su tamaño). %s: «N líneas por "
+                         "cuadro (cómo se midió); el vblank empieza en la M»." % PENDIENTE)
     if not p.displays:
         filas.append("- MAME no lista pantalla: %s." % PENDIENTE)
     filas.append("- Línea en la que se pide la IRQ de vídeo: %s." % PENDIENTE)
+    filas.append("- Las IRQ y el perro guardián, una línea por cada uno, como los escribe `%srun --describir`: %s. «- IRQ de nivel 4 en la "
+                 "línea 240, hasta que la CPU la atiende.» (o «hasta que el juego la reconoce.») y «- Perro guardián de 3 s.» (o «- Sin "
+                 "perro guardián.»)." % (p.nombre, PENDIENTE))
     return "\n".join(filas)
 
 
@@ -142,9 +146,7 @@ def _procedencia(p, principal):
     filas = ["| Componente | Origen | Licencia | Versión fijada |", "|---|---|---|---|"]
     if principal:
         filas.append("| CPU principal (%s) | %s | %s | %s |" % (principal.nombre, PENDIENTE, PENDIENTE, PENDIENTE))
-    for c in p.chips:
-        if c is principal or c.nombre.lower() == "speaker":
-            continue
+    for c in comun.otros_chips(p):
         filas.append("| %s | %s | %s | %s |" % (c.nombre, PENDIENTE, PENDIENTE, PENDIENTE))
     filas.append("| Chips de vídeo y de E/S | %s | %s | %s |" % (PENDIENTE, PENDIENTE, PENDIENTE))
     filas.append("| Cargador de sets y EEPROM | %s | %s | %s |" % (PENDIENTE, PENDIENTE, PENDIENTE))
@@ -158,7 +160,7 @@ def generar_ficha(version, maquinas, padre):
         "id": padre,
         "Sets": _seccion_sets(maquinas, padre),
         "CPU principal": cpu,
-        "CPU de sonido y chips": _sonido_y_chips(p, principal),
+        "CPU de sonido y chips": _sonido_y_chips(p),
         "Vídeo": _video(p),
         "Almacenamiento": _almacenamiento(p),
         "Entradas": _entradas(p),
@@ -203,13 +205,43 @@ def elegir_clones(padre, clones, pedido):
     return nombres
 
 
+def opciones_de_mame(ap):
+    """Las opciones que dicen de dónde salen los datos, también para nuevo_juego.py."""
+    ap.add_argument("set", help="nombre del set padre en MAME, por ejemplo ssriders")
+    ap.add_argument("--clones", help="`todos` (los del mismo hardware que el padre) o una lista separada por comas")
+    ap.add_argument("--mame", help="ruta del ejecutable de MAME (o variable MAME_EXE, o `mame` en el PATH)")
+    ap.add_argument("--xml", help="usa un archivo guardado de `mame -listxml` en vez de ejecutar MAME")
+
+
+def leer_de_mame(args):
+    """(versión de MAME, [Maquina]) con el padre primero y los clones que se pidieron. Dice en stderr qué otros hay."""
+    if args.xml:
+        with open(args.xml, encoding="utf-8", errors="replace") as f:
+            version, maquinas = comun.leer_xml(f.read())
+    else:
+        mame = comun.encontrar_mame(args.mame)
+        # primero el padre, para saber los clones disponibles
+        version, maquinas = comun.leer_xml(comun.mame_listxml(mame, [args.set]))
+        clones = comun.mame_clones(mame, args.set)
+        if clones:
+            _, maquinas = comun.leer_xml(comun.mame_listxml(mame, [args.set] + clones))
+    padre = next((m for m in maquinas if m.nombre == args.set), None)
+    if padre is None:
+        raise ErrorHerramienta("el set %s no está en los datos de MAME" % args.set)
+    if padre.cloneof:
+        raise ErrorHerramienta("%s es un clon de %s: el alta se hace con el padre" % (args.set, padre.cloneof))
+    disponibles = [m for m in maquinas if m.nombre != args.set]
+    elegidos = elegir_clones(padre, disponibles, args.clones)
+    if disponibles and not args.clones:
+        otros = ", ".join(c.nombre + ("" if mismo_hardware(padre, c) else " (otro hardware: no entra con `todos`)") for c in disponibles)
+        print("Clones disponibles (usa --clones para elegir): %s" % otros, file=sys.stderr)
+    return version, [padre] + [m for m in disponibles if m.nombre in elegidos]
+
+
 def main(argv=None):
     comun.configurar_salida()
     ap = argparse.ArgumentParser(description="Genera la ficha (G0) de un juego desde `mame -listxml`.")
-    ap.add_argument("set", help="nombre del set padre en MAME, por ejemplo ssriders")
-    ap.add_argument("--clones", help="`todos` (los del mismo driver que el padre) o una lista separada por comas")
-    ap.add_argument("--mame", help="ruta del ejecutable de MAME (o variable MAME_EXE, o `mame` en el PATH)")
-    ap.add_argument("--xml", help="usa un archivo guardado de `mame -listxml` en vez de ejecutar MAME")
+    opciones_de_mame(ap)
     ap.add_argument("--carpeta", help="escribe CARPETA/<id>/ficha.md y CARPETA/<id>/ESTADO.md")
     ap.add_argument("-o", "--salida", help="escribe solo la ficha en este archivo (por omisión, la salida estándar)")
     ap.add_argument("--forzar", action="store_true", help="permite pisar archivos que ya existen")
@@ -217,32 +249,7 @@ def main(argv=None):
     try:
         if args.carpeta and args.salida:
             raise ErrorHerramienta("usa --carpeta o -o, no los dos")
-        if args.xml:
-            with open(args.xml, encoding="utf-8", errors="replace") as f:
-                version, maquinas = comun.leer_xml(f.read())
-            disponibles = [m for m in maquinas if m.nombre != args.set]
-        else:
-            mame = comun.encontrar_mame(args.mame)
-            # primero el padre, para saber el driver y los clones disponibles
-            version, solo_padre = comun.leer_xml(comun.mame_listxml(mame, [args.set]))
-            padre_m = next((m for m in solo_padre if m.nombre == args.set), None)
-            if padre_m is None:
-                raise ErrorHerramienta("MAME no conoce el set %s" % args.set)
-            nombres_clones = comun.mame_clones(mame, args.set)
-            if nombres_clones:
-                _, todos = comun.leer_xml(comun.mame_listxml(mame, [args.set] + nombres_clones))
-            else:
-                todos = solo_padre
-            maquinas = todos
-            disponibles = [m for m in maquinas if m.nombre != args.set]
-        padre = next((m for m in maquinas if m.nombre == args.set), None)
-        if padre is None:
-            raise ErrorHerramienta("el set %s no está en los datos de MAME" % args.set)
-        elegidos = elegir_clones(padre, disponibles, args.clones)
-        if disponibles and not args.clones:
-            otros = ", ".join(c.nombre + ("" if mismo_hardware(padre, c) else " (otro hardware: no entra con `todos`)") for c in disponibles)
-            print("Clones disponibles (usa --clones para elegir): %s" % otros, file=sys.stderr)
-        elegidas = [padre] + [m for m in disponibles if m.nombre in elegidos]
+        version, elegidas = leer_de_mame(args)
         texto = generar_ficha(version, elegidas, args.set)
         if args.carpeta:
             destino = os.path.join(args.carpeta, args.set)

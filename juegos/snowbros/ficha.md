@@ -107,7 +107,7 @@ Snow Bros. - Nick & Tom (Japan)
   | 0xA00000 | Reconocimiento de la IRQ de nivel 2 (escritura) | G2 |
 
   El bus (`juegos/snowbros/src/snowbros_bus.c`) atiende desde G2 todo lo de la tabla; lo que no está en ella, y lo que solo se escribe, se lee como 0 y se cuenta como «sin dispositivo».
-- Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbroscheck --leer`). Las líneas se midieron en G2 (ver «Vídeo»): 240 (nivel 2), 32 (nivel 4) y 128 (nivel 3).
+- Vector y nivel de la IRQ de vídeo: **tres IRQ autovector por cuadro**, de nivel 4 (vector en 0x70), 3 (0x6C) y 2 (0x68), cada una sostenida hasta que el juego la reconoce. SSP de reset 0x103FFE y PC 0x000822; los manejadores están en 0x0000C0 (nivel 4), 0x000120 (nivel 3) y 0x000184 (nivel 2), iguales en los 6 sets (leído de la ROM con `snowbrosrun --comprobar --leer`). Las líneas se midieron en G2 (ver «Vídeo»): 240 (nivel 2), 32 (nivel 4) y 128 (nivel 3).
 
 ## CPU de sonido y chips
 
@@ -135,6 +135,10 @@ Snow Bros. - Nick & Tom (Japan)
 
 - Pantalla `screen`: raster, 256x224 visibles, rotación 0, 57.500000 Hz.
 - Reloj de píxel: MAME no lo declara (define la pantalla por su frecuencia, 57,5 Hz, y su tamaño). 262 líneas por cuadro (medido con la hora de las IRQ); visible 256 x 224, de la línea 16 a la 239 (el vblank empieza en la 240).
+- IRQ de nivel 4 en la línea 32, hasta que el juego la reconoce.
+- IRQ de nivel 3 en la línea 128, hasta que el juego la reconoce.
+- IRQ de nivel 2 en la línea 240, hasta que el juego la reconoce.
+- Perro guardián de 3 s.
 - Línea en la que se pide la IRQ de vídeo: **tres por cuadro**, cada una sostenida hasta que el juego la reconoce: nivel 2 en la línea 240 (al empezar el vblank), nivel 4 en la línea 32 y nivel 3 en la línea 128. Medido en MAME 0.289 poniendo manejadores propios en los vectores (parche de la región en memoria) y dejando todo desenmascarado: las entradas caen a 0,08 líneas de esas tres.
 - **Tiempos (G2):** el cuadro dura 8 000 000 / 57,5 = 139 130,43 ciclos del 68000; la línea n del fotograma k empieza en el ciclo `(k·262 + n)·8 000 000 / 15 065` redondeado hacia abajo (con el redondeo hacia arriba algunas IRQ se aceptaban una instrucción más tarde que en MAME), y cuando la línea cae en un ciclo exacto (el vblank de cada 23 fotogramas) en el ciclo anterior: MAME trunca el periodo del cuadro en attosegundos y queda una pizca antes. Se vio en la G6, en el vblank del fotograma 13524 de una partida de `snowbrosa` (la IRQ se atendía una instrucción después y en la pila quedaba otra PC); con el ajuste, sus 40 217 IRQ y 13 405 toques al perro guardián caen donde en MAME (6 y 4 ciclos después, constantes, por cómo se anotan). Los tres ajustes del 68000 de CPS1 (reloj E en el autovector, punto de decisión de la IRQ de `nucleos/m68k_irq` y ADDQ.L/SUBQ.L #,An de 8 ciclos) y el primer fetch en el ciclo 34 valen aquí.
 - **Perro guardián:** MAME lo arma con el primer toque (parado sin tocarlo, no reinicia) y reinicia 3 s (24 000 000 ciclos, medido) después del último; el juego lo toca en cada cuadro (intervalo máximo medido 23,5 ms).
@@ -149,7 +153,7 @@ Snow Bros. - Nick & Tom (Japan)
 
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: ninguna (el set no trae). Los récords no sobreviven a apagar la máquina.
-- **Estado guardado (G7):** `src/snowbros_estado.c` guarda toda la placa (68000, Z80, YM3812, memorias, sprites y el audio pendiente) sin las ROM ni los DIP, con el CRC-32 del programa: el estado de otro set o dañado se rechaza sin tocar la placa. Cargarlo y seguir da la misma imagen, el mismo audio y el mismo estado que no haber cortado (`tests/test_driver.c`, con ROM, y `test_snowbros.c`, sin ella).
+- **Estado guardado (G7):** `src/snowbros_estado.c` guarda toda la placa (68000, Z80, YM3812, memorias, sprites y el audio pendiente) sin las ROM ni los DIP, con el CRC-32 del programa: el estado de otro set o dañado se rechaza sin tocar la placa. Cargarlo y seguir da la misma imagen, el mismo audio y el mismo estado que no haber cortado (`placas/comun/tests/test_driver.c`, con ROM, y `test_snowbros.c`, sin ella).
 - Byte bajo de DSW1 de fábrica: 0xFE en `snowbros`, `snowbrosa`, `snowbrosb` y `snowbrosc`; 0xFF en `snowbrosd` y `snowbrosj`, cuyo bit 0 no es la región sino «Unknown» (de fábrica en 1). DSW2: 0xFF en todos.
 - Interruptores DIP:
   - Region (por omisión: Europe)

@@ -3,9 +3,9 @@
 
     python tools/pruebas.py
 
-Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con TMNT2_ROMS, SS_ROMS,
-SIMPSONS_ROMS, CPS1_ROMS, SNOWBROS_ROMS, XMEN_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan (ver el README de
-cada juego, y la cabecera de placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
+Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
+TMNT2_ROMS, SIMPSONS_ROMS y SS_ROMS, la de Sunset Riders), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
+(ver placas/comun/tests/compuertas.py y placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
 """
@@ -17,15 +17,14 @@ import subprocess
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# La variable de entorno con la carpeta de ROMs de cada juego: la del set padre. Los demás son de CPS1 y comparten CPS1_ROMS, la
-# carpeta que contiene la de cada uno
-ROMS = {"simpsons": "SIMPSONS_ROMS", "ssriders": "SS_ROMS", "tmnt2": "TMNT2_ROMS", "snowbros": "SNOWBROS_ROMS", "xmen": "XMEN_ROMS"}
 
 
-def roms_de(juego, entorno):
-    """La carpeta del set padre, para ARCADE_ROMS de CMake, o "" si no se dio."""
-    roms = entorno.get(ROMS.get(juego, "CPS1_ROMS"), "")
-    if roms and juego not in ROMS:
+def roms_de(juego, cmake, entorno):
+    """La carpeta del set padre, para ARCADE_ROMS de CMake, o "" si no se dio: la de <ID>_ROMS o, en los juegos de CPS1, la que lleva
+    su nombre dentro de CPS1_ROMS. `cmake` es el texto de su CMakeLists.txt."""
+    de_cps1 = "/placas/cps1/" in cmake
+    roms = entorno.get("CPS1_ROMS" if de_cps1 else "SS_ROMS" if juego == "ssriders" else juego.upper() + "_ROMS", "")
+    if roms and de_cps1:
         roms = os.path.join(roms, juego)
     return os.path.abspath(roms).replace(os.sep, "/") if roms else ""
 
@@ -62,11 +61,12 @@ def compilaciones(entorno, fallos):
         build = "build/pruebas/%s" % juego
         configurar = ["cmake", "-S", fuente, "-B", build, "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_BUILD_TYPE=Release"]
         with open(os.path.join(RAIZ, lista), encoding="utf-8") as f:
-            if re.search(r"^project\([^)]*\bCXX\b", f.read(), re.MULTILINE):
-                # El C y el C++ con el mismo compilador, o los objetos pueden no enlazar entre sí
-                configurar.append("-DCMAKE_CXX_COMPILER=clang++")
+            cmake = f.read()
+        if re.search(r"^project\([^)]*\bCXX\b", cmake, re.MULTILINE):
+            # El C y el C++ con el mismo compilador, o los objetos pueden no enlazar entre sí
+            configurar.append("-DCMAKE_CXX_COMPILER=clang++")
         # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
-        configurar.append("-DARCADE_ROMS=%s" % roms_de(juego, entorno))
+        configurar.append("-DARCADE_ROMS=%s" % roms_de(juego, cmake, entorno))
         print("\n== compilación de %s" % juego, flush=True)
         pasos = (configurar, ["cmake", "--build", build], ["ctest", "--test-dir", build, "--output-on-failure"])
         if not all(correr(paso, entorno) for paso in pasos):

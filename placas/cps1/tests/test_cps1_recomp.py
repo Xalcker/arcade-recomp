@@ -150,7 +150,7 @@ class ConRom(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         cls.generador, cls.interprete, cls.recompilado, cls.salida = {}, {}, {}, {}
-        for juego in JUEGOS:
+        for juego in chasis.juegos_en("cps1", 3):
             carpeta = os.path.join(cls.dir.name, juego)
             os.mkdir(carpeta)
             roms = os.path.join(cls.roms, juego)
@@ -171,7 +171,7 @@ class ConRom(unittest.TestCase):
         cls.dir.cleanup()
 
     def test_con_otras_semillas_no_queda_nada_al_interprete_y_nada_difiere(self):
-        for juego in JUEGOS:
+        for juego in self.recompilado:
             for semilla in SEMILLAS:
                 with self.subTest(set=juego, semilla=semilla):
                     r = ejecutar([self.recompilado[juego], os.path.join(self.roms, juego), "--mode", "validate", "--frames",
@@ -188,7 +188,7 @@ class ConRom(unittest.TestCase):
         mame = os.environ.get("MAME_EXE")
         rompath = os.environ.get("MAME_ROMPATH") or ";".join([os.path.join(self.roms, j) for j in JUEGOS] + [self.roms])
         oraculo = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
-        for juego in JUEGOS:
+        for juego in self.recompilado:
             with self.subTest(set=juego), tempfile.TemporaryDirectory() as d:
                 roms = os.path.join(self.roms, juego)
                 a, b, suyo = (os.path.join(d, n) for n in ("interp.txt", "recomp.txt", "mame.txt"))

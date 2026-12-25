@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -291,12 +292,58 @@ class PruebasValidar(Base):
             self.cerrar_gate(g)
         rc, salida, _ = self.validar()
         self.assertEqual(rc, 1)
-        self.assertIn("G1 está cerrada y falta juego.json", salida)
-        self.escribir("juego.json", "{}\n")
+        for falta in ("falta juego.json", "falta CMakeLists.txt", "falta README.md", "no hay ninguna prueba en tests/"):
+            self.assertIn("G1 está cerrada y " + falta, salida)
+        self.escribir_codigo()
         rc, salida, _ = self.validar()
         self.assertEqual(rc, 0, salida)
         self.assertIn("sin campos pendientes", salida)
         self.assertIn("G2 está cerrada y no se comprobó ningún volcado", salida)
+
+    def escribir_codigo(self):
+        """Lo mínimo que pide un juego con G2 cerrada."""
+        self.escribir("juego.json", "{}\n")
+        self.escribir("README.md", "# Demo\n")
+        self.escribir("CMakeLists.txt", 'include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")\n')
+        self.escribir("tests/test_demo.py", "")
+        self.escribir("mame/volcado_cuadros.lua", 'dofile(aqui .. "../../../placas/comun/mame/volcado_cuadros.lua") {}\n')
+
+    def test_lo_que_queda_por_completar_de_una_compuerta_cerrada(self):
+        self.escribir("src/demo_bus.c", "/* POR COMPLETAR (G1): el mapa */\n\n/* POR COMPLETAR (G4): la paleta */\n")
+        rc, salida, _ = self.validar()
+        self.assertEqual(rc, 0, salida)
+        self.assertIn("AVISO: por completar en G1: src/demo_bus.c:1\n", salida)
+        self.cerrar_gate(0)
+        self.cerrar_gate(1)
+        salida = self.validar()[1]
+        self.assertIn("ERROR: G1 está cerrada y queda por completar: src/demo_bus.c:1\n", salida)
+        self.assertIn("AVISO: por completar en G4: src/demo_bus.c:3\n", salida)
+        self.assertIn("ERROR: queda por completar de G4 (modo estricto): src/demo_bus.c:3\n", self.validar("--estricto")[1])
+
+    def test_el_codigo_se_apoya_en_lo_comun(self):
+        for g in range(8):
+            self.cerrar_gate(g)
+        self.escribir_codigo()
+        self.escribir("driver.c", '#include "arcade_juego.h"\n')
+        estructura = r"chasis|volcado_cuadros|driver\.c|SDL|nucleos/"
+        self.assertRegex(self.validar()[1], "OK: código: usa lo común de placas/ y nucleos/")
+        for nombre, texto, dice in (
+                ("CMakeLists.txt", "project(demo C)\n", "no usa el chasis ni una placa común"),
+                ("mame/volcado_cuadros.lua", 'io.write("# oraculo 1")\n', "no hay un mame/volcado_cuadros.lua sobre el de placas/comun"),
+                ("driver.c", "#include <SDL3/SDL.h>\n", "la placa y el driver no abren ventanas; usan SDL: driver.c"),
+                ("src/z80.c", "", r"copia archivos de nucleos/ en vez de usarlos: src/z80\.c \(nucleos/z80\)")):
+            with self.subTest(archivo=nombre):
+                antes = self.leer(nombre) if os.path.isfile(os.path.join(self.carpeta, nombre)) else None
+                self.escribir(nombre, texto)
+                errores = [x for x in self.validar()[1].splitlines() if x.startswith("ERROR") and re.search(estructura, x)]
+                self.assertEqual(len(errores), 1, errores)
+                self.assertRegex(errores[0], dice)
+                if antes is None:
+                    os.remove(os.path.join(self.carpeta, nombre))
+                else:
+                    self.escribir(nombre, antes)
+        os.remove(os.path.join(self.carpeta, "driver.c"))
+        self.assertIn("G7 está cerrada y falta driver.c", self.validar()[1])
 
     def test_regiones_sin_region_sin_pila(self):
         texto = self.leer("ficha.md").replace(comun.PENDIENTE, "dato")

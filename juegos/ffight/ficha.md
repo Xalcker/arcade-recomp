@@ -488,6 +488,8 @@ Final Fight (USA 900613)
 
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
+- IRQ de nivel 2 en la línea 240, hasta que la CPU la atiende.
+- Sin perro guardián.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
 - Dibujo (`placas/cps1/src/cps1_video.h`): el de la placa común, el mismo de `sf2`. Dónde tiene cada tirada del CPS-B el control de capas, las prioridades y la paleta está en la tabla de `cps1_video.c`, y el reparto de tiles lo da el mapeador S224B (sets de fuera de Japón y `ffightjh`) o S222B (sets de Japón). Los dos mapeadores y cuál lleva cada set están en `juegos/ffight/src/ffight_juego.c`.
 

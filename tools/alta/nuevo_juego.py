@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Empieza el alta de un juego (G0): mira qué placa le toca y crea juegos/<id>/ con su ficha, su ESTADO.md y su esqueleto.
+
+    python tools/alta/nuevo_juego.py SET --informe                 no escribe nada: qué placa, qué chips faltan y qué no cabe
+    python tools/alta/nuevo_juego.py SET --clones todos            crea la carpeta
+    python tools/alta/nuevo_juego.py SET --placa cps1|propia|ninguna       elige tú el camino
+
+MAME se busca en --mame, en MAME_EXE o en el PATH; con --xml se usa un `mame -listxml` guardado.
+
+El camino sale de la CPU principal y del driver de MAME, comparado con el de las fichas del repo:
+
+  placa existente    una de placas/ que ya usan juegos de ese driver: el juego pone su tabla de sets y lo que sea suyo
+  placa de un juego  la tiene un juego en su carpeta: antes de copiarla se lleva a placas/ (docs/MUDAR-JUEGO.md). Solo escribe la ficha
+  placa propia       un 68000 de un driver que el repo no tiene: el esqueleto compila y corre desde el primer día, sobre el chasis
+  sin chasis         otra CPU: solo escribe la ficha
+
+El esqueleto sale de placas/<placa>/plantilla (la propia, de placas/comun/plantilla). Lo que falta lleva `POR COMPLETAR (Gn)`, con la
+compuerta que lo pide: validar_juego.py lo exige al cerrarla. Nunca pisa un archivo que ya existe.
+Solo biblioteca estándar; Python 3.8 o posterior. Flujo completo: docs/ALTA-JUEGO.md.
+"""
+import argparse
+import glob
+import os
+import re
+import sys
+from fractions import Fraction
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comun  # noqa: E402
+import ficha_desde_mame  # noqa: E402
+from comun import ErrorHerramienta  # noqa: E402
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tools"))
+import sets_desde_ficha  # noqa: E402
+
+# Dispositivos de MAME que no piden un núcleo: son de la ventana, del chasis o de unas líneas en la placa
+SIN_NUCLEO = re.compile(r"^(screen|palette|speaker|gfxdecode|watchdog|timer|nvram|generic_latch_\d+|buffered_spriteram\d+|"
+                        r"input_merger_\w+|ls\d+|ticket_dispenser)$")
+# Los que en nucleos/ se llaman de otra forma
+NUCLEO = {"m68000": "m68k", "k053246": "k053247"}
+CPU_68000 = "Motorola MC68000"
+# Lo que admite el contrato de la ventana (frontal/arcade_juego.h) y la tabla de la máquina (placas/comun/src/arcade_maquina.h)
+JUGADORES, BOTONES, CHIPS = 4, 6, 6
+CONTROLES = {"joy", "only_buttons"}
+
+
+# -- Lo que ya hay en el repo -----------------------------------------------------------------------------------------
+class DelRepo:
+    """Un juego que ya está: su driver de MAME, sus chips y la placa compartida que usa, si la usa."""
+
+    def __init__(self, id_, placa):
+        with open(os.path.join(RAIZ, "juegos", id_, "ficha.md"), encoding="utf-8") as f:
+            _, campos, _, _ = comun.parsear_ficha(f.read())
+        self.id, self.placa = id_, placa
+        driver = re.search(r"^Driver en MAME: `([^`]+)`", campos.get("Sets", ""), re.MULTILINE)
+        self.driver = driver.group(1) if driver else ""
+        chips = campos.get("CPU principal", "") + campos.get("CPU de sonido y chips", "")
+        lista = re.search(r"^- Dispositivos según MAME: (.+)$", chips, re.MULTILINE)
+        self.dispositivos = set(re.findall(r"`([a-z]\w+)`", lista.group(1))) if lista else set()
+        modelo = re.search(r"^- Modelo según MAME: (.+) \(`", chips, re.MULTILINE)
+        self.cpu = modelo.group(1) if modelo else ""
+
+
+def juegos_del_repo():
+    de_placa = {}
+    for ruta in glob.glob(os.path.join(RAIZ, "placas", "*", "")):
+        nombre = os.path.basename(os.path.dirname(ruta))
+        if nombre != "comun":
+            de_placa.update({j: nombre for j in sets_desde_ficha.juegos_de(nombre)})
+    fichas = glob.glob(os.path.join(RAIZ, "juegos", "*", "ficha.md"))
+    return [DelRepo(i, de_placa.get(i)) for i in sorted(os.path.basename(os.path.dirname(f)) for f in fichas)]
+
+
+def nucleo_de(dispositivo):
+    """El nombre en nucleos/ de un dispositivo de MAME, o None."""
+    for nombre in (NUCLEO.get(dispositivo, dispositivo), re.sub(r"_[a-z0-9]+$", "", dispositivo)):
+        if os.path.isdir(os.path.join(RAIZ, "nucleos", nombre)):
+            return nombre
+    return None
+
+
+# -- El informe de G0 -----------------------------------------------------------------------------------------------------
+class Informe:
+    """Qué camino le toca al juego, qué chips tiene y qué no cabe todavía en el repo."""
+
+    def __init__(self, maquinas, pedida=None):
+        self.p = maquinas[0]
+        self.cpu = comun.cpu_principal(self.p)
+        repo = [j for j in juegos_del_repo() if j.id != self.p.nombre]
+        self.parientes = [j for j in repo if j.driver == self.p.driver]
+        compartida = next((j.placa for j in self.parientes if j.placa), None)
+        if pedida:
+            self.camino, self.placa = pedida, None if pedida in ("propia", "ninguna") else pedida
+            self.parientes = [j for j in repo if j.placa == pedida] if self.placa else []
+        elif not self.cpu or self.cpu.nombre != CPU_68000:
+            self.camino, self.placa = "ninguna", None
+        elif compartida:
+            self.camino, self.placa = compartida, compartida
+        else:
+            self.camino, self.placa = "de otro juego" if self.parientes else "propia", None
+        if self.placa and not self.parientes:
+            raise ErrorHerramienta("no hay ninguna placa %s con juegos en placas/" % self.placa)
+        self.chips = [(d, nucleo_de(d), [j.id for j in repo if d in j.dispositivos])
+                      for d in sorted(set(self.p.devices)) if not SIN_NUCLEO.match(d)]
+        de_la_placa = set().union(*(j.dispositivos for j in self.parientes))
+        self.nuevos = [d for d, _, _ in self.chips if d not in de_la_placa and d != "m68000"] if self.parientes else []
+        self.avisos = list(self.lo_que_no_cabe(maquinas))
+
+    def lo_que_no_cabe(self, maquinas):
+        p = self.p
+        if self.cpu and self.cpu.nombre != CPU_68000:
+            yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000. Simpsons es el "
+                   "único juego con otra y trae su propio chasis" % self.cpu.nombre)
+        n = sum(1 for c in p.chips if c.nombre == CPU_68000)
+        if n > 1:
+            yield "tiene %d MC68000 y el chasis lleva uno" % n
+        for d in p.displays:
+            if d.tipo != "raster":
+                yield "la pantalla es %s y la ventana solo dibuja imágenes" % d.tipo
+            if d.rotate not in ("", "0"):
+                yield "la pantalla va girada %s grados y la ventana todavía no la gira" % d.rotate
+        if len(p.displays) != 1:
+            yield "tiene %d pantallas y la ventana muestra una" % len(p.displays)
+        if p.input:
+            raros = sorted({c[0] for c in p.input.controles} - CONTROLES)
+            if raros:
+                yield "se maneja con %s y la ventana solo da palanca y botones" % ", ".join(raros)
+        for m in maquinas:
+            f = comun.fila_de_set(m)
+            if f.jugadores.isdigit() and int(f.jugadores) > JUGADORES:
+                yield "%s es de %s jugadores y la ventana admite %d" % (m.nombre, f.jugadores, JUGADORES)
+            if f.botones.isdigit() and int(f.botones) > BOTONES:
+                yield "%s tiene %s botones por jugador y la ventana admite %d" % (m.nombre, f.botones, BOTONES)
+            if m.discos:
+                yield "%s usa un disco (CHD) y el cargador solo lee ROM" % m.nombre
+            sin_volcar = sum(1 for r in m.roms if r.estado == "nodump")
+            if sin_volcar:
+                yield "a %s le faltan %d ROM que MAME no tiene volcadas" % (m.nombre, sin_volcar)
+        if len(comun.otros_chips(p)) + 1 > CHIPS:
+            yield "tiene %d CPU y chips de sonido y en la tabla de la máquina caben %d (ARCADE_CHIPS)" % (
+                len(comun.otros_chips(p)) + 1, CHIPS)
+        if p.estado_driver != "good":
+            yield "MAME da el driver por «%s»: puede no servir de referencia" % p.estado_driver
+
+    def con_esqueleto(self):
+        """La carpeta de la plantilla, o None si este camino no tiene."""
+        if self.camino == "propia":
+            return os.path.join(RAIZ, "placas", "comun", "plantilla")
+        carpeta = os.path.join(RAIZ, "placas", self.placa, "plantilla") if self.placa else ""
+        return carpeta if os.path.isdir(carpeta) else None
+
+    def texto(self):
+        p, ids = self.p, ", ".join(j.id for j in self.parientes)
+        out = ["%s: %s (%s, %s), %s en MAME" % (p.nombre, p.descripcion, p.fabricante, p.anio, p.driver), ""]
+        if self.placa:
+            out.append("CAMINO: placa existente, placas/%s (la usan %s)." % (self.placa, ids))
+            if self.nuevos:
+                out.append("  Chips que esos juegos no tienen: %s. Si son de la placa, se le agregan a ella." % ", ".join(self.nuevos))
+            if not self.con_esqueleto():
+                out.append("  Esa placa no tiene plantilla: el modelo es la carpeta de %s." % self.parientes[-1].id)
+        elif self.camino == "de otro juego":
+            out.append("CAMINO: la placa la tiene %s en su carpeta. Antes de escribir otra se lleva a placas/ (docs/MUDAR-JUEGO.md)." % ids)
+            if self.nuevos:
+                out.append("  Chips que ese juego no tiene: %s." % ", ".join(self.nuevos))
+            out.append("  Si al mirarla resulta ser otra placa que solo comparte archivo en MAME: --placa propia.")
+        elif self.camino == "propia":
+            out.append("CAMINO: placa propia, un 68000 sobre el chasis. El modelo es juegos/snowbros; juegos/xmen, si trae chips de Konami.")
+        else:
+            out.append("CAMINO: sin chasis. Se escribe la ficha; el modelo es juegos/simpsons, y antes hay que decidir cómo se corre su CPU.")
+        out += ["", "CHIPS"]
+        for d, nucleo, quien in self.chips:
+            if nucleo:
+                que = "nucleos/%s" % nucleo
+            elif quien:
+                que = "no está en nucleos/; lo tiene la placa de %s" % ", ".join(quien)
+            else:
+                que = "FALTA: busca antes un núcleo con licencia MIT"
+            out.append("  %-22s %s" % (d, que))
+        if self.avisos:
+            out += ["", "NO CABE TODAVÍA, O HAY QUE MIRARLO"] + ["  - %s" % a for a in self.avisos]
+        return "\n".join(out)
+
+
+# -- El esqueleto ------------------------------------------------------------------------------------------------------------
+# De cada modo de roms.h, cuántos bytes de la región hay hasta el siguiente trozo del mismo archivo y cuántas veces lo que mide el
+# archivo ocupa el tramo donde entra
+MODOS = {"ROM_LINEAL": (1, 1), "ROM_BYTE": (2, 2), "ROM_PALABRA32": (4, 2), "ROM_PALABRA64": (8, 4), "ROM_BYTE64": (8, 8)}
+
+
+def modo_de(roms):
+    """El modo de roms.h de los archivos de una región, según sus desplazamientos; None si no hay uno para todos."""
+    despl = {(int(r.offset or "0", 16), r.tam) for r in roms}
+
+    def tienen(pasos):
+        return all(all((o ^ paso, t) in despl for paso in pasos) for o, t in despl)
+    if tienen((1, 2, 4)):
+        return "ROM_BYTE64"
+    if tienen((2, 4)):
+        return "ROM_PALABRA64"
+    if tienen((1, 2)):
+        return None                     # ROM_LOAD32_BYTE: roms.h no lo tiene
+    if tienen((1,)):
+        return "ROM_BYTE"
+    if tienen((2,)):
+        return "ROM_PALABRA32"
+    if any((o ^ paso, t) in despl for o, t in despl for paso in (1, 2)):
+        return None                     # unos sí y otros no
+    return "ROM_LINEAL"
+
+
+class Region:
+    """Una región de ROM de la ficha: su campo en la estructura, su constante, su tamaño y su modo de carga."""
+
+    def __init__(self, nombre, maquinas):
+        self.nombre, self.principal = nombre, nombre == "maincpu"
+        limpio = re.sub(r"\W", "_", nombre)
+        self.campo, self.constante = ("rom", "ROM") if self.principal else ("rom_" + limpio, limpio.upper())
+        modos, self.tam = set(), 0
+        for m in maquinas:
+            roms = [r for r in m.roms if r.region == nombre and r.estado != "nodump"]
+            if roms:
+                modo = modo_de(roms)
+                modos.add(modo)
+                paso, veces = MODOS[modo or "ROM_LINEAL"]
+                self.tam = max([self.tam] + [int(r.offset or "0", 16) // paso * paso + r.tam * veces for r in roms])
+        self.tam += self.tam % 2
+        self.modo = modos.pop() if len(modos) == 1 else None
+
+    def tam_c(self):
+        return "MIJUEGO_ROM_TAM" if self.principal else "MIJUEGO_%s_TAM" % self.constante
+
+    def enum_c(self):
+        return "MIJUEGO_REG_%s" % ("PROG" if self.principal else self.constante)
+
+
+def regiones_de(maquinas):
+    """Las regiones con archivos, la del programa primero. Las lógicas programables no las lee nadie."""
+    nombres = []
+    for m in maquinas:
+        for r in m.roms:
+            if r.region and r.region not in nombres and r.estado != "nodump" and not r.region.endswith("plds"):
+                nombres.append(r.region)
+    if "maincpu" not in nombres:
+        raise ErrorHerramienta("%s no tiene ROM en la región maincpu" % maquinas[0].nombre)
+    nombres.sort(key=lambda n: n != "maincpu")
+    return [Region(n, maquinas) for n in nombres]
+
+
+def pantalla(p):
+    """(la línea .pantalla de la máquina en C, la del vblank)"""
+    d = p.displays[0]
+    if d.pixclock:
+        return ("    .pantalla = { .pixel_hz = %s, .pixeles = %s, .lineas = %s, .vblank = %s, .cuadro = %s },"
+                % (d.pixclock, d.htotal, d.vtotal, d.vbstart, d.vbstart), d.vbstart)
+    # MAME la describe por su frecuencia: 262 líneas y un vblank que empieza 16 después de la última visible, hasta medirlo
+    lineas, vblank = max(262, int(d.height) + 32), int(d.height) + 16
+    hz = Fraction(d.refresh).limit_denominator(10000) * lineas
+    return ("    /* POR COMPLETAR (G2): las líneas de un cuadro y la del vblank, medidas en MAME, que solo da %s Hz y %sx%s */\n"
+            "    .pantalla = { .pixel_hz = %d, .pixeles = %d, .lineas = %d, .vblank = %d, .cuadro = %d },"
+            % (d.refresh, d.width, d.height, hz.numerator, hz.denominator, lineas, vblank, vblank), str(vblank))
+
+
+def valores_comunes(maquinas):
+    p = maquinas[0]
+    clones = len(maquinas) - 1
+    return {
+        "TITULO": re.sub(r" \([^()]*\)$", "", p.descripcion),
+        "FABRICANTE": p.fabricante,
+        "ANIO": p.anio,
+        "CLONES": " y %s" % ("su clon" if clones == 1 else "sus %d clones" % clones) if clones else "",
+        "N_SETS": str(len(maquinas)),
+    }
+
+
+def valores_propia(maquinas, informe):
+    """Los huecos de placas/comun/plantilla."""
+    p, v = maquinas[0], valores_comunes(maquinas)
+    regiones = regiones_de(maquinas)
+    otras = [r for r in regiones if not r.principal]
+    filas = [comun.fila_de_set(m) for m in maquinas]
+    jugadores = min(JUGADORES, int(filas[0].jugadores) if filas[0].jugadores.isdigit() else 2)
+    botones = min(4, int(filas[0].botones) if filas[0].botones.isdigit() else 2)
+    chips = [c for c in [informe.cpu] + comun.otros_chips(p) if c.reloj][:CHIPS]
+    # La RAM, el perro guardián y los puertos, en direcciones inventadas por encima de la ROM
+    libre = (regiones[0].tam + 0xFFFFF) // 0x100000 * 0x100000
+    linea, vblank = pantalla(p)
+    audio = next((c.tag for c in p.chips if c.tipo == "cpu" and c is not informe.cpu), None)
+    nucleos = sorted({n for _, n, _ in informe.chips if n and n != "m68k"})
+    mal = [r.nombre for r in regiones if not r.modo]
+    nota = "Los modos salen de los desplazamientos de la ficha. ROM_LOAD16_WORD_SWAP no se distingue ahí de ROM_LOAD: si la prueba contra " \
+           "MAME\n(test_g1_las_rom_y_las_lecturas_son_las_de_mame) dice que una región no es la suya, es ROM_INTERCAMBIO.\n\n" \
+           "POR COMPLETAR (G1): los modos, comprobados con esa prueba%s." % (
+               "; y hace falta filas(), como en placas/cps1/tools/regiones.py, para\n%s, que mezcla modos" % ", ".join(mal) if mal else "")
+    v.update({
+        "DRIVER": p.driver,
+        "RELOJ": informe.cpu.reloj,
+        "ROM_TAMS": "\n".join("#define %-24s 0x%Xu" % (r.tam_c(), r.tam) for r in regiones),
+        "ROM_CAMPOS": "\n".join("    u8   %s[%s];" % (r.campo, r.tam_c()) for r in regiones),
+        "ROM_FIN": "0x%06X" % (regiones[0].tam - 1),
+        "RAM_BASE": "0x%X" % libre,
+        "PERRO": "0x%X" % (libre + 0x100000),
+        "PUERTOS": "0x%X" % (libre + 0x200000),
+        "CHIPS": "\n".join('        { "%s", "%s", %s },' % (c.tag, c.nombre, c.reloj) for c in chips),
+        "ANCHO": p.displays[0].width,
+        "ALTO": p.displays[0].height,
+        "PANTALLA": linea,
+        "VBLANK": vblank,
+        "REGIONES_ENUM": ", ".join(r.enum_c() for r in regiones),
+        "REGIONES_CARGA": "\n".join("    r[%s] = (RomRegion){ g->%s, sizeof g->%s };" % (r.enum_c(), r.campo, r.campo) for r in regiones),
+        "REGIONES_RUN": "\nstatic const RunRegion REGIONES[] = {\n%s\n};\n" % "\n".join(
+            '    RUN_REGION("%s", %s),' % (r.nombre, r.campo) for r in otras) if otras else "",
+        "REGIONES_RUN_CAMPO": "\n    .regiones = REGIONES, .n_regiones = ROM_N(REGIONES)," if otras else "",
+        "REGIONES_PY": "\n".join('    "%s": ("%s", "%s"),' % (r.nombre, r.enum_c(), r.modo or "ROM_LINEAL") for r in regiones),
+        "REGIONES_LUA": ", ".join('"%s"' % r.nombre for r in otras),
+        "REGIONES_NOTA": nota,
+        "NUCLEOS_DESPUES": ": " + ", ".join(nucleos) if nucleos else "",
+        "CPUS_LUA": 'main = ":maincpu"' + (', audio = ":%s"' % audio if audio else ""),
+        "LECTURAS": "fffffe",
+        "JUGADORES": str(jugadores),
+        "BOTONES": str(botones),
+        "MAGIA": "0x%08Xu" % int.from_bytes((p.nombre.upper()[:3].ljust(3, "_") + "1").encode("ascii"), "little"),
+    })
+    return v
+
+
+def valores_cps1(maquinas, informe):
+    """Los de placas/cps1/plantilla."""
+    v = valores_comunes(maquinas)
+    gfx = next((r for r in regiones_de(maquinas) if r.nombre == "gfx"), None)
+    renglones, renglon = [], ""
+    for m in maquinas:
+        if len(renglon) + len(m.nombre) > 100:
+            renglones.append(renglon)
+            renglon = ""
+        renglon += m.nombre + " "
+    renglones.append(renglon.rstrip())
+    botones = max(int(f.botones) if f.botones.isdigit() else 3 for f in map(comun.fila_de_set, maquinas))
+    v.update({
+        "SETS_C": "\n              ".join('"%s"' % r for r in renglones),
+        "ES": "CPS1_ES_6_BOTONES(0x00, 0x0000)" if botones > 3 else "CPS1_ES_3_BOTONES(0x00, 0x0000)",
+        "GFX_TAM": "0x%X" % (gfx.tam if gfx else 0x200000),
+    })
+    return v
+
+
+VALORES = {"propia": valores_propia, "cps1": valores_cps1}
+
+
+def esqueleto(maquinas, informe):
+    """{ruta dentro de juegos/<id>: texto}, o {} si el camino no tiene plantilla."""
+    plantilla = informe.con_esqueleto()
+    if not plantilla:
+        return {}
+    id_ = maquinas[0].nombre
+    valores = VALORES[informe.camino](maquinas, informe)
+    nombres = lambda t: t.replace("mijuego", id_).replace("Mijuego", id_.capitalize()).replace("MIJUEGO", id_.upper())
+    fuentes = {os.path.relpath(r, plantilla): r for r in glob.glob(os.path.join(plantilla, "**", "*.*"), recursive=True)
+               if "__pycache__" not in r}
+    fuentes.setdefault("README.md", os.path.join(RAIZ, "placas", "comun", "plantilla", "README.md"))      # es igual para todos
+    res = {}
+    for rel, ruta in sorted(fuentes.items()):
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read()
+        # Un hueco que no está en `valores` es un KeyError: la plantilla y este archivo no se corresponden
+        texto = nombres(re.sub(r"@([A-Z_]+)@", lambda m: valores[m.group(1)], texto))
+        res[nombres(rel).replace(os.sep, "/")] = texto
+    return res
+
+
+SIGUE = """
+SIGUE
+  1. Lee la ficha y rellena lo que MAME no sabe. Con las ROM: python tools/alta/validar_juego.py juegos/{id} --roms RUTA/roms/{id} --mame RUTA
+  2. Busca un núcleo o un recompilador con licencia MIT para lo que falte y anótalo en «Procedencia».
+  3. Cierra G0 en juegos/{id}/ESTADO.md. Cada compuerta, en docs/ALTA-JUEGO.md."""
+
+
+def main(argv=None):
+    comun.configurar_salida()
+    ap = argparse.ArgumentParser(description="Empieza el alta de un juego: su placa, su ficha y su esqueleto.")
+    ficha_desde_mame.opciones_de_mame(ap)
+    ap.add_argument("--placa", help="una de placas/, `propia` o `ninguna` (solo la ficha); por omisión la elige el driver de MAME")
+    ap.add_argument("--informe", action="store_true", help="no escribe nada")
+    args = ap.parse_args(argv)
+    try:
+        if not comun.RE_ID.match(args.set):
+            raise ErrorHerramienta("«%s» no sirve de id: en C, un nombre no puede empezar con una cifra" % args.set)
+        version, maquinas = ficha_desde_mame.leer_de_mame(args)
+        informe = Informe(maquinas, args.placa)
+        print(informe.texto())
+        if args.informe:
+            return 0
+        archivos = {"ficha.md": ficha_desde_mame.generar_ficha(version, maquinas, args.set), "ESTADO.md": comun.plantilla_estado(args.set)}
+        archivos.update(esqueleto(maquinas, informe))
+        carpeta = os.path.join(RAIZ, "juegos", args.set)
+        ya = [n for n in archivos if os.path.exists(os.path.join(carpeta, n))]
+        if ya:
+            raise ErrorHerramienta("juegos/%s ya tiene %s: esta herramienta es para empezar" % (args.set, ", ".join(sorted(ya)[:5])))
+        for nombre, texto in archivos.items():
+            ruta = os.path.join(carpeta, nombre)
+            os.makedirs(os.path.dirname(ruta), exist_ok=True)
+            with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+                f.write(texto)
+        print("\nESCRITO en juegos/%s: %s" % (args.set, ", ".join(sorted(archivos))))
+        if "CMakeLists.txt" in archivos:
+            sets_desde_ficha.main([args.set])       # <id>_sets.c y juego.json, desde la ficha
+        print(SIGUE.format(id=args.set))
+    except (ErrorHerramienta, OSError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

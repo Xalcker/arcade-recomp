@@ -16,6 +16,8 @@ tabla de sets se comprueba en placas/comun/tests) y que la placa no nombra a nin
   CPS1_CUADROS_VIDEO  fotogramas que recorren las capturas, una cada 100, y el audio (3000)
   MAME_ROMPATH   el -rompath de MAME, si no le bastan las carpetas de CPS1_ROMS (por ejemplo, un set «merged»).
   SST_M68K       carpeta con las SingleStepTests del 68000: las corre contra el núcleo con la cabecera de esta placa.
+
+Un juego entra en las de cada compuerta cuando la empieza: mientras su ESTADO.md la dé por pendiente, no se prueba.
 """
 import array
 import concurrent.futures
@@ -167,7 +169,7 @@ class SinRom(unittest.TestCase):
         entero = aviso_bsd(os.path.join(PLACA, "src", "cps1_video.c"))
         self.assertIsNotNone(entero)
         self.assertEqual(len(entero.splitlines()), 15)
-        for juego in JUEGOS:
+        for juego in chasis.juegos_en("cps1", 4):
             with self.subTest(juego=juego):
                 self.assertEqual(aviso_bsd(del_juego(juego)[1]), entero)
 
@@ -200,7 +202,7 @@ class ConRom(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.check = {}
-        for juego in JUEGOS:
+        for juego in chasis.juegos_en("cps1", 1):
             cls.check[juego] = os.path.join(cls.dir.name, juego + "check" + ext)
             compilar(cc, cls.check[juego], CPS1CHECK + del_juego(juego))
 
@@ -212,7 +214,7 @@ class ConRom(unittest.TestCase):
         return ejecutar([self.check[juego], "--listar"]).stdout.split()
 
     def test_carga_y_corre_cada_set(self):
-        for juego in JUEGOS:
+        for juego in self.check:
             for s in self.sets(juego):
                 with self.subTest(set=s):
                     r = ejecutar([self.check[juego], os.path.join(self.roms, juego), "--set", s, "--correr", "200000"])
@@ -232,7 +234,7 @@ class ConRom(unittest.TestCase):
         if not mame:
             self.skipTest("sin MAME_EXE")
         rompath = os.environ.get("MAME_ROMPATH") or ";".join([os.path.join(self.roms, j) for j in JUEGOS] + [self.roms])
-        for juego in JUEGOS:
+        for juego in self.check:
             for s in self.sets(juego):
                 with self.subTest(set=s), tempfile.TemporaryDirectory() as d:
                     nuestro = os.path.join(d, "nuestro")
@@ -292,7 +294,7 @@ class Arranque(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.check, cls.correr, cls.sets = {}, {}, []
-        for juego in JUEGOS:
+        for juego in chasis.juegos_en("cps1", 2):
             for nombre, destino, fuentes in (("check", cls.check, CPS1CHECK), ("run", cls.correr, CPS1RUN)):
                 destino[juego] = os.path.join(cls.dir.name, juego + nombre + ext)
                 compilar(cc, destino[juego], fuentes + del_juego(juego))
@@ -386,7 +388,8 @@ class Arranque(unittest.TestCase):
                 sonido = audio_distinto(suyo + ".wav", nuestro + ".wav")
                 return "\n".join(res["errores"] + distintas[:5] + ([sonido] if sonido else []))
 
-        sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
+        juegos = chasis.juegos_en("cps1", 4)
+        sets = [(j, s) for j, s in self.sets if j in juegos and s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
         for s, falla in self.por_set(uno, sets).items():
             with self.subTest(set=s):
                 self.assertEqual(falla, "")

@@ -217,6 +217,8 @@ Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)
 
 - Pantalla `screen`: raster, 304x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 8 a 312, vertical visible 16 a 240.
+- IRQ de nivel 4 en la línea 240, hasta que el juego la reconoce.
+- Perro guardián de 3 s.
 - Línea en la que se pide la IRQ de vídeo: **la 240** (`vbstart`), al empezar el vblank, solo si el juego tiene puesto el bit 2 del registro 0x1D00 del K052109 (la escritura a 0x603A00; MAME: `irq_handler` → nivel 4); el juego la reconoce bajando ese bit en su manejador. El cuadro dura 270 336 ciclos del 68000 (264 líneas de 1024) y el primer vblank cae a un periodo del reset, no a las 240 líneas: las 24 líneas anteriores al «cuadro 0» son el final del vblank del cuadro anterior. El juego habilita la IRQ en el fotograma 224 (medido en `tmnt2`) y desde entonces hay una por fotograma: los 7 sets dan 600 entradas en 825 fotogramas.
 - Bit NVBLK (bit 3 de 0x1C0102, activo bajo): MAME lo da en 0 durante el vblank, que va **desde la línea 240 hasta la línea 16 del cuadro siguiente** (`vbstart` 240, `vbend` 16), no solo desde la 240. Medido: las primeras lecturas del arranque lo dan en 0 hasta pasar la línea 16 (con el vblank que empezara en la 240, 9 de las 64 primeras lecturas daban otro valor).
 - Con el bucle de espera en que llega la IRQ (tres instrucciones, 0x00146C-0x001474, con un periodo de 10 ciclos), MAME y `tmnt2run` atienden la IRQ en puntos distintos del bucle en la mayoría de los cuadros, ver «Regiones del oráculo».

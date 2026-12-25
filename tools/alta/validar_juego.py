@@ -7,8 +7,9 @@
 Siempre comprueba: que existan ficha.md y ESTADO.md; que la ficha tenga todos los campos y que lo que ya debe estar
 completo según las compuertas cerradas no tenga POR COMPLETAR; que los sets lleven CRC-32 y SHA-1 bien formados; que
 ESTADO.md tenga las ocho compuertas, con evidencia, fecha y PR en las cerradas y con el orden de dependencias; que desde G1
-haya juego.json (que esté al día lo comprueba sets_desde_ficha.py --comprobar); que no haya ROMs, código generado ni arte en
-la carpeta; y que los archivos tengan los finales de línea del repo.
+estén el CMakeLists.txt sobre el chasis (placas/), el README, las pruebas y juego.json, y desde G7 el driver; que la tabla de sets y
+juego.json estén al día con la ficha; que no quede ningún «POR COMPLETAR (Gn)» de una compuerta cerrada; que la placa no abra ventanas ni
+copie un núcleo; que no haya ROMs, código generado ni arte en la carpeta; y que los archivos tengan los finales de línea del repo.
 Opcional: --roms (CRC y SHA-1 de las ROMs en disco), --mame o --xml (la ficha coincide con MAME) y --volcado (un
 volcado del oráculo coincide con la ficha).
 Códigos de salida: 0 sin errores (puede haber avisos), 1 con errores, 2 uso incorrecto.
@@ -16,14 +17,20 @@ Solo biblioteca estándar; Python 3.8 o posterior.
 """
 import argparse
 import datetime
+import glob
 import hashlib
 import os
+import re
 import sys
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comun  # noqa: E402
 from comun import CERRADOS, ESTADOS, GATES, PENDIENTE, PREVIAS, ErrorHerramienta  # noqa: E402
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tools"))
+import sets_desde_ficha  # noqa: E402
 
 EXTENSIONES_PROHIBIDAS = {".zip", ".7z", ".nv", ".wav", ".png", ".jpg", ".jpeg", ".gif", ".bmp"}
 CARPETAS_PROHIBIDAS = {"roms", "generated"}
@@ -269,6 +276,89 @@ def comprobar_archivos(carpeta, nombres_rom, inf):
         inf.ok("carpeta: sin archivos prohibidos y con los finales de línea correctos (%d archivos de texto)" % revisados)
 
 
+# -- el código del juego --------------------------------------------------------------------------------------------------
+def _textos(carpeta):
+    """{ruta con «/» dentro de la carpeta: su texto} de lo que se escribe a mano."""
+    res = {}
+    for raiz, dirs, archivos in os.walk(carpeta):
+        dirs[:] = [d for d in dirs if d not in CARPETAS_IGNORADAS]
+        for a in archivos:
+            if os.path.splitext(a)[1].lower() in (".c", ".h", ".cpp", ".py", ".lua", ".txt", ".cmake", ".md"):
+                ruta = os.path.join(raiz, a)
+                res[os.path.relpath(ruta, carpeta).replace(os.sep, "/")] = _leer(ruta)
+    return res
+
+
+def comprobar_huecos(textos, estado, estricto, inf):
+    """Los «POR COMPLETAR (Gn)» del esqueleto: ninguno de una compuerta cerrada."""
+    faltan = {}
+    for ruta, texto in sorted(textos.items()):
+        for n, linea in enumerate(texto.splitlines(), 1):
+            for g in re.findall(re.escape(PENDIENTE) + r" \(G([0-7])\)", linea):
+                faltan.setdefault(int(g), []).append("%s:%d" % (ruta, n))
+    for g, donde in sorted(faltan.items()):
+        if estado.get(g) in CERRADOS:
+            inf.error("G%d está cerrada y queda por completar: %s" % (g, _listado(donde)))
+        elif estricto:
+            inf.error("queda por completar de G%d (modo estricto): %s" % (g, _listado(donde)))
+        else:
+            inf.aviso("por completar en G%d: %s" % (g, _listado(donde)))
+
+
+def comprobar_estructura(carpeta, textos, estado, inf):
+    """Que el juego se apoya en lo común (docs/ESTANDAR.md) en vez de repetirlo."""
+    errores_antes = len(inf.errores)
+    cerrada = lambda g: estado.get(g) in CERRADOS
+    cmake = textos.get("CMakeLists.txt", "")
+    placa = re.search(r"/placas/([\w-]+)/[\w-]+\.cmake\"", cmake)
+    if cerrada(1):
+        for falta in [f for f in ("CMakeLists.txt", "README.md") if f not in textos]:
+            inf.error("G1 está cerrada y falta %s" % falta)
+        if not any(re.match(r"tests/test_\w+\.py$", r) for r in textos):
+            inf.error("G1 está cerrada y no hay ninguna prueba en tests/")
+        if cmake and not placa:
+            inf.error("CMakeLists.txt no usa el chasis ni una placa común (placas/)")
+    if cerrada(2) and placa:
+        volcado = textos.get("mame/volcado_cuadros.lua")
+        if volcado is None and placa.group(1) != "comun":
+            de_placa = os.path.join(RAIZ, "placas", placa.group(1), "mame", "volcado_cuadros.lua")
+            volcado = _leer(de_placa) if os.path.isfile(de_placa) else None
+        if volcado is None or "comun/mame/volcado_cuadros.lua" not in volcado:
+            inf.error("G2 está cerrada y no hay un mame/volcado_cuadros.lua sobre el de placas/comun")
+    if cerrada(7) and "driver.c" not in textos:
+        inf.error("G7 está cerrada y falta driver.c, el contrato con la ventana común")
+    de_la_placa = {r: t for r, t in textos.items() if r.startswith("src/") or r == "driver.c"}
+    ventana = [r for r, t in de_la_placa.items() if re.search(r"^\s*#\s*include\s*[<\"]SDL", t, re.MULTILINE)]
+    if ventana:
+        inf.error("la placa y el driver no abren ventanas; usan SDL: %s" % _listado(ventana))
+    nucleos = {os.path.basename(r): os.path.basename(os.path.dirname(r)) for r in glob.glob(os.path.join(RAIZ, "nucleos", "*", "*.[ch]"))}
+    copias = ["%s (nucleos/%s)" % (r, nucleos[os.path.basename(r)]) for r in de_la_placa if os.path.basename(r) in nucleos]
+    if copias:
+        inf.error("copia archivos de nucleos/ en vez de usarlos: %s" % _listado(copias))
+    if cmake and len(inf.errores) == errores_antes:
+        inf.ok("código: usa lo común de placas/ y nucleos/")
+
+
+def comprobar_generados(carpeta, id_, inf):
+    """La tabla de sets y juego.json, si es un juego de este repo."""
+    if os.path.normcase(os.path.realpath(carpeta)) != os.path.normcase(os.path.realpath(os.path.join(RAIZ, "juegos", id_))):
+        return
+    placa = sets_desde_ficha.placas().get(id_)
+    if not placa:
+        return
+    try:
+        textos = {sets_desde_ficha.ruta_de(id_, placa): sets_desde_ficha.generar(id_, placa),
+                  os.path.join(carpeta, "juego.json"): sets_desde_ficha.generar_json(id_, placa)}
+    except SystemExit as e:
+        inf.error("no se puede generar la tabla de sets: %s" % e)
+        return
+    viejos = [os.path.basename(r) for r, t in textos.items() if not os.path.isfile(r) or _leer(r) != t]
+    if viejos:
+        inf.error("%s no está al día con la ficha: python placas/comun/tools/sets_desde_ficha.py %s" % (" ni ".join(viejos), id_))
+    else:
+        inf.ok("tabla de sets y juego.json: al día con la ficha")
+
+
 # -- ROMs en disco ----------------------------------------------------------------------------------------------------
 def comprobar_roms(carpeta_roms, sets, permitir_faltantes, inf):
     if not os.path.isdir(carpeta_roms):
@@ -393,9 +483,11 @@ def main(argv=None):
     for r in (ruta_ficha, ruta_estado):
         if not os.path.isfile(r):
             inf.error("falta %s" % os.path.relpath(r, carpeta))
-    cerrada = -1
+    cerrada, estado = -1, {}
     if os.path.isfile(ruta_estado):
         cerrada = comprobar_estado(_leer(ruta_estado), inf, datetime.date.today())
+        filas = comun.parsear_estado(_leer(ruta_estado))[0]
+        estado = {GATES.index(f["compuerta"]): f["estado"] for f in filas if f["compuerta"] in GATES}
     resultado = None
     if os.path.isfile(ruta_ficha):
         resultado = comprobar_ficha(_leer(ruta_ficha), id_carpeta, cerrada, args.estricto, inf)
@@ -406,6 +498,11 @@ def main(argv=None):
     if cerrada >= 1 and not os.path.isfile(os.path.join(carpeta, "juego.json")):
         inf.error("G1 está cerrada y falta juego.json: lo escribe placas/comun/tools/sets_desde_ficha.py %s" % id_carpeta)
     comprobar_archivos(carpeta, nombres_rom, inf)
+    textos = _textos(carpeta)
+    comprobar_huecos({r: t for r, t in textos.items() if r not in ("ficha.md", "ESTADO.md")}, estado, args.estricto, inf)
+    comprobar_estructura(carpeta, textos, estado, inf)
+    if resultado:
+        comprobar_generados(carpeta, id_carpeta, inf)
     try:
         if resultado:
             if args.roms:
