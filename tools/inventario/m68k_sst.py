@@ -48,9 +48,11 @@ def compilar_nucleo(cc, trabajo, nucleo, host=None, extra=()):
     `extra`, carpetas de cabeceras más que pide esa placa (por ejemplo nucleos/er5911)"""
     exe = os.path.join(trabajo, "m68ktest_" + ("host" if host else "nucleo") + (".exe" if os.name == "nt" else ""))
     pruebas = os.path.join(nucleo, "pruebas")
+    nucleos = os.path.dirname(os.path.abspath(nucleo))
     # Los -I van en este orden: la carpeta del juego primero, para que su m68k_host.h tape al de pruebas/. Al final, las
-    # cabeceras que comparten las placas con 68000 (m68k_vectores.h)
-    incluir = ([host] if host else []) + list(extra) + [pruebas, nucleo, os.path.join(os.path.dirname(os.path.abspath(nucleo)), "m68k_placa")]
+    # cabeceras que comparten las placas con 68000 (m68k_vectores.h y las del chasis)
+    incluir = ([host] if host else []) + list(extra) + [pruebas, nucleo, os.path.join(nucleos, "m68k_placa"),
+                                                        os.path.join(os.path.dirname(nucleos), "placas", "comun", "src")]
     cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in incluir:
         cmd += ["-I", d]

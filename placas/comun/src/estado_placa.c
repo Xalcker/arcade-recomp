@@ -83,8 +83,7 @@ static uint32_t programa(const EstadoPlaca *e) { return e->rom ? crc32_calcular(
 
 size_t estado_placa_tam(const EstadoPlaca *e)
 {
-    const size_t n = tam_bloque(e);
-    return e->formato ? e->formato->cota(n) : estado_cota(n);
+    return estado_cota(tam_bloque(e));
 }
 
 size_t estado_placa_escribir(const EstadoPlaca *e, uint8_t *dst, size_t cabe)
@@ -109,9 +108,7 @@ size_t estado_placa_escribir(const EstadoPlaca *e, uint8_t *dst, size_t cabe)
         if (!p) mal = 1;
         else recortar(p, e->anillos[i].elem, e->anillos[i].n, e->anillos[i].desde, e->anillos[i].hasta);
     }
-    if (!mal)
-        escritos = e->formato ? e->formato->escribir(dst, cabe, programa(e), b, n)
-                              : estado_empaquetar(dst, cabe, e->magia, e->version, programa(e), b, n);
+    if (!mal) escritos = estado_empaquetar(dst, cabe, e->magia, e->version, programa(e), b, n);
     free(b);
     return escritos;
 }
@@ -122,8 +119,7 @@ int estado_placa_leer(const EstadoPlaca *e, const uint8_t *src, size_t tam, char
     const size_t n = tam_bloque(e);
     uint8_t *b = malloc(n);
     if (!b) { snprintf(err, errn, "sin memoria"); return 1; }
-    int mal = e->formato ? e->formato->leer(b, n, src, tam, programa(e), err, errn)
-                         : estado_desempaquetar(b, n, src, tam, e->magia, e->version, programa(e), err, errn);
+    int mal = estado_desempaquetar(b, n, src, tam, e->magia, e->version, programa(e), err, errn);
     for (int i = 0; i < e->n_apartes && !mal; i++) {
         uint8_t *p = en_el_bloque(e, b, e->apartes[i].dir, e->apartes[i].tam);
         if (p) memcpy(p, e->apartes[i].dir, e->apartes[i].tam);

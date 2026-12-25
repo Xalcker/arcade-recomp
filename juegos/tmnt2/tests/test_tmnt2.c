@@ -274,15 +274,15 @@ static void t_eeprom(void)
     ee_linea(0, 0, 0);
 
     /* NVBLK (bit 3): 1 fuera del vblank y 0 dentro; el servicio (bit 7) es activo bajo */
-    g.cuadro_ini = g.cyc;
+    g.plan.inicio = g.cyc;
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x08) == 0, "NVBLK vale 0 al empezar el cuadro: MAME marca vblank hasta la línea 16");
-    g.cyc = g.cuadro_ini + 16 * KT2_CICLOS_LINEA - 8;
+    g.cyc = g.plan.inicio + 16 * KT2_CICLOS_LINEA - 8;
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x08) == 0, "...y todavía en el último acceso antes de la línea 16");
-    g.cyc = g.cuadro_ini + 16 * KT2_CICLOS_LINEA;
+    g.cyc = g.plan.inicio + 16 * KT2_CICLOS_LINEA;
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x08) != 0, "NVBLK vale 1 desde la línea 16");
-    g.cyc = g.cuadro_ini + KT2_CICLOS_VBLANK - 8;
+    g.cyc = g.plan.inicio + KT2_CICLOS_VBLANK - 8;
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x08) != 0, "...hasta la línea 240");
-    g.cyc = g.cuadro_ini + KT2_CICLOS_VBLANK;
+    g.cyc = g.plan.inicio + KT2_CICLOS_VBLANK;
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x08) == 0, "NVBLK vale 0 desde la línea 240");
     CHECK((m68k_rd8(&g, 0x1C0103) & 0x80) != 0, "servicio sin pulsar: bit 7 en 1");
     g.servicio = 1;
@@ -300,32 +300,33 @@ static void t_irq_y_watchdog(void)
     m68k_set_sr(&g.cpu, 0x2000);              /* máscara de interrupciones en 0 */
 
     /* La IRQ de nivel 4: solo con el bit 2 de 0x1D00 (0x603A00) habilitado, al llegar el vblank, y se baja al escribir 0 */
-    kt2_cuadro(&g);
-    CHECK(g.est_irq == 0 && g.cpu.ipl == 0 && g.cuadros == 1, "sin habilitar, el vblank no pide IRQ");
+    plan_cuadro(&g);
+    CHECK(g.plan.pedidas[4] == 0 && g.cpu.ipl == 0 && g.cuadros == 1, "sin habilitar, el vblank no pide IRQ");
     m68k_wr16(&g, 0x603A00, 0x0400);
-    kt2_cuadro_inicio(&g);
+    plan_cuadro_inicio(&g);
     CHECK(g.irq_k52109 == 0x04, "0x1D00 guarda el byte alto de la palabra escrita");
-    m68k_run(&g, kt2_despues);
-    CHECK(g.est_irq == 1, "con el bit 2, el vblank pide la IRQ de nivel 4");
+    m68k_run(&g, plan_despues);
+    CHECK(g.plan.pedidas[4] == 1, "con el bit 2, el vblank pide la IRQ de nivel 4");
     CHECK(g.exc_count[VEC_AUTO1 + 3] == 1, "y el 68000 la atiende por el autovector 28 (si lo deja la máscara)");
     m68k_wr16(&g, 0x603A00, 0x0000);
-    CHECK(g.cpu.ipl == 0 && g.est_irq_ack == 1, "escribir 0 en 0x1D00 reconoce la IRQ y baja la línea");
+    CHECK(g.plan.irq_pend == 0 && g.est_irq_ack == 1, "escribir 0 en 0x1D00 reconoce la IRQ y baja la línea");
     CHECK(g.est_irq_reg_w == 2, "dos escrituras al registro");
 
     /* El watchdog: se reinicia a los 3 s sin tocarlo, y tocarlo (escribir o leer) lo evita */
     io_preparar();
+    CHECK(g.plan.perro_armado == 1 && g.plan.perro_ciclo == 0, "cuenta desde el reinicio, sin esperar al primer toque");
     g.cyc = 48000000u - 100;                  /* 3 s a 16 MHz: el valor por omisión del watchdog de MAME */
     m68k_wr16(&g, 0x1C0400, 0);
-    CHECK(g.wd_ultimo == g.cyc && g.est_wd_toques == 1, "escribir en 0x1C0400 lo toca");
+    CHECK(g.plan.perro_ciclo == g.cyc && g.est_wd_toques == 1, "escribir en 0x1C0400 lo toca");
     CHECK(m68k_rd16(&g, 0x1C0400) == 0 && g.est_wd_toques == 2, "leerlo también (y da 0)");
     g.cpu.ipl = 4;
-    g.cuadro_ini = 0;
-    g.cyc = g.wd_ultimo + 48000000u - 1;
-    kt2_despues(&g);
-    CHECK(g.est_wd_reset == 0, "un ciclo antes de los 3 s no reinicia");
+    g.plan.proximo = 0;
+    g.cyc = g.plan.perro_ciclo + 48000000u - 1;
+    plan_despues(&g);
+    CHECK(g.plan.reinicios == 0, "un ciclo antes de los 3 s no reinicia");
     g.cyc++;
-    kt2_despues(&g);
-    CHECK(g.est_wd_reset == 1 && g.reinicio_wd == 1 && g.cpu.ipl == 0 && g.cpu.s == 1, "a los 3 s reinicia el 68000 y baja la IRQ");
+    plan_despues(&g);
+    CHECK(g.plan.reinicios == 1 && g.plan.reinicio == 1 && g.cpu.ipl == 0 && g.cpu.s == 1, "a los 3 s reinicia el 68000 y baja la IRQ");
 }
 
 static char salida_volcado[4096];
@@ -974,11 +975,11 @@ static void t_estado(void)
     memcpy(g.zrom, z80, sizeof z80);
     g.kmuestras[5] = 0x5A;
     kt2_encender(&g, NULL);
-    for (int i = 0; i < 3; i++) kt2_cuadro(&g);
+    for (int i = 0; i < 3; i++) plan_cuadro(&g);
 
     CHECK(guardar_estado(ruta, err, sizeof err) == 0, "guarda el estado: %s", err);
     memcpy(&guardado, &g, sizeof g);
-    for (int i = 0; i < 4; i++) kt2_cuadro(&g);
+    for (int i = 0; i < 4; i++) plan_cuadro(&g);
     memcpy(&seguido, &g, sizeof g);
     CHECK(seguido.cuadros == 7 && memcmp(seguido.ram, guardado.ram, sizeof g.ram) != 0, "entre los 3 y los 7 cuadros la RAM cambia");
 
@@ -997,7 +998,7 @@ static void t_estado(void)
     g.trace = NULL;
     g.video = NULL;
     CHECK(memcmp(&g, &guardado, sizeof g) == 0, "lo cargado es lo que se guardó");
-    for (int i = 0; i < 4; i++) kt2_cuadro(&g);
+    for (int i = 0; i < 4; i++) plan_cuadro(&g);
     CHECK(memcmp(&g, &seguido, sizeof g) == 0, "seguir después de cargar da lo mismo que no haber cortado");
 
     /* Los rechazos */

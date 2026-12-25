@@ -66,7 +66,7 @@ if(SNOWBROS_ROMS)
   arcade_recompilado(snowbros_recompilado
     RECOMPILADOR snowbrosrecomp
     NUCLEO snowbros_core
-    DESPACHADOR src/snowbros_recomp.c
+    DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO snowbros
     ROMS "${SNOWBROS_ROMS}"
     SET "${SNOWBROS_SET}"

@@ -3,7 +3,7 @@
  * orden y prioridad de las capas), con el mapeador de gráficos de la placa B de cada set (cps1_video.c, BSD-3-Clause).
  *
  * La imagen visible es de 384 x 224 y empieza en la columna 64 y la línea 16 del cuadro de la placa (512 x 262). En cada
- * vblank la placa copia la tabla de sprites. El cuadro se dibuja con cps1_video_dibujar al terminar cps1_cuadro: con los
+ * vblank la placa copia la tabla de sprites. El cuadro se dibuja con cps1_video_dibujar al terminar plan_cuadro: con los
  * registros y la RAM de ese instante y la tabla copiada en el vblank anterior, así que los sprites van un cuadro detrás de la
  * RAM. Es la captura que MAME 0.289 toma en ese vblank.
  *

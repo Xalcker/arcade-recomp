@@ -220,7 +220,7 @@ python -m unittest discover -s nucleos/m68k_placa
 python -m unittest discover -s nucleos/bus
 ```
 
-[`placas/comun/`](placas/comun/README.md): el chasis de las placas con 68000. El cargador de sets por regiones, el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos menos Simpsons. Pruebas:
+[`placas/comun/`](placas/comun/README.md): el chasis de las placas con 68000. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos menos Simpsons. Pruebas:
 
 ```powershell
 python -m unittest discover -s placas/comun/tests -p "test_*.py"
@@ -228,7 +228,7 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (Simpsons todavía usa el suyo).
 
-[`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (Sunset conserva su formato, para que los estados que ya tengas sigan sirviendo).
+[`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (Simpsons todavía usa el suyo).
 
 [`nucleos/png/`](nucleos/png/): capturas PNG sin compresión y sin zlib, para comparar el vídeo con MAME.
 

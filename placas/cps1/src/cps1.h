@@ -22,6 +22,7 @@
 #include "m68k.h"
 #include "m68k_vectores.h"      /* la IRQ de vblank es la de nivel 2 (VEC_AUTO1 + 1) */
 #include "metrica.h"
+#include "planificador.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -83,7 +84,7 @@ typedef struct Cps1 {
 
     /* Lo que pone el cargador según el juego y el set */
     const struct Cps1Placa *placa;  /* dónde está cada cosa de la E/S; NULL: sin E/S */
-    u32  linea;                 /* ciclos del 68000 por línea de vídeo (64 µs: 640 a 10 MHz, 768 a 12 MHz) */
+    const ArcadeMaquina *maquina;   /* con el 68000 a 10 o a 12 MHz */
 
     /* E/S */
     u16  pulsado[CPS1_JUGADORES];   /* CPS1_DER... */
@@ -103,18 +104,13 @@ typedef struct Cps1 {
     struct Cps1Sonido *son;     /* cps1_sonido.h; lo reserva el cargador. NULL: sin sonido */
 
     /* Tiempo (cps1_placa.h) */
-    u64  cuadro_ini;            /* ciclo nominal en que empezó el cuadro actual */
+    Planificador plan;          /* el cuadro y la IRQ (placas/comun) */
     u64  cuadros;               /* cuadros de vídeo terminados */
     u64  ins_ini;               /* ciclo en que empezó la instrucción que está por ejecutarse */
     u16  ins_op;                /* y su código */
     u64  irq_hasta;             /* la última instrucción atiende una IRQ puesta en este ciclo o antes (nucleos/m68k_irq) */
-    u32  irq_vistas;            /* est_irq_ack al terminarla: si cambió, el paso fue la entrada a la interrupción */
-    int  vblank_pendiente;      /* el vblank de este cuadro llegó y el 68000 todavía no lo ha visto */
-    u32  est_irq, est_irq_ack;  /* estadística: IRQ pedidas y atendidas */
-
     u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
 
-    void (*al_atender)(struct Cps1 *g, int nivel);  /* NULL; para medir en qué ciclo se atiende cada IRQ */
     /* NULL; el 68000 va a leer la E/S en un ciclo de bus que empieza pasado el fin del cuadro: quien pone las entradas pone ya
      * las del siguiente, que es lo que se ve en MAME */
     void (*al_cruzar_cuadro)(struct Cps1 *g);

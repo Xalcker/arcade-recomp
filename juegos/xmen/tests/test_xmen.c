@@ -287,16 +287,15 @@ static void programa_irq(u16 habilitar)
 
 static void t_irq(void)
 {
-    CHECK(xmen_ciclo_de(0, 0) == 0 && xmen_ciclo_de(1, 0) == 270335, "el fotograma dura 270336 ciclos");
-
     programa_irq(4);
-    for (int i = 0; i < 3; i++) xmen_cuadro(&g);
-    CHECK(g.irq_por_nivel[3] == 2 && g.irq_por_nivel[5] == 3, "IRQ 3 en cada vblank y 5 en la línea 0: %u y %u",
-          (unsigned)g.irq_por_nivel[3], (unsigned)g.irq_por_nivel[5]);
+    CHECK(plan_ciclo(&g.plan, 0, 0) == 0 && plan_ciclo(&g.plan, 1, 0) == 270335, "el fotograma dura 270336 ciclos");
+    for (int i = 0; i < 3; i++) plan_cuadro(&g);
+    CHECK(g.plan.atendidas[3] == 2 && g.plan.atendidas[5] == 3, "IRQ 3 en cada vblank y 5 en la línea 0: %u y %u",
+          (unsigned)g.plan.atendidas[3], (unsigned)g.plan.atendidas[5]);
 
     programa_irq(0);
-    for (int i = 0; i < 3; i++) xmen_cuadro(&g);
-    CHECK(g.irq_por_nivel[3] == 0 && g.irq_por_nivel[5] == 0, "sin habilitarlas no llega ninguna");
+    for (int i = 0; i < 3; i++) plan_cuadro(&g);
+    CHECK(g.plan.atendidas[3] == 0 && g.plan.atendidas[5] == 0, "sin habilitarlas no llega ninguna");
 }
 
 static void t_perro(void)
@@ -316,8 +315,8 @@ static void t_perro(void)
         w16(0x216, 0x60FE);                  /* bra.s al mismo sitio */
         xmen_encender(&g, NULL);
         if (!tocar) g.ram[1] = 1;            /* con la marca puesta se salta el toque */
-        for (int i = 0; i < 400; i++) xmen_cuadro(&g);
-        CHECK(g.wd_reinicios == (u32)tocar, "tocar %d: %u reinicios", tocar, (unsigned)g.wd_reinicios);
+        for (int i = 0; i < 400; i++) plan_cuadro(&g);
+        CHECK(g.plan.reinicios == (u32)tocar, "tocar %d: %u reinicios", tocar, (unsigned)g.plan.reinicios);
     }
 }
 

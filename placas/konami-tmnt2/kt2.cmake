@@ -84,7 +84,7 @@ function(kt2_recompilado id programas biblioteca roms set_ gen_dir trazas_dir)
   arcade_recompilado(${biblioteca}
     RECOMPILADOR ${programas}recomp
     NUCLEO ${programas}_core
-    DESPACHADOR "${KT2_DIR}/src/kt2_recomp.c"
+    DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO kt2
     ROMS "${roms}"
     SET "${set_}"

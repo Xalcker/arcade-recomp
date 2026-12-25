@@ -11,13 +11,30 @@ const ArcadeSet *arcade_set(const ArcadeSets *t, const char *set, char *err, siz
     return NULL;
 }
 
+double arcade_cuadros_por_segundo(const ArcadeMaquina *m)
+{
+    return (double)m->pantalla.pixel_hz / ((double)m->pantalla.pixeles * m->pantalla.lineas);
+}
+
+unsigned arcade_niveles_irq(const ArcadeMaquina *m)
+{
+    unsigned niveles = 0;
+    for (int i = 0; i < ARCADE_IRQS && m->irq[i].nivel; i++) niveles |= 1u << m->irq[i].nivel;
+    return niveles;
+}
+
 void arcade_describir(const ArcadeSets *t, FILE *f)
 {
     const ArcadeMaquina *m = t->sets[0].maquina;
-    fprintf(f, "%s: imagen de %dx%d, %.6f cuadros por segundo, audio a %d Hz\n", t->id, m->ancho, m->alto, m->cuadros_por_segundo,
-            m->audio_hz);
+    fprintf(f, "%s: imagen de %dx%d, %.6f cuadros por segundo, audio a %d Hz\n", t->id, m->ancho, m->alto,
+            arcade_cuadros_por_segundo(m), m->audio_hz);
     for (int i = 0; i < ARCADE_CHIPS && m->chip[i].etiqueta; i++)
         fprintf(f, "  %-10s %9lu Hz  %s\n", m->chip[i].etiqueta, (unsigned long)m->chip[i].hz, m->chip[i].nombre);
+    fprintf(f, "  %lu líneas por cuadro, vblank en la %lu\n", (unsigned long)m->pantalla.lineas, (unsigned long)m->pantalla.vblank);
+    for (int i = 0; i < ARCADE_IRQS && m->irq[i].nivel; i++)
+        fprintf(f, "  IRQ de nivel %d en la línea %d, hasta que %s\n", m->irq[i].nivel, m->irq[i].linea,
+                m->irq[i].modo == ARCADE_HOLD_LINE ? "la CPU la atiende" : "el juego la reconoce");
+    if (m->perro_ms) fprintf(f, "  perro guardián de %g s\n", m->perro_ms / 1000.0);
     fprintf(f, "%d sets:\n", t->n);
     for (int i = 0; i < t->n; i++) {
         const ArcadeSet *s = &t->sets[i];

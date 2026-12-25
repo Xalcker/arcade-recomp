@@ -98,10 +98,6 @@ static const char *comparar(const Xmen *a, const Xmen *b)
     if (a->p1p3 != b->p1p3 || a->p2p4 != b->p2p4 || a->eeprom_puerto != b->eeprom_puerto || a->control != b->control)
         return "puertos o control";
     if (memcmp(&a->son, &b->son, sizeof a->son)) return "sonido";
-    if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini || a->evento != b->evento)
-        return "IRQ";
-    if (a->entradas != b->entradas) return "entradas a la IRQ";
-    if (a->wd_ini != b->wd_ini || a->wd_armado != b->wd_armado || a->wd_reinicios != b->wd_reinicios) return "perro guardián";
     return NULL;
 }
 
@@ -114,25 +110,23 @@ static const uint8_t *dibujar(Xmen *g, long k)
 }
 
 static void medir_irq(Xmen *g) { g->al_leer_vector = run_vector; }
-static void medir_watchdog(Xmen *g) { g->al_tocar_wd = run_watchdog; }
 static uint8_t *nvram(Xmen *g) { return g->ee.datos; }
 
 static void resumen(const Xmen *g, const char *set)
 {
-    printf("%s: IRQ: nivel 3 %lu, nivel 5 %lu; reinicios del perro guardián: %lu;\n", set, (unsigned long)g->irq_por_nivel[3],
-           (unsigned long)g->irq_por_nivel[5], (unsigned long)g->wd_reinicios);
+    printf("%s: IRQ: nivel 3 %lu, nivel 5 %lu; reinicios del perro guardián: %lu;\n", set, (unsigned long)g->plan.atendidas[3],
+           (unsigned long)g->plan.atendidas[5], (unsigned long)g->plan.reinicios);
 }
 
 const RunPlaca run_placa = {
     .sets = &xmen_roms,
 #ifdef XMEN_CON_RECOMP
-    .set_recomp = XMEN_SET_RECOMP, .cuadro_nativo = xmen_cuadro_nativo,
+    .set_recomp = XMEN_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
     .con_roms = "XMEN_ROMS",
     .frames = 1500, .ram_base = XM_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = xmen_cuadro, .comparar = comparar, .oraculo = xmen_oraculo_abrir,
+    .cargar = cargar, .comparar = comparar, .oraculo = xmen_oraculo_abrir,
     .estado = xmen_estado, .audio = xmen_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
-    .medir_watchdog = medir_watchdog, .inicio = xmen_cuadro_inicio, .despues = xmen_despues,
     .nvram = nvram, .nvram_tam = XM_NV_TAM,
 };

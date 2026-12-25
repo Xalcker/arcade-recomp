@@ -26,6 +26,12 @@
 #include "opm.h"
 #include "z80.h"
 
+/* El tiempo de la placa (placas/comun). Esta cumple sus compuertas sin los tiempos finos de MAME, y lleva el Z80 y el K053260 al
+ * ciclo del 68000 tras cada instrucción */
+#define PLAN_SIN_TIEMPOS_DE_MAME
+#define PLAN_TRAS_INSTRUCCION(g) kt2_tras_instruccion(g)
+#include "planificador.h"
+
 typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
@@ -45,24 +51,20 @@ typedef uint64_t u64;
 #define KT2_AUD_FRECUENCIA 55930u
 #define KT2_AUD_ANILLO     8192u      /* muestras estéreo que guarda el anillo de audio (~0,15 s) */
 
-/* Tiempo del arcade (MAME: 68000 a 32 MHz / 2 = 16 MHz; pantalla de 384 x 264 píxeles a 6 MHz = 24 MHz / 4, vblank desde
- * la línea 240) */
+/* Tiempo del arcade (MAME: 68000 a 32 MHz / 2 = 16 MHz). La pantalla está en kt2_maquina.c; esto es para la E/S que mira en qué
+ * línea va, contada desde que empieza el cuadro */
 #define KT2_RELOJ_68000   16000000u
 #define KT2_CICLOS_LINEA  1024u                                  /* 384 píxeles a 6 MHz = 64 µs = 1024 ciclos */
-#define KT2_LINEAS        264u
-#define KT2_CICLOS_CUADRO (KT2_LINEAS * KT2_CICLOS_LINEA)        /* 270336 ciclos por cuadro (~59,19 Hz) */
-#define KT2_CICLOS_VBLANK (240u * KT2_CICLOS_LINEA)              /* IRQ 4 del K052109 al empezar el vblank */
-/* Fase del vblank: en MAME el primer vblank cae a un periodo del reset (KT2_CICLOS_CUADRO ciclos) y los siguientes cada
- * periodo, sin deriva. Por eso el primer cuadro de la placa empieza, en tiempo nominal, KT2_CICLOS_FASE ciclos después del
- * reset (su línea 240 es el ciclo KT2_CICLOS_CUADRO) y los demás cada KT2_CICLOS_CUADRO desde ahí, sin sumar lo que se
- * pasa la última instrucción de cada cuadro. */
-#define KT2_CICLOS_FASE   (KT2_CICLOS_CUADRO - KT2_CICLOS_VBLANK)     /* 24 líneas */
-#define KT2_CICLOS_WATCHDOG 48000000u     /* 3 s sin tocar el watchdog: reinicio (valor por defecto de MAME) */
+#define KT2_CICLOS_CUADRO (264u * KT2_CICLOS_LINEA)              /* 270336 ciclos por cuadro (~59,19 Hz) */
+#define KT2_CICLOS_VBLANK (240u * KT2_CICLOS_LINEA)
 
 typedef struct Kt2 Kt2;
 
+/* Tras cada instrucción del 68000: el Z80 y el K053260, al mismo ciclo (kt2_placa.c) */
+void kt2_tras_instruccion(Kt2 *g);
+
 /* --- Los tramos de struct Kt2 que las dos placas tienen iguales ---
- * El estado guardado es la estructura tal cual, así que el orden de los campos de cada juego no se puede cambiar: cada
+ * El estado guardado es la estructura tal cual: al cambiar los campos hay que subir la versión de los dos kt2_formato.c. Cada
  * kt2_juego.h arma la suya con estos tramos y con sus campos propios. */
 
 #define KT2_CAMPOS_CPU                                                                                              \
@@ -127,13 +129,11 @@ typedef struct Kt2 Kt2;
     u8   servicio;              /* bit 7 del puerto de la EEPROM (servicio, sin rebote) */
 
 #define KT2_CAMPOS_EST_IRQ                                                                                          \
-    u32  est_irq;               /* IRQ 4 emitidas (vblank con IRQ habilitada) */                                   \
     u32  est_irq_ack;           /* veces que el juego baja el bit 2 de 0x1D00 */                                   \
     u32  est_irq_reg_w;         /* escrituras al registro 0x1D00 del K052109 */
 
 #define KT2_CAMPOS_EST_WD                                                                                           \
-    u32  est_wd_toques;         /* toques al watchdog (escrituras y lecturas de 0x1C0400) */                       \
-    u32  est_wd_reset;          /* reinicios por watchdog */
+    u32  est_wd_toques;         /* toques al watchdog (escrituras y lecturas de 0x1C0400) */
 
 #define KT2_CAMPOS_EST_SONIDO                                                                                       \
     u32  est_sonido;            /* accesos del 68000 a 0x5C0600-0x5C0605 (latches y kludge) */                     \

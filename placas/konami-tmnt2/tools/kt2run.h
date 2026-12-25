@@ -25,7 +25,7 @@
 #ifndef KT2_SET_RECOMP
 #define KT2_SET_RECOMP KT2_ID
 #endif
-#define KT2_RUN_RECOMP .set_recomp = KT2_SET_RECOMP, .cuadro_nativo = kt2_cuadro_nativo
+#define KT2_RUN_RECOMP .set_recomp = KT2_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo
 #else
 #define KT2_RUN_RECOMP .set_recomp = NULL
 #endif
@@ -57,14 +57,12 @@ extern int kt2_run_variantes;
 const char *kt2_run_revisar(const RunOpciones *o);
 void kt2_run_antes(Kt2 *g, long k);
 
-void kt2_run_medir_irq(Kt2 *g);
-void kt2_run_medir_watchdog(Kt2 *g);
 uint8_t *kt2_run_nvram(Kt2 *g);
 
 #define KT2_RUN                                                                                                                 \
     .sets = &kt2_roms, KT2_RUN_RECOMP, .frames = 1800, .ram_base = KT2_RAM_BASE, .cargar = kt2_run_cargar,                      \
-    .cuadro = kt2_cuadro, .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = kt2_audio_leer,                          \
-    .dibujar = kt2_run_dibujar, .medir_irq = kt2_run_medir_irq, .video = kt2_run_video,                                         \
-    .medir_watchdog = kt2_run_medir_watchdog, .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM
+    .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = kt2_audio_leer,                                                \
+    .dibujar = kt2_run_dibujar, .video = kt2_run_video,                                                                         \
+    .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM
 
 #endif

@@ -58,12 +58,10 @@ static void variante(long k)
 
 void kt2_run_antes(Kt2 *g, long k)
 {
-    if (k == kt2_run_forzar_wd) g->wd_ultimo = g->cyc - KT2_CICLOS_WATCHDOG;
+    if (k == kt2_run_forzar_wd) g->plan.perro_ciclo = g->cyc - g->plan.fijo.perro;
     if (kt2_run_variantes) variante(k);
 }
 
-void kt2_run_medir_irq(Kt2 *g) { (void)g; kt2_gancho_irq = run_irq; }
-void kt2_run_medir_watchdog(Kt2 *g) { (void)g; kt2_gancho_watchdog = run_watchdog; }
 uint8_t *kt2_run_nvram(Kt2 *g) { return g->eeprom.datos; }
 
 const char *kt2_run_comparar(const Kt2 *a, const Kt2 *b)
@@ -88,10 +86,9 @@ const char *kt2_run_comparar(const Kt2 *a, const Kt2 *b)
         a->est_z80_latch != b->est_z80_latch || a->est_z80_estado != b->est_z80_estado || a->est_z80_ym != b->est_z80_ym ||
         a->est_z80_sin_dispositivo != b->est_z80_sin_dispositivo || a->z80_ult_sin_dispositivo != b->z80_ult_sin_dispositivo)
         return "estadística del sonido";
-    if (a->irq_k52109 != b->irq_k52109 || a->vblank_hecho != b->vblank_hecho || a->cuadro_ini != b->cuadro_ini ||
-        a->wd_ultimo != b->wd_ultimo) return "tiempo o IRQ del K052109";
-    if (a->est_irq != b->est_irq || a->est_irq_ack != b->est_irq_ack || a->est_wd_reset != b->est_wd_reset ||
-        a->est_wd_toques != b->est_wd_toques || a->est_sonido != b->est_sonido || a->est_sin_logica != b->est_sin_logica)
+    if (a->irq_k52109 != b->irq_k52109) return "IRQ del K052109";
+    if (a->est_irq_ack != b->est_irq_ack || a->est_wd_toques != b->est_wd_toques || a->est_sonido != b->est_sonido ||
+        a->est_sin_logica != b->est_sin_logica)
         return "estadística de la placa";
     return NULL;
 }
@@ -99,7 +96,8 @@ const char *kt2_run_comparar(const Kt2 *a, const Kt2 *b)
 void kt2_run_resumen(const Kt2 *g, const char *set)
 {
     printf("%s: IRQ de nivel 4: %lu (reconocidas %lu), toques al watchdog: %lu, reinicios por watchdog: %lu\n", set,
-           (unsigned long)g->est_irq, (unsigned long)g->est_irq_ack, (unsigned long)g->est_wd_toques, (unsigned long)g->est_wd_reset);
+           (unsigned long)g->plan.pedidas[4], (unsigned long)g->est_irq_ack, (unsigned long)g->est_wd_toques,
+           (unsigned long)g->plan.reinicios);
     printf("%s: EEPROM: %lu lecturas, %lu escrituras, %lu borrados\n", set, (unsigned long)g->eeprom.n_op[0],
            (unsigned long)g->eeprom.n_op[1], (unsigned long)g->eeprom.n_op[4]);
     printf("%s: sonido: NMI del K053260 %lu, kludge del 68000 %lu (IRQ del Z80 aceptadas %lu), lecturas de latch %lu, accesos al "

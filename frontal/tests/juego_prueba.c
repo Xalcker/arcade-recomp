@@ -166,11 +166,13 @@ static int servicio(void *p)
 static const char *error(const void *p) { return ((const Maquina *)p)->rota ? "fallo de prueba" : NULL; }
 
 static const ArcadeMaquina maquina = {
-    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO, .cuadros_por_segundo = 60.0, .audio_hz = 48000,
+    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO, .audio_hz = 48000,
+    .pantalla = { 60, 1, 1, 0, 0 },
 };
 /* El de dos botones tiene otra máquina: la ventana usa la del set que abre */
 static const ArcadeMaquina otra_maquina = {
-    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO / 2, .cuadros_por_segundo = 30.0, .audio_hz = 24000,
+    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO / 2, .audio_hz = 24000,
+    .pantalla = { 30, 1, 1, 0, 0 },
 };
 static const ArcadeSet filas[] = {
     GAME_SIN_ROMS("2026", prueba,  NULL,     maquina,      4, 6, 0, "Nadie", "Juego de prueba"),

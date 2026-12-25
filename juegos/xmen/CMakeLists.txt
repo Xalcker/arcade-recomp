@@ -77,7 +77,7 @@ if(XMEN_ROMS)
   arcade_recompilado(xmen_recompilado
     RECOMPILADOR xmenrecomp
     NUCLEO xmen_core
-    DESPACHADOR src/xmen_recomp.c
+    DESPACHADOR "${ARCADE_DESPACHADOR}"
     PREFIJO xmen
     ROMS "${XMEN_ROMS}"
     SET "${XMEN_SET}"

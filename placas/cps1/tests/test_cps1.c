@@ -115,11 +115,11 @@ static void cargador(const char *dir)
     OK(g.gfx != NULL && g.gfx_tam == 64 && memcmp(g.rom, bytes_a, TAM) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
     OK(g.gfx && g.gfx[TAM] == 0 && g.gfx[63] == 0);
     OK(g.ext == NULL);                          /* la RAM extra es solo de los sets que la piden */
-    OK(g.placa == &perfiles[0].es && g.video == &perfiles[0].video && g.linea == 768);     /* 64 µs a 12 MHz */
+    OK(g.placa == &perfiles[0].es && g.video == &perfiles[0].video && g.maquina == &cps1_12mhz);
     OK(cps1_cargar_set(&g, &juego, dir, "nuevo", err, sizeof err) == 1);
     OK(strstr(err, "perfil") != NULL && strstr(err, "juegos/juego/src/juego_juego.c") != NULL);
     OK(cps1_cargar_set(&g, &juego, dir, "juegob", err, sizeof err) == 0 && g.ext != NULL && g.placa == &perfiles[1].es);
-    OK(g.linea == 640);                         /* el reloj es el de la máquina de cada set: este va a 10 MHz */
+    OK(g.maquina == &cps1_10mhz);               /* cada set, con la suya */
     OK(cps1_cargar_set(&g, &juego, dir, "nada", err, sizeof err) == 1 && strstr(err, "no es un set") != NULL);
     cps1_liberar(&g);
 }
@@ -201,7 +201,7 @@ static void placa_de(const char *set)
 {
     const Cps1Perfil *p = perfil_de(set);
     memset(&g, 0, sizeof g);
-    g.linea = 640;
+    g.maquina = &cps1_10mhz;
     OK(p != NULL);
     if (!p) return;
     g.placa = &p->es;
@@ -219,10 +219,10 @@ static void entradas_al_cruzar_el_cuadro(void)
 {
     placa_de("sf2");
     g.al_cruzar_cuadro = al_cruzar;
-    g.cuadro_ini = 0;
-    g.cyc = CPS1_CICLOS_CUADRO(&g) - 4u;        /* el ciclo de bus empieza 4 antes del fin */
+    g.plan.fin = 167680;
+    g.cyc = 167676;                   /* el ciclo de bus empieza 4 antes del fin */
     OK(m68k_rd8(&g, 0x800001) == 0xFF && cruces == 0);
-    g.cyc = CPS1_CICLOS_CUADRO(&g);             /* empieza justo en el fin */
+    g.cyc = 167680;                             /* empieza justo en el fin */
     OK(m68k_rd8(&g, 0x800001) == 0xEF && cruces == 1);
     cps1_pulsar(&g, 0, CPS1_B1, 0);
     OK(m68k_rd16(&g, 0x800000) == 0xFFEF && cruces == 2);
@@ -329,7 +329,7 @@ static void entradas_y_registros(void)
     }
 }
 
-/* --- IRQ de vblank y tiempo (cps1_placa.h) --- */
+/* --- IRQ de vblank y tiempo --- */
 
 /* Placa de sf2 encendida con SSP y PC 0x400, el vector de la IRQ 2 en 0x600 */
 static void arrancar(u32 ssp, const u8 *programa, size_t n, const u8 *manejador, size_t m)
@@ -343,11 +343,18 @@ static void arrancar(u32 ssp, const u8 *programa, size_t n, const u8 *manejador,
     cps1_encender(&g);
 }
 
-static int una(Cps1 *p) { cps1_despues(p); return ++cuantas >= tope; }
+static int una(Cps1 *p) { plan_despues(p); return ++cuantas >= tope; }
 static void pasos(int n) { cuantas = 0; tope = n; m68k_run(&g, una); }
 
 static const u8 EN_BUCLE[] = { 0x46, 0xFC, 0x20, 0x00, 0x60, 0xFE };      /* MOVE #$2000,SR ; BRA.S al mismo sitio */
 static const u8 PARADO[] = { 0x60, 0xFE };                                 /* BRA.S al mismo sitio */
+
+/* Deja la IRQ del vblank pedida en ese ciclo */
+static void pedida(u64 ciclo)
+{
+    g.plan.irq_pend = 1u << 2;
+    g.plan.irq_ciclo[2] = ciclo;
+}
 
 /* El PC que apila la IRQ cuando el vblank llega en el ciclo `vblank` de una ristra de NOP */
 static u32 pc_apilado(u64 vblank)
@@ -355,9 +362,8 @@ static u32 pc_apilado(u64 vblank)
     static const u8 NOPS[] = { 0x46, 0xFC, 0x20, 0x00, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71,
                                0x4E, 0x71, 0x60, 0xFE };
     arrancar(0x00FF8000, NOPS, sizeof NOPS, PARADO, sizeof PARADO);
-    g.cuadro_ini = vblank;
-    g.vblank_pendiente = 1;
-    for (int i = 0; i < 8 && !g.est_irq_ack; i++) pasos(1);
+    pedida(vblank);
+    for (int i = 0; i < 8 && !g.plan.atendidas[2]; i++) pasos(1);
     return (u32)g.ram[0x7FFC] << 24 | (u32)g.ram[0x7FFD] << 16 | (u32)g.ram[0x7FFE] << 8 | g.ram[0x7FFF];
 }
 
@@ -384,7 +390,7 @@ static void irq_y_tiempo(void)
         g.cyc = E[i].inicio;
         g.cpu.ipl = 2;
         pasos(1);
-        OK(g.est_irq_ack == 1 && g.cyc - E[i].inicio == E[i].dura && g.cpu.pc == 0x600 && g.cpu.ipl == 0);
+        OK(g.plan.atendidas[2] == 1 && g.cyc - E[i].inicio == E[i].dura && g.cpu.pc == 0x600 && g.cpu.ipl == 0);
     }
 
     /* ADDQ.L y SUBQ.L #,An duran 8 ciclos; los demás ADDQ quedan como los cuenta el núcleo */
@@ -402,12 +408,11 @@ static void irq_y_tiempo(void)
     arrancar(0x00FF8000, STOP, sizeof STOP, PARADO, sizeof PARADO);
     pasos(1);
     OK(g.cpu.stopped == 1 && g.cpu.ipl == 0);
-    g.cuadro_ini = g.cyc + 1000;
-    g.vblank_pendiente = 1;
+    pedida(g.cyc + 1000);
     pasos(1);
-    OK(g.cpu.ipl == 2 && g.est_irq == 1);
+    OK(g.cpu.ipl == 2);
     pasos(1);
-    OK(g.est_irq_ack == 1 && g.cpu.stopped == 0 && g.cpu.pc == 0x600);
+    OK(g.plan.atendidas[2] == 1 && g.cpu.stopped == 0 && g.cpu.pc == 0x600);
 }
 
 /* --- Cuadros y volcado del oráculo --- */
@@ -428,7 +433,7 @@ static void volcar(const char *dir, u32 ssp)
     snprintf(ruta, sizeof ruta, "%s/volcado.txt", dir);
     arrancar(ssp, P, sizeof P, CUENTA, sizeof CUENTA);
     OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 2) == 0);
-    for (int i = 0; i < 4; i++) cps1_cuadro(&g);
+    for (int i = 0; i < 4; i++) plan_cuadro(&g);
     OK(oraculo_hecho());
     oraculo_cerrar(g.cuadros);
     FILE *f = fopen(ruta, "rb");
@@ -442,8 +447,8 @@ static void cuadros_y_volcado(const char *dir)
 {
     /* Un vblank por cuadro salvo en el primero, que empieza en el reset */
     arrancar(0x00FF8000, EN_BUCLE, sizeof EN_BUCLE, CUENTA, sizeof CUENTA);
-    for (int i = 0; i < 3; i++) cps1_cuadro(&g);
-    OK(g.cuadros == 3 && g.est_irq == 2 && g.est_irq_ack == 2 && g.ram[0] == 0 && g.ram[1] == 2);
+    for (int i = 0; i < 3; i++) plan_cuadro(&g);
+    OK(g.cuadros == 3 && g.plan.pedidas[2] == 2 && g.plan.atendidas[2] == 2 && g.ram[0] == 0 && g.ram[1] == 2);
     OK(g.cyc >= 3 * 167680u && g.cyc < 3 * 167680u + 200);
 
     /* Los hashes son los de la RAM y la RAM de vídeo a ceros: adler32 de n ceros = (n mod 65521) << 16 | 1 */
@@ -571,7 +576,7 @@ static void sonido_foto_con_el_tiempo_de_mame(void)
     /* LD A,0 ; bucle: INC A ; LD ($D000),A ; JR bucle. La escritura k empieza en el ciclo 21 + 29 (k - 1) del Z80 */
     static const u8 P[] = { 0x3E, 0x00, 0x3C, 0x32, 0x00, 0xD0, 0x18, 0xFA };
     placa_de("sf2");
-    g.linea = 768;                              /* 12 MHz */
+    g.maquina = &cps1_12mhz;
     OK(cps1_sonido_crear(&g) == 0);
     memcpy(g.zrom, P, sizeof P);
     cps1_sonido_encender(&g);
@@ -677,7 +682,7 @@ static void sonido_volcado(const char *dir)
     memcpy(g.zrom, P, sizeof P);
     cps1_sonido_encender(&g);
     OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 1) == 0);
-    for (int i = 0; i < 3; i++) cps1_cuadro(&g);
+    for (int i = 0; i < 3; i++) plan_cuadro(&g);
     oraculo_cerrar(g.cuadros);
     FILE *f = fopen(ruta, "rb");
     OK(f != NULL);

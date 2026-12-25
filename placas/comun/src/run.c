@@ -49,29 +49,26 @@ static const RunOpcion COMUNES[] = {
     { "--estado-cargar", RUN_TEXTO, &estado_cargar, 0, "ARCHIVO", "sigue desde un estado guardado, en su fotograma" },
     { "--estado-guardar", RUN_TEXTO, &estado_guardar, 0, "ARCHIVO", "guarda el estado al terminar" },
     { "--medir-irq", RUN_TEXTO, &medida_irq, 0, "ARCHIVO", "el ciclo y el PC de cada IRQ que atiende el 68000" },
+    { "--pila", RUN_SI, &pila, 1, NULL, "dice por dónde anduvieron las pilas del 68000" },
     { "--describir", RUN_SI, &describir, 1, NULL, "la máquina y sus sets, y nada más: no pide las ROM" },
     { "--ayuda", RUN_SI, &ayuda, 1, NULL, "esto" },
 };
 static const RunOpcion DE_WATCHDOG[] = {
     { "--medir-watchdog", RUN_TEXTO, &medida_wd, 0, "ARCHIVO", "el ciclo y el PC de cada toque al perro guardián" },
 };
-static const RunOpcion DE_PILA[] = {
-    { "--pila", RUN_SI, &pila, 1, NULL, "dice por dónde anduvieron las pilas del 68000" },
-};
 static const RunOpcion DE_NVRAM[] = {
     { "--nvram", RUN_TEXTO, &nvram_entra, 0, "ARCHIVO", "enciende con esta EEPROM en vez de la de fábrica" },
     { "--nvram-salida", RUN_TEXTO, &nvram_sale, 0, "ARCHIVO", "la EEPROM al terminar" },
 };
-enum { GRUPOS = 5 };
+enum { GRUPOS = 4 };
 
 /* Las opciones que tiene este programa, por grupos: cuántas hay en el grupo i */
 static int grupo(int i, const RunOpcion **t)
 {
     switch (i) {
     case 0: *t = COMUNES; return ROM_N(COMUNES);
-    case 1: *t = DE_WATCHDOG; return run_placa.medir_watchdog ? ROM_N(DE_WATCHDOG) : 0;
-    case 2: *t = DE_PILA; return run_placa.inicio ? ROM_N(DE_PILA) : 0;
-    case 3: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
+    case 1: *t = DE_WATCHDOG; return run_placa.sets->sets[0].maquina->perro_ms ? ROM_N(DE_WATCHDOG) : 0;
+    case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
     default: *t = run_placa.opciones; return run_placa.n_opciones;
     }
 }
@@ -324,13 +321,14 @@ static long n_irq, n_wd;
 
 static void anotar_irq(const Placa *p, int nivel, uint32_t pc)
 {
-    if (!f_irq || !(maquina->irqs >> nivel & 1u)) return;
+    const unsigned niveles = arcade_niveles_irq(maquina);
+    if (!f_irq || !(niveles >> nivel & 1u)) return;
     fprintf(f_irq, "%ld ", ++n_irq);
-    if (maquina->irqs & (maquina->irqs - 1u)) fprintf(f_irq, "%d ", nivel);
+    if (niveles & (niveles - 1u)) fprintf(f_irq, "%d ", nivel);
     fprintf(f_irq, "%llu %06X\n", (unsigned long long)p->cyc, (unsigned)(pc & 0xFFFFFFu));
 }
 
-void run_irq(Placa *p, int nivel) { anotar_irq(p, nivel, p->cpu.pc); }
+static void anotar_al_atender(Placa *p, int nivel) { anotar_irq(p, nivel, p->cpu.pc); }
 
 static uint32_t ram16(const Placa *p, uint32_t a)
 {
@@ -344,17 +342,25 @@ void run_vector(Placa *p, int nivel)
     anotar_irq(p, nivel, ram16(p, sp + 2) << 16 | ram16(p, sp + 4));
 }
 
-void run_watchdog(Placa *p)
+static void anotar_watchdog(Placa *p)
 {
     if (f_wd) fprintf(f_wd, "%ld %llu %06X\n", ++n_wd, (unsigned long long)p->cyc, (unsigned)(p->cpu.pc & 0xFFFFFFu));
 }
 
-static int medir(const char *ruta, FILE **f, void (*enganchar)(Placa *))
+/* Abre los archivos de las medidas y pone los ganchos. 0 si va bien */
+static int medir(void)
 {
-    if (!ruta) return 0;
-    *f = fopen(ruta, "wb");
-    if (!*f) return falla("no se pudo crear %s", ruta);
-    enganchar(&g);
+    if (medida_irq) {
+        f_irq = fopen(medida_irq, "wb");
+        if (!f_irq) return falla("no se pudo crear %s", medida_irq);
+        if (run_placa.medir_irq) run_placa.medir_irq(&g);
+        else g.plan.fijo.al_atender = anotar_al_atender;
+    }
+    if (medida_wd) {
+        f_wd = fopen(medida_wd, "wb");
+        if (!f_wd) return falla("no se pudo crear %s", medida_wd);
+        g.plan.fijo.al_tocar_perro = anotar_watchdog;
+    }
     return 0;
 }
 
@@ -369,7 +375,7 @@ static int despues_con_pila(Placa *p)
         if (a7 < pila_min[s]) pila_min[s] = a7;
         if (a7 > pila_max[s]) pila_max[s] = a7;
     }
-    return run_placa.despues(p);
+    return plan_despues(p);
 }
 
 /* --- Correr --- */
@@ -384,7 +390,8 @@ static const char *comparar(const Placa *a, const Placa *b)
     if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
         return "IRQ pendiente o CPU detenido";
     if (memcmp(a->ram, b->ram, sizeof a->ram)) return "RAM de trabajo";
-    const char *d = run_placa.comparar(a, b);
+    const char *d = plan_comparar(a, b);
+    if (!d) d = run_placa.comparar(a, b);
     if (d) return d;
     if (a->cuadros != b->cuadros) return "fotogramas";
     if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo) return "accesos sin dispositivo";
@@ -409,10 +416,11 @@ static unsigned long resumen(long k)
     printf("%s: %ld fotogramas, %llu ciclos del 68000, PC=%06X SR=%04X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n",
            op.set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)m68k_get_sr(&g.cpu), g.cpu.halted,
            (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
+    const unsigned niveles = arcade_niveles_irq(maquina);
     unsigned long raras = 0;
     for (int v = 0; v < VEC_COUNT; v++) {
         const int nivel = v - VEC_AUTO1 + 1;
-        if (!g.exc_count[v] || (nivel >= 1 && nivel <= 7 && maquina->irqs >> nivel & 1u) || (v >= VEC_TRAP0 && v < VEC_TRAP0 + 16))
+        if (!g.exc_count[v] || (nivel >= 1 && nivel <= 7 && niveles >> nivel & 1u) || (v >= VEC_TRAP0 && v < VEC_TRAP0 + 16))
             continue;
         printf("%s: excepciones vector %d: %lu\n", op.set, v, (unsigned long)g.exc_count[v]);
         raras += g.exc_count[v];
@@ -464,7 +472,7 @@ int main(int argc, char **argv)
     if (op.png && run_placa.video && run_placa.video(&g, &op, err, sizeof err)) return falla("%s", err);
     if (volcado && run_placa.oraculo(&g, volcado, op.set, (uint64_t)muestras)) return falla("no se pudo crear %s", volcado);
     oraculo_binarios(binarios);
-    if (medir(medida_irq, &f_irq, run_placa.medir_irq) || medir(medida_wd, &f_wd, run_placa.medir_watchdog)) return 1;
+    if (medir()) return 1;
     if (op.wav) {
         wav = fopen(op.wav, "wb");
         if (!wav || wav_cabecera()) return falla("no se pudo crear %s", op.wav);
@@ -485,10 +493,10 @@ int main(int argc, char **argv)
         preparar(&g, k, entrada);
         if (run_modo == RUN_RECOMP) run_placa.cuadro_nativo(&g);
         else if (pila) {
-            run_placa.inicio(&g);
+            plan_cuadro_inicio(&g);
             m68k_run(&g, despues_con_pila);
             g.cuadros++;
-        } else run_placa.cuadro(&g);
+        } else plan_cuadro(&g);
         if (run_modo == RUN_VALIDATE) {
             preparar(&g2, k, entrada);
             run_placa.cuadro_nativo(&g2);

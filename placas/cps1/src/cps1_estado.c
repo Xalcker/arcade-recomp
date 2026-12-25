@@ -17,7 +17,7 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
     e->magia = 0x53315043u;         /* «CP1S» */
-    e->version = 1;
+    e->version = 2;
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
 
@@ -42,8 +42,9 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
     ESTADO_APARTE(e, g->gfx);
     ESTADO_APARTE(e, g->ext);
     ESTADO_APARTE(e, g->placa);
+    ESTADO_APARTE(e, g->maquina);
     ESTADO_APARTE(e, g->video);
     ESTADO_APARTE(e, g->son);
-    ESTADO_APARTE(e, g->al_atender);
+    ESTADO_APARTE(e, g->plan.fijo);
     ESTADO_APARTE(e, g->al_cruzar_cuadro);
 }

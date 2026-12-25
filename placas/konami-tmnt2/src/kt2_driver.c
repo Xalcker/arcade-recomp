@@ -90,9 +90,9 @@ void kt2_drv_cuadro(void *p, const ArcadeEntradas *e)
     Maquina *m = p;
     controles(m, e);
 #ifdef KT2_CON_RECOMP
-    if (m->usar_recomp) { kt2_cuadro_nativo(&m->g); return; }
+    if (m->usar_recomp) { plan_cuadro_nativo(&m->g); return; }
 #endif
-    kt2_cuadro(&m->g);
+    plan_cuadro(&m->g);
 }
 
 const uint32_t *kt2_drv_imagen(void *p)
@@ -139,5 +139,5 @@ size_t kt2_drv_nv(const void *p, uint8_t *dst, size_t max)
 
 void kt2_drv_resumen(const void *p, char *dst, size_t n)
 {
-    snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.est_wd_reset);
+    snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
 }

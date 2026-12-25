@@ -9,13 +9,13 @@ void snowbros_estado(Snowbros *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
     e->magia = 0x31424E53u;         /* «SNB1» */
-    e->version = 1;
+    e->version = 2;
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
     estado_tramo(e, g, offsetof(Snowbros, rom));
     ESTADO_APARTE(e, g->jb);
     ESTADO_APARTE(e, g->trace);
-    ESTADO_APARTE(e, g->al_tocar_wd);
+    ESTADO_APARTE(e, g->plan.fijo);
     ESTADO_APARTE(e, g->al_leer_vector);
     estado_del_gabinete(e, &g->dip_a, sizeof g->dip_a);
     estado_del_gabinete(e, &g->dip_b, sizeof g->dip_b);

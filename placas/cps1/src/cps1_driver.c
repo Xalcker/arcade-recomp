@@ -98,9 +98,9 @@ void cps1_drv_cuadro(void *p, const ArcadeEntradas *e)
     cps1_pulsar_monedas(&m->g, 0x0F, 0);
     cps1_pulsar_monedas(&m->g, (u8)(e->monedas & ((1u << CPS1_JUGADORES) - 1u)), 1);
 #ifdef CPS1_CON_RECOMP
-    if (m->usar_recomp) { cps1_cuadro_nativo(&m->g); return; }
+    if (m->usar_recomp) { plan_cuadro_nativo(&m->g); return; }
 #endif
-    cps1_cuadro(&m->g);
+    plan_cuadro(&m->g);
 }
 
 const uint32_t *cps1_drv_imagen(void *p)

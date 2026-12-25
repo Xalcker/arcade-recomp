@@ -59,17 +59,17 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    for (long k = 0; k < cuadros; k++) kt2_cuadro(&placa);
+    for (long k = 0; k < cuadros; k++) plan_cuadro(&placa);
 
     printf("%lu cuadros, %llu ciclos (%.2f s de juego a 16 MHz); PC=%08lX\n", (unsigned long)placa.cuadros,
            (unsigned long long)placa.cyc, (double)placa.cyc / 16000000.0, (unsigned long)placa.cpu.pc);
     printf("IRQ 4 emitidas: %lu, reconocidas: %lu; escrituras a 0x1D00 del K052109: %lu",
-           (unsigned long)placa.est_irq, (unsigned long)placa.est_irq_ack, (unsigned long)placa.est_irq_reg_w);
+           (unsigned long)placa.plan.pedidas[4], (unsigned long)placa.est_irq_ack, (unsigned long)placa.est_irq_reg_w);
     if (placa.est_irq_reg_w)
         printf(" (última: PC=%06lX valor=%02lX)", (unsigned long)placa.irq_reg_pc, (unsigned long)placa.irq_reg_val);
     printf("\n");
     printf("watchdog: toques %lu, reinicios %lu\n", (unsigned long)placa.est_wd_toques,
-           (unsigned long)placa.est_wd_reset);
+           (unsigned long)placa.plan.reinicios);
     printf("protección 0x1C0800: lecturas %lu, desconocidas %lu", (unsigned long)placa.est_prot_lecturas,
            (unsigned long)placa.est_prot_desconocida);
     if (placa.est_prot_desconocida)
@@ -94,12 +94,12 @@ int main(int argc, char **argv)
     /* Criterio de F2 (docs/PLAN.md): sin lecturas desconocidas de 0x1C0800, sin reinicios del watchdog, y la
      * lógica de créditos del juego corre: el contador de créditos (RAM 0x104044) sube con una moneda. Eso prueba
      * la lógica, no la imagen de la pantalla: la pantalla se mira con el vídeo en F4. */
-    int ok_bus = placa.est_prot_desconocida == 0 && placa.est_wd_reset == 0 && placa.est_irq > 0;
+    int ok_bus = placa.est_prot_desconocida == 0 && placa.plan.reinicios == 0 && placa.plan.pedidas[4] > 0;
     u8 creditos_antes = placa.ram[SS_CREDITOS_RAM - KT2_RAM_BASE];
     kt2_pulsar_monedas(&placa, 0x01, 1);
-    for (int k = 0; k < 3; k++) kt2_cuadro(&placa);
+    for (int k = 0; k < 3; k++) plan_cuadro(&placa);
     kt2_pulsar_monedas(&placa, 0x01, 0);
-    for (int k = 0; k < 120; k++) kt2_cuadro(&placa);
+    for (int k = 0; k < 120; k++) plan_cuadro(&placa);
     u8 creditos_despues = placa.ram[SS_CREDITOS_RAM - KT2_RAM_BASE];
     int ok_creditos = creditos_despues == (u8)(creditos_antes + 1);
     printf("créditos: contador en 0x%06lX %u -> %u tras una moneda: %s\n", (unsigned long)SS_CREDITOS_RAM,

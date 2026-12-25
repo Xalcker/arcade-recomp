@@ -125,7 +125,7 @@ static int cargar(Cps1 *g, const RunOpciones *o, const uint8_t *nvram, char *err
     if (o->imagen) {
         if (cps1_cargar_imagen(g, o->imagen, err, errn)) return 1;
         g->placa = &cps1_perfil(&cps1_juego, cps1_juego.roms->id)->es;       /* la E/S y el reloj del set padre */
-        g->linea = cps1_ciclos_linea(cps1_juego.roms->sets[0].maquina);
+        g->maquina = cps1_juego.roms->sets[0].maquina;
     } else if (cps1_cargar_set(g, &cps1_juego, o->carpeta, o->set, err, errn)) return 1;
     cps1_encender(g);
     return 0;
@@ -138,10 +138,6 @@ static const char *comparar(const Cps1 *a, const Cps1 *b)
     if (memcmp(a->cps_a, b->cps_a, sizeof a->cps_a) || memcmp(a->cps_b, b->cps_b, sizeof a->cps_b))
         return "registros CPS-A o CPS-B";
     if (memcmp(a->latch, b->latch, sizeof a->latch) || a->ctl_monedas != b->ctl_monedas) return "latches de sonido o monedas";
-    if (a->cuadro_ini != b->cuadro_ini || a->ins_ini != b->ins_ini || a->ins_op != b->ins_op || a->irq_hasta != b->irq_hasta ||
-        a->vblank_pendiente != b->vblank_pendiente)
-        return "tiempo o punto de la IRQ";
-    if (a->est_irq != b->est_irq || a->est_irq_ack != b->est_irq_ack) return "IRQ pedidas o atendidas";
     if (a->son && b->son) {
         const Cps1Sonido *x = a->son, *y = b->son;
         if (x->zreloj != y->zreloj || x->z80.pc != y->z80.pc || x->z80.sp != y->z80.sp || x->ym_n != y->ym_n ||
@@ -174,25 +170,23 @@ static const uint8_t *dibujar(Cps1 *g, long k)
     return imagen->rgb;
 }
 
-static void medir_irq(Cps1 *g) { g->al_atender = run_irq; }
-
 /* El sonido va un cuadro por detrás: se completa el último antes de cerrar el volcado y el WAV */
-static void terminar(Cps1 *g) { cps1_sonido_hasta(g, g->cuadros * CPS1_CICLOS_CUADRO(g)); }
+static void terminar(Cps1 *g) { cps1_sonido_hasta(g, plan_ciclo(&g->plan, g->cuadros, 0)); }
 
 static void resumen(const Cps1 *g, const char *set)
 {
-    printf("%s: IRQ de vblank: %u, atendidas: %u\n", set, (unsigned)g->est_irq, (unsigned)g->est_irq_ack);
+    printf("%s: IRQ de vblank: %u, atendidas: %u\n", set, (unsigned)g->plan.pedidas[2], (unsigned)g->plan.atendidas[2]);
 }
 
 const RunPlaca run_placa = {
     .sets = &cps1_roms,
 #ifdef CPS1_CON_RECOMP
-    .set_recomp = CPS1_SET_RECOMP, .cuadro_nativo = cps1_cuadro_nativo,
+    .set_recomp = CPS1_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
     .con_roms = "CPS1_ROMS",
     .frames = 600, .ram_base = CPS1_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = cps1_cuadro, .comparar = comparar, .oraculo = volcar,
-    .estado = cps1_estado, .audio = cps1_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
-    .revisar = revisar, .video = video, .terminar = terminar, .inicio = cps1_cuadro_inicio, .despues = cps1_despues,
+    .cargar = cargar, .comparar = comparar, .oraculo = volcar,
+    .estado = cps1_estado, .audio = cps1_sonido_audio, .dibujar = dibujar, .resumen = resumen,
+    .revisar = revisar, .video = video, .terminar = terminar,
 };

@@ -160,13 +160,13 @@ static void t_es(void)
     m68k_wr8(&g, SB_SPR_BASE + SB_SPR_VENTANA - 1, 0x78);
     CHECK(g.spr[SB_SPR_TAM - 1] == 0x78, "y la ventana acaba en 0x701FFF");
 
-    g.irq_pend = (1 << 2) | (1 << 3) | (1 << 4);
+    g.plan.irq_pend = (1 << 2) | (1 << 3) | (1 << 4);
     m68k_wr16(&g, 0x800000, 0);
-    CHECK(g.irq_pend == ((1 << 2) | (1 << 3)), "0x800000 reconoce la de nivel 4: %02x", g.irq_pend);
+    CHECK(g.plan.irq_pend == ((1 << 2) | (1 << 3)), "0x800000 reconoce la de nivel 4: %02x", g.plan.irq_pend);
     m68k_wr8(&g, 0x900001, 0);
-    CHECK(g.irq_pend == (1 << 2), "0x900000, la de 3");
+    CHECK(g.plan.irq_pend == (1 << 2), "0x900000, la de 3");
     m68k_wr8(&g, 0xA00000, 0);
-    CHECK(g.irq_pend == 0, "0xA00000, la de 2");
+    CHECK(g.plan.irq_pend == 0, "0xA00000, la de 2");
 }
 
 /* El 68000 sobre este bus: reset, un bucle de ADDQ en la RAM y lo que no tiene dispositivo */
@@ -227,39 +227,39 @@ static void t_irq(void)
 {
     programa_irq(0);
     CHECK(g.cyc == 34 && g.cpu.pc == 0x200, "el reset deja el primer fetch en el ciclo 34: %llu", (unsigned long long)g.cyc);
-    snowbros_cuadro(&g);                    /* el primer cuadro no tiene vblank: solo líneas 32 y 128 */
+    plan_cuadro(&g);                    /* el primer cuadro no tiene vblank: solo líneas 32 y 128 */
     CHECK(ram16(SB_RAM_BASE + 4) == 1 && ram16(SB_RAM_BASE + 2) == 1 && ram16(SB_RAM_BASE) == 0,
           "cuadro 0: una IRQ 4 y una 3 (%u, %u, %u)", ram16(SB_RAM_BASE + 4), ram16(SB_RAM_BASE + 2), ram16(SB_RAM_BASE));
-    for (int i = 0; i < 9; i++) snowbros_cuadro(&g);
+    for (int i = 0; i < 9; i++) plan_cuadro(&g);
     CHECK(ram16(SB_RAM_BASE + 4) == 10 && ram16(SB_RAM_BASE + 2) == 10 && ram16(SB_RAM_BASE) == 9,
           "en 10 cuadros, 10 de nivel 4, 10 de 3 y 9 de 2: %u %u %u", ram16(SB_RAM_BASE + 4), ram16(SB_RAM_BASE + 2),
           ram16(SB_RAM_BASE));
-    CHECK(g.cyc >= snowbros_ciclo_de(10, 0) && g.cyc < snowbros_ciclo_de(10, 0) + 200, "y para en el vblank: %llu",
+    CHECK(g.cyc >= plan_ciclo(&g.plan, 10, 0) && g.cyc < plan_ciclo(&g.plan, 10, 0) + 200, "y para en el vblank: %llu",
           (unsigned long long)g.cyc);
-    CHECK(snowbros_ciclo_de(0, 0) == 0 && snowbros_ciclo_de(23, 0) == 3199999,
-          "23 cuadros son 0,4 s justos y MAME queda una pizca antes: %llu", (unsigned long long)snowbros_ciclo_de(23, 0));
-    CHECK(snowbros_ciclo_de(206, 54) == 28689545, "la línea 32 del cuadro 206, redondeada hacia abajo: %llu",
-          (unsigned long long)snowbros_ciclo_de(206, 54));
+    CHECK(plan_ciclo(&g.plan, 0, 0) == 0 && plan_ciclo(&g.plan, 23, 0) == 3199999,
+          "23 cuadros son 0,4 s justos y MAME queda una pizca antes: %llu", (unsigned long long)plan_ciclo(&g.plan, 23, 0));
+    CHECK(plan_ciclo(&g.plan, 206, 54) == 28689545, "la línea 32 del cuadro 206, redondeada hacia abajo: %llu",
+          (unsigned long long)plan_ciclo(&g.plan, 206, 54));
 }
 
 static void t_watchdog(void)
 {
     programa_irq(0);                        /* nunca toca el perro: no se arma y no reinicia */
-    for (int i = 0; i < 250; i++) snowbros_cuadro(&g);
-    CHECK(g.wd_reinicios == 0, "sin un primer toque no reinicia: %u", (unsigned)g.wd_reinicios);
+    for (int i = 0; i < 250; i++) plan_cuadro(&g);
+    CHECK(g.plan.reinicios == 0, "sin un primer toque no reinicia: %u", (unsigned)g.plan.reinicios);
 
     programa_irq(1);                        /* lo toca sin parar: no reinicia */
-    for (int i = 0; i < 250; i++) snowbros_cuadro(&g);
-    CHECK(g.wd_reinicios == 0, "tocándolo no reinicia: %u", (unsigned)g.wd_reinicios);
-    CHECK(g.wd_armado == 1, "y queda armado");
+    for (int i = 0; i < 250; i++) plan_cuadro(&g);
+    CHECK(g.plan.reinicios == 0, "tocándolo no reinicia: %u", (unsigned)g.plan.reinicios);
+    CHECK(g.plan.perro_armado == 1, "y queda armado");
 
     w16(0x20A, 0x60FE);                     /* deja de tocarlo: reinicia a los 3 s */
-    u64 ultimo = g.wd_ini;
+    u64 ultimo = g.plan.perro_ciclo;
     int cuadros = 0;
-    while (!g.wd_reinicios && cuadros < 300) { snowbros_cuadro(&g); cuadros++; }
-    CHECK(g.wd_reinicios == 1, "reinicia");
+    while (!g.plan.reinicios && cuadros < 300) { plan_cuadro(&g); cuadros++; }
+    CHECK(g.plan.reinicios == 1, "reinicia");
     CHECK(cuadros >= 171 && cuadros <= 174, "a los 3 s (172,5 cuadros) del último toque: %d", cuadros);
-    CHECK(g.cyc - ultimo >= SB_CICLOS_WATCHDOG, "24 millones de ciclos");
+    CHECK(g.cyc - ultimo >= 24000000u, "24 millones de ciclos");
 }
 
 /* El volcado de unos cuadros de ese programa: cabecera, una muestra por IRQ de nivel 4 y los reconocimientos */
@@ -269,7 +269,7 @@ static void t_oraculo(const char *carpeta)
     snprintf(ruta, sizeof ruta, "%s/volcado_c.txt", carpeta);
     programa_irq(0);
     CHECK(snowbros_oraculo_abrir(&g, ruta, "snowbros", 3) == 0, "no se pudo abrir %s", ruta);
-    for (int i = 0; i < 6; i++) snowbros_cuadro(&g);
+    for (int i = 0; i < 6; i++) plan_cuadro(&g);
     CHECK(oraculo_hecho(), "pedidas 3 muestras, hay más de 3 IRQ");
     oraculo_cerrar(g.cuadros);
 
@@ -405,12 +405,15 @@ static void t_video(void)
 static void t_vblank_de_sprites(void)
 {
     programa_irq(0);
+    g.spr[3] = 0x10;
+    plan_cuadro(&g);
+    CHECK(g.spr_vblank[3] == 0, "el primer cuadro empieza en el encendido, que no es un vblank");
     g.spr[3] = 0x20; g.spr[6] = 1;
-    snowbros_cuadro(&g);
-    CHECK(g.spr_vblank[3] == 0x20 && g.spr_vblank[6] == 1, "al empezar el cuadro se copia la RAM de sprites");
+    plan_cuadro(&g);
+    CHECK(g.spr_vblank[3] == 0x20 && g.spr_vblank[6] == 1, "al empezar el vblank se copia la RAM de sprites");
     g.spr[3] = 0x70;
     CHECK(g.spr_vblank[3] == 0x20, "y la copia no cambia con la RAM");
-    snowbros_cuadro(&g);
+    plan_cuadro(&g);
     CHECK(g.spr_vblank[3] == 0x70, "hasta el vblank siguiente");
 }
 
@@ -499,7 +502,7 @@ static void t_estado(void)
 {
     programa_irq(1);
     programa_z80();
-    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    for (int i = 0; i < 20; i++) plan_cuadro(&g);
     snowbros_latch_escribir(&g, 0x5A);                  /* queda una NMI pendiente en el estado */
 
     EstadoPlaca e;
@@ -512,7 +515,7 @@ static void t_estado(void)
     CHECK(na > 0 && na <= cabe, "se guarda: %zu de %zu", na, cabe);
     CHECK(escribir_estado(b, cabe - 1) == 0, "sin sitio no se escribe");
 
-    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    for (int i = 0; i < 20; i++) plan_cuadro(&g);
     const size_t nb = escribir_estado(b, cabe);
     CHECK(g.zram[0] == 0x5A && g.aud_n > 0, "el Z80 atendió la NMI y hubo audio: %02x", g.zram[0]);
 
@@ -521,7 +524,7 @@ static void t_estado(void)
     CHECK(leer_estado(a, na, err, sizeof err) == 0, "se carga: «%s»", err);
     CHECK(g.dip_a == 0x12, "y los DIP se quedan: %02x", g.dip_a);
     g.dip_a = 0xFE;
-    for (int i = 0; i < 20; i++) snowbros_cuadro(&g);
+    for (int i = 0; i < 20; i++) plan_cuadro(&g);
     const size_t nc = escribir_estado(c, cabe);
     CHECK(nb == nc && memcmp(b, c, nb) == 0, "cargar y seguir da lo mismo que seguir: %zu y %zu bytes", nb, nc);
 

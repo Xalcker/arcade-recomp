@@ -26,6 +26,8 @@ import unittest
 from test_snowbros import (FUENTES, INCLUIR, JUEGO, PARTIDA_NUESTRA, RAIZ, SETS, SNOWBROSRUN, audio_distinto, comparar_todo,
                            compilador, correr_mame, ejecutar, mame_y_carpeta, roms)
 
+import chasis  # su carpeta ya la puso test_snowbros en sys.path
+
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
 M68K_DIS = os.path.join(RAIZ, "nucleos", "m68k", "m68k_dis.c")
 EXT = ".exe" if os.name == "nt" else ""
@@ -94,7 +96,7 @@ def construir_run(cc, gen, exe, set_="snowbros"):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
-    fuentes += FUENTES + SNOWBROSRUN + [os.path.join(JUEGO, "src", "snowbros_recomp.c")]
+    fuentes += FUENTES + SNOWBROSRUN + [chasis.RECOMP]
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]

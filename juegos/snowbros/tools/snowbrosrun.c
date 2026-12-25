@@ -81,9 +81,6 @@ static const char *comparar(const Snowbros *a, const Snowbros *b)
         return "audio";
     if (a->latch_z80 != b->latch_z80 || a->latch_68k != b->latch_68k || a->latch_pendiente != b->latch_pendiente || a->volteo != b->volteo)
         return "latch o volteo";
-    if (a->irq_pend != b->irq_pend || a->irq_hasta != b->irq_hasta || a->ins_ini != b->ins_ini) return "IRQ";
-    if (a->entradas != b->entradas) return "entradas a la IRQ";
-    if (a->wd_ini != b->wd_ini || a->wd_armado != b->wd_armado || a->wd_reinicios != b->wd_reinicios) return "perro guardián";
     return NULL;
 }
 
@@ -96,24 +93,22 @@ static const uint8_t *dibujar(Snowbros *g, long k)
 }
 
 static void medir_irq(Snowbros *g) { g->al_leer_vector = run_vector; }
-static void medir_watchdog(Snowbros *g) { g->al_tocar_wd = run_watchdog; }
 
 static void resumen(const Snowbros *g, const char *set)
 {
-    printf("%s: irq nivel 4 %lu, nivel 3 %lu, nivel 2 %lu; reinicios_watchdog=%lu\n", set, (unsigned long)g->irq_por_nivel[4],
-           (unsigned long)g->irq_por_nivel[3], (unsigned long)g->irq_por_nivel[2], (unsigned long)g->wd_reinicios);
+    printf("%s: irq nivel 4 %lu, nivel 3 %lu, nivel 2 %lu; reinicios_watchdog=%lu\n", set, (unsigned long)g->plan.atendidas[4],
+           (unsigned long)g->plan.atendidas[3], (unsigned long)g->plan.atendidas[2], (unsigned long)g->plan.reinicios);
 }
 
 const RunPlaca run_placa = {
     .sets = &snowbros_roms,
 #ifdef SNOWBROS_CON_RECOMP
-    .set_recomp = SNOWBROS_SET_RECOMP, .cuadro_nativo = snowbros_cuadro_nativo,
+    .set_recomp = SNOWBROS_SET_RECOMP, .cuadro_nativo = plan_cuadro_nativo,
 #endif
     .con_roms = "SNOWBROS_ROMS",
     .frames = 600, .ram_base = SB_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = snowbros_cuadro, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,
+    .cargar = cargar, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,
     .estado = snowbros_estado, .audio = snowbros_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
-    .medir_watchdog = medir_watchdog, .inicio = snowbros_cuadro_inicio, .despues = snowbros_despues,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

@@ -34,7 +34,7 @@ void cps1_sonido_encender(Cps1 *g)
     if (!s) return;
     memset(s, 0, sizeof *s);
     z80_reset(&s->z80);
-    s->hz68 = g->linea / 64u * 1000000u;        /* una línea dura 64 µs */
+    s->hz68 = g->maquina->chip[0].hz;
     s->corte = OPM_NUNCA;
     opm_iniciar(&s->opm);
     opm_temp_iniciar(&s->temp);
@@ -299,7 +299,7 @@ void cps1_sonido_vblank(Cps1 *g)
     Cps1Sonido *s = g->son;
     if (!s) return;
     /* Sin llegar al vblank: la instrucción que cruce el instante de la foto tiene que ejecutarse dentro de ella */
-    if (g->cuadro_ini > MARGEN_VBLANK) cps1_sonido_hasta(g, g->cuadro_ini - MARGEN_VBLANK);
+    if (g->plan.inicio > MARGEN_VBLANK) cps1_sonido_hasta(g, g->plan.inicio - MARGEN_VBLANK);
 }
 
 /*

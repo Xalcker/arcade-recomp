@@ -58,23 +58,19 @@ u16 kt2_k053244_leer(Kt2 *g, u32 a, u16 mascara)
     return (u16)(g->k53244[off] << 8 | g->k53244[off + 1]);
 }
 
-/* ¿Está la pantalla en el vblank? El cuadro empieza en la línea 0 (el primero, KT2_CICLOS_FASE ciclos después del reset: los
+/* ¿Está la pantalla en el vblank? El cuadro empieza en la línea 0 (el primero, 24 líneas después del reset: los
  * ciclos anteriores son el final del vblank del cuadro -1). Qué se considera vblank es de cada juego (KT2_EN_VBLANK) */
 static int vblank(const Kt2 *g)
 {
-    int64_t t = (int64_t)(g->cyc - g->cuadro_ini);
+    int64_t t = (int64_t)(g->cyc - g->plan.inicio);
     return KT2_EN_VBLANK(t);
 }
-
-/* Un gancho opcional para medir: lo llama cada toque al watchdog, con el ciclo del 68000 ya puesto al día */
-void (*kt2_gancho_watchdog)(Kt2 *g);
 
 /* Un toque al watchdog: lo reinicia (MAME: reset16_w; leer también lo toca) */
 static void watchdog_toca(Kt2 *g)
 {
-    g->wd_ultimo = g->cyc;
     g->est_wd_toques++;
-    if (kt2_gancho_watchdog) kt2_gancho_watchdog(g);
+    plan_perro_tocar(g);
 }
 
 /* Lo que se lee es lo de una dirección sin dispositivo (reset16_r) */
@@ -144,7 +140,7 @@ static void k52109_irq_reg(Kt2 *g, u8 v)
 {
     g->est_irq_reg_w++;
     if (!(v & IRQ_BIT) && (g->irq_k52109 & IRQ_BIT)) {
-        g->cpu.ipl = 0;
+        plan_irq_soltar(g, 4);
         g->est_irq_ack++;
     }
     g->irq_k52109 = v;

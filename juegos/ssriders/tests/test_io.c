@@ -52,7 +52,7 @@ static void prueba_puertos(void)
 
     /* Puerto de la EEPROM en reposo: DO=1, RDY=1, bits 4-6 y 7 sin pulsar (1); bit 3 (NVBLK) a 1 fuera del
      * vblank y 0 durante él. Con el bit 7 a 1 en reposo, el valor es 0xFB fuera del vblank y 0xF3 dentro */
-    g->cuadro_ini = 0;
+    g->plan.inicio = 0;
     g->cyc = 100;
     CHECK(m68k_rd16(g, 0x1C0102) == 0x00FB);
     g->cyc = KT2_CICLOS_VBLANK + 10;
@@ -146,14 +146,14 @@ static void prueba_irq_y_cuadros(void)
 
     for (int k = 0; k < 3; k++) {
         m68k_wr16(g, 0x1C0400, 0);                              /* el juego toca el watchdog cada cuadro */
-        kt2_cuadro(g);
+        plan_cuadro(g);
     }
     CHECK(g->cuadros == 3);
-    CHECK(g->est_irq == 3);
+    CHECK(g->plan.pedidas[4] == 3);
     CHECK(g->est_irq_ack == 3);
     CHECK(g->exc_count[VEC_AUTO1 + 3] == 3);                    /* nivel 4 atendido tres veces */
     CHECK(g->cpu.ipl == 0);
-    CHECK(g->est_wd_reset == 0);
+    CHECK(g->plan.reinicios == 0);
     CHECK(g->cpu.pc >= KT2_RAM_BASE && g->cpu.pc < KT2_RAM_BASE + 0x10);
 
     free(g);
@@ -174,8 +174,8 @@ static void prueba_watchdog(void)
     kt2_encender(g, NULL);
 
     /* 3 s = 48 000 000 ciclos: unos 178 cuadros; 200 cuadros sin tocarlo dan al menos un reinicio */
-    for (int k = 0; k < 200; k++) kt2_cuadro(g);
-    CHECK(g->est_wd_reset >= 1);
+    for (int k = 0; k < 200; k++) plan_cuadro(g);
+    CHECK(g->plan.reinicios >= 1);
 
     free(g);
 }

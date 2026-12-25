@@ -12,22 +12,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* El formato del archivo. El normal es el de nucleos/estado; Sunset Riders conserva el que ya tenía */
-typedef struct {
-    size_t (*cota)(size_t n);           /* lo máximo que ocupa un bloque de n bytes */
-    /* Los bytes escritos en dst, o 0 si no caben */
-    size_t (*escribir)(uint8_t *dst, size_t cabe, uint32_t programa, const uint8_t *datos, size_t n);
-    /* Deja los n bytes del bloque en `datos`, que puede quedar a medias. 0 si va bien; si no, 1 y un mensaje en err */
-    int (*leer)(uint8_t *datos, size_t n, const uint8_t *src, size_t tam, uint32_t programa, char *err, size_t errn);
-} EstadoFormato;
-
 #define ESTADO_TRAMOS  8
 #define ESTADO_APARTES 12
 #define ESTADO_ANILLOS 6
 
 typedef struct {
-    uint32_t magia, version;            /* del envoltorio de nucleos/estado */
-    const EstadoFormato *formato;       /* NULL = nucleos/estado, con esa magia y esa versión */
+    uint32_t magia, version;            /* del envoltorio de nucleos/estado. La versión sube cuando cambia lo que lleva */
     const uint8_t *rom;                 /* el programa, para su CRC-32. NULL = ya está calculado en `programa` */
     size_t rom_tam;
     uint32_t programa;

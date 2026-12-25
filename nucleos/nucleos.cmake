@@ -35,7 +35,7 @@ endfunction()
 #
 #   RECOMPILADOR  el programa que lo genera (arcade_recompilador)
 #   NUCLEO        la biblioteca de la placa
-#   DESPACHADOR   el .c de la placa que corre lo generado (<prefijo>_recomp.c)
+#   DESPACHADOR   el .c que corre lo generado (ARCADE_DESPACHADOR, de placas/comun/comun.cmake)
 #   PREFIJO       el del M68kGenPlaca: el recompilador escribe <prefijo>_gen.h
 #   ROMS, SET     la carpeta del set padre y el set que se genera
 #   GEN_DIR       dónde queda lo generado

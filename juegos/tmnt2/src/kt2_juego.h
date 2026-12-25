@@ -74,10 +74,7 @@ struct Kt2 {
     KT2_CAMPOS_ENTRADAS
 
     /* Tiempo y cuadros */
-    u64  cuadro_ini;            /* ciclo en que empezó el cuadro actual */
-    u64  wd_ultimo;             /* ciclo del último toque al watchdog */
-    u8   reinicio_wd;           /* 1 si el último kt2_despues reinició el 68000 (lo lee el código recompilado) */
-    int  vblank_hecho;          /* 1 si ya se emitió la IRQ de este cuadro */
+    Planificador plan;          /* el cuadro, la IRQ y el watchdog (placas/comun) */
     u32  cuadros;               /* cuadros de vídeo terminados */
     u64  met_c0;                /* ciclo en que empezó la instrucción que corre el código recompilado (métrica) */
     struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h): foto del vídeo al empezar el cuadro y el vblank */

@@ -4,7 +4,7 @@
  * resumido en la ficha (juegos/snowbros/ficha.md).
  *
  * La ROM, la RAM de trabajo, la paleta y la RAM de sprites son memorias; la E/S (puertos, latches, IRQ y perro guardián) está
- * en snowbros_bus.c y snowbros_placa.c.
+ * en snowbros_bus.c.
  */
 #ifndef SNOWBROS_H
 #define SNOWBROS_H
@@ -18,6 +18,7 @@
 #include "metrica.h"
 #include "opl2.h"
 #include "opl2_temporizadores.h"
+#include "planificador.h"
 #include "z80.h"
 
 typedef uint8_t  u8;
@@ -49,6 +50,9 @@ typedef uint64_t u64;
 /* Programa del Z80 (sbros-4.29, 32 KB) y gráficos de sprites (sbros-1.41, 512 KB) */
 #define SB_ZROM_TAM     0x8000u
 #define SB_GFX_TAM      0x80000u
+/* El reloj del 68000, y la pantalla: 57,5 cuadros por segundo de 262 líneas */
+#define SB_RELOJ          8000000u
+#define SB_LINEAS_POR_SEG 15065u
 
 typedef struct Snowbros {
     M68k cpu;                   /* registros del 68000 */
@@ -97,25 +101,15 @@ typedef struct Snowbros {
     u32      z_sin_dispositivo;
     u16      z_ult_sin_dispositivo;
 
-    /* control de cuadro e IRQ (snowbros_placa.c) */
+    /* tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */
-    u64  fin_cuadro;            /* ciclo en que empieza el vblank siguiente */
-    int  evento;                /* siguiente IRQ de este cuadro por pedir */
-    u8   irq_pend;              /* bit n = la línea de nivel n está pedida */
-    u64  irq_ciclo[5];          /* ciclo en que se pidió cada una */
+    Planificador plan;          /* el cuadro, las IRQ y el perro guardián (placas/comun) */
     u64  irq_hasta;             /* hasta qué ciclo ve una IRQ la instrucción que terminó */
     u64  ins_ini;               /* ciclo en que empezó la instrucción en curso */
     u16  ins_op;                /* su código */
-    u32  entradas, entradas_vistas; /* entradas a una IRQ, para saber si el paso fue una */
-    u32  irq_por_nivel[8];      /* estadística */
-    u64  wd_ini;                /* ciclo del último toque al perro guardián */
-    u8   wd_armado;             /* MAME lo arma con el primer toque */
-    u32  wd_reinicios;          /* reinicios que provocó */
-    u8   reinicio_wd;           /* 1 si el último snowbros_despues reinició el 68000 (lo mira el código recompilado) */
     u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
 
-    /* ganchos de medida (NULL si no se usan) */
-    void (*al_tocar_wd)(struct Snowbros *g);
+    /* para medir (NULL si no se usa) */
     void (*al_leer_vector)(struct Snowbros *g, int nivel);
 
     /* Las ROM van al final: el estado guardado copia lo que hay antes */
