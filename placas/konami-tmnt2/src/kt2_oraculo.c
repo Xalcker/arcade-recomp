@@ -108,9 +108,9 @@ void kt2_oraculo_despues(Kt2 *g)
 void kt2_oraculo_w68k(Kt2 *g, u32 a, u16 dato, u16 lanes)
 {
     if (g != placa || hecho || !KT2_ORACULO_OBSERVA(a)) return;
-    if (lanes == KT2_LANE_PALABRA)
+    if (lanes == BUS_PALABRA)
         fprintf(f, "W %llu main %06x %04x\n", (unsigned long long)cuadros, (unsigned)a, (unsigned)dato);
-    else if (lanes == KT2_LANE_IMPAR)
+    else if (lanes == BUS_IMPAR)
         fprintf(f, "W %llu main %06x %02x\n", (unsigned long long)cuadros, (unsigned)(a + 1), (unsigned)(dato & 0xFF));
     else
         fprintf(f, "W %llu main %06x %02x\n", (unsigned long long)cuadros, (unsigned)a, (unsigned)(dato >> 8));

@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bus.h"
 #include "snowbros_estado.h"
 #include "snowbros_load.h"
 #include "snowbros_oraculo.h"
@@ -95,6 +96,8 @@ static void t_imagen(const char *carpeta)
 
 static void t_bus(void)
 {
+    const char *mal = bus_error(&m68k_mapa);
+    CHECK(!mal, "el mapa: %s", mal);
     memset(&g, 0, sizeof g);
     w16(0, 0x1234);
     w16(SB_ROM_TAM - 2, 0xBEEF);

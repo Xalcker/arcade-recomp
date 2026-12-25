@@ -1,42 +1,50 @@
 /*
- * Bus del 68000 de Snow Bros. Lo llama el núcleo (nucleos/m68k); cada acceso cuesta 4 ciclos.
- *
- * Memorias: ROM (0x000000-0x03FFFF, solo lectura), RAM de trabajo (0x100000-0x103FFF), paleta (0x600000-0x6001FF) y RAM de
- * sprites (0x700000-0x701FFF, un byte por palabra). E/S: 0x200000 perro guardián, 0x300001 latches con el Z80, 0x400000
- * volteo, 0x500000-0x500005 puertos, y 0x800000, 0x900000 y 0xA00000 reconocen las IRQ 4, 3 y 2. Lo que no tiene
- * dispositivo, y lo que solo se escribe, se lee como 0, como en MAME (medido con mame0289, ver ficha.md).
+ * El mapa del 68000 de Snow Bros (nucleos/bus). Lo que no tiene dispositivo, y lo que solo se escribe, se lee como 0, como en
+ * MAME (medido con mame0289, ver ficha.md).
  */
+#include "bus.h"
 #include "snowbros.h"
 #include "snowbros_oraculo.h"
 #include "snowbros_placa.h"
 #include "snowbros_sonido.h"
 
-static inline u16 be16(const u8 *p) { return (u16)(p[0] << 8 | p[1]); }
-
-/* Dónde cae una dirección de ROM, RAM o paleta, o NULL si no hay memoria normal ahí */
-static u8 *celda(Snowbros *g, uint32_t a)
+/* Los vectores. La medida de la IRQ: la lectura del vector autovector (niveles 2 a 4, 0x68-0x70) */
+static u16 vector_leer(Snowbros *g, u32 a, u16 mascara)
 {
-    if (a < SB_ROM_TAM) return &g->rom[a];
-    if (a - SB_RAM_BASE < SB_RAM_TAM) return &g->ram[a - SB_RAM_BASE];
-    if (a - SB_PAL_BASE < SB_PAL_TAM) return &g->pal[a - SB_PAL_BASE];
-    return NULL;
+    if (g->al_leer_vector && mascara == BUS_PALABRA && a >= 0x68u && a <= 0x70u && !(a & 3)) g->al_leer_vector(g, (int)(a - 0x60u) / 4);
+    a &= ~1u;
+    return (u16)(g->rom[a] << 8 | g->rom[a + 1]);
 }
 
-/* Una escritura en la paleta: el vídeo necesita saber qué entradas se escribieron alguna vez */
-static void anotar_paleta(Snowbros *g, uint32_t a)
+static void perro_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    if (a - SB_PAL_BASE < SB_PAL_TAM) g->pal_escrita[(a - SB_PAL_BASE) >> 1] = 1;
+    (void)a; (void)dato; (void)mascara;
+    snowbros_perro(g);
 }
 
-static void sin_dispositivo(Snowbros *g, uint32_t a)
+/* Los latches con el Z80, en el byte impar */
+static u16 latch_leer(Snowbros *g, u32 a, u16 mascara)
 {
-    g->unmapped++;
-    g->ult_sin_dispositivo = a;
+    (void)a; (void)mascara;
+    return snowbros_latch_leer(g);
+}
+
+static void latch_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
+{
+    (void)a;
+    if (mascara & BUS_IMPAR) snowbros_latch_escribir(g, (u8)dato);
+}
+
+static void volteo_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
+{
+    (void)a;
+    if (mascara & BUS_PAR) g->volteo = (u8)(dato >> 8);
 }
 
 /* La palabra de un puerto de entrada (activos bajos) */
-static u16 puerto(const Snowbros *g, uint32_t a)
+static u16 puerto_leer(Snowbros *g, u32 a, u16 mascara)
 {
+    (void)mascara;
     switch (a & ~1u) {
     case 0x500000: return (u16)(g->dip_a | (u16)(~g->p1 & 0x7Fu) << 8);
     case 0x500002: return (u16)(g->dip_b | (u16)(~g->p2 & 0x7Fu) << 8);
@@ -53,107 +61,65 @@ static u16 puerto(const Snowbros *g, uint32_t a)
     }
 }
 
-/* ¿Es una lectura que el volcado anota? (el latch del Z80 y los puertos) */
-static int lectura_anotada(uint32_t a) { return a - 0x500000u < 6u || (a & ~1u) == 0x300000u; }
-
-/* Lo que se lee de la E/S como palabra. Lo que es solo de escritura da 0 y se cuenta como sin dispositivo */
-static u16 leer_es(Snowbros *g, uint32_t a)
+/* El vídeo necesita saber qué entradas de la paleta se escribieron alguna vez */
+static void paleta_escrita(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    if (a - 0x500000u < 6u) return puerto(g, a);
-    if ((a & ~1u) == 0x300000u) return snowbros_latch_leer(g);
-    if (a - SB_SPR_BASE < SB_SPR_VENTANA) {
-        u8 b = g->spr[(a - SB_SPR_BASE) >> 1];
-        return (u16)(b << 8 | b);
-    }
-    sin_dispositivo(g, a);
-    return 0;
+    (void)dato; (void)mascara;
+    g->pal_escrita[(a - SB_PAL_BASE) >> 1] = 1;
 }
 
-uint16_t m68k_fetch(Snowbros *g, uint32_t a)
+/* La RAM de sprites tiene un byte por palabra y se lee repetido en las dos mitades */
+static u16 sprites_leer(Snowbros *g, u32 a, u16 mascara)
 {
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    u8 *p = celda(g, a);
-    if (!p) return leer_es(g, a);
-    return be16(p);
+    (void)mascara;
+    const u8 b = g->spr[(a - SB_SPR_BASE) >> 1];
+    return (u16)(b << 8 | b);
 }
 
-uint8_t m68k_rd8(Snowbros *g, uint32_t a)
+/* La palabra entera guarda el byte bajo; un byte suelto, ese byte */
+static void sprites_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    u8 *p = celda(g, a);
-    if (p) return *p;
-    u16 w = leer_es(g, a);
-    u8 b = (u8)((a & 1) ? w : w >> 8);
-    if (snowbros_oraculo_activo && lectura_anotada(a)) snowbros_oraculo_lectura(g, a, b, 1);
-    return b;
+    g->spr[(a - SB_SPR_BASE) >> 1] = (u8)(mascara == BUS_PAR ? dato >> 8 : dato);
 }
 
-uint16_t m68k_rd16(Snowbros *g, uint32_t a)
+static void irq_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    u8 *p = celda(g, a);
-    if (p) {
-        /* La medida de la IRQ: la lectura del vector autovector (niveles 2 a 4, 0x68-0x70) */
-        if (g->al_leer_vector && a >= 0x68u && a <= 0x70u && !(a & 3)) g->al_leer_vector(g, (int)(a - 0x60u) / 4);
-        return be16(p);
-    }
-    u16 w = leer_es(g, a);
-    if (snowbros_oraculo_activo && lectura_anotada(a)) snowbros_oraculo_lectura(g, a, w, 2);
-    return w;
+    (void)dato; (void)mascara;
+    snowbros_irq_reconocer(g, a < 0x900000u ? 4 : a < 0xA00000u ? 3 : 2);
 }
 
-/* Lo que se escribe en la E/S, con la máscara del bus: 0xFFFF una palabra, 0xFF00 el byte par y 0x00FF el impar */
-static void escribir_es(Snowbros *g, uint32_t a, u16 v, u16 mascara)
-{
-    uint32_t dir = a & ~1u;
-    if (snowbros_oraculo_activo &&
-        (dir == 0x300000u || dir == 0x400000u || dir == 0x800000u || dir == 0x900000u || dir == 0xA00000u))
-        snowbros_oraculo_escritura(g, dir, v, mascara);
+static const BusRango RANGOS[] = {
+    BUS_ROM(0x000000, 0x0000BF, rom,       vector_leer,  NULL),
+    BUS_ROM(0x0000C0, 0x03FFFF, rom[0xC0], NULL,         NULL),
+    BUS_RAM(0x100000, 0x103FFF, ram,       NULL,         NULL),                /* RAM de trabajo */
+    BUS_ES (0x200000, 0x200001,            NULL,         perro_escribir),
+    BUS_ES (0x300000, 0x300001,            latch_leer,   latch_escribir),
+    BUS_ES (0x400000, 0x400001,            NULL,         volteo_escribir),
+    BUS_ES (0x500000, 0x500005,            puerto_leer,  NULL),
+    BUS_RAM(0x600000, 0x6001FF, pal,       NULL,         paleta_escrita),
+    BUS_ES (0x700000, 0x701FFF,            sprites_leer, sprites_escribir),
+    BUS_ES (0x800000, 0x800001,            NULL,         irq_escribir),        /* reconocen las IRQ 4, 3 y 2 */
+    BUS_ES (0x900000, 0x900001,            NULL,         irq_escribir),
+    BUS_ES (0xA00000, 0xA00001,            NULL,         irq_escribir),
+};
 
-    if (dir - SB_SPR_BASE < SB_SPR_VENTANA) {   /* la palabra entera guarda el byte bajo; un byte suelto, ese byte */
-        g->spr[(dir - SB_SPR_BASE) >> 1] = (u8)(mascara == 0xFF00u ? v >> 8 : v);
-        return;
-    }
-    switch (dir) {
-    case 0x200000: snowbros_perro(g); return;
-    case 0x300000: if (mascara & 0x00FFu) snowbros_latch_escribir(g, (u8)v); return;
-    case 0x400000: if (mascara & 0xFF00u) g->volteo = (u8)(v >> 8); return;
-    case 0x800000: snowbros_irq_reconocer(g, 4); return;
-    case 0x900000: snowbros_irq_reconocer(g, 3); return;
-    case 0xA00000: snowbros_irq_reconocer(g, 2); return;
-    default: sin_dispositivo(g, a); return;
-    }
+/* Lo que anota el volcado: el latch y los puertos al leer; al escribir, todo menos el perro guardián y los sprites */
+static int son_sprites(u32 a) { return a - SB_SPR_BASE < SB_SPR_VENTANA; }
+
+static void al_leer(Snowbros *g, u32 a, u16 v, int bytes)
+{
+    if (snowbros_oraculo_activo && !son_sprites(a)) snowbros_oraculo_lectura(g, a, v, bytes);
 }
 
-void m68k_wr8(Snowbros *g, uint32_t a, uint8_t v)
+static void al_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    if (a < SB_ROM_TAM) return;                /* la ROM no se escribe */
-    u8 *p = celda(g, a);
-    if (p) { *p = v; anotar_paleta(g, a); return; }
-    escribir_es(g, a, (u16)((a & 1) ? v : v << 8), (u16)((a & 1) ? 0x00FFu : 0xFF00u));
+    a &= ~1u;
+    if (snowbros_oraculo_activo && a != 0x200000u && !son_sprites(a)) snowbros_oraculo_escritura(g, a, dato, mascara);
 }
 
-void m68k_wr16(Snowbros *g, uint32_t a, uint16_t v)
-{
-    g->cyc += 4;
-    a &= 0xFFFFFFu;
-    if (a < SB_ROM_TAM) return;                /* la ROM no se escribe */
-    u8 *p = celda(g, a);
-    if (p) { p[0] = (u8)(v >> 8); p[1] = (u8)v; anotar_paleta(g, a); return; }
-    escribir_es(g, a, v, 0xFFFFu);
-}
-
-/* Sin ciclos, sin cuenta y sin efectos: lo usa el núcleo al salir del código generado y la placa para ver el código que sigue */
-uint16_t m68k_peek16(Snowbros *g, uint32_t a)
-{
-    u8 *p = celda(g, a & 0xFFFFFFu);
-    return p ? be16(p) : 0;
-}
+const BusMapa m68k_mapa = {
+    .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = 0, .al_leer = al_leer, .al_escribir = al_escribir,
+};
 
 /* Instrucción RESET: en este arcade no hay un periférico que deba reiniciarse aquí (como en MAME) */
 void m68k_reset_line(Snowbros *g) { (void)g; }

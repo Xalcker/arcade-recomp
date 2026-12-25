@@ -2,7 +2,7 @@
  * El recompilador estático del 68000 (m68k_gen.h). Port de tmnt2recomp (TMNT2), que lo es de ssrecomp (Sunset Riders) y este de
  * GENRecomp (retrorecomp/gen/src/genrecomp/genrecomp.c), mismo titular y licencia (MIT). Lo que no depende de la placa (el
  * descubrimiento, las tablas de saltos, las anclas de estados, la partición en funciones y la emisión) está aquí; lo que sí
- * (las direcciones que usa, los vectores y la carga del programa) llega en el M68kGenPlaca.
+ * (el mapa de memoria, los vectores y la carga del programa) llega en el M68kGenPlaca.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -108,8 +108,13 @@ static long target_offset(u32 off, u32 addr, u32 target)
 /* Descubrimiento                                                      */
 /* ------------------------------------------------------------------ */
 
-/* ¿Una dirección absoluta que el programa usaría? Lo dice la placa */
-static int sane_abs(u32 a, int is_long) { return placa->sane_abs(a, is_long); }
+/* ¿Una dirección absoluta que el programa usaría? Una del mapa de la placa. El bus es de 24 bits, y en una larga el byte alto
+ * sale 00 o FF */
+static int sane_abs(u32 a, int is_long)
+{
+    if (is_long && (a >> 24) != 0x00 && (a >> 24) != 0xFF) return 0;
+    return bus_rango(placa->mapa, a & 0xFFFFFF) != NULL;
+}
 
 /* Lo común con GENRecomp y NEORecomp (nucleos/m68k/m68k_recomp.h): la cola, operandos, historial, tablas */
 #include "m68k_recomp.h"
@@ -176,7 +181,11 @@ static int plausible(u32 off, u32 addr, int strict)
 }
 
 /* Accesos absolutos a la RAM, a la E/S o a los chips de la placa (evidencia de que es código de este juego) */
-static int abs_target(u32 a) { return placa->es_dispositivo(a & 0xFFFFFF); }
+static int abs_target(u32 a)
+{
+    const BusRango *r = bus_rango(placa->mapa, a & 0xFFFFFF);
+    return r && r->tipo != BUS_TIPO_ROM;
+}
 
 static int abs_evidence(size_t off, u16 op, int kind)
 {

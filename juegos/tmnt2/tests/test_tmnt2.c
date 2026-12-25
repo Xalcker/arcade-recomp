@@ -112,6 +112,8 @@ static void t_sets_y_errores(void)
 
 static void t_bus(void)
 {
+    const char *mal = bus_error(&m68k_mapa);
+    CHECK(!mal, "el mapa: %s", mal);
     memset(&g, 0, sizeof g);
     w32(0, 0x00104B00u);
     w32(4, 0x00001000u);

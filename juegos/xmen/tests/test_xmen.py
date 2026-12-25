@@ -39,8 +39,8 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import comun  # noqa: E402
 import oraculo  # noqa: E402
 
-NUCLEOS = ("m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c", "k053247/k053247.c",
-           "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
+NUCLEOS = ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c",
+           "k053247/k053247.c", "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
            "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c", "estado/estado.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
                                                    "xmen_video.c", "xmen_sonido.c", "xmen_estado.c")] + [

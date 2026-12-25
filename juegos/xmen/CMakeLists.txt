@@ -37,8 +37,8 @@ add_library(xmen_core STATIC
   src/xmen_sonido.c
   src/xmen_video.c)
 target_include_directories(xmen_core PUBLIC src)
-arcade_nucleos(xmen_core crc32 er5911 estado k052109 k053247 k053251 k054321 k054539 m68k m68k_irq png remuestreo sha1
-  ym2151 z80)
+arcade_nucleos(xmen_core bus crc32 er5911 estado k052109 k053247 k053251 k054321 k054539 m68k m68k_irq png remuestreo
+  sha1 ym2151 z80)
 if(UNIX)
   target_link_libraries(xmen_core PUBLIC m)    # los chips de sonido usan pow y sqrt
 endif()

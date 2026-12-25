@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bus.h"
 #include "xmen_load.h"
 #include "xmen_placa.h"
 #include "xmen_video.h"
@@ -98,6 +99,8 @@ static void t_imagen(const char *carpeta)
 
 static void t_bus(void)
 {
+    const char *mal = bus_error(&m68k_mapa);
+    CHECK(!mal, "el mapa: %s", mal);
     memset(&g, 0, sizeof g);
     xmen_puertos_en_reposo(&g);
     w16(0, 0x1234);

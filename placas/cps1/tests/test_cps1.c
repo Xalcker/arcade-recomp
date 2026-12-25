@@ -14,6 +14,7 @@
 #define crear_carpeta(d) mkdir(d, 0700)
 #endif
 
+#include "bus.h"
 #include "cps1_es.h"
 #include "cps1_estado.h"
 #include "cps1_load.h"
@@ -190,6 +191,7 @@ static int hasta(Cps1 *p) { (void)p; return ++cuantas >= tope; }
 
 static void bus(void)
 {
+    OK(bus_error(&m68k_mapa) == NULL);
     memset(&g, 0, sizeof g);
     g.rom[0x1000] = 0x12; g.rom[0x1001] = 0x34;
     u64 c = g.cyc;

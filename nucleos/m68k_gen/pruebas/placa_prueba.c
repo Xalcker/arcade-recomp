@@ -22,17 +22,13 @@ uint16_t m68k_peek16(struct M68K_HOST *g, uint32_t a) { (void)g; (void)a; return
 void     m68k_reset_line(struct M68K_HOST *g) { (void)g; }
 void     m68k_int_ack(struct M68K_HOST *g, int nivel) { (void)g; (void)nivel; }
 
-static int es_dispositivo(uint32_t a)
-{
-    return a - 0x900000u < 0x30000u || a >= 0xFF0000u;
-}
-
-static int sane_abs(uint32_t a, int es_largo)
-{
-    if (es_largo && (a >> 24) != 0x00 && (a >> 24) != 0xFF) return 0;
-    a &= 0xFFFFFF;
-    return a < sizeof imagen_ || es_dispositivo(a);
-}
+/* Del mapa, el generador solo mira las direcciones y si es ROM */
+static const BusRango RANGOS[] = {
+    { 0x000000, 0x0FFFFF, BUS_TIPO_ROM, 0, 0, NULL, NULL },
+    { 0x900000, 0x92FFFF, BUS_TIPO_RAM, 0, 0, NULL, NULL },
+    { 0xFF0000, 0xFFFFFF, BUS_TIPO_RAM, 0, 0, NULL, NULL },
+};
+static const BusMapa MAPA = { .rangos = RANGOS, .n = BUS_FILAS(RANGOS) };
 
 static int cargar(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err,
                   size_t errn)
@@ -72,7 +68,7 @@ int main(int argc, char **argv)
 {
     const M68kGenPlaca placa = {
         .programa = "pruebagen", .tipo = "Placa", .prefijo = "prueba", .set_padre = "imagen", .vectores = 64,
-        .codigo_desde = 0xC0, .sane_abs = sane_abs, .es_dispositivo = es_dispositivo, .cargar = cargar, .copias = copias,
+        .codigo_desde = 0xC0, .mapa = &MAPA, .cargar = cargar, .copias = copias,
     };
     return m68k_gen(argc, argv, &placa);
 }

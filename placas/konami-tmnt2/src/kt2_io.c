@@ -1,16 +1,15 @@
 /*
- * E/S de la placa konami-tmnt2 en el bus del 68000, según tmnt2_main_map y ssriders_main_map de MAME
- * (src/mame/konami/tmnt2.cpp). Lo que cambia entre los dos juegos está en su kt2_juego.h: el chip de protección en
- * 0x1C0800, lo que se lee de una dirección sin lectura (KT2_BUS_VACIO) y la ventana del vblank del puerto de la EEPROM.
+ * E/S de la placa konami-tmnt2: lo que hace cada fila del mapa (kt2_bus.c). Lo que cambia entre los dos juegos está en su
+ * kt2_juego.h: el chip de protección en 0x1C0800, lo que se lee de una dirección sin lectura (KT2_BUS_VACIO) y la ventana del
+ * vblank del puerto de la EEPROM.
  *
  * Reglas de byte (como MAME, que trabaja con palabras): el K052109 solo recibe el byte alto de una escritura de palabra; el
  * byte impar va a la otra mitad del chip (+0x2000). La EEPROM solo actúa si se escribe el byte bajo. Los puertos de entrada
  * son activos bajos: 1 = sin pulsar.
  *
- * Memoria que se guarda y se lee, sin más lógica: la paleta, la RAM de sprites, la prioridad (K053251) y el chip de tiles
- * (K052109; el dibujo está en kt2_video.c). Con lógica: los registros 6 y 7 del K053244 (el búfer de sprites) y el chip de
- * protección. El sonido (0x5C0600 y el kludge 0x5C0604) guarda los latches del lado del 68000; el Z80, el YM2151 y el
- * K053260 están en kt2_sonido.c.
+ * Memoria que se guarda y se lee, sin más lógica: la prioridad (K053251) y el chip de tiles (K052109; el dibujo está en
+ * kt2_video.c). Con lógica: los registros 6 y 7 del K053244 (el búfer de sprites) y el chip de protección. El sonido (0x5C0600
+ * y el kludge 0x5C0604) guarda los latches del lado del 68000; el Z80, el YM2151 y el K053260 están en kt2_sonido.c.
  */
 #include "kt2_io.h"
 #include "kt2_oraculo.h"
@@ -18,18 +17,6 @@
 
 #define K52109_BASE 0x600000u
 #define IRQ_BIT     0x04u       /* bit 2 de 0x1D00: IRQ de vblank habilitada (y reconocida al bajar) */
-
-/* Lee o escribe una palabra en memoria de byte (big-endian), según los bytes válidos */
-static void mem_wr(u8 *m, u32 off, u16 dato, u16 lanes)
-{
-    if (lanes & KT2_LANE_PAR)   m[off]     = (u8)(dato >> 8);
-    if (lanes & KT2_LANE_IMPAR) m[off + 1] = (u8)dato;
-}
-
-static u16 mem_rd(const u8 *m, u32 off)
-{
-    return (u16)((m[off] << 8) | m[off + 1]);
-}
 
 /* Sprites: el K053245 solo ve 0x800 bytes de los 0x4000 de la RAM (a la CPU le llegan todos). A1, A5 y A6 no llegan al chip:
  * la palabra i del chip es la palabra ((i & 7) << 1) | ((i >> 3) << 6) de la RAM (MAME: k053245_scattered_word_r/w en
@@ -50,21 +37,25 @@ static void k53245_limpiar(Kt2 *g)
 
 /* Registros del K053244 (0x5A0000): A1 no está conectado, así que 0x5A0002 es un espejo de 0x5A0000. El registro r vive en
  * el byte 2 * (r & ~1) + (r & 1); tocar el 6 copia la RAM de sprites al búfer y el 7 lo limpia. */
-static void k53244_wr(Kt2 *g, u32 off, u16 dato, u16 lanes)
+static u32 k053244_off(u32 a) { return (a - 0x5A0000u) & ~3u; }
+
+void kt2_k053244_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
-    off &= ~2u;
-    mem_wr(g->k53244, off, dato, lanes);
+    const u32 off = k053244_off(a);
+    if (mascara & BUS_PAR)   g->k53244[off]     = (u8)(dato >> 8);
+    if (mascara & BUS_IMPAR) g->k53244[off + 1] = (u8)dato;
     if (off == 12u) {
-        if (lanes & KT2_LANE_PAR)   k53245_copiar(g);
-        if (lanes & KT2_LANE_IMPAR) k53245_limpiar(g);
+        if (mascara & BUS_PAR)   k53245_copiar(g);
+        if (mascara & BUS_IMPAR) k53245_limpiar(g);
     }
 }
 
-static u16 k53244_rd(Kt2 *g, u32 off)
+u16 kt2_k053244_leer(Kt2 *g, u32 a, u16 mascara)
 {
-    off &= ~2u;
+    (void)mascara;
+    const u32 off = k053244_off(a);
     if (off == 12u) { k53245_limpiar(g); k53245_copiar(g); return 0; }   /* MAME evalúa los dos accesos; el juego los usa para escribir */
-    return mem_rd(g->k53244, off);
+    return (u16)(g->k53244[off] << 8 | g->k53244[off + 1]);
 }
 
 /* ¿Está la pantalla en el vblank? El cuadro empieza en la línea 0 (el primero, KT2_CICLOS_FASE ciclos después del reset: los
@@ -86,11 +77,39 @@ static void watchdog_toca(Kt2 *g)
     if (kt2_gancho_watchdog) kt2_gancho_watchdog(g);
 }
 
+/* Lo que se lee es lo de una dirección sin dispositivo (reset16_r) */
+u16 kt2_perro_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    (void)a; (void)mascara;
+    watchdog_toca(g);
+    return KT2_BUS_VACIO;
+}
+
+void kt2_perro_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
+{
+    (void)a; (void)dato; (void)mascara;
+    watchdog_toca(g);
+}
+
+/* P1-P4 y monedas, en el byte bajo */
+u16 kt2_mandos_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    (void)mascara;
+    return (u16)(~g->pulsado[(a - 0x1C0000u) >> 1] & 0xFFu);
+}
+
+u16 kt2_monedas_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    (void)a; (void)mascara;
+    return (u16)(~g->monedas & 0xFFu);
+}
+
 /* Puerto 0x1C0102 (bits de la EEPROM y de la pantalla). Ver el puerto EEPROM de MAME en tmnt2.cpp:
  *   bit 0 DO, bit 1 RDY (1 = lista), bit 2 sin usar (0), bit 3 NVBLK (activo bajo: 0 en el vblank),
  *   bits 4-6 sin pulsar, bit 7 servicio (activo bajo). Los bits 8-15 no existen (valen 0). */
-static u16 eeprom_puerto(const Kt2 *g)
+u16 kt2_eeprom_leer(Kt2 *g, u32 a, u16 mascara)
 {
+    (void)a; (void)mascara;
     u16 v = (u16)(er5911_do(&g->eeprom) | (er5911_rdy(&g->eeprom) << 1));
     v |= 0x70u;
     if (!vblank(g)) v |= 0x08u;
@@ -101,14 +120,22 @@ static u16 eeprom_puerto(const Kt2 *g)
 /* Escritura del byte bajo de 0x1C0200: DI en el bit 0, CS en el bit 1 y CLK en el bit 2. Las líneas se aplican en el orden
  * de MAME: DI, CS y luego CLK. La atenuación de la paleta (bits 3-4) y el banco de la ROM de sprites (bit 5) se guardan para
  * el vídeo. */
-static void eeprom_ctrl(Kt2 *g, u16 dato, u16 lanes)
+void kt2_eeprom_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
-    if (!(lanes & KT2_LANE_IMPAR)) return;
+    (void)a;
+    if (!(mascara & BUS_IMPAR)) return;
     u8 v = (u8)dato;
     g->reg_1c0200 = v;
     er5911_di(&g->eeprom, v & 1);
     er5911_cs(&g->eeprom, (v >> 1) & 1, g->cyc);
     er5911_clk(&g->eeprom, (v >> 2) & 1, g->cyc);
+}
+
+/* 0x1C0300: contadores de monedas, RMRD y atenuación */
+void kt2_control_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
+{
+    (void)a;
+    if (mascara & BUS_IMPAR) g->reg_1c0300 = (u8)dato;
 }
 
 /* Registro 0x1D00 del chip K052109 (índice de palabra 0x1D00, byte par). Bajar el bit 2 reconoce la IRQ: la línea de nivel 4
@@ -126,20 +153,17 @@ static void k52109_irq_reg(Kt2 *g, u8 v)
 
 /* El chip K052109 (0x600000-0x603FFF): el índice de palabra w = (dirección - base) / 2. El byte par es la mitad [0..0x1FFF]
  * y el impar la mitad [0x2000..0x3FFF], como en MAME (k052109_word_r/w). */
-static u16 k52109_rd(const Kt2 *g, u32 a, u16 lanes)
+u16 kt2_k052109_leer(Kt2 *g, u32 a, u16 mascara)
 {
     u32 w = (a - K52109_BASE) >> 1;
-    if (lanes & KT2_LANE_PAR) return (u16)(g->k52109[w] << 8);
+    if (mascara & BUS_PAR) return (u16)(g->k52109[w] << 8);
     return g->k52109[w + 0x2000u];
 }
 
-/* Un gancho opcional para medir: lo llama cada escritura del 68000 a la E/S, con el ciclo ya puesto al día */
-void (*kt2_gancho_escritura)(Kt2 *g, u32 a, u16 dato, u16 lanes);
-
-static void k52109_wr(Kt2 *g, u32 a, u16 dato, u16 lanes)
+void kt2_k052109_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
     u32 w = (a - K52109_BASE) >> 1;
-    if (lanes & KT2_LANE_PAR) {
+    if (mascara & BUS_PAR) {
         /* palabra o byte par: solo llega el byte alto (MAME: "word writes only affect the MSB") */
         u8 v = (u8)(dato >> 8);
         g->k52109[w] = v;
@@ -149,80 +173,57 @@ static void k52109_wr(Kt2 *g, u32 a, u16 dato, u16 lanes)
     }
 }
 
-int kt2_io_mapeada(u32 a)
+/* El chip de protección de cada juego (juegos/<id>/src/<juego>_prot.c) */
+u16 kt2_proteccion_leer(Kt2 *g, u32 a, u16 mascara)
 {
-    a &= 0xFFFFFFu;
-    if (a >= 0x140000u && a < 0x141000u) return 1;      /* paleta */
-    if (a >= 0x180000u && a < 0x184000u) return 1;      /* sprites */
-    if (a >= 0x1C0000u && a < 0x1C0008u) return 1;      /* P1-P4 */
-    if (a >= 0x1C0100u && a < 0x1C0104u) return 1;      /* monedas; EEPROM (lectura) */
-    if (a >= 0x1C0200u && a < 0x1C0202u) return 1;      /* EEPROM (escritura) y gráficos */
-    if (a >= 0x1C0300u && a < 0x1C0302u) return 1;      /* monedas, RMRD, atenuación */
-    if (a >= 0x1C0400u && a < 0x1C0402u) return 1;      /* watchdog */
-    if (a >= 0x1C0500u && a < 0x1C0580u) return 1;      /* RAM */
-    if (a >= 0x1C0800u && a < 0x1C0800u + KT2_PROT_BYTES) return 1;   /* protección */
-    if (a >= 0x5A0000u && a < 0x5A0020u) return 1;      /* K053244 */
-    if (a >= 0x5C0600u && a < 0x5C0606u) return 1;      /* K053260 y control del sonido */
-    if (a >= 0x5C0700u && a < 0x5C0720u) return 1;      /* K053251 */
-    if (a >= K52109_BASE && a < 0x604000u) return 1;    /* K052109 */
-    return 0;
+    u16 v;
+    return kt2_prot_leer(g, a & ~1u, &v) ? v : kt2_nada_leer(g, a, mascara);
 }
 
-u16 kt2_io_rd(Kt2 *g, u32 a, u16 lanes)
+void kt2_proteccion_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
-    a &= 0xFFFFFEu;
-    if (a >= 0x140000u && a < 0x141000u) return mem_rd(g->pal, a - 0x140000u);
-    if (a >= 0x180000u && a < 0x184000u) return mem_rd(g->spr, a - 0x180000u);
-    if (a >= 0x1C0000u && a < 0x1C0008u) return (u16)(~g->pulsado[(a - 0x1C0000u) >> 1] & 0xFFu);
-    if (a == 0x1C0100u) return (u16)(~g->monedas & 0xFFu);
-    if (a == 0x1C0102u) return eeprom_puerto(g);
-    if (a == 0x1C0400u) { watchdog_toca(g); return KT2_BUS_VACIO; }   /* reset16_r: lo que se lee sin dispositivo */
-    if (a >= 0x1C0500u && a < 0x1C0580u) return mem_rd(g->ram1c, a - 0x1C0500u);
-    if (a >= 0x1C0800u && a < 0x1C0800u + KT2_PROT_BYTES) {
-        u16 v;
-        if (kt2_prot_leer(g, a, &v)) return v;
-    }
-    if (a >= 0x5A0000u && a < 0x5A0020u) return k53244_rd(g, a - 0x5A0000u);
-    if (a >= 0x5C0600u && a < 0x5C0604u) {
-        /* K053260, solo el byte bajo (umask 0x00FF de MAME): cada palabra tiene dos puertos del lado del juego; el que se
-         * lee es el 2 + (palabra & 1), que escribe el Z80 (0xFA02-0xFA03 desde su lado) */
-        g->est_sonido++;
-        return (u16)g->k53260[2 + (((a - 0x5C0600u) >> 1) & 1)];
-    }
-    if (a >= K52109_BASE && a < 0x604000u) return k52109_rd(g, a, lanes);
+    kt2_prot_escribir(g, (a - 0x1C0800u) >> 1, dato, mascara);
+}
 
-    /* Escritura sola (0x1C0200, 0x1C0300, 0x5C0604, 0x5C0700...) o sin lógica: lo de una dirección sin lectura */
+/* K053260, solo el byte bajo (umask 0x00FF de MAME): cada palabra tiene dos puertos del lado del juego. El que se lee es el
+ * 2 + (palabra & 1), que escribe el Z80 (0xFA02-0xFA03 desde su lado); el que se escribe, el 0 o el 1 (portdata[offset & 1]) */
+u16 kt2_k053260_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    (void)mascara;
+    g->est_sonido++;
+    return (u16)g->k53260[2 + (((a - 0x5C0600u) >> 1) & 1)];
+}
+
+void kt2_k053260_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
+{
+    g->est_sonido++;
+    if (mascara & BUS_IMPAR) g->k53260[((a - 0x5C0600u) >> 1) & 1] = (u8)dato;
+}
+
+/* El «kludge» que pide la IRQ del Z80 */
+void kt2_kludge_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
+{
+    (void)a; (void)dato; (void)mascara;
+    g->est_sonido++;
+    kt2_sonido_kludge(g);
+}
+
+/* K053251: un registro por palabra, en el byte bajo */
+void kt2_k053251_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
+{
+    if (mascara & BUS_IMPAR) g->k53251[((a - 0x5C0700u) >> 1) & 0xF] = (u8)dato;
+}
+
+/* Lo que solo se escribe se lee como una dirección sin dispositivo, pero se cuenta aparte */
+u16 kt2_nada_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    (void)a; (void)mascara;
     g->est_sin_logica++;
     return KT2_BUS_VACIO;
 }
 
-void kt2_io_wr(Kt2 *g, u32 a, u16 dato, u16 lanes)
-{
-    a &= 0xFFFFFEu;
-    if (kt2_oraculo_activo) kt2_oraculo_w68k(g, a, dato, lanes);   /* solo anota lo que declara el volcado */
-    if (kt2_gancho_escritura) kt2_gancho_escritura(g, a, dato, lanes);
-    if (a >= 0x140000u && a < 0x141000u) { mem_wr(g->pal, a - 0x140000u, dato, lanes); return; }
-    if (a >= 0x180000u && a < 0x184000u) { mem_wr(g->spr, a - 0x180000u, dato, lanes); return; }
-    if (a == 0x1C0200u) { eeprom_ctrl(g, dato, lanes); return; }
-    if (a == 0x1C0300u) { if (lanes & KT2_LANE_IMPAR) g->reg_1c0300 = (u8)dato; return; }
-    if (a == 0x1C0400u) { watchdog_toca(g); return; }
-    if (a >= 0x1C0500u && a < 0x1C0580u) { mem_wr(g->ram1c, a - 0x1C0500u, dato, lanes); return; }
-    if (a >= 0x1C0800u && a < 0x1C0800u + KT2_PROT_BYTES) { kt2_prot_escribir(g, (a - 0x1C0800u) >> 1, dato, lanes); return; }
-    if (a >= 0x5A0000u && a < 0x5A0020u) { k53244_wr(g, a - 0x5A0000u, dato, lanes); return; }
-    if (a >= 0x5C0600u && a < 0x5C0604u) {
-        /* K053260: el byte bajo va al puerto 0 o 1 del lado del juego (MAME: portdata[offset & 1]) */
-        g->est_sonido++;
-        if (lanes & KT2_LANE_IMPAR) g->k53260[((a - 0x5C0600u) >> 1) & 1] = (u8)dato;
-        return;
-    }
-    if (a == 0x5C0604u) { g->est_sonido++; kt2_sonido_kludge(g); return; }   /* el «kludge» que pide la IRQ del Z80 */
-    if (a >= 0x5C0700u && a < 0x5C0720u) {
-        if (lanes & KT2_LANE_IMPAR) g->k53251[((a - 0x5C0700u) >> 1) & 0xF] = (u8)dato;
-        return;
-    }
-    if (a >= K52109_BASE && a < 0x604000u) { k52109_wr(g, a, dato, lanes); return; }
-    /* P1-P4, monedas y lectura de la EEPROM son solo de lectura: la escritura no hace nada */
-}
+/* Y escribir en lo que solo se lee no hace nada */
+void kt2_nada_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara) { (void)g; (void)a; (void)dato; (void)mascara; }
 
 void kt2_pulsar(Kt2 *g, int jugador, u8 mascara, int pulsado)
 {
