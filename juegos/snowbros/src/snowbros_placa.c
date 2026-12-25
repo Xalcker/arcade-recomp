@@ -107,7 +107,7 @@ static void actualizar_ipl(Snowbros *g)
 static int nada_que_decidir(const Snowbros *g)
 {
     const u64 c = g->cyc + M68K_AJUSTE_MAX;
-    return !(g->irq_pend | g->cpu.ipl) && c < g->fin_cuadro && !snowbros_oraculo_activo &&
+    return !(g->irq_pend | g->cpu.ipl) && c < g->fin_cuadro && !oraculo_activo &&
            !(g->wd_armado && c - g->wd_ini >= SB_CICLOS_WATCHDOG) &&
            (g->evento >= 2 || c < snowbros_ciclo_de(g->cuadros, eventos[g->evento].n));
 }
@@ -128,7 +128,7 @@ int snowbros_despues(Snowbros *g)
         g->evento++;
     }
     actualizar_ipl(g);
-    if (snowbros_oraculo_activo) snowbros_oraculo_despues(g);
+    if (oraculo_activo) snowbros_oraculo_despues(g);
     if (g->cyc >= g->fin_cuadro) snowbros_sonido_hasta(g, g->cyc);
     if (g->wd_armado && g->cyc - g->wd_ini >= SB_CICLOS_WATCHDOG) reinicio_del_perro(g);
     return g->cyc >= g->fin_cuadro;
@@ -140,7 +140,7 @@ void m68k_int_ack(Snowbros *g, int level)
     g->cyc = m68k_ciclo_tras_iack(m68k_reloj_e(g->cyc));
     g->entradas++;
     g->irq_por_nivel[level & 7]++;
-    if (snowbros_oraculo_activo) snowbros_oraculo_irq(g, level);
+    if (oraculo_activo) oraculo_irq(g, level);
 }
 
 void snowbros_cuadro_inicio(Snowbros *g)

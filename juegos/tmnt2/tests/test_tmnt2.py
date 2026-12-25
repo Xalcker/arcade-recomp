@@ -30,8 +30,8 @@ import unittest
 AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(JUEGO))
-sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
-import comun  # noqa: E402
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
+import chasis  # noqa: E402
 
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 PLACA = os.path.join(RAIZ, "placas", "konami-tmnt2")
@@ -39,15 +39,14 @@ PLACA = os.path.join(RAIZ, "placas", "konami-tmnt2")
 FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", "kt2_io.c", "kt2_load.c", "kt2_oraculo.c", "kt2_placa.c",
                                                    "kt2_sonido.c", "kt2_video.c")] + [
     os.path.join(JUEGO, "src", n) for n in ("kt2_formato.c", "kt2_sets.c", "tmnt2_prot.c")] + [
-    os.path.join(NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "crc32/crc32.c", "er5911/eeprom_er5911.c", "estado/estado.c",
-                                                  "k052109/k052109.c", "k053251/k053251.c", "k053260/k260.c",
-                                                  "m68k/m68k.c", "m68k/m68k_dis.c", "png/png.c", "sha1/sha1.c", "ym2151/opm.c",
-                                                  "z80/z80.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(PLACA, "src"), os.path.join(PLACA, "tools")] + [
-    os.path.join(NUCLEOS, n) for n in ("bus", "crc32", "er5911", "estado", "k052109", "k053251", "k053260", "m68k",
-                                       "m68k_gen", "m68k_placa", "png", "sha1", "ym2151", "z80")]
+    os.path.join(NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "er5911/eeprom_er5911.c", "k052109/k052109.c",
+                                                  "k053251/k053251.c", "k053260/k260.c", "m68k/m68k.c", "m68k/m68k_dis.c",
+                                                  "ym2151/opm.c", "z80/z80.c")] + chasis.FUENTES
+INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(PLACA, "src"), os.path.join(PLACA, "tools")] + chasis.INCLUIR + [
+    os.path.join(NUCLEOS, n) for n in ("bus", "er5911", "k052109", "k053251", "k053260", "m68k", "m68k_gen",
+                                       "m68k_placa", "ym2151", "z80")]
 # Los programas que llevan algo de la placa además de FUENTES
-TMNT2RUN = [os.path.join(JUEGO, "tools", "tmnt2run.c"), os.path.join(PLACA, "tools", "kt2_diag.c")]
+TMNT2RUN = [os.path.join(JUEGO, "tools", "tmnt2run.c"), os.path.join(PLACA, "tools", "kt2run.c"), chasis.RUN]
 TMNT2RECOMP = [os.path.join(PLACA, "tools", "kt2recomp.c"), os.path.join(NUCLEOS, "m68k_gen", "m68k_gen.c")]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 SETS = ("tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o")
@@ -146,50 +145,15 @@ class SinRom(Programas):
         self.assertIn("FALLA: no se pudo abrir", r.stdout)
 
 
-def tabla_c():
-    """({set: [(nombre, tam, crc, sha1)]}, [comunes]) leídos del código fuente del cargador"""
-    with open(os.path.join(JUEGO, "src", "kt2_sets.c"), encoding="utf-8") as f:
-        texto = f.read()
-    fila = re.compile(r'\{ "([^"]+)", 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})" \}')
-    sets = {}
-    cuerpo = texto.split("static const Kt2Set sets[", 1)[1].split("\n};", 1)[0]
-    # Un set empieza en `    { "nombre",` y sigue hasta el siguiente
-    partes = re.split(r'\n    \{ "([a-z0-9]+)",\n', "\n" + cuerpo)
-    for i in range(1, len(partes), 2):
-        sets[partes[i]] = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(partes[i + 1])]
-    resto = texto.split("static const Kt2Archivo comunes[", 1)[1].split("\n};", 1)[0]
-    comunes = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(resto)]
-    return sets, comunes
-
-
-class TablaDeSets(unittest.TestCase):
+class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
     """La tabla del cargador es la de la ficha (la ficha es la fuente única; el cargador es C)."""
+    JUEGO, TABLA, N_SETS = JUEGO, "kt2_sets.c", len(SETS)
+    LEIDAS = ("maincpu", "audiocpu", "k052109", "k053245", "k053260", "eeprom")
 
-    @classmethod
-    def setUpClass(cls):
-        with open(os.path.join(JUEGO, "ficha.md"), encoding="utf-8") as f:
-            _, _, cls.ficha, errores = comun.parsear_ficha(f.read())
-        assert not errores, errores
-        cls.sets_c, cls.comunes_c = tabla_c()
-
-    def test_los_mismos_sets_en_el_mismo_orden(self):
-        self.assertEqual(tuple(self.ficha), SETS)
-        self.assertEqual(tuple(self.sets_c), SETS)
-
-    def test_cada_set_es_el_de_la_ficha(self):
-        for nombre, (_, roms) in self.ficha.items():
-            propios = [(r.nombre, r.tam, r.crc, r.sha1) for r in roms if r.region in ("maincpu", "eeprom")]
-            self.assertEqual(len(propios), 5, nombre)
-            self.assertEqual(self.sets_c[nombre], propios, "el cargador y la ficha difieren en el set %s" % nombre)
-
-    def test_los_archivos_comunes_son_los_de_la_ficha_en_todos_los_sets(self):
-        for nombre, (_, roms) in self.ficha.items():
-            comunes = [(r.nombre, r.tam, r.crc, r.sha1) for r in roms if r.region not in ("maincpu", "eeprom")]
-            self.assertEqual(self.comunes_c, comunes, "los archivos comunes del set %s no son los del cargador" % nombre)
-
-    def test_son_13_archivos_por_set_y_91_en_total(self):
-        self.assertEqual(len(self.comunes_c), 8)
-        self.assertEqual(sum(len(v) + len(self.comunes_c) for v in self.sets_c.values()), 91)
+    def test_son_los_sets_de_estas_pruebas_con_13_archivos_cada_uno(self):
+        sets, orden = chasis.leer_tabla(os.path.join(JUEGO, "src", "kt2_sets.c"))
+        self.assertEqual(tuple(orden), SETS)
+        self.assertEqual({len(archivos) for archivos in sets.values()}, {13})
 
 
 class Archivos(unittest.TestCase):

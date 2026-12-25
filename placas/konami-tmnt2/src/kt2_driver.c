@@ -39,8 +39,8 @@ void *kt2_drv_abrir(const char *roms, const char *set, int interprete, char *err
 {
     Maquina *m = calloc(1, sizeof *m);
     if (!m) { snprintf(err, errn, "sin memoria"); return NULL; }
-    if (kt2_controles_de_set(set, &m->jugadores, &m->start)) { snprintf(err, errn, "set desconocido: %s", set); goto mal; }
     if (kt2_cargar_set(&m->g, roms, set, m->fabrica, err, errn)) goto mal;
+    kt2_controles_de_set(set, &m->jugadores, &m->start);
     m->vid = kt2_video_nuevo();
     if (!m->vid) { snprintf(err, errn, "sin memoria"); goto mal; }
     if (kt2_video_cargar(m->vid, roms, set, err, errn)) goto mal;
@@ -106,17 +106,26 @@ const uint32_t *kt2_drv_imagen(void *p)
 
 size_t kt2_drv_audio(void *p, int16_t *dst, size_t max) { return kt2_audio_leer(&((Maquina *)p)->g, dst, max); }
 
-size_t kt2_drv_estado_tam(const void *p) { (void)p; return kt2_estado_tam(); }
+size_t kt2_drv_estado_tam(const void *p)
+{
+    EstadoPlaca e;
+    kt2_estado(&((Maquina *)p)->g, &e);
+    return estado_placa_tam(&e);
+}
 
 size_t kt2_drv_estado_guardar(const void *p, uint8_t *dst, size_t n)
 {
-    return kt2_estado_escribir(&((const Maquina *)p)->g, dst, n);
+    EstadoPlaca e;
+    kt2_estado(&((Maquina *)p)->g, &e);
+    return estado_placa_escribir(&e, dst, n);
 }
 
 int kt2_drv_estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_t errn)
 {
     Maquina *m = p;
-    if (kt2_estado_leer(&m->g, src, n, err, errn)) return 1;
+    EstadoPlaca e;
+    kt2_estado(&m->g, &e);
+    if (estado_placa_leer(&e, src, n, err, errn)) return 1;
     m->g.aud_leidas = m->g.aud_n;           /* sin el sonido que quedaba por sacar */
     return 0;
 }

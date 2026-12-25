@@ -87,13 +87,12 @@ static void con_roms(const char *carpeta)
 {
     char err[256];
     u8 eeprom[128];
-    CHECK(kt2_cargar_programa(&g, carpeta, err, sizeof err) == 0);
-    CHECK(kt2_cargar_sonido(&g, carpeta, err, sizeof err) == 0);
+    CHECK(kt2_cargar_set(&g, carpeta, KT2_ID, NULL, err, sizeof err) == 0);
     CHECK(ss_eeprom_de_fabrica(&g, eeprom) == 0);
     Kt2Video *v = kt2_video_nuevo();
     CHECK(v != NULL);
     if (!v) return;
-    if (kt2_video_cargar(v, carpeta, NULL, err, sizeof err) != 0) { fprintf(stderr, "FALLA: %s\n", err); fallos++; kt2_video_libre(v); return; }
+    if (kt2_video_cargar(v, carpeta, KT2_ID, err, sizeof err) != 0) { fprintf(stderr, "FALLA: %s\n", err); fallos++; kt2_video_libre(v); return; }
     kt2_encender(&g, eeprom);
     g.video = v;
 

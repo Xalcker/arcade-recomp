@@ -44,26 +44,6 @@
 #define KT2_BORRAR_PROPIO(g) (memset((g)->prot, 0, sizeof (g)->prot), \
                               (g)->est_prot_escrituras = (g)->est_prot_sprites = (g)->est_prot_ignoradas = 0)
 
-/* El volcado del oráculo (docs/ORACULO.md): los tramos de la RAM principal sin el contexto de la CPU interrumpida, como
- * { desplazamiento, tamaño }. Comparando la RAM de MAME y la de aquí en 1500 entradas a la IRQ, solo se separan:
- *   - 0x104AFB-0x104AFF: el SR y el PC que apila la IRQ en la pila de supervisor (SSP en 0x104B00, vector 0);
- *   - 0x1048F3-0x1048FF: el fondo de la pila de usuario (USP en 0x104900 al entrar en la IRQ), datos de llamadas anteriores;
- *   - 0x104443 y 0x10447B (en 1 a 4 de cada 600 cuadros, ±1): el byte bajo de D0 y de A6 en el área donde el manejador
- *     guarda los registros de la CPU interrumpida con su primer MOVEM.L d0-d7/a0-a6,($104440): 0x104440-0x10447B.
- * Se deja fuera 0x200 bytes por pila, como en Sunset (0x104700-0x104AFF), y el área de los registros guardados: la RAM sin
- * contexto son tres tramos, por debajo (ram_baja_sin_pila), en medio (ram_media_sin_pila) y por encima
- * (ram_alta_sin_pila). */
-#define KT2_ORACULO_REGIONES { { 0x000u, 0x440u }, { 0x47Cu, 0x284u }, { 0xB00u, KT2_RAM_TAM - 0xB00u } }
-/* Las escrituras del 68000 que anota el volcado: el K053260 y el disparo de la IRQ del Z80, la EEPROM y el control */
-#define KT2_ORACULO_OBSERVA(a) (((a) >= 0x5C0600u && (a) <= 0x5C0605u) || (a) == 0x1C0200u || (a) == 0x1C0300u)
-/* Y las primeras lecturas de las monedas y la EEPROM («primeras 64» de R main 1c0100-1c0103) */
-#define KT2_ORACULO_LECTURAS 64u
-
-/* La EEPROM de fábrica es el .nv del set; el estado guardado (kt2_formato.c) */
-#define KT2_ESTADO_MINIMO 24u
-#define KT2_ESTADO_TAM    (24u + sizeof(Kt2) + 64u)     /* lo más que puede ocupar */
-#define KT2_ESTADO_MAXIMO KT2_ESTADO_TAM                /* lo más grande que se intenta leer */
-
 /* El recompilador (kt2recomp.c) */
 #define KT2_RECOMP_PROGRAMA  "tmnt2recomp"
 #define KT2_RECOMP_VECTORES  64                     /* los que usa la placa: del 64 en adelante no hay quien los pida */

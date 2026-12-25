@@ -110,7 +110,7 @@ Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusi
 python tools/pruebas.py
 ```
 
-Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `SNOWBROS_ROMS`, `XMEN_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
+Corre las pruebas de Python de `tools/`, `nucleos/`, `frontal/`, `placas/` y `juegos/`, compila cada juego con CMake y clang en `build/pruebas/` y pasa su `ctest`. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `TMNT2_ROMS`, `SS_ROMS`, `SIMPSONS_ROMS`, `SNOWBROS_ROMS`, `XMEN_ROMS`, `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 
@@ -220,9 +220,15 @@ python -m unittest discover -s nucleos/m68k_placa
 python -m unittest discover -s nucleos/bus
 ```
 
-[`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (TMNT2 y Sunset todavía usan el suyo).
+[`placas/comun/`](placas/comun/README.md): el chasis de las placas con 68000. El cargador de sets por regiones, el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos menos Simpsons. Pruebas:
 
-[`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (TMNT2 y Sunset todavía usan el suyo).
+```powershell
+python -m unittest discover -s placas/comun/tests -p "test_*.py"
+```
+
+[`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego (Simpsons todavía usa el suyo).
+
+[`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa (Sunset conserva su formato, para que los estados que ya tengas sigan sirviendo).
 
 [`nucleos/png/`](nucleos/png/): capturas PNG sin compresión y sin zlib, para comparar el vídeo con MAME.
 

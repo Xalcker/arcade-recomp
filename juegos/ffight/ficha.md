@@ -549,7 +549,7 @@ además lo que el Z80 escribe en 0xF000-0xF00F (YM2151, OKI, banco y pin 7).
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
 | Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman), con las tablas CPS-B-01 a CPS-B-05 y los mapeadores S224B y S222B para `ffight` | BSD-3-Clause (la de MAME) | MAME 0.289 (`cps1_v.cpp`); SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` y `placas/cps1/mame/captura.lua` | MIT | este repo |
-| Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
+| Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/`; la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
 | Recompilador del 68000 | `nucleos/m68k_gen` (ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |
 | Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

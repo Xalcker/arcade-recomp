@@ -125,14 +125,14 @@ int xmen_despues(Xmen *g)
         }
     }
     actualizar_ipl(g);
-    if (xmen_oraculo_activo) xmen_oraculo_despues(g);
+    if (oraculo_activo) xmen_oraculo_despues(g);
     if (g->wd_armado && g->cyc - g->wd_ini >= XM_CICLOS_WATCHDOG) {
         g->wd_reinicios++;
         g->reinicio_wd = 1;
         xmen_reiniciar(g);
     }
     if (g->cyc < g->fin_cuadro) return 0;
-    if (xmen_oraculo_activo) xmen_oraculo_vblank(g);     /* la RAM del Z80 del oráculo es la del instante del vblank */
+    if (oraculo_activo) xmen_oraculo_vblank(g);    /* la RAM del Z80 del oráculo es la del instante del vblank */
     xmen_sonido_hasta(g, g->cyc);     /* al acabar el fotograma, el Z80 queda al día */
     return 1;
 }
@@ -146,7 +146,7 @@ void m68k_int_ack(Xmen *g, int level)
     g->irq_pend &= (u8)~(1u << level);
     g->entradas++;
     g->irq_por_nivel[level & 7]++;
-    if (xmen_oraculo_activo) xmen_oraculo_irq(g, level);
+    if (oraculo_activo) oraculo_irq(g, level);
 }
 
 void xmen_cuadro_inicio(Xmen *g)

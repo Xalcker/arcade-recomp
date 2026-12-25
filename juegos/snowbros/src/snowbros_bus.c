@@ -103,18 +103,15 @@ static const BusRango RANGOS[] = {
     BUS_ES (0xA00000, 0xA00001,            NULL,         irq_escribir),
 };
 
-/* Lo que anota el volcado: el latch y los puertos al leer; al escribir, todo menos el perro guardián y los sprites */
-static int son_sprites(u32 a) { return a - SB_SPR_BASE < SB_SPR_VENTANA; }
-
+/* Para el volcado, que anota lo que declara (snowbros_oraculo.c) */
 static void al_leer(Snowbros *g, u32 a, u16 v, int bytes)
 {
-    if (snowbros_oraculo_activo && !son_sprites(a)) snowbros_oraculo_lectura(g, a, v, bytes);
+    if (oraculo_activo) oraculo_lectura(g, a, v, bytes);
 }
 
 static void al_escribir(Snowbros *g, u32 a, u16 dato, u16 mascara)
 {
-    a &= ~1u;
-    if (snowbros_oraculo_activo && a != 0x200000u && !son_sprites(a)) snowbros_oraculo_escritura(g, a, dato, mascara);
+    if (oraculo_activo) oraculo_escritura(g, a & ~1u, dato, mascara);
 }
 
 const BusMapa m68k_mapa = {

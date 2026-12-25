@@ -2,9 +2,9 @@
 
     python -m unittest discover -s placas/cps1/tests -p "test_*.py"
 
-Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las comprobaciones en C de `test_cps1.c` (modos de
-carga, cargador con un juego inventado, bus, 68000, E/S, IRQ, volcado, sonido y dibujo) y que las tablas de sets y de vídeo
-están al día con las fichas. Con variables de entorno, además:
+Siempre corren (hace falta clang, gcc o cc; sin compilador se saltan): las comprobaciones en C de `test_cps1.c` (cargador
+con un juego inventado, bus, 68000, E/S, IRQ, volcado, sonido y dibujo) y que la tabla de vídeo está al día con las fichas (la de
+sets se comprueba en placas/comun/tests). Con variables de entorno, además:
 
   CPS1_ROMS      carpeta que contiene sf2/, sf2ce/, sf2hf/, sfzch/ y ffight/ (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
@@ -33,11 +33,12 @@ PLACA = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(PLACA))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
+import chasis  # noqa: E402
 import comun  # noqa: E402
 import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch", "ffight")
-GENERADOR = os.path.join(PLACA, "tools", "sets_desde_ficha.py")
 LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
 # Direcciones sin dispositivo ni efectos, fuera de la E/S
 LECTURAS = "400000,7ffffe,800200,8ffffe,930000,a00000,f00000,fefffe"
@@ -73,10 +74,13 @@ FUENTES = [os.path.join(PLACA, "src", n + ".c")
            for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_oraculo", "cps1_placa", "cps1_sonido",
                      "cps1_video")]
 FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in (
-    "bus/bus.c", "crc32/crc32.c", "estado/estado.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c",
-    "okim6295/okim6295.c", "png/png.c", "remuestreo/lofi.c", "sha1/sha1.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")]
-INCLUIR = [os.path.join(PLACA, "src")] + [os.path.join(NUCLEOS, n) for n in (
-    "bus", "crc32", "estado", "m68k", "m68k_irq", "m68k_placa", "okim6295", "png", "remuestreo", "sha1", "ym2151", "z80")]
+    "bus/bus.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c", "okim6295/okim6295.c", "remuestreo/lofi.c",
+    "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES
+INCLUIR = [os.path.join(PLACA, "src")] + chasis.INCLUIR + [os.path.join(NUCLEOS, n) for n in (
+    "bus", "m68k", "m68k_irq", "m68k_placa", "okim6295", "remuestreo", "ym2151", "z80")]
+# Los programas de un juego, sin su tabla de sets ni lo de FUENTES
+CPS1CHECK = [os.path.join(PLACA, "tools", "cps1check.c")]
+CPS1RUN = [os.path.join(PLACA, "tools", "cps1run.c"), chasis.RUN]
 
 
 def compilador():
@@ -115,10 +119,6 @@ def audio_distinto(suyo, nuestro):
 
 
 class SinRom(unittest.TestCase):
-    def test_tablas_al_dia_con_las_fichas(self):
-        r = ejecutar([sys.executable, GENERADOR, "--comprobar"] + list(JUEGOS))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
     def test_en_c(self):
         cc = compilador()
         if not cc:
@@ -252,9 +252,9 @@ class Arranque(unittest.TestCase):
         cls.check, cls.correr, cls.sets = {}, {}, []
         for juego in JUEGOS:
             tabla = os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
-            for nombre, destino in (("check", cls.check), ("run", cls.correr)):
+            for nombre, destino, fuentes in (("check", cls.check, CPS1CHECK), ("run", cls.correr, CPS1RUN)):
                 destino[juego] = os.path.join(cls.dir.name, juego + nombre + ext)
-                compilar(cc, destino[juego], [os.path.join(PLACA, "tools", "cps1%s.c" % nombre), tabla])
+                compilar(cc, destino[juego], fuentes + [tabla])
             cls.sets += [(juego, s) for s in ejecutar([cls.check[juego], "--listar"]).stdout.split()]
 
     @classmethod

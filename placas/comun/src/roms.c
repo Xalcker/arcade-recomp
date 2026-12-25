@@ -1,0 +1,227 @@
+/*
+ * Carga de los sets de una placa (ver roms.h). Las formas de carga se dedujeron comparando cada archivo con las regiones que
+ * arma MAME 0.289; las pruebas de cada placa repiten esa comparación set por set.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "crc32.h"
+#include "roms.h"
+#include "sha1.h"
+
+const RomSet *roms_set(const RomJuego *j, const char *set, char *err, size_t errn)
+{
+    for (int i = 0; i < j->n; i++)
+        if (strcmp(j->sets[i].set, set) == 0) return &j->sets[i];
+    snprintf(err, errn, "set desconocido: %s (no es un set de %s)", set, j->id);
+    return NULL;
+}
+
+const char *roms_nombre(const RomJuego *j, int i)
+{
+    return i >= 0 && i < j->n ? j->sets[i].set : NULL;
+}
+
+/* El trozo i-ésimo de un set, en el orden en que se aplican: los comunes y después los suyos */
+static const RomTrozo *trozo(const RomJuego *j, const RomSet *s, int i)
+{
+    return i < j->n_comunes ? &j->comunes[i] : &s->trozos[i - j->n_comunes];
+}
+
+/* ¿Son el mismo archivo? Dos filas pueden pedir el mismo nombre con otro contenido */
+static int mismo_archivo(const RomTrozo *a, const RomTrozo *b)
+{
+    return a->tam == b->tam && strcmp(a->nombre, b->nombre) == 0 && strcmp(a->sha1, b->sha1) == 0;
+}
+
+int roms_archivos(const RomJuego *j, const RomSet *s)
+{
+    int n = 0;
+    for (int i = 0; i < j->n_comunes + s->n; i++) {
+        int k = 0;
+        while (k < i && !mismo_archivo(trozo(j, s, k), trozo(j, s, i))) k++;
+        n += k == i;
+    }
+    return n;
+}
+
+/* Dirección, desde el principio del trozo, donde queda su byte k */
+static uint64_t destino(int modo, uint32_t k)
+{
+    switch (modo) {
+    case ROM_INTERCAMBIO:   return k ^ 1u;
+    case ROM_BYTE:          return 2u * (uint64_t)k;
+    case ROM_PALABRA32:     return 2u * (uint64_t)(k & ~1u) + (k & 1u);
+    case ROM_PALABRA64:     return 4u * (uint64_t)(k & ~1u) + (k & 1u);
+    case ROM_BYTE64:        return 8u * (uint64_t)k;
+    case ROM_PARES64:       return 4u * (uint64_t)(k & ~1u) + 2u * (k & 1u);
+    default:                return k;
+    }
+}
+
+/* El byte de su región que queda más lejos: el del último byte, salvo en el intercambio, que cambia de sitio los dos últimos */
+static uint64_t ultimo(const RomTrozo *t)
+{
+    return t->desp + (t->modo == ROM_INTERCAMBIO ? t->largo - 1u : destino(t->modo, t->largo - 1u));
+}
+
+static int cabe(const RomTrozo *t, uint32_t tam_region)
+{
+    return t->modo < ROM_MODOS && t->largo >= 2 && !(t->largo & 1) && t->desde <= t->tam && t->largo <= t->tam - t->desde &&
+           ultimo(t) < tam_region;
+}
+
+int roms_colocar(uint8_t *region, uint32_t tam_region, const RomTrozo *t, const uint8_t *datos)
+{
+    if (!cabe(t, tam_region)) return 1;
+    const uint8_t *d = datos + t->desde;
+    uint8_t *o = region + t->desp;
+    for (uint32_t k = 0; k < t->largo; k++) {
+        uint8_t v = d[k];
+        if (t->bits07) v = (uint8_t)((v & 0x7Eu) | (v >> 7) | (v << 7));
+        o[destino(t->modo, k)] = v;
+    }
+    return 0;
+}
+
+uint32_t roms_fin(const RomJuego *j, const RomSet *s, int region)
+{
+    uint64_t fin = 0;
+    for (int i = 0; i < j->n_comunes + s->n; i++) {
+        const RomTrozo *t = trozo(j, s, i);
+        if (t->region == region && ultimo(t) + 1 > fin) fin = ultimo(t) + 1;
+    }
+    return (uint32_t)((fin + 1) & ~(uint64_t)1);
+}
+
+/* Lee el archivo en `d`, hasta `maximo` bytes, y lo cierra. Devuelve cuánto mide, que puede ser más */
+static unsigned long leer(FILE *f, uint8_t *d, uint32_t maximo)
+{
+    unsigned long n = (unsigned long)fread(d, 1, maximo, f);
+    if (n == maximo && fgetc(f) != EOF) {
+        long fin = fseek(f, 0, SEEK_END) ? -1 : ftell(f);
+        n = fin > (long)n ? (unsigned long)fin : n + 1;
+    }
+    fclose(f);
+    return n;
+}
+
+/* Comprueba lo que hay en `ruta` contra el archivo de la tabla. Deja los bytes en `d` (a->tam bytes). 1 si coincide; 0 si no
+ * existe; -1 si existe y no coincide (con el motivo en err). */
+static int probar(const char *ruta, const RomTrozo *a, uint8_t *d, char *err, size_t errn)
+{
+    FILE *f = fopen(ruta, "rb");
+    if (!f) return 0;
+    unsigned long n = leer(f, d, a->tam);
+    if (n != a->tam) {
+        snprintf(err, errn, "%s: tamaño %lu, se esperaba %lu (%s)", a->nombre, n, (unsigned long)a->tam, ruta);
+        return -1;
+    }
+    uint32_t crc = crc32_calcular(d, n);
+    if (crc != a->crc) {
+        snprintf(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx (%s)", a->nombre, (unsigned long)crc, (unsigned long)a->crc, ruta);
+        return -1;
+    }
+    char sha[41];
+    sha1_hex(d, n, sha);
+    if (strcmp(sha, a->sha1) != 0) {
+        snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s (%s)", a->nombre, sha, a->sha1, ruta);
+        return -1;
+    }
+    return 1;
+}
+
+/* La i-ésima carpeta donde puede estar un archivo del set: la del clon, la del padre y las de los demás sets. Devuelve 0
+ * cuando ya no hay más. */
+static int carpeta_candidata(const RomJuego *j, const char *carpeta, const char *set, int i, char *dir, size_t dirn)
+{
+    if (i == 0) snprintf(dir, dirn, "%s/%s", carpeta, set);
+    else if (i == 1) snprintf(dir, dirn, "%s", carpeta);
+    else if (i - 2 < j->n) snprintf(dir, dirn, "%s/%s", carpeta, j->sets[i - 2].set);
+    else return 0;
+    return 1;
+}
+
+/* Busca y comprueba un archivo; devuelve sus bytes (que hay que liberar) o NULL con el mensaje en err. Se queda con el primero
+ * que coincide: el mismo nombre puede tener otro contenido en la carpeta de otro clon. */
+static uint8_t *leer_verificado(const RomJuego *j, const char *carpeta, const char *set, const RomTrozo *a, char *err, size_t errn)
+{
+    uint8_t *d = malloc(a->tam);
+    if (!d) { snprintf(err, errn, "sin memoria"); return NULL; }
+
+    char dir[1024], ruta[1200], motivo[1500] = "";
+    const char *nombres[2] = { a->nombre, a->merge };
+    for (int i = 0; carpeta_candidata(j, carpeta, set, i, dir, sizeof dir); i++) {
+        for (int k = 0; k < 2; k++) {
+            if (!nombres[k]) continue;
+            snprintf(ruta, sizeof ruta, "%s/%s", dir, nombres[k]);
+            char este[1500];
+            int r = probar(ruta, a, d, este, sizeof este);
+            if (r == 1) return d;
+            if (r < 0 && !motivo[0]) snprintf(motivo, sizeof motivo, "%s", este);
+        }
+    }
+    if (motivo[0]) snprintf(err, errn, "%s", motivo);
+    else snprintf(err, errn, "no se pudo abrir %s/%s/%s", carpeta, set, a->nombre);
+    free(d);
+    return NULL;
+}
+
+int roms_cargar(const RomJuego *j, const char *carpeta, const char *set, const RomRegion *regiones, int n_regiones, char *err,
+                size_t errn)
+{
+    const RomSet *s = roms_set(j, set, err, errn);
+    if (!s) return 1;
+    int n = j->n_comunes + s->n, malo = 0;
+    /* Los bytes del archivo de cada trozo; los de un archivo que ya se leyó son los mismos, y los suelta quien los leyó */
+    struct { uint8_t *datos; int leido; } *archivo = calloc((size_t)n, sizeof *archivo);
+    if (!archivo) { snprintf(err, errn, "sin memoria"); return 1; }
+
+    for (int i = 0; i < n && !malo; i++) {
+        const RomTrozo *t = trozo(j, s, i);
+        if (t->region >= n_regiones || (regiones[t->region].tam && !cabe(t, regiones[t->region].tam))) {
+            snprintf(err, errn, "%s: no cabe en su región (tabla mal formada)", t->nombre);
+            malo = 1;
+        } else if (regiones[t->region].tam) {
+            int k = 0;
+            while (k < i && !(archivo[k].datos && mismo_archivo(trozo(j, s, k), t))) k++;
+            archivo[i].leido = k == i;
+            archivo[i].datos = k < i ? archivo[k].datos : leer_verificado(j, carpeta, set, t, err, errn);
+            malo = !archivo[i].datos;
+        }
+    }
+
+    if (!malo) {
+        for (int r = 0; r < n_regiones; r++)
+            if (regiones[r].datos && regiones[r].tam) memset(regiones[r].datos, 0, regiones[r].tam);
+        for (int i = 0; i < n; i++) {
+            const RomTrozo *t = trozo(j, s, i);
+            const RomRegion *r = &regiones[t->region];
+            if (r->datos && r->tam) roms_colocar(r->datos, r->tam, t, archivo[i].datos);
+        }
+    }
+    for (int i = 0; i < n; i++)
+        if (archivo[i].leido) free(archivo[i].datos);
+    free(archivo);
+    return malo;
+}
+
+int roms_imagen(const char *ruta, uint32_t maximo, const RomRegion *regiones, int n_regiones, char *err, size_t errn)
+{
+    uint8_t *d = malloc(maximo);
+    if (!d) { snprintf(err, errn, "sin memoria"); return 1; }
+    FILE *f = fopen(ruta, "rb");
+    if (!f) { snprintf(err, errn, "no se pudo abrir %s", ruta); free(d); return 1; }
+    unsigned long n = leer(f, d, maximo);
+    if (n < 8 || n > maximo) {
+        snprintf(err, errn, "%s: una imagen del programa mide de 8 a %lu bytes, no %lu", ruta, (unsigned long)maximo, n);
+        free(d);
+        return 1;
+    }
+    for (int r = 0; r < n_regiones; r++)
+        if (regiones[r].datos && regiones[r].tam) memset(regiones[r].datos, 0, regiones[r].tam);
+    memcpy(regiones[0].datos, d, n);
+    free(d);
+    return 0;
+}

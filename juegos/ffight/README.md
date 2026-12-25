@@ -40,9 +40,8 @@ para la misma versión del programa y el mismo set; si cambia cualquiera de los 
 
 Es lo que usan las comprobaciones contra MAME. Entre otras opciones: `--set S`, `--mode interp|recomp|validate`, `--frames N`,
 `--avanzar [--jugadores N]` (juega de verdad: camina, pega y pasa el primer nivel), `--png CARPETA --cada N`, `--wav ARCHIVO`,
-`--anotar-ram FF80C1` (avisa del cambio de nivel), `--estado-guardar ARCHIVO` y `--estado-cargar ARCHIVO`. La lista completa está
-al principio de [`placas/cps1/tools/cps1run.c`](../../placas/cps1/tools/cps1run.c). `ffightcheck RUTA/roms/ffight --todos`
-comprueba tus ROM.
+`--anotar-ram FF80C1` (avisa del cambio de nivel), `--estado-guardar ARCHIVO` y `--estado-cargar ARCHIVO`. La lista completa la
+da `ffightrun --ayuda`. `ffightcheck RUTA/roms/ffight --todos` comprueba tus ROM.
 
 ### Que no quede nada al intérprete
 

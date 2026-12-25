@@ -1,18 +1,10 @@
 /*
- * Comprobaciones de la placa CPS1 sin las ROM de ningún juego: los modos de carga, el cargador con un set inventado, el bus
- * y el 68000 sobre ese bus. Recibe una carpeta vacía donde puede escribir.
+ * Comprobaciones de la placa CPS1 sin las ROM de ningún juego: el cargador con un set inventado, el bus y el 68000 sobre ese
+ * bus. Recibe una carpeta vacía donde puede escribir.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <direct.h>
-#define crear_carpeta(d) _mkdir(d)
-#else
-#include <sys/stat.h>
-#define crear_carpeta(d) mkdir(d, 0700)
-#endif
 
 #include "bus.h"
 #include "cps1_es.h"
@@ -31,68 +23,7 @@ static int fallos, hechas;
 
 static Cps1 g;
 
-/* --- Modos de carga --- */
-
-static void modos(void)
-{
-    static const u8 d[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
-    u8 r[80];
-    Cps1Trozo a = { "x", 0, 8, 0, "", 0, CPS1_LINEAL, 0, 0, 8, 1 };
-
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[0] == 0 && r[1] == 1 && r[8] == 8 && r[9] == 0);
-    OK(cps1_colocar(r, 8, &a, d) == 1);         /* el último byte es el 8: en 8 bytes no cabe */
-    OK(cps1_colocar(r, 9, &a, d) == 0);
-
-    a.modo = CPS1_INTERCAMBIO; a.desp = 0;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[0] == 2 && r[1] == 1 && r[6] == 8 && r[7] == 7);
-    OK(cps1_colocar(r, 7, &a, d) == 1);
-    OK(cps1_colocar(r, 8, &a, d) == 0);
-
-    a.modo = CPS1_BYTE; a.desp = 1;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[0] == 0 && r[1] == 1 && r[2] == 0 && r[3] == 2 && r[15] == 8);
-
-    a.modo = CPS1_PALABRA64; a.desp = 2;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[2] == 1 && r[3] == 2 && r[4] == 0 && r[10] == 3 && r[11] == 4 && r[26] == 7 && r[27] == 8);
-    OK(cps1_colocar(r, 27, &a, d) == 1);        /* el último byte es el 27: en 27 bytes no cabe */
-    OK(cps1_colocar(r, 28, &a, d) == 0);
-
-    a.modo = CPS1_BYTE64; a.desp = 7;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[7] == 1 && r[15] == 2 && r[63] == 8 && r[8] == 0);
-    OK(cps1_colocar(r, 63, &a, d) == 1);
-
-    a.modo = CPS1_PARES64; a.desp = 1;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[1] == 1 && r[2] == 0 && r[3] == 2 && r[9] == 3 && r[11] == 4 && r[25] == 7 &&
-       r[27] == 8);
-    OK(cps1_colocar(r, 27, &a, d) == 1);
-
-    /* Un trozo del archivo: del byte 2, cuatro bytes */
-    a.modo = CPS1_LINEAL; a.desp = 0; a.desde = 2; a.largo = 4;
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &a, d) && r[0] == 3 && r[3] == 6 && r[4] == 0);
-    a.largo = 8;                                /* se sale del archivo */
-    OK(cps1_colocar(r, 80, &a, d) == 1);
-    a.desde = 10; a.largo = 2;
-    OK(cps1_colocar(r, 80, &a, d) == 1);
-    a.desde = 0; a.largo = 3;                   /* los trozos van de dos en dos */
-    OK(cps1_colocar(r, 80, &a, d) == 1);
-
-    /* Bits 0 y 7 cambiados */
-    static const u8 b[4] = { 0x01, 0x80, 0x7E, 0x93 };
-    Cps1Trozo bt = { "b", 0, 4, 0, "", 0, CPS1_LINEAL, 1, 0, 4, 0 };
-    memset(r, 0, 80);
-    OK(!cps1_colocar(r, 80, &bt, b) && r[0] == 0x80 && r[1] == 0x01 && r[2] == 0x7E && r[3] == 0x93);
-    static const u8 b2[2] = { 0x13, 0x80 };
-    bt.tam = bt.largo = 2;
-    OK(!cps1_colocar(r, 80, &bt, b2) && r[0] == 0x92 && r[1] == 0x01);
-}
-
-/* --- Cargador, con un juego inventado de dos sets --- */
+/* --- Cargador: lo que la placa pone sobre el común (placas/comun/tests), con un juego inventado de dos sets --- */
 
 #define TAM 16
 static u8 bytes_a[TAM], bytes_b[TAM];
@@ -113,68 +44,32 @@ static void cargador(const char *dir)
     sha1_hex(bytes_a, TAM, sha_a);
     sha1_hex(bytes_b, TAM, sha_b);
 
-    Cps1Trozo padre[] = {
-        { "p.bin", 0, TAM, 0, sha_a, CPS1_REG_PROG, CPS1_LINEAL, 0, 0, TAM, 0 },
-        { "g.bin", 0, TAM, 0, sha_b, CPS1_REG_GFX, CPS1_LINEAL, 0, 0, TAM, 0 },
+    const RomTrozo padre[] = {
+        { "p.bin", 0, TAM, crc32_calcular(bytes_a, TAM), sha_a, CPS1_REG_PROG, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "g.bin", 0, TAM, crc32_calcular(bytes_b, TAM), sha_b, CPS1_REG_GFX, ROM_LINEAL, 0, 0, TAM, 0 },
     };
-    /* El clon reparte su programa en dos mitades cruzadas y repite la primera más allá, sobre los gráficos hay un trozo
-     * que tapa a otro */
-    Cps1Trozo clon[] = {
-        { "otro.bin", "p.bin", TAM, 0, sha_a, CPS1_REG_PROG, CPS1_LINEAL, 0, 0, TAM / 2, TAM / 2 },
-        { "otro.bin", "p.bin", TAM, 0, sha_a, CPS1_REG_PROG, CPS1_LINEAL, 0, TAM / 2, TAM / 2, 0 },
-        { "g.bin", 0, TAM, 0, sha_b, CPS1_REG_GFX, CPS1_LINEAL, 0, 0, TAM, 0 },
-        { "otro.bin", "p.bin", TAM, 0, sha_a, CPS1_REG_GFX, CPS1_LINEAL, 0, 0, 2, 4 },
-    };
-    padre[0].crc = clon[0].crc = clon[1].crc = clon[3].crc = crc32_calcular(bytes_a, TAM);
-    padre[1].crc = clon[2].crc = crc32_calcular(bytes_b, TAM);
     /* Nombres de sets reales: el cargador pone además el perfil de E/S de cada uno */
-    const Cps1Set sets[] = { { "sf2ce", padre, 2, 64, 0, 0 }, { "sf2rb", clon, 4, 64, 0, 1 } };
-    const Cps1Juego juego = { "sf2ce", sets, 2, 12 };
-    const Cps1Set sin_perfil[] = { { "nuevo", padre, 2, 64, 0, 0 } };
-    const Cps1Juego juego_sin_perfil = { "nuevo", sin_perfil, 1, 12 };
-    OK(cps1_archivos(&sets[0]) == 2 && cps1_archivos(&sets[1]) == 2);
+    const RomSet sets[] = { { "sf2ce", padre, 2, 0, 0 }, { "sf2rb", padre, 2, 0, CPS1_RAM_EXTRA } };
+    const Cps1Juego juego = { { "sf2ce", sets, 2, 0, 0 }, 64, 12 };
+    const RomSet sin_perfil[] = { { "nuevo", padre, 2, 0, 0 } };
+    const Cps1Juego juego_sin_perfil = { { "nuevo", sin_perfil, 1, 0, 0 }, 64, 12 };
 
+    /* No hay nada: dice qué archivo falta y no deja reservada la memoria de gráficos */
     char ruta[1024], err[1200];
-    snprintf(ruta, sizeof ruta, "%s/sf2rb", dir);
-    crear_carpeta(ruta);
-
-    /* No hay nada: dice qué archivo falta */
     OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "p.bin") != NULL);
-    OK(g.gfx == NULL);
+    OK(g.gfx == NULL && g.gfx_tam == 0);
 
-    /* g.bin del padre solo está en la carpeta del clon (archivo compartido entre sets) y p.bin, en la del padre */
     snprintf(ruta, sizeof ruta, "%s/p.bin", dir);
     escribir(ruta, bytes_a, TAM);
-    snprintf(ruta, sizeof ruta, "%s/sf2rb/g.bin", dir);
+    snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
     escribir(ruta, bytes_b, TAM);
     OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 0);
     OK(g.gfx != NULL && g.gfx_tam == 64 && memcmp(g.rom, bytes_a, TAM) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
+    OK(g.gfx && g.gfx[TAM] == 0 && g.gfx[63] == 0);
     OK(g.ext == NULL);                          /* la RAM extra es solo de los sets que la piden */
     OK(g.placa == cps1_es_placa("sf2ce") && g.linea == 768);       /* 64 µs a 12 MHz */
     OK(cps1_cargar_set(&g, &juego_sin_perfil, dir, "nuevo", err, sizeof err) == 1 && strstr(err, "perfil") != NULL);
-
-    /* El clon encuentra su programa con el nombre del padre («merge») */
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2rb", err, sizeof err) == 0);
-    OK(g.ext != NULL);
-    OK(memcmp(g.rom, bytes_a + TAM / 2, TAM / 2) == 0 && memcmp(g.rom + TAM / 2, bytes_a, TAM / 2) == 0);
-    OK(g.gfx && g.gfx[3] == bytes_b[3] && g.gfx[4] == bytes_a[0] && g.gfx[5] == bytes_a[1] && g.gfx[6] == bytes_b[6]);
-
-    /* Un archivo con el mismo nombre y otro contenido se salta si el bueno está en otra carpeta */
-    snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
-    escribir(ruta, bytes_a, TAM);
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 0 && memcmp(g.gfx, bytes_b, TAM) == 0);
-
-    /* Si solo está el malo, se dice por qué no vale; si sobra un byte, también */
-    snprintf(ruta, sizeof ruta, "%s/sf2rb/g.bin", dir);
-    remove(ruta);
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "CRC-32") != NULL);
-    OK(g.gfx == NULL && g.gfx_tam == 0);
-    static u8 largo[TAM + 1];
-    memcpy(largo, bytes_b, TAM);
-    snprintf(ruta, sizeof ruta, "%s/g.bin", dir);
-    escribir(ruta, largo, TAM + 1);
-    OK(cps1_cargar_set(&g, &juego, dir, "sf2ce", err, sizeof err) == 1 && strstr(err, "sobran") != NULL);
-
+    OK(cps1_cargar_set(&g, &juego, dir, "sf2rb", err, sizeof err) == 0 && g.ext != NULL);
     OK(cps1_cargar_set(&g, &juego, dir, "nada", err, sizeof err) == 1 && strstr(err, "no es un set") != NULL);
     cps1_liberar(&g);
 }
@@ -483,8 +378,8 @@ static void volcar(const char *dir, u32 ssp)
     arrancar(ssp, P, sizeof P, CUENTA, sizeof CUENTA);
     OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 2) == 0);
     for (int i = 0; i < 4; i++) cps1_cuadro(&g);
-    OK(cps1_oraculo_hecho());
-    cps1_oraculo_cerrar();
+    OK(oraculo_hecho());
+    oraculo_cerrar(g.cuadros);
     FILE *f = fopen(ruta, "rb");
     OK(f != NULL);
     size_t n = f ? fread(volcado, 1, sizeof volcado - 1, f) : 0;
@@ -732,7 +627,7 @@ static void sonido_volcado(const char *dir)
     cps1_sonido_encender(&g);
     OK(cps1_oraculo_abrir(&g, ruta, "sf2", "sf2", 1) == 0);
     for (int i = 0; i < 3; i++) cps1_cuadro(&g);
-    cps1_oraculo_cerrar();
+    oraculo_cerrar(g.cuadros);
     FILE *f = fopen(ruta, "rb");
     OK(f != NULL);
     size_t n = f ? fread(volcado, 1, sizeof volcado - 1, f) : 0;
@@ -762,14 +657,31 @@ static void sonido(const char *dir)
 
 /* --- Estado guardado (cps1_estado.h) --- */
 
+/* El estado de la placa, con el CRC-32 del programa ya calculado (como hace el driver) */
+static EstadoPlaca estado_de(u32 programa)
+{
+    EstadoPlaca e;
+    cps1_estado(&g, &e);
+    e.rom = NULL;
+    e.programa = programa;
+    return e;
+}
+
 /* Guarda el estado actual en un búfer nuevo (lo suelta quien llama) */
 static u8 *foto_estado(u32 programa, size_t *n)
 {
-    const size_t cabe = cps1_estado_tam(&g);
+    const EstadoPlaca e = estado_de(programa);
+    const size_t cabe = estado_placa_tam(&e);
     u8 *b = malloc(cabe);
-    *n = b ? cps1_estado_escribir(&g, programa, b, cabe) : 0;
+    *n = b ? estado_placa_escribir(&e, b, cabe) : 0;
     OK(*n > 0 && *n <= cabe);
     return b;
+}
+
+static int leer_estado(u32 programa, const u8 *src, size_t n, char *err, size_t errn)
+{
+    const EstadoPlaca e = estado_de(programa);
+    return estado_placa_leer(&e, src, n, err, errn);
 }
 
 static void estado(void)
@@ -807,7 +719,7 @@ static void estado(void)
     const struct Cps1Placa *placa = g.placa;
     u8 *ext = g.ext;
     g.rom[0x100] = 0xAB;
-    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 0);
+    OK(leer_estado(programa, antes, n0, err, sizeof err) == 0);
     OK(g.son == son && g.placa == placa && g.ext == ext && g.rom[0x100] == 0xAB && g.zrom[0] == P[0]);
     OK(g.ram[0x1234] == 0x56 && g.vram[0x2FFFF] == 0x78 && g.ext[CPS1_EXT_TAM] == 0x9A && g.cpu.d[3] == 0x11223344);
     u8 *otra = foto_estado(programa, &n2);
@@ -824,16 +736,16 @@ static void estado(void)
     g.al_cruzar_cuadro = al_cruzar;
     u8 *con_gancho = foto_estado(programa, &n2);
     OK(n2 == n1 && !memcmp(con_gancho, despues, n1));
-    OK(cps1_estado_leer(&g, programa, despues, n1, err, sizeof err) == 0 && g.al_cruzar_cuadro == al_cruzar);
+    OK(leer_estado(programa, despues, n1, err, sizeof err) == 0 && g.al_cruzar_cuadro == al_cruzar);
     g.al_cruzar_cuadro = NULL;
     free(con_gancho);
 
     /* una carga que falla no toca la placa */
     g.ram[0x1234] = 0x77;
-    OK(cps1_estado_leer(&g, programa ^ 1u, antes, n0, err, sizeof err) == 1);
-    OK(cps1_estado_leer(&g, programa, antes, n0 - 1, err, sizeof err) == 1);
+    OK(leer_estado(programa ^ 1u, antes, n0, err, sizeof err) == 1);
+    OK(leer_estado(programa, antes, n0 - 1, err, sizeof err) == 1);
     antes[n0 - 1] ^= 1;
-    OK(cps1_estado_leer(&g, programa, antes, n0, err, sizeof err) == 1);
+    OK(leer_estado(programa, antes, n0, err, sizeof err) == 1);
     OK(g.ram[0x1234] == 0x77);
 
     free(antes);
@@ -1104,7 +1016,6 @@ static void video(const char *dir)
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_cps1 CARPETA_VACIA\n"); return 2; }
-    modos();
     cargador(argv[1]);
     bus();
     entradas_y_registros();

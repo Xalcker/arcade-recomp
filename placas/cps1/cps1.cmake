@@ -18,6 +18,7 @@ endif()
 get_filename_component(CPS1_DIR "${CMAKE_CURRENT_LIST_DIR}" ABSOLUTE)
 get_filename_component(RAIZ "${CPS1_DIR}/../.." ABSOLUTE)
 include("${RAIZ}/nucleos/nucleos.cmake")
+include("${RAIZ}/placas/comun/comun.cmake")
 
 # Aquí y no dentro de la función: ahí no alcanza al directorio y ctest no encontraría la prueba
 enable_testing()
@@ -34,7 +35,8 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_video.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c")
   target_include_directories(${id}_core PUBLIC "${CPS1_DIR}/src")
-  arcade_nucleos(${id}_core bus crc32 estado m68k m68k_irq m68k_placa okim6295 png remuestreo sha1 ym2151 z80)
+  arcade_chasis(${id}_core)
+  arcade_nucleos(${id}_core bus m68k m68k_irq m68k_placa okim6295 remuestreo ym2151 z80)
 
   add_executable(${id}check "${CPS1_DIR}/tools/cps1check.c")
   target_link_libraries(${id}check PRIVATE ${id}_core)
@@ -44,8 +46,7 @@ function(cps1_juego id)
 
   # Corre el juego y escribe el volcado del oráculo: con el intérprete (G2) y, con CPS1_ROMS, también con su código
   # recompilado (G3)
-  add_executable(${id}run "${CPS1_DIR}/tools/cps1run.c")
-  target_link_libraries(${id}run PRIVATE ${id}_core)
+  arcade_run(${id}run ${id}_core "${CPS1_DIR}/tools/cps1run.c")
 
   set(programas ${id}run)
   set(set_ ${id})

@@ -1,19 +1,8 @@
 /*
- * Pruebas de X-Men sin ROM de ningún juego: el armado de las regiones, la lista de sets, los errores del cargador, el bus de la
- * placa (ROM, RAM, paleta, sprites, K052109, puertos, EEPROM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus,
- * la placa (cuadro, IRQ y perro guardián) y el vídeo con gráficos inventados. Las pruebas con tus ROM (los 11 sets y las
- * imágenes, contra MAME) están en test_xmen.py.
- *
- *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/m68k_irq -I ../../../nucleos/er5911 \
- *         -I ../../../nucleos/k052109 -I ../../../nucleos/k053247 -I ../../../nucleos/k053251 -I ../../../nucleos/sha1 \
- *         -I ../../../nucleos/crc32 -I ../../../nucleos/png -I ../../../nucleos/ym2151 -I ../../../nucleos/z80 \
- *         -I ../../../nucleos/k054321 -I ../../../nucleos/k054539 -I ../../../nucleos/remuestreo -o test_xmen test_xmen.c ../src/xmen_load.c ../src/xmen_bus.c \
- *         ../src/xmen_placa.c ../src/xmen_oraculo.c ../src/xmen_video.c ../../../nucleos/png/png.c ../../../nucleos/m68k/m68k.c ../../../nucleos/m68k_irq/m68k_irq.c \
- *         ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/k052109/k052109.c ../../../nucleos/k053247/k053247.c \
- *         ../../../nucleos/k053251/k053251.c ../../../nucleos/sha1/sha1.c ../../../nucleos/crc32/crc32.c ../src/xmen_sonido.c \
- *         ../../../nucleos/ym2151/opm.c ../../../nucleos/ym2151/opm_temporizadores.c ../../../nucleos/z80/z80.c \
- *         ../../../nucleos/k054321/k321.c ../../../nucleos/k054539/k539.c ../../../nucleos/remuestreo/lofi.c \
- *         && ./test_xmen CARPETA_TEMPORAL
+ * Pruebas de X-Men sin ROM de ningún juego: los errores del cargador, el bus de la placa (ROM, RAM, paleta, sprites, K052109,
+ * puertos, EEPROM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, la placa (cuadro, IRQ y perro guardián) y el
+ * vídeo con gráficos inventados. Las pruebas con tus ROM (los 11 sets y las imágenes, contra MAME) están en test_xmen.py, que
+ * también compila y corre este programa (recibe una carpeta donde escribir).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,31 +24,16 @@ static int total, fallos;
 static void w16(u32 a, u16 v) { g.rom[a] = (u8)(v >> 8); g.rom[a + 1] = (u8)v; }
 static void w32(u32 a, u32 v) { w16(a, (u16)(v >> 16)); w16(a + 2, (u16)v); }
 
-static void t_regiones(void)
-{
-    static u8 par[0x100], impar[0x100], dst[0x200];
-    for (int i = 0; i < 0x100; i++) { par[i] = (u8)(i * 7 + 1); impar[i] = (u8)(i * 7 + 62); }
-    xmen_entrelazar(dst, par, impar, 0x100);
-    CHECK(dst[0] == par[0] && dst[1] == impar[0] && dst[2] == par[1] && dst[0x1FF] == impar[0xFF],
-          "el primer archivo aporta los bytes pares y el segundo los impares");
-
-    memset(dst, 0, sizeof dst);
-    xmen_entrelazar_palabras(dst, par, 8, 8, 2);
-    CHECK(dst[0] == 0 && dst[1] == 0 && dst[2] == par[0] && dst[3] == par[1] && dst[4] == 0 && dst[10] == par[2] &&
-              dst[11] == par[3] && dst[26] == par[6],
-          "cada archivo aporta palabras de 2 bytes en su lugar del grupo");
-}
-
+/* La tabla se compara con la ficha en test_xmen.py y el cargador se prueba en placas/comun/tests: aquí, lo de la placa */
 static void t_sets_y_errores(const char *carpeta)
 {
-    static const char *const esperados[] = { "xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj",
-                                             "xmenja", "xmenu", "xmenua" };
-    CHECK(xmen_num_sets() == 11, "son 11 sets, no %d", xmen_num_sets());
-    for (int i = 0; i < 11; i++) {
-        const char *n = xmen_nombre_de_set(i);
-        CHECK(n && strcmp(n, esperados[i]) == 0, "set %d: %s, no %s", i, n ? n : "(NULL)", esperados[i]);
+    CHECK(xmen_roms.n == 11, "son 11 sets, no %d", xmen_roms.n);
+    for (int i = 0; i < xmen_roms.n; i++) {
+        const RomSet *s = &xmen_roms.sets[i];
+        CHECK(roms_fin(&xmen_roms, s, XM_REG_PROG) == XM_ROM_TAM && roms_fin(&xmen_roms, s, XM_REG_TILES) == XM_TILES_TAM &&
+                  roms_fin(&xmen_roms, s, XM_REG_SPRITES) == XM_SPRITES_TAM,
+              "%s: los archivos llenan las regiones", s->set);
     }
-    CHECK(xmen_nombre_de_set(-1) == NULL && xmen_nombre_de_set(11) == NULL, "fuera de rango no hay set");
 
     char err[512] = "";
     CHECK(xmen_cargar_set(&g, carpeta, "xmen6p", err, sizeof err) == 1 && strstr(err, "set desconocido: xmen6p"),
@@ -350,7 +324,6 @@ static void t_perro(void)
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_xmen CARPETA_TEMPORAL\n"); return 2; }
-    t_regiones();
     t_sets_y_errores(argv[1]);
     t_imagen(argv[1]);
     t_bus();

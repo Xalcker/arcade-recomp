@@ -52,7 +52,7 @@ programa y el mismo set; si cambia cualquiera de los dos, se rechaza.
 
 Es lo que usan las comprobaciones contra MAME (`--pelear` juega de verdad, `--mode validate` compara el intérprete con el código
 recompilado, `--trace` ayuda a que no quede nada al intérprete). Cómo se usa está en la sección de CPS1 del
-[README de la raíz](../../README.md) y al principio de [`placas/cps1/tools/cps1run.c`](../../placas/cps1/tools/cps1run.c).
+[README de la raíz](../../README.md), y `sfzchrun --ayuda` dice todas sus opciones.
 `sfzchcheck RUTA/roms/sfzch --todos` comprueba tus ROM.
 
 ## Cómo se comprobó

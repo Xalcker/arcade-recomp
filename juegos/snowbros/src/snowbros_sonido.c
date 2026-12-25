@@ -129,7 +129,7 @@ uint8_t z80_in(Snowbros *g, uint16_t port)
 void z80_out(Snowbros *g, uint16_t port, uint8_t v)
 {
     u16 p = port & 0xFFu;
-    if (snowbros_oraculo_activo && p >= 2 && p <= 4) snowbros_oraculo_z80(g, p, v, g->zt + (u64)g->z_es_t);
+    if (oraculo_activo && p >= 2 && p <= 4) snowbros_oraculo_z80(g, p, v, g->zt + (u64)g->z_es_t);
     switch (p) {
     case 0x02:
         g->opl_dir = v;

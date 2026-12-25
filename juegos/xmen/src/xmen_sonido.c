@@ -203,7 +203,7 @@ void z80_write(Xmen *g, uint16_t a, uint8_t v)
     if (a < 0xE000u) return;                /* ROM */
     const u64 t = instante_de_escritura(s);
     sucesos(g, t);
-    if (xmen_oraculo_activo) xmen_oraculo_audio(g, a, v, t);
+    if (oraculo_activo) xmen_oraculo_audio(g, a, v, t);
     if (a < 0xE000u + K539_REGS) {
         s->est_k539++;
         pcm_hasta(g, t);

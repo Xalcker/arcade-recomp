@@ -22,10 +22,8 @@ static Kt2 g;    /* static: el Kt2 es grande */
 
 int main(int argc, char **argv)
 {
-    int n = 0;
-    while (kt2_nombre_de_set(n)) n++;
+    int n = kt2_roms.n;
     CHECK(n == 13);
-    CHECK(kt2_nombre_de_set(-1) == NULL);
 
     if (argc < 2) {
         if (fallos) { fprintf(stderr, "test_sets: %d fallos\n", fallos); return 1; }
@@ -39,7 +37,7 @@ int main(int argc, char **argv)
 
     u8 primera[128];
     for (int i = 0; i < n; i++) {
-        const char *set = kt2_nombre_de_set(i);
+        const char *set = roms_nombre(&kt2_roms, i);
         memset(&g, 0, sizeof g);
         if (kt2_cargar_set(&g, argv[1], set, eeprom, err, sizeof err) != 0) {
             fprintf(stderr, "FALLA: %s: %s\n", set, err);

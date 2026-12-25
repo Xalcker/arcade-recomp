@@ -45,7 +45,7 @@ static void es_escribir(Cps1 *g, u32 a, u16 dato, u16 mascara)
 {
     if (!g->placa) { bus_sin_dispositivo(g, a); return; }
     cps1_es_escribir(g, (a - CPS1_ES_BASE) & ~1u, dato, mascara);
-    if (cps1_oraculo_activo) cps1_oraculo_escritura(g, a & ~1u, dato, mascara);
+    if (oraculo_activo) oraculo_escritura(g, a & ~1u, dato, mascara);
 }
 
 static const BusRango RANGOS[] = {
@@ -59,7 +59,7 @@ static const BusRango RANGOS[] = {
 
 static void al_leer(Cps1 *g, u32 a, u16 v, int bytes)
 {
-    if (cps1_oraculo_activo && g->placa) cps1_oraculo_lectura(g, a, v, bytes);
+    if (oraculo_activo && g->placa) oraculo_lectura(g, a, v, bytes);
 }
 
 const BusMapa m68k_mapa = { .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = 0, .al_leer = al_leer };
@@ -75,8 +75,8 @@ void m68k_int_ack(struct M68K_HOST *g, int level)
     g->cpu.ipl = 0;
     g->est_irq_ack++;
     if (g->al_atender) g->al_atender(g, level);
-    if (cps1_oraculo_activo) {
+    if (oraculo_activo) {
         cps1_sonido_foto(g, fin_iack);
-        cps1_oraculo_irq(g, level);
+        oraculo_irq(g, level);
     }
 }

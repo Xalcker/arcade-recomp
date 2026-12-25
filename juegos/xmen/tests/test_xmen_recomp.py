@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 
-from test_xmen import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, comparar_todo, compilador, correr_mame, ejecutar,
+from test_xmen import (FUENTES, INCLUIR, JUEGO, RAIZ, SETS, XMENRUN, comparar_todo, compilador, correr_mame, ejecutar,
                        mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
@@ -93,7 +93,7 @@ def construir_run(cc, gen, exe, set_="xmen"):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
-    fuentes += FUENTES + [os.path.join(JUEGO, "src", "xmen_recomp.c"), os.path.join(JUEGO, "tools", "xmenrun.c")]
+    fuentes += FUENTES + XMENRUN + [os.path.join(JUEGO, "src", "xmen_recomp.c")]
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]

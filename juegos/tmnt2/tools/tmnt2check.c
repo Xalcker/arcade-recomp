@@ -56,7 +56,8 @@ static int comprobar(const char *carpeta, const char *set, long instrucciones, c
     char err[512] = "";
     u8 eeprom[128];
     memset(&g, 0, sizeof g);
-    if (kt2_cargar_set(&g, carpeta, set, eeprom, err, sizeof err) || kt2_verificar_graficos(carpeta, set, err, sizeof err)) {
+    if (kt2_cargar_set(&g, carpeta, set, eeprom, err, sizeof err) ||
+        kt2_cargar_graficos(carpeta, set, NULL, NULL, err, sizeof err)) {      /* solo los comprueba */
         printf("%s: FALLA: %s\n", set, err);
         return 1;
     }
@@ -97,12 +98,12 @@ int main(int argc, char **argv)
         else return uso();
     }
     if (!carpeta || (todos && set) || (todos && volcar_rom)) return uso();
-    if (!todos && !set) set = kt2_nombre_de_set(0);
+    if (!todos && !set) set = kt2_roms.id;
 
     int malos = 0;
     if (todos) {
-        for (int i = 0; i < kt2_num_sets(); i++) malos += comprobar(carpeta, kt2_nombre_de_set(i), instrucciones, NULL, leer);
-        printf("%d de %d sets coinciden\n", kt2_num_sets() - malos, kt2_num_sets());
+        for (int i = 0; i < kt2_roms.n; i++) malos += comprobar(carpeta, roms_nombre(&kt2_roms, i), instrucciones, NULL, leer);
+        printf("%d de %d sets coinciden\n", kt2_roms.n - malos, kt2_roms.n);
     } else {
         malos = comprobar(carpeta, set, instrucciones, volcar_rom, leer);
     }

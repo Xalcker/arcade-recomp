@@ -58,7 +58,7 @@ int cps1_despues(Cps1 *g)
 {
     const int entrada = g->est_irq_ack != g->irq_vistas;    /* el paso fue la entrada a la interrupción */
     /* Casi siempre no hay nada que decidir: ni un vblank por ver, ni el fin del cuadro, ni un volcado */
-    if (!entrada && !g->vblank_pendiente && !cps1_oraculo_activo &&
+    if (!entrada && !g->vblank_pendiente && !oraculo_activo &&
         g->cyc + M68K_AJUSTE_MAX - g->cuadro_ini < CPS1_CICLOS_CUADRO(g)) {
         m68k_tiempo_seguir(g);
         return 0;
@@ -66,7 +66,7 @@ int cps1_despues(Cps1 *g)
     g->irq_vistas = g->est_irq_ack;
     m68k_tiempo_anotar(g, entrada);
     pedir_irq(g);
-    if (cps1_oraculo_activo) cps1_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
+    if (oraculo_activo) cps1_oraculo_despues(g);  /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
     return g->cyc - g->cuadro_ini >= CPS1_CICLOS_CUADRO(g);
 }
 

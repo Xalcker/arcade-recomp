@@ -36,9 +36,9 @@ cmake --build build/ssriders
 ctest --test-dir build/ssriders
 ```
 
-Con `SS_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y un `ssriders` con ese código. Sin `SS_ROMS` compila igual, con el intérprete, y corre las pruebas que no necesitan ROM; no arma `ssrun`. Sin SDL3 no se arma `ssriders`.
+Con `SS_ROMS`, el build genera el C del 68000 desde tu set y arma `ssrun` y `ssriders` con ese código. Sin `SS_ROMS` compila los dos igual, solo con el intérprete, y corre las pruebas que no necesitan ROM. Sin SDL3 no se arma `ssriders`.
 
-El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DSS_SET=ssridersuda` (cada set en su carpeta de build). `ssrun --recomp` y `--diff` solo valen para ese set.
+El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DSS_SET=ssridersuda` (cada set en su carpeta de build). `ssrun --mode recomp` y `--mode validate` solo valen para ese set. `ssrun --ayuda` dice todas las opciones.
 
 Las pruebas en Python (la tabla del cargador contra `ficha.md`) son:
 
@@ -55,11 +55,11 @@ Para comprobar tu set (CRC-32 y SHA-1 de los cuatro archivos del programa) y cor
 Para correr el juego con el código generado, ver cuántas instrucciones quedan en el intérprete y compararlo con él:
 
 ```powershell
-.\build\ssriders\ssrun.exe C:\ruta\roms\ssriders --recomp --frames 1800
+.\build\ssriders\ssrun.exe C:\ruta\roms\ssriders --mode recomp --frames 1800
 ```
 
 ```powershell
-.\build\ssriders\ssrun.exe C:\ruta\roms\ssriders --diff --frames 300
+.\build\ssriders\ssrun.exe C:\ruta\roms\ssriders --mode validate --frames 300
 ```
 
 Las SingleStepTests del 68000 se corren contra el núcleo común con la cabecera de esta placa (la carpeta de pruebas es la de `680x0/68000/v1`):

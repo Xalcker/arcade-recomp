@@ -92,17 +92,26 @@ static const uint32_t *imagen(void *p)
 
 static size_t audio(void *p, int16_t *dst, size_t max) { return snowbros_sonido_audio(&((Maquina *)p)->g, dst, max); }
 
-static size_t estado_tam(const void *p) { (void)p; return snowbros_estado_tam(); }
+static size_t estado_tam(const void *p)
+{
+    EstadoPlaca e;
+    snowbros_estado(&((Maquina *)p)->g, &e);
+    return estado_placa_tam(&e);
+}
 
 static size_t estado_guardar(const void *p, uint8_t *dst, size_t n)
 {
-    return snowbros_estado_escribir(&((const Maquina *)p)->g, dst, n);
+    EstadoPlaca e;
+    snowbros_estado(&((Maquina *)p)->g, &e);
+    return estado_placa_escribir(&e, dst, n);
 }
 
 static int estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_t errn)
 {
     Maquina *m = p;
-    if (snowbros_estado_leer(&m->g, src, n, err, errn)) return 1;
+    EstadoPlaca e;
+    snowbros_estado(&m->g, &e);
+    if (estado_placa_leer(&e, src, n, err, errn)) return 1;
     m->g.aud_leidas = m->g.aud_n;           /* sin el sonido que quedaba por sacar */
     return 0;
 }

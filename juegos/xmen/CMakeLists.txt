@@ -27,6 +27,7 @@ endif()
 
 get_filename_component(RAIZ "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 include("${RAIZ}/nucleos/nucleos.cmake")
+include("${RAIZ}/placas/comun/comun.cmake")
 
 add_library(xmen_core STATIC
   src/xmen_bus.c
@@ -34,11 +35,12 @@ add_library(xmen_core STATIC
   src/xmen_load.c
   src/xmen_oraculo.c
   src/xmen_placa.c
+  src/xmen_sets.c
   src/xmen_sonido.c
   src/xmen_video.c)
 target_include_directories(xmen_core PUBLIC src)
-arcade_nucleos(xmen_core bus crc32 er5911 estado k052109 k053247 k053251 k054321 k054539 m68k m68k_irq png remuestreo
-  sha1 ym2151 z80)
+arcade_chasis(xmen_core)
+arcade_nucleos(xmen_core bus er5911 k052109 k053247 k053251 k054321 k054539 m68k m68k_irq remuestreo ym2151 z80)
 if(UNIX)
   target_link_libraries(xmen_core PUBLIC m)    # los chips de sonido usan pow y sqrt
 endif()
@@ -49,8 +51,7 @@ target_link_libraries(xmencheck PRIVATE xmen_core)
 # El recompilador del 68000 (G3): el generador común con lo de la placa
 arcade_recompilador(xmenrecomp xmen_core tools/xmenrecomp.c)
 
-add_executable(xmenrun tools/xmenrun.c)
-target_link_libraries(xmenrun PRIVATE xmen_core)
+arcade_run(xmenrun xmen_core tools/xmenrun.c)
 
 # El driver para la ventana común, sin ROM y sin SDL
 add_executable(test_driver tests/test_driver.c driver.c)

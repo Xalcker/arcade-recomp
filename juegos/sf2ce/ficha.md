@@ -1132,7 +1132,7 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 | s92_18.bin | 131072 | 7f162009 | 346bf42992b4c36c593e21901e22c87ae4a7d86d | oki | 0 | good | s92_18.11c |
 | s92_19.bin | 131072 | beade53f | 277c397dc12752719ec6b47d2224750bd1c07f79 | oki | 20000 | good | s92_19.12c |
 
-**Cómo se arman los hackeos y las copias piratas.** El cargador arma los 39 sets como MAME 0.289. Algunos acomodan la ROM a su manera: parten un archivo en mitades o cuartos, repiten trozos, ponen la segunda mitad de los gráficos en otro carril o (`sf2m8`) arman gráficos con dos archivos que MAME guarda en otra región. Esas formas están en `placas/cps1/tools/sets_desde_ficha.py` y salen de comparar volcados de regiones, sin código de MAME. `sf2amf` está incompleto: MAME no tiene volcado el programa de 0x100000 a 0x17FFFF y lo marca como `preliminary`; ahí quedan ceros.
+**Cómo se arman los hackeos y las copias piratas.** El cargador arma los 39 sets como MAME 0.289. Algunos acomodan la ROM a su manera: parten un archivo en mitades o cuartos, repiten trozos, ponen la segunda mitad de los gráficos en otro carril o (`sf2m8`) arman gráficos con dos archivos que MAME guarda en otra región. Esas formas están en `placas/cps1/tools/regiones.py` y salen de comparar volcados de regiones, sin código de MAME. `sf2amf` está incompleto: MAME no tiene volcado el programa de 0x100000 a 0x17FFFF y lo marca como `preliminary`; ahí quedan ceros.
 
 ## CPU principal
 
@@ -1253,7 +1253,7 @@ La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es dond
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
 | Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
-| Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
+| Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
 | Recompilador del 68000 | `nucleos/m68k_gen` (port del de TMNT2; ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |
 | Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

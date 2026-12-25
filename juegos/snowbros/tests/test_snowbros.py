@@ -24,7 +24,6 @@ variables de entorno, además:
 import array
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -35,24 +34,21 @@ import wave
 AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(JUEGO))
-sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
-import comun  # noqa: E402
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
+import chasis  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
                                                    "snowbros_oraculo.c", "snowbros_video.c", "snowbros_estado.c",
-                                                   "snowbros_sonido.c")] + [
+                                                   "snowbros_sets.c", "snowbros_sonido.c")] + chasis.FUENTES + [
     os.path.join(RAIZ, "nucleos", "bus", "bus.c"),
     os.path.join(RAIZ, "nucleos", "z80", "z80.c"), os.path.join(RAIZ, "nucleos", "ym3812", "opl2_temporizadores.c"),
     os.path.join(RAIZ, "nucleos", "ym3812", "opl2.c"), os.path.join(RAIZ, "nucleos", "remuestreo", "lofi.c"),
-    os.path.join(RAIZ, "nucleos", "png", "png.c"),
-    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c"),
-    os.path.join(RAIZ, "nucleos", "sha1", "sha1.c"), os.path.join(RAIZ, "nucleos", "crc32", "crc32.c"),
-    os.path.join(RAIZ, "nucleos", "estado", "estado.c")]
-INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(RAIZ, "nucleos", "bus"),
+    os.path.join(RAIZ, "nucleos", "m68k", "m68k.c"), os.path.join(RAIZ, "nucleos", "m68k_irq", "m68k_irq.c")]
+INCLUIR = [os.path.join(JUEGO, "src")] + chasis.INCLUIR + [os.path.join(RAIZ, "nucleos", "bus"),
            os.path.join(RAIZ, "nucleos", "m68k"), os.path.join(RAIZ, "nucleos", "m68k_irq"),
-           os.path.join(RAIZ, "nucleos", "m68k_placa"), os.path.join(RAIZ, "nucleos", "png"), os.path.join(RAIZ, "nucleos", "z80"),
-           os.path.join(RAIZ, "nucleos", "ym3812"), os.path.join(RAIZ, "nucleos", "remuestreo"),
-           os.path.join(RAIZ, "nucleos", "sha1"), os.path.join(RAIZ, "nucleos", "crc32"), os.path.join(RAIZ, "nucleos", "estado")]
+           os.path.join(RAIZ, "nucleos", "m68k_placa"), os.path.join(RAIZ, "nucleos", "z80"),
+           os.path.join(RAIZ, "nucleos", "ym3812"), os.path.join(RAIZ, "nucleos", "remuestreo")]
+SNOWBROSRUN = [os.path.join(JUEGO, "tools", "snowbrosrun.c"), chasis.RUN]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
 sys.path.insert(0, os.path.dirname(ORACULO))
 import oraculo  # noqa: E402
@@ -69,11 +65,11 @@ def compilador():
     return shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
 
 
-def compilar(cc, salida, principal):
+def compilar(cc, salida, *principales):
     cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in INCLUIR:
         cmd += ["-I", d]
-    cmd += ["-o", salida, principal] + FUENTES
+    cmd += ["-o", salida, *principales] + FUENTES
     c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
@@ -100,7 +96,7 @@ class Programas(unittest.TestCase):
         cls.corre = os.path.join(cls.dir.name, "snowbrosrun" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_snowbros.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "snowbroscheck.c"))
-        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "snowbrosrun.c"))
+        compilar(cls.cc, cls.corre, *SNOWBROSRUN)
 
     @classmethod
     def tearDownClass(cls):
@@ -130,53 +126,18 @@ class SinRom(Programas):
         self.assertIn("FALLA: no se pudo abrir", r.stdout)
         r = ejecutar(self.corre, os.path.join(self.dir.name, "no_existe"))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("FALLA: no se pudo abrir", r.stdout)
+        self.assertIn("FALLA: no se pudo abrir", r.stderr)
 
 
-def tabla_c():
-    """({set: [(nombre, tam, crc, sha1)]}, [comunes]) leídos del código fuente del cargador"""
-    with open(os.path.join(JUEGO, "src", "snowbros_load.c"), encoding="utf-8") as f:
-        texto = f.read()
-    fila = re.compile(r'\{ "([^"]+)", 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})" \}')
-    sets = {}
-    cuerpo = texto.split("static const SetRom sets[", 1)[1].split("\n};", 1)[0]
-    # Un set empieza en `    { "nombre",` y sigue hasta el siguiente
-    partes = re.split(r'\n    \{ "([a-z0-9]+)",\n', "\n" + cuerpo)
-    for i in range(1, len(partes), 2):
-        sets[partes[i]] = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(partes[i + 1])]
-    resto = texto.split("static const Archivo comunes[", 1)[1].split("\n};", 1)[0]
-    comunes = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(resto)]
-    return sets, comunes
-
-
-class TablaDeSets(unittest.TestCase):
+class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
     """La tabla del cargador es la de la ficha (la ficha es la fuente única; el cargador es C)."""
+    JUEGO, TABLA, N_SETS = JUEGO, "snowbros_sets.c", len(SETS)
+    LEIDAS = ("maincpu", "soundcpu", "gfx1")
 
-    @classmethod
-    def setUpClass(cls):
-        with open(os.path.join(JUEGO, "ficha.md"), encoding="utf-8") as f:
-            _, _, cls.ficha, errores = comun.parsear_ficha(f.read())
-        assert not errores, errores
-        cls.sets_c, cls.comunes_c = tabla_c()
-
-    def test_los_mismos_sets_en_el_mismo_orden(self):
-        self.assertEqual(tuple(self.ficha), SETS)
-        self.assertEqual(tuple(self.sets_c), SETS)
-
-    def test_cada_set_es_el_de_la_ficha(self):
-        for nombre, (_, roms) in self.ficha.items():
-            propios = [(r.nombre, r.tam, r.crc, r.sha1) for r in roms if r.region == "maincpu"]
-            self.assertEqual(len(propios), 2, nombre)
-            self.assertEqual(self.sets_c[nombre], propios, "el cargador y la ficha difieren en el set %s" % nombre)
-
-    def test_los_archivos_comunes_son_los_de_la_ficha_en_todos_los_sets(self):
-        for nombre, (_, roms) in self.ficha.items():
-            comunes = [(r.nombre, r.tam, r.crc, r.sha1) for r in roms if r.region != "maincpu"]
-            self.assertEqual(self.comunes_c, comunes, "los archivos comunes del set %s no son los del cargador" % nombre)
-
-    def test_son_4_archivos_por_set_y_24_en_total(self):
-        self.assertEqual(len(self.comunes_c), 2)
-        self.assertEqual(sum(len(v) + len(self.comunes_c) for v in self.sets_c.values()), 24)
+    def test_son_los_sets_de_estas_pruebas_con_4_archivos_cada_uno(self):
+        sets, orden = chasis.leer_tabla(os.path.join(JUEGO, "src", "snowbros_sets.c"))
+        self.assertEqual(tuple(orden), SETS)
+        self.assertEqual({len(archivos) for archivos in sets.values()}, {4})
 
 
 class Archivos(unittest.TestCase):

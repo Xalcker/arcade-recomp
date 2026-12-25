@@ -215,7 +215,7 @@ TAPS_VOLCADO[#TAPS_VOLCADO + 1] = cpu:install_read_tap(0x70, 0x71, "irq4", prote
   end
 end))
 
--- Las dos entradas de tmnt2run (entrada_azar y entrada_avanzar de tools/tmnt2run.c): k es el fotograma, j el jugador (0-3)
+-- Las dos entradas de tmnt2run (mando_al_azar y mando_de_avanzar de tools/tmnt2run.c): k es el fotograma, j el jugador (0-3)
 local START = con_start and 0x80 or 0
 
 local function entrada_azar(k, j)

@@ -130,12 +130,12 @@ int main(int argc, char **argv)
         else return uso();
     }
     if (!carpeta || (todos && set) || (todos && (p.volcar_rom || p.regiones))) return uso();
-    if (!todos && !set) set = xmen_nombre_de_set(0);
+    if (!todos && !set) set = xmen_roms.id;
 
     int malos = 0;
     if (todos) {
-        for (int i = 0; i < xmen_num_sets(); i++) malos += comprobar(carpeta, xmen_nombre_de_set(i), &p);
-        printf("%d de %d sets coinciden\n", xmen_num_sets() - malos, xmen_num_sets());
+        for (int i = 0; i < xmen_roms.n; i++) malos += comprobar(carpeta, roms_nombre(&xmen_roms, i), &p);
+        printf("%d de %d sets coinciden\n", xmen_roms.n - malos, xmen_roms.n);
     } else {
         malos = comprobar(carpeta, set, &p);
     }

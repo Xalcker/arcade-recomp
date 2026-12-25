@@ -204,7 +204,7 @@ La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es dond
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
 | Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
-| Cargador de sets y EEPROM | `placas/cps1/src/cps1_load.c` (nuevo), `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
+| Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |
 | Recompilador del 68000 | `nucleos/m68k_gen` (port del de TMNT2; ver su `PROCEDENCIA.md`) y `placas/cps1/tools/cps1recomp.c` | MIT | este repo |
 | Momento en que se atiende la IRQ | `nucleos/m68k_irq` (ver su `PROCEDENCIA.md`): datos del microcódigo del 68000 de MAME | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `5fd496b` |

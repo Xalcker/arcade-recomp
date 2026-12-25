@@ -23,7 +23,7 @@ import sys
 import tempfile
 import unittest
 
-from test_snowbros import (FUENTES, INCLUIR, JUEGO, PARTIDA_NUESTRA, RAIZ, SETS, audio_distinto, comparar_todo,
+from test_snowbros import (FUENTES, INCLUIR, JUEGO, PARTIDA_NUESTRA, RAIZ, SETS, SNOWBROSRUN, audio_distinto, comparar_todo,
                            compilador, correr_mame, ejecutar, mame_y_carpeta, roms)
 
 GEN = os.path.join(RAIZ, "nucleos", "m68k_gen")
@@ -94,7 +94,7 @@ def construir_run(cc, gen, exe, set_="snowbros"):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
-    fuentes += FUENTES + [os.path.join(JUEGO, "src", "snowbros_recomp.c"), os.path.join(JUEGO, "tools", "snowbrosrun.c")]
+    fuentes += FUENTES + SNOWBROSRUN + [os.path.join(JUEGO, "src", "snowbros_recomp.c")]
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]

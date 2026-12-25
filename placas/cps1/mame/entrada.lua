@@ -1,4 +1,4 @@
--- La entrada de prueba de CPS1 en MAME, con las mismas reglas que `<juego>run` (entrada, entrada_pelear y entrada_avanzar
+-- La entrada de prueba de CPS1 en MAME, con las mismas reglas que `<juego>run` (ficha, pelear y avanzar
 -- en tools/cps1run.c). La cargan volcado_cuadros.lua y captura.lua.
 --
 --   MAME_ENTRADA      ficha (por defecto: la de la ficha, P1 sola), pelear (la regla de `<juego>run --pelear`) o avanzar

@@ -53,8 +53,8 @@ para la misma versión del programa y el mismo set; si cambia cualquiera de los 
 
 Es lo que usan las comprobaciones contra MAME (`--pelear` juega de verdad, `--mode validate` compara el intérprete con el código
 recompilado). En este juego hace falta la traza de una partida (`--trace`) para que no quede nada al intérprete. Cómo se usa está
-en la sección de CPS1 del [README de la raíz](../../README.md) y al principio de
-[`placas/cps1/tools/cps1run.c`](../../placas/cps1/tools/cps1run.c). `sf2cecheck RUTA/roms/sf2ce --todos` comprueba tus ROM.
+en la sección de CPS1 del [README de la raíz](../../README.md), y `sf2cerun --ayuda` dice todas sus opciones.
+`sf2cecheck RUTA/roms/sf2ce --todos` comprueba tus ROM.
 
 ## Cómo se comprobó
 

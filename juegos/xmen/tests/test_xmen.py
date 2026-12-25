@@ -23,7 +23,6 @@ entorno, además:
 import array
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -34,20 +33,21 @@ import wave
 AQUI = os.path.dirname(os.path.abspath(__file__))
 JUEGO = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(JUEGO))
-sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
-import comun  # noqa: E402
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
+import chasis  # noqa: E402
 import oraculo  # noqa: E402
 
 NUCLEOS = ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5911.c", "k052109/k052109.c",
-           "k053247/k053247.c", "k053251/k053251.c", "png/png.c", "sha1/sha1.c", "crc32/crc32.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
-           "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c", "estado/estado.c")
+           "k053247/k053247.c", "k053251/k053251.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
+           "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
-                                                   "xmen_video.c", "xmen_sonido.c", "xmen_estado.c")] + [
-    os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS]
-INCLUIR = [os.path.join(JUEGO, "src")] + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
+                                                   "xmen_video.c", "xmen_sets.c", "xmen_sonido.c", "xmen_estado.c")] + [
+    os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS] + chasis.FUENTES
+INCLUIR = [os.path.join(JUEGO, "src")] + chasis.INCLUIR + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS]
+XMENRUN = [os.path.join(JUEGO, "tools", "xmenrun.c"), chasis.RUN]
 ORACULO = os.path.join(RAIZ, "tools", "oraculo", "oraculo.py")
-SETS = ("xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj", "xmenja", "xmenu", "xmenua")
+SETS =("xmen", "xmen2pa", "xmen2pe", "xmen2pj", "xmen2pu", "xmena", "xmenaa", "xmenj", "xmenja", "xmenu", "xmenua")
 # Direcciones sin dispositivo (o de solo escritura) que se leen en MAME y en xmencheck (medidas: MAME devuelve 0 en todas)
 LECTURAS = ("040000,07fffe,105000,108000,108020,108040,10a006,10a008,10c000,114000,180000,18bffe,198000,200000,400000,800000,"
             "fffffe")
@@ -57,11 +57,11 @@ def compilador():
     return shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
 
 
-def compilar(cc, salida, principal):
+def compilar(cc, salida, *principales):
     cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in INCLUIR:
         cmd += ["-I", d]
-    cmd += ["-o", salida, principal] + FUENTES + ([] if os.name == "nt" else ["-lm"])
+    cmd += ["-o", salida, *principales] + FUENTES +([] if os.name == "nt" else ["-lm"])
     c = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         raise AssertionError(c.stderr)
@@ -88,7 +88,7 @@ class Programas(unittest.TestCase):
         cls.corre = os.path.join(cls.dir.name, "xmenrun" + ext)
         compilar(cls.cc, cls.prueba, os.path.join(AQUI, "test_xmen.c"))
         compilar(cls.cc, cls.check, os.path.join(JUEGO, "tools", "xmencheck.c"))
-        compilar(cls.cc, cls.corre, os.path.join(JUEGO, "tools", "xmenrun.c"))
+        compilar(cls.cc, cls.corre, *XMENRUN)
 
     @classmethod
     def tearDownClass(cls):
@@ -143,44 +143,15 @@ class Driver(unittest.TestCase):
                 self.assertIn(" 0 fallos", r.stdout)
 
 
-def tabla_c():
-    """({set: [(nombre, tam, crc, sha1)]}, [comunes]) leídos del código fuente del cargador"""
-    with open(os.path.join(JUEGO, "src", "xmen_load.c"), encoding="utf-8") as f:
-        texto = f.read()
-    fila = re.compile(r'\{ "([^"]+)", 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})" \}')
-    sets = {}
-    cuerpo = texto.split("static const SetRom sets[", 1)[1].split("\n};", 1)[0]
-    partes = re.split(r'\n    \{ "([a-z0-9]+)",\n', "\n" + cuerpo)
-    for i in range(1, len(partes), 2):
-        sets[partes[i]] = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(partes[i + 1])]
-    resto = texto.split("static const Archivo comunes[", 1)[1].split("\n};", 1)[0]
-    comunes = [(n, int(t, 16), c, s) for n, t, c, s in fila.findall(resto)]
-    return sets, comunes
-
-
-class TablaDeSets(unittest.TestCase):
+class TablaDeSets(chasis.TablaDeLaFicha, unittest.TestCase):
     """La tabla del cargador es la de la ficha (la ficha es la fuente única; el cargador es C)."""
+    JUEGO, TABLA, N_SETS = JUEGO, "xmen_sets.c", len(SETS)
+    LEIDAS = ("maincpu", "audiocpu", "k052109", "k053246", "k054539", "eeprom")
 
-    @classmethod
-    def setUpClass(cls):
-        with open(os.path.join(JUEGO, "ficha.md"), encoding="utf-8") as f:
-            _, _, cls.ficha, errores = comun.parsear_ficha(f.read())
-        assert not errores, errores
-        cls.sets_c, cls.comunes_c = tabla_c()
-
-    def test_los_mismos_sets_en_el_mismo_orden(self):
-        self.assertEqual(tuple(self.ficha), SETS)
-        self.assertEqual(tuple(self.sets_c), SETS)
-
-    def test_cada_set_es_el_de_la_ficha(self):
-        for nombre, (_, roms) in self.ficha.items():
-            todos = sorted((r.nombre, r.tam, r.crc, r.sha1) for r in roms)
-            self.assertEqual(sorted(self.sets_c[nombre] + self.comunes_c), todos,
-                             "el cargador y la ficha difieren en el set %s" % nombre)
-
-    def test_son_13_archivos_por_set_y_143_en_total(self):
-        self.assertEqual(len(self.comunes_c), 10)
-        self.assertEqual(sum(len(v) + len(self.comunes_c) for v in self.sets_c.values()), 143)
+    def test_son_los_sets_de_estas_pruebas_con_13_archivos_cada_uno(self):
+        sets, orden = chasis.leer_tabla(os.path.join(JUEGO, "src", "xmen_sets.c"))
+        self.assertEqual(tuple(orden), SETS)
+        self.assertEqual({len(archivos) for archivos in sets.values()}, {13})
 
 
 class Archivos(unittest.TestCase):
@@ -389,7 +360,7 @@ class ArranqueConRoms(Programas):
                     r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 1500, "--dump-frames", ruta)
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                     self.assertIn("reinicios del perro guardián: 0;", r.stdout)
-                    self.assertNotIn("excepciones del vector", r.stdout)
+                    self.assertNotIn("excepciones vector", r.stdout)
                     self.assertRegex(r.stdout, r"IRQ: nivel 3 (\d{3}), nivel 5 \1;")
                 v = subprocess.run([sys.executable, "-I", ORACULO, "validar", a], capture_output=True, encoding="utf-8",
                                    errors="replace")
@@ -401,7 +372,7 @@ class ArranqueConRoms(Programas):
         r = ejecutar(self.corre, roms(), "--frames", 12000)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("reinicios del perro guardián: 0;", r.stdout)
-        self.assertNotIn("excepciones del vector", r.stdout)
+        self.assertNotIn("excepciones vector", r.stdout)
 
     def test_cada_set_juega_con_todos_sus_jugadores_sin_reinicios(self):
         """G6: cada set arranca con su EEPROM de fábrica y la partida automática corre con todos sus jugadores"""
@@ -412,7 +383,7 @@ class ArranqueConRoms(Programas):
                 r = ejecutar(self.corre, carpeta, "--set", s, "--frames", 12000, "--avanzar", "--jugadores", jugadores)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertIn("reinicios del perro guardián: 0;", r.stdout)
-                self.assertNotIn("excepciones del vector", r.stdout)
+                self.assertNotIn("excepciones vector", r.stdout)
                 self.assertRegex(r.stdout, r"IRQ: nivel 3 (\d{5}), nivel 5 \1;")
 
 

@@ -143,7 +143,7 @@ static void k052109_escribir(Xmen *g, u32 a, u16 dato, u16 mascara)
     if (!(mascara & BUS_IMPAR)) return;
     const uint16_t off = (uint16_t)((a - XM_TILES_BASE) >> 1);
     k052109_write(&g->k052109, off, (u8)dato);
-    if (off == 0x1D00u && xmen_oraculo_activo) xmen_oraculo_escritura(g, a & ~1u, dato, BUS_IMPAR);
+    if (off == 0x1D00u && oraculo_activo) oraculo_escritura(g, a & ~1u, dato, BUS_IMPAR);
 }
 
 static const BusRango RANGOS[] = {
@@ -168,12 +168,12 @@ static const BusRango RANGOS[] = {
 /* Para el volcado, que anota lo que le toca; del K052109 solo un registro, y lo hace su función */
 static void al_leer(Xmen *g, u32 a, u16 v, int bytes)
 {
-    if (xmen_oraculo_activo) xmen_oraculo_lectura(g, a, v, bytes);
+    if (oraculo_activo) oraculo_lectura(g, a, v, bytes);
 }
 
 static void al_escribir(Xmen *g, u32 a, u16 dato, u16 mascara)
 {
-    if (xmen_oraculo_activo && a < XM_TILES_BASE) xmen_oraculo_escritura(g, a & ~1u, dato, mascara);
+    if (oraculo_activo && a < XM_TILES_BASE) oraculo_escritura(g, a & ~1u, dato, mascara);
 }
 
 const BusMapa m68k_mapa = {

@@ -19,6 +19,7 @@ endif()
 
 get_filename_component(RAIZ "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 include("${RAIZ}/nucleos/nucleos.cmake")
+include("${RAIZ}/placas/comun/comun.cmake")
 
 add_library(snowbros_core STATIC
   src/snowbros_bus.c
@@ -26,10 +27,12 @@ add_library(snowbros_core STATIC
   src/snowbros_load.c
   src/snowbros_oraculo.c
   src/snowbros_placa.c
+  src/snowbros_sets.c
   src/snowbros_sonido.c
   src/snowbros_video.c)
 target_include_directories(snowbros_core PUBLIC src)
-arcade_nucleos(snowbros_core bus crc32 estado m68k m68k_irq m68k_placa png remuestreo sha1 ym3812 z80)
+arcade_chasis(snowbros_core)
+arcade_nucleos(snowbros_core bus m68k m68k_irq m68k_placa remuestreo ym3812 z80)
 
 add_executable(snowbroscheck tools/snowbroscheck.c)
 target_link_libraries(snowbroscheck PRIVATE snowbros_core)
@@ -37,8 +40,7 @@ target_link_libraries(snowbroscheck PRIVATE snowbros_core)
 # El recompilador del 68000 (G3): el generador común con lo de la placa
 arcade_recompilador(snowbrosrecomp snowbros_core tools/snowbrosrecomp.c)
 
-add_executable(snowbrosrun tools/snowbrosrun.c)
-target_link_libraries(snowbrosrun PRIVATE snowbros_core)
+arcade_run(snowbrosrun snowbros_core tools/snowbrosrun.c)
 
 # El driver para la ventana común, sin ROM y sin SDL
 add_executable(test_driver tests/test_driver.c driver.c)

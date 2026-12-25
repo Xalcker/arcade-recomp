@@ -17,7 +17,7 @@ static Kt2 g;       /* no cabe en la pila */
 static int cargar(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err,
                   size_t errn)
 {
-    if (imagen ? kt2_cargar_imagen(&g, imagen, err, errn) : kt2_cargar_programa_de(&g, carpeta, set, err, errn)) return 1;
+    if (imagen ? kt2_cargar_imagen(&g, imagen, err, errn) : kt2_cargar_programa(&g, carpeta, set, err, errn)) return 1;
     *rom = g.rom;
     *tam = KT2_ROM_DATOS;
     return 0;

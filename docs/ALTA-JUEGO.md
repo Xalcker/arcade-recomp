@@ -129,8 +129,8 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
 - **Dónde va el código del juego:** en `juegos/<id>/`, junto a la ficha: `src/` (la placa, su `m68k_host.h`, el bus y el cargador),
   `tools/` (el comprobador del juego, `tmnt2check`), `tests/` y `mame/` (los scripts de Lua). Usa `nucleos/` directamente, sin
   copiarlos (las copias con procedencia son para juegos que viven en otro repo). El validador solo prohíbe ROMs, código generado y arte.
-- **La tabla del cargador es de C y la ficha es la fuente única:** una prueba compara, set por set y archivo por archivo, la
-  tabla de tamaños, CRC-32 y SHA-1 del cargador con `ficha.md`.
+- **La tabla del cargador es de C y la ficha es la fuente única:** la tabla de tamaños, CRC-32 y SHA-1 se genera desde `ficha.md`, y
+  una prueba comprueba, en todos los juegos, que está al día.
 - **«Conformidad de la CPU con este bus» se probó de tres maneras:** las SingleStepTests con la cabecera de la placa del juego
   (`m68k_sst.py --nucleo nucleos/m68k --host juegos/<id>/src`), la ROM de la CPU volcada de MAME (`mame/volcar_programa.lua`)
   contra la que carga el juego, byte a byte y en cada set, y unas lecturas de direcciones sin dispositivo en los dos lados.
@@ -145,9 +145,16 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   es un ejemplo corto). En `CMakeLists.txt` se agrega `bus` a `arcade_nucleos`, y la prueba en C de la placa comprueba que
   `bus_error(&m68k_mapa)` da NULL. El mismo mapa va en el `M68kGenPlaca` del recompilador (G3): una zona que falte en la tabla
   también le falta a él.
+- **Lo que no es de la placa ya está hecho:** el cargador, el volcado del oráculo, el estado guardado y el programa sin ventana son
+  el chasis común, [`placas/comun`](../placas/comun/README.md), y una placa nueva solo se describe. En G1 toca `regiones.py`, la
+  tabla que genera `placas/comun/tools/sets_desde_ficha.py` y un `<placa>_load.c` corto. El oráculo y el `run` entran en G2, y el
+  estado, en G7. Si a una placa le falta algo, se agrega al chasis: no se copia.
 
 ### G2 en la práctica (lo que salió con TMNT2)
 
+- **El programa sin ventana no se escribe:** `<placa>run.c` define `run_placa` (`placas/comun/src/run.h`) y CMake lo arma con
+  `arcade_run`. Ya trae `--dump-frames`, `--binarios`, `--medir-irq`, `--mode`, `--trace`, `--wav`, `--png` y los estados. Lo propio
+  son las entradas de prueba, qué más se compara en `validate` y las opciones que solo tienen sentido en esa placa.
 - **Un volcado de MAME y uno propio por regiones iguales:** `validar_juego.py --volcado` exige que las regiones del volcado sean
   exactamente las de la ficha (ni más ni menos). Cada compuerta declara solo lo que su intérprete ya tiene: en G2, la RAM
   principal, la paleta y la RAM sin contexto; la RAM de sprites va con G4 y la del Z80 con G5.
@@ -379,8 +386,9 @@ Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechaz
   cruza el vblank, y una lectura de los controles cuyo ciclo de bus caía detrás todavía veía las del cuadro anterior. En una
   partida de `sf2hf` se notaba en 4 fotogramas de 36 000, siempre en el bit de un botón y corregido al siguiente. Ahora la
   lectura que cruza el fin del cuadro pide las entradas nuevas (`Cps1.al_cruzar_cuadro`).
-- **Un puntero nuevo en `Cps1` se apunta también en `cps1_estado.c`:** el estado guardado copia la estructura y aparta los
-  punteros uno por uno. Sin eso la dirección de una función acaba en el archivo y se restaura al cargar.
+- **Un puntero nuevo en `Cps1` se apunta también en `cps1_estado.c`** (con `ESTADO_APARTE`; en las demás placas es igual): el estado
+  guardado copia la estructura y aparta los punteros uno por uno. Sin eso la dirección de una función acaba en el archivo y se
+  restaura al cargar.
 - **MAME cuenta el tiempo en attosegundos enteros por ciclo:** a 12 MHz el 68000 pierde 1/3 de attosegundo por ciclo, y a los
   pocos minutos la muestra de la RAM del Z80 que hace MAME cae unas milésimas de ciclo antes que la exacta. Si la exacta pasa de
   un ciclo entero por menos que eso, MAME está en el anterior (3 fotogramas de unas 144 000 en partidas largas). La foto del
@@ -450,8 +458,8 @@ Detalle en [`ORACULO.md`](ORACULO.md). Para que dos juegos nunca queden comparad
   se ubican volcando la RAM en cada IRQ en MAME y en el recompilador y viendo qué bytes salen del patrón de relleno y
   cuáles difieren; el rango de cada pila se anota en la ficha, en «Regiones del oráculo».
 - **Mismos nombres de opciones** en el programa de línea de comandos: `--dump-frames ARCHIVO`, `--dump-samples N`,
-  `--set ID`, `--frames N`, `--wav ARCHIVO`, `--nvram ARCHIVO`, y `--mode interp|recomp|validate`. (Sunset usa hoy
-  `--recomp` y `--diff`; se alinea en la fase 4. `tmnt2run` ya usa `--mode`.)
+  `--set ID`, `--frames N`, `--wav ARCHIVO`, `--nvram ARCHIVO`, y `--mode interp|recomp|validate`. Las placas con 68000 los
+  toman del `run` común ([`placas/comun`](../placas/comun/README.md)); `<id>run --ayuda` los dice todos.
 - **Mismo orden de salida:** primero se compara el recompilador contra el intérprete del propio juego (debe dar lo mismo) y
   después contra MAME.
 - **Determinismo:** dos corridas con la misma entrada dan el mismo archivo.

@@ -40,8 +40,8 @@ El estado guardado sirve para la misma versión del programa y el mismo set; si 
 
 Corre el juego sin ventana (en Windows y Linux; en macOS no se ha probado) y es lo que usan las comprobaciones contra MAME. Entre
 otras opciones: `--mode interp|recomp|validate`, `--frames N`, `--avanzar`, `--jugadores N`, `--png CARPETA --cada N`,
-`--wav ARCHIVO`, `--estado-guardar ARCHIVO` y `--estado-cargar ARCHIVO`. La lista completa está al principio de
-[`tools/tmnt2run.c`](tools/tmnt2run.c).
+`--wav ARCHIVO`, `--estado-guardar ARCHIVO` y `--estado-cargar ARCHIVO`. La lista completa la da
+`tmnt2run --ayuda`.
 
 ### Que no quede nada al intérprete
 

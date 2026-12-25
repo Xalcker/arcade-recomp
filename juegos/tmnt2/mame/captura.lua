@@ -28,7 +28,7 @@ local semilla = tonumber(os.getenv("MAME_SEMILLA") or "1")
 local cada = tonumber(os.getenv("MAME_CADA") or "250")
 local ultimo_cuadro = tonumber(os.getenv("MAME_CUADROS") or "3000")
 
--- Misma regla que entrada() de tools/tmnt2run.c (solo los seis bits que tiene el puerto P1 de MAME, y todo suelto al empezar
+-- Misma regla que ficha() de tools/tmnt2run.c (solo los seis bits que tiene el puerto P1 de MAME, y todo suelto al empezar
 -- cada fotograma)
 local function paso()
   local k = pantalla:frame_number()

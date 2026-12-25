@@ -113,19 +113,36 @@ const uint32_t *cps1_drv_imagen(void *p)
 
 size_t cps1_drv_audio(void *p, int16_t *dst, size_t max) { return cps1_sonido_audio(&((Maquina *)p)->g, dst, max); }
 
-size_t cps1_drv_estado_tam(const void *p) { return cps1_estado_tam(&((const Maquina *)p)->g); }
+/* El estado, con el CRC-32 del programa que ya se calculó al abrir */
+static void describir(const void *p, EstadoPlaca *e)
+{
+    Maquina *m = (Maquina *)p;
+    cps1_estado(&m->g, e);
+    e->rom = NULL;
+    e->programa = m->programa;
+}
+
+size_t cps1_drv_estado_tam(const void *p)
+{
+    EstadoPlaca e;
+    describir(p, &e);
+    return estado_placa_tam(&e);
+}
 
 size_t cps1_drv_estado_guardar(const void *p, uint8_t *dst, size_t n)
 {
-    const Maquina *m = p;
-    return cps1_estado_escribir(&m->g, m->programa, dst, n);
+    EstadoPlaca e;
+    describir(p, &e);
+    return estado_placa_escribir(&e, dst, n);
 }
 
 int cps1_drv_estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_t errn)
 {
     Maquina *m = p;
     const int prueba = m->g.prueba;
-    if (cps1_estado_leer(&m->g, m->programa, src, n, err, errn)) return 1;
+    EstadoPlaca e;
+    describir(p, &e);
+    if (estado_placa_leer(&e, src, n, err, errn)) return 1;
     m->g.prueba = prueba;
     if (m->g.son) m->g.son->aud_leidas = m->g.son->aud_n;       /* sin el sonido que quedaba por sacar */
     return 0;

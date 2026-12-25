@@ -38,18 +38,6 @@
 /* Lo que solo tiene este juego y el encendido también borra: nada (no se llama con KT2_ENCENDIDO_BORRA a 0) */
 #define KT2_BORRAR_PROPIO(g) ((void)(g))
 
-/* El volcado del oráculo (docs/ORACULO.md): las dos pilas del 68000 están en medio de la RAM (la de usuario acaba en
- * 0x104C00 y la de supervisor en 0x104E00, vector 0, con 0x200 bytes cada una), así que la RAM sin pilas son dos tramos,
- * como { desplazamiento, tamaño }: ram_baja_sin_pila y ram_alta_sin_pila */
-#define KT2_ORACULO_REGIONES { { 0x000u, 0xA00u }, { 0xE00u, KT2_RAM_TAM - 0xE00u } }
-/* Las escrituras del 68000 que anota el volcado: el K053260 y el disparo de la IRQ del Z80 (sin lecturas) */
-#define KT2_ORACULO_OBSERVA(a) ((a) >= 0x5C0600u && (a) <= 0x5C0605u)
-
-/* El estado guardado (kt2_formato.c) */
-#define KT2_ESTADO_MINIMO 20u
-#define KT2_ESTADO_TAM    (sizeof(Kt2) + 4096u)         /* lo más que puede ocupar: las ROM van a cero y dejan sitio */
-#define KT2_ESTADO_MAXIMO (sizeof(Kt2) + 8192u)         /* lo más grande que se intenta leer */
-
 /* El recompilador (kt2recomp.c) */
 #define KT2_RECOMP_PROGRAMA  "ssrecomp"
 #define KT2_RECOMP_VECTORES  256
@@ -94,7 +82,7 @@ struct Kt2 {
 
 /* Imagen de fábrica de la EEPROM (128 bytes), calculada desde la ROM ya cargada: la tabla de valores por defecto que lleva el
  * programa, la firma que el juego comprueba y el checksum. Devuelve 0 si la ROM tiene la firma esperada; si no, 1 (otra
- * revisión del programa: no se inventa la imagen). Está en kt2_sets.c */
+ * revisión del programa: no se inventa la imagen). Está en ss_eeprom.c */
 int ss_eeprom_de_fabrica(const Kt2 *g, u8 out[128]);
 
 #endif

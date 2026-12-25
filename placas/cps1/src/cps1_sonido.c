@@ -172,7 +172,7 @@ static void chips_escribir(Cps1 *g, u16 a, u8 v)
     Cps1Sonido *s = g->son;
     u64 t = instante_del_acceso(s);
     sucesos(g, t);
-    if (cps1_oraculo_activo) cps1_oraculo_audio(g, a, v, t >= s->corte);
+    if (oraculo_activo) cps1_oraculo_audio(g, a, v, t >= s->corte);
     switch (a) {
     case 0xF000: s->ym_dir = v; break;
     case 0xF001:
