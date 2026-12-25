@@ -789,7 +789,79 @@ static void t_sonido(void)
     CHECK(g.z80.pc == 0 && g.nmi_linea == 1, "el reinicio de la placa reinicia el Z80 (PC 0x%04X, línea NMI %d)", g.z80.pc, g.nmi_linea);
     CHECK(g.opm.reg[0x20] == 0xC0 && g.ym_dir == 0 && g.ym_a_proximo == ~(u64)0,
           "y el YM2151 (el registro 0x20 vuelve a su valor de reset, 0xC0: %02X)", g.opm.reg[0x20]);
+    CHECK(g.ym_ocupado_fin == 0 && z80_read(&g, 0xF801) == 0, "que ya no está ocupado con la escritura de antes");
     CHECK(g.zram[0] == 0x42 && g.k53260[0] == 0x33, "pero no toca la RAM del Z80 ni los latches");
+}
+
+/* El sonido no depende de cuánto lleve encendida la placa: el mismo rato, corrido al principio o muchas horas después, sale igual.
+ * En 64 s caben justos los disparos del K053260 (de 4 en 4, las subidas de SH1) y las muestras, así que se corre el reloj en
+ * vueltas de 64 s. El programa lee el estado del YM2151 en un bucle, con los dos timers en marcha, CSM y un NMI tras otro */
+static void t_tiempo_largo(void)
+{
+    static const u8 programa[] = { 0x31, 0x00, 0xF8,             /* 0000 LD SP,0xF800 */
+                                   0x32, 0x00, 0xFC,             /* 0003 LD (0xFC00),A: deja entrar el NMI */
+                                   0x3E, 0x14,                   /* 0006 LD A,0x14 */
+                                   0x32, 0x00, 0xF8,             /* 0008 LD (0xF800),A */
+                                   0x3E, 0xBF,                   /* 000B LD A,0xBF: CSM, baja las dos banderas y sigue */
+                                   0x32, 0x01, 0xF8,             /* 000D LD (0xF801),A */
+                                   0x3A, 0x01, 0xF8,             /* 0010 LD A,(0xF801) */
+                                   0x81, 0x07, 0x4F,             /* 0013 ADD A,C; RLCA; LD C,A: C depende de cada lectura */
+                                   0x10, 0xF8,                   /* 0016 DJNZ 0x0010 */
+                                   0x18, 0xF1 };                 /* 0018 JR 0x000B */
+    static const u8 nmi[] = { 0x08, 0x3A, 0x00, 0xF0, 0x3C, 0x32, 0x00, 0xF0,    /* 0066 EX AF,AF'; cuenta el NMI en 0xF000 */
+                              0x32, 0x00, 0xFC, 0x08, 0xED, 0x45 };              /*      deja entrar el siguiente; EX AF,AF'; RETN */
+    static const u8 ym_reg[][2] = { { 0x10, 0xF0 }, { 0x12, 0xF0 }, { 0x20, 0xC7 }, { 0x28, 0x4A }, { 0x40, 0x01 }, { 0x48, 0x01 },
+                                    { 0x50, 0x01 }, { 0x58, 0x01 }, { 0x80, 0x1F }, { 0x88, 0x1F }, { 0x90, 0x1F }, { 0x98, 0x1F },
+                                    { 0xE0, 0x0F }, { 0xE8, 0x0F }, { 0xF0, 0x0F }, { 0xF8, 0x0F } };
+    static const struct { const char *caso; u64 vueltas; int disparos; } CASOS[] = {
+        { "al principio", 0, 0 },
+        { "a las 5 h 20 min", 300, 0 },
+        { "a las 89 h 30 min, donde ciclos x reloj del chip pasa de 64 bits", 5034, 0 },
+        { "a las 1800 h", 101250, 0 },
+        { "justo cuando la cuenta de disparos del K053260 da la vuelta", 299, 1 },
+    };
+    enum { CICLOS = 1500000 };                                    /* 0,09 s: 5242 muestras y 20972 disparos */
+    static Kt2 inicio, fin;
+    static int16_t audio[2 * 9000], otro[2 * 9000];
+    sonido_preparar();
+    memcpy(g.zrom, programa, sizeof programa);
+    memcpy(g.zrom + 0x66, nmi, sizeof nmi);
+    kt2_encender(&g, NULL);
+    for (size_t i = 0; i < sizeof ym_reg / sizeof ym_reg[0]; i++) { z80_write(&g, 0xF800, ym_reg[i][0]); z80_write(&g, 0xF801, ym_reg[i][1]); }
+    kt2_sonido_hasta(&g, 1000000);
+    leer_audio(audio, 9000);
+    memcpy(&inicio, &g, sizeof g);
+    size_t n = 0;
+    for (size_t i = 0; i < sizeof CASOS / sizeof CASOS[0]; i++) {
+        const u64 v = CASOS[i].vueltas, mas = v * 64u * KT2_RELOJ_68000;
+        memcpy(&g, &inicio, sizeof g);
+        g.zreloj += mas; g.nmi_fin += mas; g.k_proximo += mas; g.ym_a_proximo += mas; g.ym_b_proximo += mas; g.ym_ocupado_fin += mas;
+        g.aud_n += v * KT2_CLK_YM;
+        g.aud_leidas = g.aud_n;
+        g.k_disparo = CASOS[i].disparos ? 0xFFFFF000u | (inicio.k_disparo & 3u) : (u32)(inicio.k_disparo + v * 4u * KT2_CLK_K053260);
+        kt2_sonido_hasta(&g, inicio.zreloj + mas + CICLOS);
+        kt2_audio_hasta(&g, inicio.zreloj + mas + CICLOS);
+        size_t m = leer_audio(otro, 9000);
+        if (i == 0) {
+            long suena = 0;
+            memcpy(&fin, &g, sizeof g);
+            memcpy(audio, otro, sizeof otro);
+            n = m;
+            for (size_t s = 0; s < 2 * n; s++) suena += audio[s] != 0;
+            CHECK(n > 5000 && suena > 5000 && g.est_z80_nmi > 1000 && g.ym_a_proximo > inicio.ym_a_proximo && g.ym_b_proximo > inicio.ym_b_proximo,
+                  "el rato de prueba lleva audio, NMI y los dos timers (%u muestras, %ld con sonido, %u NMI)", (unsigned)n, suena, (unsigned)g.est_z80_nmi);
+            continue;
+        }
+        CHECK(g.zreloj == fin.zreloj + mas && g.nmi_fin == fin.nmi_fin + mas && !memcmp(&g.z80, &fin.z80, sizeof g.z80) &&
+              !memcmp(g.zram, fin.zram, sizeof g.zram), "%s el Z80 hace lo mismo (RAM %02X y %02X)", CASOS[i].caso, g.zram[0], fin.zram[0]);
+        CHECK(g.k_proximo == fin.k_proximo + mas && g.est_z80_nmi == fin.est_z80_nmi && ((g.k_disparo ^ fin.k_disparo) & 3u) == 0,
+              "%s los NMI llevan el mismo ritmo (%u y %u)", CASOS[i].caso, (unsigned)g.est_z80_nmi, (unsigned)fin.est_z80_nmi);
+        CHECK(g.ym_a_proximo == fin.ym_a_proximo + mas && g.ym_b_proximo == fin.ym_b_proximo + mas && g.ym_a_resto == fin.ym_a_resto &&
+              g.ym_b_resto == fin.ym_b_resto && g.ym_ocupado_fin == fin.ym_ocupado_fin + mas && g.ym_estado == fin.ym_estado,
+              "%s los timers del YM2151 van igual", CASOS[i].caso);
+        CHECK(m == n && !memcmp(otro, audio, 2 * n * sizeof audio[0]), "%s suena lo mismo (%u y %u muestras)", CASOS[i].caso, (unsigned)m, (unsigned)n);
+        if (CASOS[i].disparos) CHECK(g.k_disparo < inicio.k_disparo + CICLOS, "la cuenta dio la vuelta (%u)", (unsigned)g.k_disparo);
+    }
 }
 
 static void t_oraculo(void)
@@ -980,6 +1052,7 @@ int main(int argc, char **argv)
     t_prot();
     t_k53245();
     t_sonido();
+    t_tiempo_largo();
     t_oraculo();
     t_estado();
     printf("%d comprobaciones, %d fallos\n", total, fallos);

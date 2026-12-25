@@ -288,7 +288,7 @@ Sunset Riders (4 Players ver UDA)
   | 0xFA00-0xFA2F | K053260 |
   | 0xFC00 | Rearme del NMI (baja la línea y la bloquea 4 T) |
 
-- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; 55930 muestras por segundo (`placas/konami-tmnt2/src/kt2_sonido.c`).
+- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; 55930 muestras por segundo (`placas/konami-tmnt2/src/kt2_sonido.c`). El juego se congelaba a las 5 h 20 min, sumando el tiempo de las partidas guardadas; se corrigió el 25 de diciembre de 2026 en la placa común (la causa está en la [ficha de TMNT2](../tmnt2/ficha.md)).
 
 ## Vídeo
 
