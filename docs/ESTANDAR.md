@@ -23,9 +23,9 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 
 | En MAME | Aquí |
 |---|---|
-| `GAME(año, set, padre, …, fabricante, título, marcas)` | El `juego.json` del juego (datos) y su `driver.c` (funciones) |
-| `ROM_START` con CRC y SHA-1 | La tabla de sets de `ficha.md`, que sigue siendo la fuente única; de ella sale `juego.json` |
-| Configuración de la máquina (CPU, chips, pantalla, sonido) | La placa en `juegos/<id>/src/`, sobre `nucleos/` |
+| `GAME(año, set, padre, …, fabricante, título, marcas)` | Una fila `GAME()` por set en `src/<id>_sets.c`, generada desde `ficha.md`; las funciones están en `driver.c` |
+| `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella saldrá también `juego.json` |
+| Configuración de la máquina (CPU, chips, pantalla, sonido) | Su `ArcadeMaquina` ([`placas/comun`](../placas/comun/README.md)): chips, relojes, imagen y audio. Lo que hace cada chip está en la placa, sobre `nucleos/` |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
 | Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
 | Un ejecutable y un `rompath` | `arcade` y una carpeta de ROMs |
@@ -38,7 +38,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `arcade/`, el programa que abres | Lista juegos y sets a partir de los `juego.json`; busca y comprueba las ROMs; recompila; lanza |
 | `juegos/<id>/` | Su placa, su cargador, su recompilador, su `driver.c` y su `juego.json` |
 | `placas/<placa>/` | La placa y el cargador que comparten varios juegos (hoy, `cps1`: sf2, sf2ce, sf2hf, sfzch y ffight; y `konami-tmnt2`: TMNT2 y Sunset Riders). Cada juego pone su tabla de sets y lo que le sea propio; en `cps1`, el perfil de cada set, y la placa no nombra a ninguno |
-| [`placas/comun/`](../placas/comun/README.md), el chasis | Lo que toda placa con 68000 necesita y no es de ninguna: el cargador de sets por regiones, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
+| [`placas/comun/`](../placas/comun/README.md), el chasis | La forma de describir un juego como tabla, que usan todos, y lo que toda placa con 68000 necesita y no es de ninguna: el cargador de sets por regiones, el volcado del oráculo, el estado guardado y el programa sin ventana (`<id>run`). La placa solo se describe |
 
 No se repiten núcleos ni placas, como en MAME: una CPU o un chip tiene un solo núcleo en `nucleos/`, y lo que le falte se le
 agrega ahí.
@@ -50,16 +50,18 @@ archivos.
 
 El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada juego define una estructura `arcade_juego` con:
 
-- su id, el set preparado, el tamaño de la imagen, los cuadros por segundo y la frecuencia del audio;
+- su tabla de sets, de donde salen su id, la máquina (tamaño de la imagen, cuadros por segundo y frecuencia del audio), los jugadores
+  y los botones; y cuál es el set preparado;
 - funciones para abrir las ROM, encender, reiniciar, correr un cuadro, entregar imagen y audio, guardar y cargar el estado en
   memoria y dar la memoria no volátil.
 
-`frontal` pone el `main`, escribe los archivos y remuestrea el audio. El título, el fabricante, el año, los sets, los jugadores y
-las ROM irán en `juego.json`, no en la estructura: `arcade` tiene que leerlos antes de que el juego exista compilado.
+`frontal` pone el `main`, escribe los archivos y remuestrea el audio. `<id> --describir` escribe esa tabla sin abrir la ventana.
+`arcade` tendrá que leer los mismos datos antes de que el juego exista compilado: para eso será `juego.json`, que saldrá de la misma
+ficha.
 
 Las **opciones propias de un juego** (los mods, los ajustes de la EEPROM y la pantalla ancha de Simpsons) se declaran en el contrato
-como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. Cada juego dice **cuántos botones** tiene
-(de uno a seis, en el orden de MAME): el menú lista esos y de ahí sale cómo se reparten en un mando. También son optativos la imagen de ancho
+como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. **Cuántos botones** tiene el set (de uno a
+seis, en el orden de MAME) lo dice su fila: el menú lista esos y de ahí sale cómo se reparten en un mando. También son optativos la imagen de ancho
 variable, el interruptor de prueba, el aviso de un fallo de la placa y una instantánea más corta que el estado para el rebobinado.
 Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando haga falta.
 
