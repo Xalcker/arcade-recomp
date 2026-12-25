@@ -365,7 +365,7 @@ Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja
 | Konami 054539 ADPCM | [`nucleos/k054539`](../../nucleos/k054539/PROCEDENCIA.md): no hay núcleo MIT, es un port a C de `src/devices/sound/k054539.cpp` de MAME, con su aviso | BSD-3-Clause (MAME) | `mame0289` |
 | Chips de vídeo | [`nucleos/k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251`](../../nucleos/k053251/PROCEDENCIA.md) de este repo. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |
 | K054321 (volumen y latches) | [`nucleos/k054321`](../../nucleos/k054321/PROCEDENCIA.md), port de `src/devices/sound/k054321.cpp` de MAME, con su aviso | BSD-3-Clause (MAME) | `mame0289` |
-| Cargador de sets y EEPROM | Cargador propio (`src/xmen_load.c`, con el patrón de `snowbros_load.c`), [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. EEPROM: [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) (G2) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); er5911 de Sunset `86f05bd` |
+| Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `src/xmen_load.c`, [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) y `nucleos/crc32`. EEPROM: [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) (G2) | MIT (este repo; `sha1` es de retrorecomp, mismo titular) | Este repo (G1); er5911 de Sunset `86f05bd` |
 
 **Búsqueda de código con licencia MIT antes de escribir núcleos (2026-12-23).**
 - **K054539:** no apareció ningún núcleo MIT (búsqueda de repos y de código en GitHub y búsqueda web). Lo que hay son MAME y sus

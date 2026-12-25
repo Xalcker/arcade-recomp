@@ -41,7 +41,7 @@ programa y el mismo set; si cambia cualquiera de los dos, se rechaza.
 
 Corre el juego sin ventana y es lo que usan las comprobaciones contra MAME. Entre otras opciones: `--mode interp|recomp|validate`,
 `--frames N`, `--avanzar`, `--jugadores N`, `--dsw2 BF` (invulnerable), `--png CARPETA --cada N` y `--wav ARCHIVO`. La lista
-completa está al principio de [`tools/snowbrosrun.c`](tools/snowbrosrun.c).
+completa la da `snowbrosrun --ayuda`.
 
 ## Cómo se comprobó
 

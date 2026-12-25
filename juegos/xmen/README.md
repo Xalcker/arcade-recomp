@@ -41,8 +41,8 @@ No se soportan `xmen6p` y `xmen6pu` (seis jugadores en dos pantallas: la ventana
 ## Sin ventana: `xmenrun`
 
 Corre el juego sin ventana y es lo que usan las comprobaciones contra MAME. Entre otras opciones: `--mode interp|recomp|validate`,
-`--set NOMBRE`, `--frames N`, `--avanzar`, `--jugadores N`, `--png CARPETA --cada N` y `--wav ARCHIVO`. La lista completa está al
-principio de [`tools/xmenrun.c`](tools/xmenrun.c).
+`--set NOMBRE`, `--frames N`, `--avanzar`, `--jugadores N`, `--png CARPETA --cada N` y `--wav ARCHIVO`. La lista completa la da
+`xmenrun --ayuda`.
 
 ## Cómo se comprobó
 
