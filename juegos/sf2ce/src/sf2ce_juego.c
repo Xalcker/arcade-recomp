@@ -69,4 +69,4 @@ static const Cps1Perfil PERFILES[] = {
                  .capas2 = 0x1C4 } },
 };
 
-const Cps1Juego cps1_juego = { &cps1_roms, 0x600000, 12, PERFILES, ROM_N(PERFILES) };
+const Cps1Juego cps1_juego = { &cps1_roms, 0x600000, PERFILES, ROM_N(PERFILES) };

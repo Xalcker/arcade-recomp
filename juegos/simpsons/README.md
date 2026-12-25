@@ -86,7 +86,7 @@ El interruptor de prueba del arcade es F2. Su pantalla de opciones usa código q
 | `simpsons2pa` | Asia | 2 |
 | `simpsons2pj` | Japón | 2 |
 
-Se elige con `--set`, por ejemplo `--set simpsons2pj`. La lista, con los nombres y CRC de MAME, está en [`src/machine/romsets.def`](src/machine/romsets.def).
+Se elige con `--set`, por ejemplo `--set simpsons2pj`. `--describir` las lista con sus títulos de MAME. Los archivos de cada una, con sus nombres y CRC, están en [`src/machine/romsets.def`](src/machine/romsets.def).
 
 - Cada versión tiene su código recompilado, porque el programa de la CPU cambia; los bloques idénticos se comparten. Una que no se recompiló corre con el intérprete.
 - La EEPROM y los estados son de una versión: cargar un estado de otra se rechaza con un mensaje.

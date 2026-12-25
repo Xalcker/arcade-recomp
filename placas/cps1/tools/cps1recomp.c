@@ -27,7 +27,7 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
         *tam = (size_t)n;
     } else {
         if (cps1_cargar_set(&g, &cps1_juego, carpeta, set, err, errn)) return 1;
-        *tam = roms_fin(cps1_juego.roms, roms_set(cps1_juego.roms, set, NULL, 0), CPS1_REG_PROG);
+        *tam = roms_fin(cps1_juego.roms, arcade_set(cps1_juego.roms, set, NULL, 0), CPS1_REG_PROG);
     }
     *rom = g.rom;
     return 0;

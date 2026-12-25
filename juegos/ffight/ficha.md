@@ -11,6 +11,22 @@ ffight
 Padre: ffight — Final Fight (World, set 1) (1989, Capcom).
 Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| ffight | - | 1989 | Capcom | 2 | 3 | Final Fight (World, set 1) |
+| ffighta | ffight | 1989 | Capcom | 2 | 3 | Final Fight (World, set 2) |
+| ffightj | ffight | 1989 | Capcom | 2 | 3 | Final Fight (Japan) |
+| ffightj1 | ffight | 1989 | Capcom | 2 | 3 | Final Fight (Japan 900112) |
+| ffightj2 | ffight | 1989 | Capcom | 2 | 3 | Final Fight (Japan 900305) |
+| ffightj3 | ffight | 1989 | Capcom | 2 | 3 | Final Fight (Japan 900405) |
+| ffightj4 | ffight | 1989 | Capcom | 2 | 3 | Final Fight (Japan 900613) |
+| ffightjh | ffight | 1989 | bootleg | 2 | 3 | Street Smart / Final Fight (Japan, hack) |
+| ffightu | ffight | 1989 | Capcom | 2 | 3 | Final Fight (USA, set 1) |
+| ffightu1 | ffight | 1989 | Capcom | 2 | 3 | Final Fight (USA, set 2) |
+| ffightua | ffight | 1989 | Capcom | 2 | 3 | Final Fight (USA 900112) |
+| ffightub | ffight | 1989 | Capcom | 2 | 3 | Final Fight (USA 900424) |
+| ffightuc | ffight | 1989 | Capcom | 2 | 3 | Final Fight (USA 900613) |
+
 ### ffight (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

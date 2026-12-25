@@ -5,6 +5,7 @@ de gráficos también (ROM_LOAD32_WORD). ssriderseaa es el único set con otro p
 """
 CABECERA = "kt2_load.h"
 NOMBRE = "kt2_roms"
+MAQUINA = "kt2_maquina"
 ARCHIVO = "kt2_sets.c"
 COMUNES = True
 REGIONES = {
@@ -16,12 +17,11 @@ REGIONES = {
     "eeprom": ("KT2_REG_EEPROM", "ROM_LINEAL"),
 }
 
-# Lo que cada set tiene cableado, medido en MAME 0.289 (los campos de los puertos P1-P4). Lo normal son 4 jugadores sin Start:
-# la partida se arranca con el botón 1
-DOS_JUGADORES = ("tmht22pe", "tmnt22pu", "ssridersebd", "ssridersebc", "ssridersubc", "ssridersabd", "ssridersjbd")
-CON_START = DOS_JUGADORES + ("tmnt24pu", "tmnt2a", "tmnt2o", "ssridersuda", "ssridersadd")
+# Los sets con un botón Start por jugador, medido en MAME 0.289 (los campos de los puertos P1-P4): todos los de dos jugadores y
+# algunos de cuatro. En los demás, la partida se arranca con el botón 1
+CON_START = ("tmht22pe", "tmnt22pu", "ssridersebd", "ssridersebc", "ssridersubc", "ssridersabd", "ssridersjbd",
+             "tmnt24pu", "tmnt2a", "tmnt2o", "ssridersuda", "ssridersadd")
 
 
 def opciones(set_):
-    bits = [b for b, sets in (("KT2_2_JUGADORES", DOS_JUGADORES), ("KT2_CON_START", CON_START)) if set_ in sets]
-    return " | ".join(bits) or "0"
+    return "KT2_CON_START" if set_ in CON_START else "0"

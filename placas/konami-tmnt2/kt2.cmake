@@ -33,6 +33,7 @@ function(kt2_juego id programas)
     "${KT2_DIR}/src/kt2_estado.c"
     "${KT2_DIR}/src/kt2_io.c"
     "${KT2_DIR}/src/kt2_load.c"
+    "${KT2_DIR}/src/kt2_maquina.c"
     "${KT2_DIR}/src/kt2_oraculo.c"
     "${KT2_DIR}/src/kt2_placa.c"
     "${KT2_DIR}/src/kt2_sonido.c"

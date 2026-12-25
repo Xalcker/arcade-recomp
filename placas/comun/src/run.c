@@ -18,13 +18,15 @@ int run_modo = RUN_INTERP;
 
 static Placa g, g2;             /* varios MB: no caben en la pila. g2 es la del código recompilado con --mode validate */
 static RunOpciones op;
+static const ArcadeSet *fila;           /* la del set en la tabla del juego; con --imagen, la del padre */
+static const ArcadeMaquina *maquina;    /* la suya */
 
 /* --- Opciones --- */
 
 static const char *modo, *volcado, *binarios, *traza, *ram_final, *estado_cargar, *estado_guardar, *medida_irq;
 static const char *medida_wd, *nvram_entra, *nvram_sale;
 static long frames = -1, seed = 1, muestras, cada = 250, jugadores = 1, vigilada = -1;
-static int sin_entrada, pila, ayuda;
+static int sin_entrada, pila, describir, ayuda;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
@@ -47,6 +49,7 @@ static const RunOpcion COMUNES[] = {
     { "--estado-cargar", RUN_TEXTO, &estado_cargar, 0, "ARCHIVO", "sigue desde un estado guardado, en su fotograma" },
     { "--estado-guardar", RUN_TEXTO, &estado_guardar, 0, "ARCHIVO", "guarda el estado al terminar" },
     { "--medir-irq", RUN_TEXTO, &medida_irq, 0, "ARCHIVO", "el ciclo y el PC de cada IRQ que atiende el 68000" },
+    { "--describir", RUN_SI, &describir, 1, NULL, "la máquina y sus sets, y nada más: no pide las ROM" },
     { "--ayuda", RUN_SI, &ayuda, 1, NULL, "esto" },
 };
 static const RunOpcion DE_WATCHDOG[] = {
@@ -77,7 +80,7 @@ static const char *programa(void)
 {
     static char nombre[64];
     if (run_placa.programa) return run_placa.programa;
-    snprintf(nombre, sizeof nombre, "%srun", run_placa.roms->id);
+    snprintf(nombre, sizeof nombre, "%srun", run_placa.sets->id);
     return nombre;
 }
 
@@ -117,7 +120,7 @@ static void linea_de_ayuda(const char *nombre, const char *dato, const char *tex
 static int imprimir_ayuda(void)
 {
     printf("uso: %s CARPETA [opciones]\n     %s --imagen ARCHIVO [opciones]\n\n"
-           "CARPETA es la del set padre (%s); los clones, en CARPETA/<clon>/.\n\n", programa(), programa(), run_placa.roms->id);
+           "CARPETA es la del set padre (%s); los clones, en CARPETA/<clon>/.\n\n", programa(), programa(), run_placa.sets->id);
     for (int i = 0; i < GRUPOS; i++) {
         const RunOpcion *t;
         for (int j = 0, n = grupo(i, &t); j < n; j++) linea_de_ayuda(t[j].nombre, t[j].dato, t[j].ayuda);
@@ -176,7 +179,7 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         else if (op.carpeta) return uso("argumento de más: %s", argv[i]);
         else op.carpeta = argv[i];
     }
-    if (ayuda) return 0;
+    if (ayuda || describir) return 0;
     if ((!op.carpeta) == (!op.imagen)) return uso("falta la CARPETA de las ROM, o --imagen en su lugar");
 
     if (modo) {
@@ -185,14 +188,16 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         else if (!strcmp(modo, "validate")) run_modo = RUN_VALIDATE;
         else return uso("--mode es interp, recomp o validate");
     }
-    if (!op.set) op.set = op.imagen ? "imagen" : run_placa.roms->id;
+    if (!op.set) op.set = op.imagen ? "imagen" : run_placa.sets->id;
+    fila = arcade_set(run_placa.sets, op.set, NULL, 0);
+    if (!fila) fila = &run_placa.sets->sets[0];         /* una imagen, o un nombre que el cargador rechaza */
+    maquina = fila->maquina;
     if (muestras < 0 || cada < 1 || frames == 0 || frames < -1) return uso("--frames, --dump-samples y --cada cuentan desde 1");
     if (frames < 0) {
         frames = run_placa.frames;
         if (muestras && 4 * muestras + 1000 > frames) frames = 4 * muestras + 1000;     /* al arrancar hay fotogramas sin IRQ */
     }
-    const int caben = run_placa.jugadores(op.set);
-    if (jugadores < 1 || jugadores > caben) return uso("--jugadores va de 1 a %d en %s", caben, op.set);
+    if (jugadores < 1 || jugadores > fila->jugadores) return uso("--jugadores va de 1 a %d en %s", fila->jugadores, op.set);
     if (jugadores > 1 && !(*entrada)->varios) return uso("la entrada de la ficha es de un jugador: --jugadores necesita otra");
     if (sin_entrada && *entrada != run_placa.entradas) return uso("--sin-entrada y %s se contradicen", (*entrada)->opcion);
     op.seed = (unsigned)seed;
@@ -276,8 +281,8 @@ static int wav_cabecera(void)
     uint8_t h[44];
     memcpy(h, "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0", 24);
     le32(h + 4, 36u + wav_muestras * 4u);
-    le32(h + 24, (uint32_t)run_placa.audio_hz);
-    le32(h + 28, (uint32_t)run_placa.audio_hz * 4u);
+    le32(h + 24, (uint32_t)maquina->audio_hz);
+    le32(h + 28, (uint32_t)maquina->audio_hz * 4u);
     memcpy(h + 32, "\x04\0\x10\0data", 8);
     le32(h + 40, wav_muestras * 4u);
     return fseek(wav, 0, SEEK_SET) || fwrite(h, 1, sizeof h, wav) != sizeof h;
@@ -308,7 +313,7 @@ static int wav_cerrar(void)
     mal |= fclose(wav) != 0;
     wav = NULL;
     if (mal) return falla("no se pudo escribir %s", op.wav);
-    printf("audio: %u muestras (%.2f s) en %s\n", (unsigned)wav_muestras, (double)wav_muestras / run_placa.audio_hz, op.wav);
+    printf("audio: %u muestras (%.2f s) en %s\n", (unsigned)wav_muestras, (double)wav_muestras / maquina->audio_hz, op.wav);
     return 0;
 }
 
@@ -319,9 +324,9 @@ static long n_irq, n_wd;
 
 static void anotar_irq(const Placa *p, int nivel, uint32_t pc)
 {
-    if (!f_irq || !(run_placa.irqs >> nivel & 1u)) return;
+    if (!f_irq || !(maquina->irqs >> nivel & 1u)) return;
     fprintf(f_irq, "%ld ", ++n_irq);
-    if (run_placa.irqs & (run_placa.irqs - 1u)) fprintf(f_irq, "%d ", nivel);
+    if (maquina->irqs & (maquina->irqs - 1u)) fprintf(f_irq, "%d ", nivel);
     fprintf(f_irq, "%llu %06X\n", (unsigned long long)p->cyc, (unsigned)(pc & 0xFFFFFFu));
 }
 
@@ -407,7 +412,7 @@ static unsigned long resumen(long k)
     unsigned long raras = 0;
     for (int v = 0; v < VEC_COUNT; v++) {
         const int nivel = v - VEC_AUTO1 + 1;
-        if (!g.exc_count[v] || (nivel >= 1 && nivel <= 7 && run_placa.irqs >> nivel & 1u) || (v >= VEC_TRAP0 && v < VEC_TRAP0 + 16))
+        if (!g.exc_count[v] || (nivel >= 1 && nivel <= 7 && maquina->irqs >> nivel & 1u) || (v >= VEC_TRAP0 && v < VEC_TRAP0 + 16))
             continue;
         printf("%s: excepciones vector %d: %lu\n", op.set, v, (unsigned long)g.exc_count[v]);
         raras += g.exc_count[v];
@@ -443,6 +448,10 @@ int main(int argc, char **argv)
     const int mal = leer_argumentos(argc, argv, &entrada);
     if (mal) return mal;
     if (ayuda) return imprimir_ayuda();
+    if (describir) {
+        arcade_describir(run_placa.sets, stdout);
+        return 0;
+    }
 
     char err[1200] = "";
     uint8_t *nvram = NULL;
@@ -500,7 +509,7 @@ int main(int argc, char **argv)
             const uint8_t *rgb = run_placa.dibujar(&g, k);
             char ruta[1200];
             snprintf(ruta, sizeof ruta, "%s/cuadro_%05ld.png", op.png, k + 1);
-            if (rgb && png_escribir_rgb(ruta, rgb, run_placa.ancho, run_placa.alto)) bien = !falla("no se pudo escribir %s", ruta);
+            if (rgb && png_escribir_rgb(ruta, rgb, maquina->ancho, maquina->alto)) bien = !falla("no se pudo escribir %s", ruta);
         }
         wav_vaciar(&g, 1);
     }

@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de sf2hf. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/sf2hf/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/sf2hf/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "cps1_load.h"
 
@@ -128,10 +127,11 @@ static const RomTrozo t_sf2hfu[] = {
       CPS1_REG_OKI, ROM_LINEAL, 0, 0x0, 0x20000, 0x20000 },
 };
 
-static const RomSet sets[] = {
-    { "sf2hf", t_sf2hf, ROM_N(t_sf2hf), 0, 0 },
-    { "sf2hfj", t_sf2hfj, ROM_N(t_sf2hfj), 0, 0 },
-    { "sf2hfu", t_sf2hfu, ROM_N(t_sf2hfu), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1992", sf2hf,  NULL,    cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter II': Hyper Fighting (World 921209)",       0),
+    GAME("1992", sf2hfj, "sf2hf", cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter II' Turbo: Hyper Fighting (Japan 921209)", 0),
+    GAME("1992", sf2hfu, "sf2hf", cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter II': Hyper Fighting (USA 921209)",         0),
 };
 
-const RomJuego cps1_roms = { "sf2hf", sets, ROM_N(sets), 0, 0 };
+const ArcadeSets cps1_roms = { "sf2hf", sets, 3, NULL, 0 };

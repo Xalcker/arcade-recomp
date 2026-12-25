@@ -58,5 +58,5 @@ static const Cps1Perfil PERFILES[] = {
       .es = { CPS1_ES_3_BOTONES(0x20, 0x0005), .dip = DIP }, .video = { .cpsb = &cps1_b05, .mapa = &S222B } },
 };
 
-/* ffightae iría a 12 MHz, pero es un hackeo y no está en la ficha */
-const Cps1Juego cps1_juego = { &cps1_roms, 0x200000, 10, PERFILES, ROM_N(PERFILES) };
+/* ffightae iría con cps1_12mhz, pero es un hackeo y no está en la ficha */
+const Cps1Juego cps1_juego = { &cps1_roms, 0x200000, PERFILES, ROM_N(PERFILES) };

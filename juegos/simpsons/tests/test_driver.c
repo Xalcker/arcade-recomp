@@ -36,7 +36,7 @@ static uint32_t jugar(void *m, int desde, int cuadros)
         if (f > 400) e.jugador[0] = (uint16_t)((f / 40 % 2 ? ARCADE_DER : ARCADE_IZQ) | (f % 16 < 4 ? ARCADE_B1 : 0));
         j->cuadro(m, &e);
         while ((n = j->audio(m, trozo, 1024)) > 0) h = huella(trozo, n * 4, h);
-        h = huella(j->imagen(m), (size_t)j->ancho_actual(m) * (size_t)j->alto * 4, h);
+        h = huella(j->imagen(m), (size_t)j->ancho_actual(m) * SCREEN_H * 4, h);
     }
     return h;
 }
@@ -53,9 +53,14 @@ static void *abrir_bien(const char *roms, const char *set, int interprete)
 static void sin_roms(void)
 {
     char err[600] = "";
-    CHECK(!strcmp(j->id, "simpsons") && !strcmp(j->set, "simpsons"), "quién es");
-    CHECK(j->ancho == 288 && j->alto == 224 && j->frecuencia_audio == 55930, "imagen y sonido");
-    CHECK(j->cuadros_por_segundo > 59.18 && j->cuadros_por_segundo < 59.19, "cuadros por segundo");
+    CHECK(!strcmp(j->sets->id, "simpsons") && !strcmp(j->set, "simpsons"), "quién es");
+    CHECK(simpsons_maquina.ancho == 288 && simpsons_maquina.alto == 224, "imagen");
+    CHECK(simpsons_maquina.audio_hz == (int)(SOUND_RATE + 0.5), "la frecuencia del audio es la que entrega la placa");
+    CHECK(j->sets->n == romset_count(), "la tabla de sets y la de sus archivos tienen los mismos");
+    for (int i = 0; i < romset_count(); i++)
+        CHECK(arcade_set(j->sets, romset_get(i)->id, NULL, 0), "cada set que se puede cargar está en la tabla");
+    CHECK(!strcmp(simpsons_titulo("simpsons2pj"), "The Simpsons (2 Players Japan)") && !strcmp(simpsons_titulo("x"), "x"),
+          "el título de un set, o su nombre si no está");
     CHECK(!j->abrir("no-existe", "otro_juego", 0, err, sizeof err) && err[0], "un set desconocido no abre y dice por qué");
     err[0] = 0;
     CHECK(!j->abrir("no-existe", "simpsons", 1, err, sizeof err) && err[0], "sin ROM no abre y dice por qué");

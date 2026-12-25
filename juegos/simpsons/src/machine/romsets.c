@@ -3,8 +3,7 @@
 #include <string.h>
 
 #define R(name, crc) { name, crc }
-#define ROMSET(id, parent, players, title, p0, p1, p2, p3, audio, nv) \
-    { #id, parent, players, title, { p0, p1, p2, p3 }, audio, nv },
+#define ROMSET(id, p0, p1, p2, p3, audio, nv) { #id, { p0, p1, p2, p3 }, audio, nv },
 
 static const RomSet k_sets[] = {
 #include "romsets.def"

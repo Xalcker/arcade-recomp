@@ -33,8 +33,7 @@
 /* La EEPROM es la de fábrica del set (el .nv de MAME) o la de --nvram; con --imagen entra borrada */
 int kt2_run_cargar(Kt2 *g, const RunOpciones *o, const uint8_t *nvram, char *err, size_t errn);
 
-/* Cuántos jugadores tiene cableados el set, y si tienen botón Start (bit 7 de su puerto) */
-int kt2_run_jugadores(const char *set);
+/* Si los jugadores del set tienen botón Start (bit 7 de su puerto). Lo deja kt2_run_cargar */
 extern int kt2_run_start;
 
 /* Lo de la placa que tiene que ser igual con --mode validate: la llama el `comparar` del juego antes de mirar lo suyo */
@@ -63,11 +62,9 @@ void kt2_run_medir_watchdog(Kt2 *g);
 uint8_t *kt2_run_nvram(Kt2 *g);
 
 #define KT2_RUN                                                                                                                 \
-    .roms = &kt2_roms, KT2_RUN_RECOMP, .frames = 1800, .ram_base = KT2_RAM_BASE, .irqs = 1u << 4,                               \
-    .ancho = KT2_ANCHO, .alto = KT2_ALTO, .audio_hz = (int)KT2_AUD_FRECUENCIA,                                                  \
-    .cargar = kt2_run_cargar, .cuadro = kt2_cuadro, .jugadores = kt2_run_jugadores, .oraculo = kt2_oraculo_abrir,               \
-    .estado = kt2_estado, .audio = kt2_audio_leer, .dibujar = kt2_run_dibujar, .medir_irq = kt2_run_medir_irq,                  \
-    .video = kt2_run_video, .medir_watchdog = kt2_run_medir_watchdog,                                                           \
-    .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM
+    .sets = &kt2_roms, KT2_RUN_RECOMP, .frames = 1800, .ram_base = KT2_RAM_BASE, .cargar = kt2_run_cargar,                      \
+    .cuadro = kt2_cuadro, .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = kt2_audio_leer,                          \
+    .dibujar = kt2_run_dibujar, .medir_irq = kt2_run_medir_irq, .video = kt2_run_video,                                         \
+    .medir_watchdog = kt2_run_medir_watchdog, .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM
 
 #endif

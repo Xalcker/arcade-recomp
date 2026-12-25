@@ -20,7 +20,10 @@ Sin SDL3 los juegos compilan sus demás programas y la ventana no se construye.
 ```
 <juego> CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete] [--sin-sonido]
         [--opcion clave=valor]...
+<juego> --describir
 ```
+
+Con `--describir` escribe la máquina y los sets del juego, sin ROM, y sale.
 
 La imagen se muestra en 4:3 (si el juego dibuja más a lo ancho, como la pantalla ancha de Simpsons, la ventana se ensancha en la
 misma medida). La memoria no volátil, los estados guardados y las opciones van a `arcade_datos/<juego>/` (en la carpeta desde la

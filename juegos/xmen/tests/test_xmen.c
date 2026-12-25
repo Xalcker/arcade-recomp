@@ -29,7 +29,7 @@ static void t_sets_y_errores(const char *carpeta)
 {
     CHECK(xmen_roms.n == 11, "son 11 sets, no %d", xmen_roms.n);
     for (int i = 0; i < xmen_roms.n; i++) {
-        const RomSet *s = &xmen_roms.sets[i];
+        const ArcadeSet *s = &xmen_roms.sets[i];
         CHECK(roms_fin(&xmen_roms, s, XM_REG_PROG) == XM_ROM_TAM && roms_fin(&xmen_roms, s, XM_REG_TILES) == XM_TILES_TAM &&
                   roms_fin(&xmen_roms, s, XM_REG_SPRITES) == XM_SPRITES_TAM,
               "%s: los archivos llenan las regiones", s->set);

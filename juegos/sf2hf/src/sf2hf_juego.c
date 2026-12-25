@@ -26,4 +26,4 @@ static const Cps1Perfil PERFILES[] = {
       .es = { CPS1_ES_6_BOTONES_B21, .dip = { 0xFF, 0xFC, 0x9F } }, .video = { .cpsb = &cps1_b21, .mapa = &cps1_stf29 } },
 };
 
-const Cps1Juego cps1_juego = { &cps1_roms, 0x600000, 12, PERFILES, ROM_N(PERFILES) };
+const Cps1Juego cps1_juego = { &cps1_roms, 0x600000, PERFILES, ROM_N(PERFILES) };

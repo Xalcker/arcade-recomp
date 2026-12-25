@@ -137,9 +137,7 @@ static int servicio(void *p)
 }
 
 const ArcadeJuego arcade_juego = {
-    "snowbros", SNOWBROS_SET_RECOMP, SB_ANCHO, SB_ALTO, (double)SB_LINEAS_POR_SEG / SB_LINEAS, SB_AUD_HZ,
-    abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
+    &snowbros_roms, SNOWBROS_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .servicio = servicio,
-    .botones = 3                    /* de lo demás opcional no usa nada: queda en NULL */
+    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
 };

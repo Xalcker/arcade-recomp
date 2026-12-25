@@ -11,6 +11,22 @@ ssriders
 Padre: ssriders — Sunset Riders (4 Players ver EAC) (1991, Konami).
 Driver en MAME: `konami/tmnt2.cpp` (estado `imperfect`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| ssriders | - | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver EAC) |
+| ssridersabd | ssriders | 1991 | Konami | 2 | 2 | Sunset Riders (2 Players ver ABD) |
+| ssridersadd | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver ADD) |
+| ssriderseaa | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver EAA) |
+| ssridersebc | ssriders | 1991 | Konami | 2 | 2 | Sunset Riders (2 Players ver EBC) |
+| ssridersebd | ssriders | 1991 | Konami | 2 | 2 | Sunset Riders (2 Players ver EBD) |
+| ssridersjac | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver JAC) |
+| ssridersjad | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver JAD) |
+| ssridersjbd | ssriders | 1991 | Konami | 2 | 2 | Sunset Riders (2 Players ver JBD) |
+| ssridersuab | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver UAB) |
+| ssridersuac | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver UAC) |
+| ssridersubc | ssriders | 1991 | Konami | 2 | 2 | Sunset Riders (2 Players ver UBC) |
+| ssridersuda | ssriders | 1991 | Konami | 4 | 2 | Sunset Riders (4 Players ver UDA) |
+
 ### ssriders (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

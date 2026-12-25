@@ -1,7 +1,8 @@
 /*
  * Versiones (sets de MAME) de The Simpsons y búsqueda de sus archivos de ROM.
  * Módulo portable en C99 puro; lo usan el juego, el launcher y el recompilador.
- * La lista de versiones está en romsets.def.
+ * La lista de versiones está en romsets.def; el padre, los jugadores y el título de cada una, en la
+ * tabla de sets (../simpsons_maquina.h).
  */
 #ifndef ROMSETS_H
 #define ROMSETS_H
@@ -20,9 +21,6 @@ typedef struct RomFile {
 
 typedef struct RomSet {
     const char *id;     /* nombre del set en MAME (y de su carpeta): "simpsons", "simpsons2pj"... */
-    const char *parent; /* set del que es clon ("" en el principal) */
-    int players;        /* jugadores del gabinete: 4 o 2 */
-    const char *title;  /* nombre para mostrar (UTF-8) */
     RomFile prog[4];    /* programa de la CPU principal: regiones 0x00000, 0x20000, 0x40000, 0x60000 */
     RomFile audio;      /* programa del Z80 */
     RomFile nv;         /* EEPROM de fábrica */

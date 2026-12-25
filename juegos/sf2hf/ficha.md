@@ -11,6 +11,12 @@ sf2hf
 Padre: sf2hf — Street Fighter II': Hyper Fighting (World 921209) (1992, Capcom).
 Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| sf2hf | - | 1992 | Capcom | 2 | 6 | Street Fighter II': Hyper Fighting (World 921209) |
+| sf2hfj | sf2hf | 1992 | Capcom | 2 | 6 | Street Fighter II' Turbo: Hyper Fighting (Japan 921209) |
+| sf2hfu | sf2hf | 1992 | Capcom | 2 | 6 | Street Fighter II': Hyper Fighting (USA 921209) |
+
 ### sf2hf (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

@@ -59,9 +59,8 @@ int main(void)
     CHECK(kt2_roms.n == 13);
     CHECK(kt2_controles_de_set("tmnt2", &m.jugadores, &m.start) == 1);
 
-    CHECK(strcmp(arcade_juego.id, "ssriders") == 0);
-    CHECK(arcade_juego.ancho == 288 && arcade_juego.alto == 224);
-    CHECK(arcade_juego.cuadros_por_segundo > 59.18 && arcade_juego.cuadros_por_segundo < 59.19);
+    CHECK(arcade_juego.sets == &kt2_roms && strcmp(kt2_roms.id, "ssriders") == 0);
+    CHECK(arcade_set(arcade_juego.sets, arcade_juego.set, NULL, 0) != NULL);
     CHECK(arcade_juego.estado_tam(&m) == sizeof(Kt2) + 4096u);
 
     if (fallos) { fprintf(stderr, "test_driver: %d fallos\n", fallos); return 1; }

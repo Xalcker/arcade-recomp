@@ -124,8 +124,8 @@ static int cargar(Cps1 *g, const RunOpciones *o, const uint8_t *nvram, char *err
     (void)nvram;
     if (o->imagen) {
         if (cps1_cargar_imagen(g, o->imagen, err, errn)) return 1;
-        g->placa = &cps1_perfil(&cps1_juego, cps1_juego.roms->id)->es;       /* la E/S del set padre */
-        g->linea = 64u * (u32)cps1_juego.mhz;
+        g->placa = &cps1_perfil(&cps1_juego, cps1_juego.roms->id)->es;       /* la E/S y el reloj del set padre */
+        g->linea = cps1_ciclos_linea(cps1_juego.roms->sets[0].maquina);
     } else if (cps1_cargar_set(g, &cps1_juego, o->carpeta, o->set, err, errn)) return 1;
     cps1_encender(g);
     return 0;
@@ -151,8 +151,6 @@ static const char *comparar(const Cps1 *a, const Cps1 *b)
     }
     return NULL;
 }
-
-static int jugadores(const char *set) { (void)set; return CPS1_JUGADORES; }
 
 static int volcar(Cps1 *g, const char *ruta, const char *set, uint64_t maximo)
 {
@@ -187,15 +185,14 @@ static void resumen(const Cps1 *g, const char *set)
 }
 
 const RunPlaca run_placa = {
-    .roms = &cps1_roms,
+    .sets = &cps1_roms,
 #ifdef CPS1_CON_RECOMP
     .set_recomp = CPS1_SET_RECOMP, .cuadro_nativo = cps1_cuadro_nativo,
 #endif
     .con_roms = "CPS1_ROMS",
-    .frames = 600, .ram_base = CPS1_RAM_BASE, .irqs = 1u << 2,
-    .ancho = CPS1_ANCHO, .alto = CPS1_ALTO, .audio_hz = (int)CPS1_AUD_HZ,
+    .frames = 600, .ram_base = CPS1_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = cps1_cuadro, .comparar = comparar, .jugadores = jugadores, .oraculo = volcar,
+    .cargar = cargar, .cuadro = cps1_cuadro, .comparar = comparar, .oraculo = volcar,
     .estado = cps1_estado, .audio = cps1_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
     .revisar = revisar, .video = video, .terminar = terminar, .inicio = cps1_cuadro_inicio, .despues = cps1_despues,
 };

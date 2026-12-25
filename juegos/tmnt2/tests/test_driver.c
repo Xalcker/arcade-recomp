@@ -55,8 +55,8 @@ int main(void)
     controles(&m, &e);
     CHECK(m.g.pulsado[0] == 0 && m.g.pulsado[1] == 0 && m.g.monedas == 0x20);
 
-    CHECK(strcmp(arcade_juego.id, "tmnt2") == 0);
-    CHECK(arcade_juego.ancho == KT2_ANCHO && arcade_juego.alto == KT2_ALTO);
+    CHECK(arcade_juego.sets == &kt2_roms && strcmp(kt2_roms.id, "tmnt2") == 0);
+    CHECK(arcade_set(arcade_juego.sets, arcade_juego.set, NULL, 0) != NULL);
     CHECK(arcade_juego.estado_tam(&m) == estado_cota(sizeof(Kt2)));
 
     if (fallos) { fprintf(stderr, "test_driver: %d fallos\n", fallos); return 1; }

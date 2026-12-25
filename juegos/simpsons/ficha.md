@@ -11,6 +11,18 @@ simpsons
 Padre: simpsons — The Simpsons (4 Players World, set 1) (1991, Konami).
 Driver en MAME: `konami/simpsons.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| simpsons | - | 1991 | Konami | 4 | 2 | The Simpsons (4 Players World, set 1) |
+| simpsons2p | simpsons | 1991 | Konami | 2 | 2 | The Simpsons (2 Players World, set 1) |
+| simpsons2p2 | simpsons | 1991 | Konami | 4 | 2 | The Simpsons (2 Players World, set 2) |
+| simpsons2p3 | simpsons | 1991 | Konami | 2 | 2 | The Simpsons (2 Players World, set 3) |
+| simpsons2pa | simpsons | 1991 | Konami | 2 | 2 | The Simpsons (2 Players Asia) |
+| simpsons2pj | simpsons | 1991 | Konami | 2 | 2 | The Simpsons (2 Players Japan) |
+| simpsons4pa | simpsons | 1991 | Konami | 4 | 2 | The Simpsons (4 Players Asia) |
+| simpsons4pe | simpsons | 1991 | Konami | 4 | 2 | The Simpsons (4 Players World, set 2) |
+| simpsons4pe2 | simpsons | 1991 | Konami | 4 | 2 | The Simpsons (4 Players World, set 3) |
+
 ### simpsons (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

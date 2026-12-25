@@ -21,17 +21,11 @@ int kt2_run_cargar(Kt2 *g, const RunOpciones *o, const uint8_t *nvram, char *err
 {
     u8 eeprom[KT2_EEPROM_TAM];
     memset(eeprom, 0xFF, sizeof eeprom);
+    const ArcadeSet *s = arcade_set(&kt2_roms, o->set, NULL, 0);    /* con --imagen puede no ser ninguno */
+    kt2_run_start = s && s->opciones & KT2_CON_START;
     if (o->imagen ? kt2_cargar_imagen(g, o->imagen, err, errn) : kt2_cargar_set(g, o->carpeta, o->set, eeprom, err, errn)) return 1;
     kt2_encender(g, nvram ? nvram : eeprom);
     return 0;
-}
-
-int kt2_run_jugadores(const char *set)
-{
-    int n = 4;
-    kt2_run_start = 0;
-    kt2_controles_de_set(set, &n, &kt2_run_start);      /* a un set desconocido lo rechaza el cargador */
-    return n;
 }
 
 int kt2_run_video(Kt2 *g, const RunOpciones *o, char *err, size_t errn)

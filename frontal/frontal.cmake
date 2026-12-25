@@ -13,10 +13,12 @@ add_library(arcade_frontal STATIC
   "${ARCADE_FRONTAL_DIR}/src/logica.c"
   "${ARCADE_FRONTAL_DIR}/src/menu.c"
   "${ARCADE_FRONTAL_DIR}/src/rebobinado.c")
-target_include_directories(arcade_frontal PUBLIC "${ARCADE_FRONTAL_DIR}" "${ARCADE_FRONTAL_DIR}/src")
+target_include_directories(arcade_frontal PUBLIC "${ARCADE_FRONTAL_DIR}" "${ARCADE_FRONTAL_DIR}/src"
+  "${ARCADE_FRONTAL_DIR}/../placas/comun/src")
 target_link_libraries(arcade_frontal PUBLIC SDL3::SDL3)
 
-# El ejecutable de un juego: sus fuentes (el driver) más el programa común. En Windows deja SDL3.dll a su lado
+# El ejecutable de un juego: sus fuentes (el driver) más el programa común. Su biblioteca lleva la descripción del juego
+# (arcade_chasis o arcade_descripcion, de placas/comun/comun.cmake). En Windows deja SDL3.dll a su lado
 function(arcade_juego nombre)
   add_executable(${nombre} ${ARGN} "${ARCADE_FRONTAL_DIR}/src/principal.c")
   target_link_libraries(${nombre} PRIVATE arcade_frontal)

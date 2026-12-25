@@ -8,6 +8,8 @@
 #include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_placa.h"
+#include "cps1_sonido.h"
+#include "cps1_video.h"
 #ifdef CPS1_CON_RECOMP
 #include "cps1_recomp.h"
 #endif

@@ -71,8 +71,8 @@ def sin_volcado(juego, s):
     return res
 
 FUENTES = [os.path.join(PLACA, "src", n + ".c")
-           for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_oraculo", "cps1_placa", "cps1_sonido",
-                     "cps1_video")]
+           for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_maquina", "cps1_oraculo", "cps1_placa",
+                     "cps1_sonido", "cps1_video")]
 FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in (
     "bus/bus.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c", "okim6295/okim6295.c", "remuestreo/lofi.c",
     "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES

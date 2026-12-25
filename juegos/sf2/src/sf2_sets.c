@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de sf2. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/sf2/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/sf2/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "cps1_load.h"
 
@@ -1877,43 +1876,44 @@ static const RomTrozo t_sf2um[] = {
       CPS1_REG_OKI, ROM_LINEAL, 0, 0x0, 0x20000, 0x20000 },
 };
 
-static const RomSet sets[] = {
-    { "sf2", t_sf2, ROM_N(t_sf2), 0, 0 },
-    { "sf2ea", t_sf2ea, ROM_N(t_sf2ea), 0, 0 },
-    { "sf2eb", t_sf2eb, ROM_N(t_sf2eb), 0, 0 },
-    { "sf2ebbl", t_sf2ebbl, ROM_N(t_sf2ebbl), 0, 0 },
-    { "sf2ebbl2", t_sf2ebbl2, ROM_N(t_sf2ebbl2), 0, 0 },
-    { "sf2ebbl3", t_sf2ebbl3, ROM_N(t_sf2ebbl3), 0, 0 },
-    { "sf2ed", t_sf2ed, ROM_N(t_sf2ed), 0, 0 },
-    { "sf2ee", t_sf2ee, ROM_N(t_sf2ee), 0, 0 },
-    { "sf2ef", t_sf2ef, ROM_N(t_sf2ef), 0, 0 },
-    { "sf2em", t_sf2em, ROM_N(t_sf2em), 0, 0 },
-    { "sf2en", t_sf2en, ROM_N(t_sf2en), 0, 0 },
-    { "sf2j", t_sf2j, ROM_N(t_sf2j), 0, 0 },
-    { "sf2j17", t_sf2j17, ROM_N(t_sf2j17), 0, 0 },
-    { "sf2ja", t_sf2ja, ROM_N(t_sf2ja), 0, 0 },
-    { "sf2jc", t_sf2jc, ROM_N(t_sf2jc), 0, 0 },
-    { "sf2jf", t_sf2jf, ROM_N(t_sf2jf), 0, 0 },
-    { "sf2jh", t_sf2jh, ROM_N(t_sf2jh), 0, 0 },
-    { "sf2jl", t_sf2jl, ROM_N(t_sf2jl), 0, 0 },
-    { "sf2qp1", t_sf2qp1, ROM_N(t_sf2qp1), 0, 0 },
-    { "sf2qp2", t_sf2qp2, ROM_N(t_sf2qp2), 0, 0 },
-    { "sf2rk", t_sf2rk, ROM_N(t_sf2rk), 0, 0 },
-    { "sf2rules", t_sf2rules, ROM_N(t_sf2rules), 0, 0 },
-    { "sf2stt", t_sf2stt, ROM_N(t_sf2stt), 2, 0 },
-    { "sf2thndr", t_sf2thndr, ROM_N(t_sf2thndr), 0, 0 },
-    { "sf2thndr2", t_sf2thndr2, ROM_N(t_sf2thndr2), 0, 0 },
-    { "sf2ua", t_sf2ua, ROM_N(t_sf2ua), 0, 0 },
-    { "sf2ub", t_sf2ub, ROM_N(t_sf2ub), 0, 0 },
-    { "sf2uc", t_sf2uc, ROM_N(t_sf2uc), 0, 0 },
-    { "sf2ud", t_sf2ud, ROM_N(t_sf2ud), 0, 0 },
-    { "sf2ue", t_sf2ue, ROM_N(t_sf2ue), 0, 0 },
-    { "sf2uf", t_sf2uf, ROM_N(t_sf2uf), 0, 0 },
-    { "sf2ug", t_sf2ug, ROM_N(t_sf2ug), 0, 0 },
-    { "sf2uh", t_sf2uh, ROM_N(t_sf2uh), 0, 0 },
-    { "sf2ui", t_sf2ui, ROM_N(t_sf2ui), 0, 0 },
-    { "sf2uk", t_sf2uk, ROM_N(t_sf2uk), 0, 0 },
-    { "sf2um", t_sf2um, ROM_N(t_sf2um), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1991", sf2,       NULL,  cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910522)",                    0),
+    GAME("1991", sf2ea,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910204)",                    0),
+    GAME("1991", sf2eb,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910214)",                    0),
+    GAME("1992", sf2ebbl,   "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 1)",     0),
+    GAME("1992", sf2ebbl2,  "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 3)",     0),
+    GAME("1992", sf2ebbl3,  "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 4)",     0),
+    GAME("1991", sf2ed,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910318)",                    0),
+    GAME("1991", sf2ee,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910228)",                    0),
+    GAME("1991", sf2ef,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910411)",                    0),
+    GAME("1991", sf2em,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910129)",                    0),
+    GAME("1991", sf2en,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (World 910204, conversion)",        0),
+    GAME("1991", sf2j,      "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 911210, CPS-B-13)",          0),
+    GAME("1991", sf2j17,    "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 911210, CPS-B-17)",          0),
+    GAME("1991", sf2ja,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 910214)",                    0),
+    GAME("1991", sf2jc,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 910306)",                    0),
+    GAME("1991", sf2jf,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 910411)",                    0),
+    GAME("1991", sf2jh,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 910522)",                    0),
+    GAME("1991", sf2jl,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (Japan 920312)",                    0),
+    GAME("1991", sf2qp1,    "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (Quicken Pt-I, bootleg)",           0),
+    GAME("1991", sf2qp2,    "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (Quicken, bootleg)",                0),
+    GAME("1992", sf2rk,     "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (RK, bootleg)",                     0),
+    GAME("1992", sf2rules,  "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (bootleg with rules screen)",       0),
+    GAME("1992", sf2stt,    "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (TAB Austria, bootleg, set 2)",     2),
+    GAME("1991", sf2thndr,  "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 1)", 0),
+    GAME("1991", sf2thndr2, "sf2", cps1_10mhz, 2, 6, 0, "bootleg", "Street Fighter II: The World Warrior (Thunder Edition, bootleg, set 2)", 0),
+    GAME("1991", sf2ua,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910206)",                      0),
+    GAME("1991", sf2ub,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910214)",                      0),
+    GAME("1991", sf2uc,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910306)",                      0),
+    GAME("1991", sf2ud,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910318)",                      0),
+    GAME("1991", sf2ue,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910228)",                      0),
+    GAME("1991", sf2uf,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910411)",                      0),
+    GAME("1991", sf2ug,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910522, Rev. G)",              0),
+    GAME("1991", sf2uh,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910522, Rev. H)",              0),
+    GAME("1991", sf2ui,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 910522, Rev. I)",              0),
+    GAME("1991", sf2uk,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 911101)",                      0),
+    GAME("1991", sf2um,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 920312)",                      0),
 };
 
-const RomJuego cps1_roms = { "sf2", sets, ROM_N(sets), 0, 0 };
+const ArcadeSets cps1_roms = { "sf2", sets, 36, NULL, 0 };

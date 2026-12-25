@@ -1,4 +1,4 @@
-/* El driver de Final Fight para la ventana común: el de CPS1 (placas/cps1/src/cps1_driver.h), con sus tres botones */
+/* Final Fight para la ventana común: el driver es el de CPS1 (placas/cps1/src/cps1_driver.h) */
 #include "cps1_driver.h"
 
-CPS1_ARCADE_JUEGO("ffight", 3);
+CPS1_ARCADE_JUEGO;

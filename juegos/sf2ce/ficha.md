@@ -11,6 +11,48 @@ sf2ce
 Padre: sf2ce — Street Fighter II': Champion Edition (World 920513) (1992, Capcom).
 Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| sf2ce | - | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (World 920513) |
+| sf2acc | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1) |
+| sf2acca | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2) |
+| sf2accp2 | sf2ce | 1992 | bootleg (Testron) | 2 | 6 | Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg) |
+| sf2amf | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Alpha Magic-F, bootleg) |
+| sf2amf2 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1) |
+| sf2bhh | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Hung Hsi, bootleg) |
+| sf2cebltw | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition ('Taiwan' bootleg with PAL) |
+| sf2ceea | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (World 920313) |
+| sf2ceec | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (World 920803) |
+| sf2ceja | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (Japan 920322) |
+| sf2cejb | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (Japan 920513) |
+| sf2cejc | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (Japan 920803) |
+| sf2cet | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (Taiwan 920313) |
+| sf2ceua | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (USA 920313) |
+| sf2ceub | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (USA 920513) |
+| sf2ceuc | sf2ce | 1992 | Capcom | 2 | 6 | Street Fighter II': Champion Edition (USA 920803) |
+| sf2ceupl | sf2ce | 1992 | bootleg (UPL?) | 2 | 6 | Street Fighter II': Champion Edition (Japan 920322, UPL bootleg?) |
+| sf2dkot2 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg) |
+| sf2dongb | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg) |
+| sf2koryu | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg) |
+| sf2level | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (bootleg with level selection) |
+| sf2m10 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M10, bootleg) |
+| sf2m2 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M2, bootleg) |
+| sf2m3 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M3, bootleg) |
+| sf2m4 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M4, bootleg) |
+| sf2m5 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M5, bootleg) |
+| sf2m6 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M6, bootleg) |
+| sf2m7 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M7, bootleg) |
+| sf2m8 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (M8, bootleg) |
+| sf2rb | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 1) |
+| sf2rb2 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 2) |
+| sf2rb3 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Rainbow, bootleg, set 3) |
+| sf2re | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (RE, bootleg) |
+| sf2red | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Red Wave, bootleg, set 1) |
+| sf2reda | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Red Wave, bootleg, set 2) |
+| sf2redp2 | sf2ce | 1992? | bootleg | 2 | 6 | Street Fighter II': Champion Edition (Red Wave PtII, bootleg) |
+| sf2v004 | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (V004, bootleg) |
+| sf2yyc | sf2ce | 1992 | bootleg | 2 | 6 | Street Fighter II': Champion Edition (YYC, bootleg) |
+
 ### sf2ce (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

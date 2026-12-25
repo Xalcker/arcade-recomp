@@ -6,6 +6,7 @@ palabras de 2 bytes en grupos de 4 (ROM_LOAD32_WORD), y los sprites, en grupos d
 """
 CABECERA = "xmen_load.h"
 NOMBRE = "xmen_roms"
+MAQUINA = "xmen_maquina"
 COMUNES = True
 REGIONES = {
     "maincpu": ("XM_REG_PROG", "ROM_BYTE"),

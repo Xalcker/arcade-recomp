@@ -32,7 +32,11 @@ def _seccion_sets(maquinas, padre):
     filas.append("Padre: %s — %s (%s, %s)." % (p.nombre, p.descripcion, p.anio or "?", p.fabricante or "?"))
     filas.append("Driver en MAME: `%s` (estado `%s`)." % (p.driver or "?", p.estado_driver or "?"))
     filas.append("")
-    for m in [p] + [x for x in maquinas if x.nombre != padre]:
+    todas = [p] + [x for x in maquinas if x.nombre != padre]
+    filas.extend(comun.ENCABEZADO_SETS)
+    filas.extend(comun.escribir_fila_set(comun.fila_de_set(m)) for m in todas)
+    filas.append("")
+    for m in todas:
         if m.nombre == padre:
             filas.append("### %s (padre)" % m.nombre)
         else:

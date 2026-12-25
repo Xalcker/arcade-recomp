@@ -11,6 +11,20 @@ xmen
 Padre: xmen — X-Men (4 Players ver EBA) (1992, Konami).
 Driver en MAME: `konami/xmen.cpp` (estado `imperfect`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| xmen | - | 1992 | Konami | 4 | 3 | X-Men (4 Players ver EBA) |
+| xmen2pa | xmen | 1992 | Konami | 2 | 3 | X-Men (2 Players ver AAA) |
+| xmen2pe | xmen | 1992 | Konami | 2 | 3 | X-Men (2 Players ver EAA) |
+| xmen2pj | xmen | 1992 | Konami | 2 | 3 | X-Men (2 Players ver JAA) |
+| xmen2pu | xmen | 1992 | Konami | 2 | 3 | X-Men (2 Players ver UAB) |
+| xmena | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver AEA) |
+| xmenaa | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver ADA) |
+| xmenj | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver JBA) |
+| xmenja | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver JEA) |
+| xmenu | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver UBB) |
+| xmenua | xmen | 1992 | Konami | 4 | 3 | X-Men (4 Players ver UEB) |
+
 ### xmen (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |

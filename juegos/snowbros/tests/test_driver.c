@@ -11,6 +11,7 @@
 
 #include "arcade_juego.h"
 #include "crc32.h"
+#include "snowbros_load.h"
 
 static int fallos;
 #define OK(c) do { if (!(c)) { fallos++; printf("FALLO línea %d: %s\n", __LINE__, #c); } } while (0)
@@ -44,7 +45,8 @@ static void correr(void *m, long desde, long hasta)
 
 static uint32_t imagen_crc(void *m)
 {
-    return crc32_calcular(arcade_juego.imagen(m), (size_t)arcade_juego.ancho * arcade_juego.alto * sizeof(uint32_t));
+    return crc32_calcular(arcade_juego.imagen(m),
+                          (size_t)snowbros_maquina.ancho * (size_t)snowbros_maquina.alto * sizeof(uint32_t));
 }
 
 static uint8_t *estado(void *m, size_t *n)
@@ -60,8 +62,7 @@ int main(int argc, char **argv)
 {
     char err[1200] = "";
     if (argc > 2) { fprintf(stderr, "uso: test_driver [CARPETA_DE_ROMS]\n"); return 2; }
-    OK(arcade_juego.ancho == 256 && arcade_juego.alto == 224 && arcade_juego.botones == 3);
-    OK(arcade_juego.cuadros_por_segundo > 57.49 && arcade_juego.cuadros_por_segundo < 57.51);
+    OK(arcade_juego.sets == &snowbros_roms && arcade_set(arcade_juego.sets, arcade_juego.set, err, sizeof err) != NULL);
     OK(arcade_juego.abrir("no_existe", arcade_juego.set, 0, err, sizeof err) == NULL && err[0]);
     if (argc < 2) {
         printf("test_driver (sin ROM): %d fallos\n", fallos);

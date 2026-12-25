@@ -97,9 +97,26 @@ class Run(unittest.TestCase):
     def test_la_ayuda_dice_todas_las_opciones(self):
         r = self.correr("--ayuda", roms=False)
         for o in ("--set NOMBRE", "--mode MODO", "--estado-cargar ARCHIVO", "--medir-watchdog ARCHIVO", "--pila", "--nvram ARCHIVO",
-                  "--romper K", "--por-vector", "--jugar", "la de la ficha", "uso: pruebarun CARPETA"):
+                  "--romper K", "--por-vector", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA"):
             self.assertIn(o, r.stdout)
         self.assertEqual(r.stderr, "")
+
+    def test_describir_dice_la_maquina_y_los_sets(self):
+        r = self.correr("--describir", roms=False)
+        self.assertEqual(r.stdout.splitlines(), [
+            "prueba: imagen de 4x2, 60.000000 cuadros por segundo, audio a 6000 Hz",
+            "  maincpu       120000 Hz  Motorola MC68000",
+            "  ymsnd        3579545 Hz  YM2151 OPM",
+            "2 sets:",
+            "  prueba       -         1990  jugadores: 2  botones: 1  Una prueba (World), Prueba",
+            "  pruebaj      prueba    1991? jugadores: 4  botones: 3  Una prueba (Japan), Prueba"])
+
+    def test_la_maquina_es_la_del_set_que_corre(self):
+        """El clon tiene su propia máquina: otra frecuencia de audio y dos niveles de IRQ, que se anotan con su nivel."""
+        self.correr("--set", "pruebaj", "--wav", self.en("j.wav"), "--medir-irq", self.en("j"))
+        with wave.open(self.en("j.wav")) as w:
+            self.assertEqual(w.getframerate(), 3000)
+        self.assertRegex(self.leer("j").decode(), r"\A1 4 \d+ 000[0-9A-F]{3}\n2 4 ")
 
     def test_lo_que_se_usa_mal_sale_con_2_y_dice_por_que(self):
         for args, dice in (

@@ -39,7 +39,7 @@ import chasis  # noqa: E402
 
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("snowbros_load.c", "snowbros_bus.c", "snowbros_placa.c",
                                                    "snowbros_oraculo.c", "snowbros_video.c", "snowbros_estado.c",
-                                                   "snowbros_sets.c", "snowbros_sonido.c")] + chasis.FUENTES + [
+                                                   "snowbros_maquina.c", "snowbros_sets.c", "snowbros_sonido.c")] + chasis.FUENTES + [
     os.path.join(RAIZ, "nucleos", "bus", "bus.c"),
     os.path.join(RAIZ, "nucleos", "z80", "z80.c"), os.path.join(RAIZ, "nucleos", "ym3812", "opl2_temporizadores.c"),
     os.path.join(RAIZ, "nucleos", "ym3812", "opl2.c"), os.path.join(RAIZ, "nucleos", "remuestreo", "lofi.c"),

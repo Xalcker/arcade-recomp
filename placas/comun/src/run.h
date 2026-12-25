@@ -57,14 +57,12 @@ typedef struct {
 
 typedef struct {
     /* --- Lo que dice toda placa --- */
-    const RomJuego *roms;
+    const ArcadeSets *sets;     /* la tabla del juego: de ahí salen la imagen, el audio, las IRQ y los jugadores de cada set */
     const char *programa;       /* NULL = «<id>run» */
     const char *set_recomp;     /* el set del código recompilado, o NULL si el programa no lo lleva */
     const char *con_roms;       /* la variable de CMake con la que lo llevaría */
     long frames;                /* cuántos fotogramas corre si no se dice */
     uint32_t ram_base;          /* dónde ve el 68000 la RAM de trabajo (g->ram) */
-    unsigned irqs;              /* los niveles de IRQ que usa el juego: el bit n es el nivel n */
-    int ancho, alto, audio_hz;
     const RunEntrada *entradas;
     int n_entradas;
 
@@ -76,7 +74,6 @@ typedef struct {
     /* Qué difiere entre las dos corridas de --mode validate, o NULL. El 68000, la RAM de trabajo, los ciclos y los contadores
      * comunes ya están comparados */
     const char *(*comparar)(const struct M68K_HOST *a, const struct M68K_HOST *b);
-    int (*jugadores)(const char *set);                  /* cuántos tiene como mucho */
     int (*oraculo)(struct M68K_HOST *g, const char *ruta, const char *set, uint64_t maximo);
     void (*estado)(struct M68K_HOST *g, EstadoPlaca *e);
     size_t (*audio)(struct M68K_HOST *g, int16_t *muestras, size_t max);        /* estéreo; cuántas entregó */

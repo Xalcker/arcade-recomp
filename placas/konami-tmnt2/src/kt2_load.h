@@ -23,12 +23,12 @@ enum {
 };
 #define KT2_EEPROM_TAM 128u
 
-/* RomSet.opciones: lo que el set tiene cableado. Sin nada, 4 jugadores sin Start */
-#define KT2_2_JUGADORES 1u
-#define KT2_CON_START   2u          /* cada jugador trae además un botón Start (bit 7 de su puerto) */
+/* ArcadeSet.opciones: lo que el set tiene cableado */
+#define KT2_CON_START 1u            /* cada jugador trae además un botón Start (bit 7 de su puerto) */
 
-/* El que define la tabla de cada juego */
-extern const RomJuego kt2_roms;
+/* La máquina de la placa (kt2_maquina.c) y la tabla de sets de cada juego */
+extern const ArcadeMaquina kt2_maquina;
+extern const ArcadeSets kt2_roms;
 
 /* Los controles del set según MAME (medidos en 0.289): cuántos jugadores tiene cableados y si hay Start. Sin Start, la
  * partida se arranca con el botón 1. En los sets de 2 jugadores, P3 y P4 y las monedas 3 y 4 no hacen nada. Devuelve 0, o 1

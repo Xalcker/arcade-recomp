@@ -11,6 +11,15 @@ snowbros
 Padre: snowbros — Snow Bros. - Nick & Tom (set 1) (1990, Toaplan).
 Driver en MAME: `kaneko/snowbros.cpp` (estado `good`).
 
+| Set | Padre | Año | Fabricante | Jugadores | Botones | Título |
+|---|---|---|---|---|---|---|
+| snowbros | - | 1990 | Toaplan | 2 | 3 | Snow Bros. - Nick & Tom (set 1) |
+| snowbrosa | snowbros | 1990 | Toaplan | 2 | 3 | Snow Bros. - Nick & Tom (set 2) |
+| snowbrosb | snowbros | 1990 | Toaplan | 2 | 3 | Snow Bros. - Nick & Tom (set 3) |
+| snowbrosc | snowbros | 1990 | Toaplan | 2 | 3 | Snow Bros. - Nick & Tom (set 4) |
+| snowbrosd | snowbros | 1990 | Toaplan (Dooyong license) | 2 | 3 | Snow Bros. - Nick & Tom (Dooyong license) |
+| snowbrosj | snowbros | 1990 | Toaplan | 2 | 3 | Snow Bros. - Nick & Tom (Japan) |
+
 ### snowbros (padre)
 
 | Archivo | Tamaño | CRC-32 | SHA-1 | Región | Desplazamiento | Estado | merge |
