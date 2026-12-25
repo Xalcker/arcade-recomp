@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de xmen. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/xmen/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/xmen/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "xmen_load.h"
 
@@ -128,18 +127,19 @@ static const RomTrozo t_xmenua[] = {
       XM_REG_EEPROM, ROM_LINEAL, 0, 0x0, 0x80, 0x0 },
 };
 
-static const RomSet sets[] = {
-    { "xmen", t_xmen, ROM_N(t_xmen), 0, 0 },
-    { "xmen2pa", t_xmen2pa, ROM_N(t_xmen2pa), 0, 0 },
-    { "xmen2pe", t_xmen2pe, ROM_N(t_xmen2pe), 0, 0 },
-    { "xmen2pj", t_xmen2pj, ROM_N(t_xmen2pj), 0, 0 },
-    { "xmen2pu", t_xmen2pu, ROM_N(t_xmen2pu), 0, 0 },
-    { "xmena", t_xmena, ROM_N(t_xmena), 0, 0 },
-    { "xmenaa", t_xmenaa, ROM_N(t_xmenaa), 0, 0 },
-    { "xmenj", t_xmenj, ROM_N(t_xmenj), 0, 0 },
-    { "xmenja", t_xmenja, ROM_N(t_xmenja), 0, 0 },
-    { "xmenu", t_xmenu, ROM_N(t_xmenu), 0, 0 },
-    { "xmenua", t_xmenua, ROM_N(t_xmenua), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1992", xmen,    NULL,   xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver EBA)", 0),
+    GAME("1992", xmen2pa, "xmen", xmen_maquina, 2, 3, 0, "Konami", "X-Men (2 Players ver AAA)", 0),
+    GAME("1992", xmen2pe, "xmen", xmen_maquina, 2, 3, 0, "Konami", "X-Men (2 Players ver EAA)", 0),
+    GAME("1992", xmen2pj, "xmen", xmen_maquina, 2, 3, 0, "Konami", "X-Men (2 Players ver JAA)", 0),
+    GAME("1992", xmen2pu, "xmen", xmen_maquina, 2, 3, 0, "Konami", "X-Men (2 Players ver UAB)", 0),
+    GAME("1992", xmena,   "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver AEA)", 0),
+    GAME("1992", xmenaa,  "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver ADA)", 0),
+    GAME("1992", xmenj,   "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver JBA)", 0),
+    GAME("1992", xmenja,  "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver JEA)", 0),
+    GAME("1992", xmenu,   "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver UBB)", 0),
+    GAME("1992", xmenua,  "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver UEB)", 0),
 };
 
-const RomJuego xmen_roms = { "xmen", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+const ArcadeSets xmen_roms = { "xmen", sets, 11, comunes, ROM_N(comunes) };

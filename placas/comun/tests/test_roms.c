@@ -143,23 +143,32 @@ static void cargador(const char *dir)
     /* La EEPROM es de los dos sets. El clon reparte su programa en dos mitades cruzadas, y sobre los gráficos pone un trozo que
      * tapa a otro */
     const RomTrozo comunes[] = { { "e.nv", 0, TAM, crc_c, sha_c, NV, ROM_LINEAL, 0, 0, TAM, 0 } };
-    const RomTrozo padre[] = {
+    const RomTrozo t_padre[] = {
         { "p.bin", 0, TAM, crc_a, sha_a, PROG, ROM_LINEAL, 0, 0, TAM, 0 },
         { "g.bin", 0, TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
     };
-    const RomTrozo clon[] = {
+    const RomTrozo t_clon[] = {
         { "otro.bin", "p.bin", TAM, crc_a, sha_a, PROG, ROM_LINEAL, 0, 0, TAM / 2, TAM / 2 },
         { "otro.bin", "p.bin", TAM, crc_a, sha_a, PROG, ROM_LINEAL, 0, TAM / 2, TAM / 2, 0 },
         { "g.bin", 0, TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
         { "otro.bin", "p.bin", TAM, crc_a, sha_a, GFX, ROM_LINEAL, 0, 0, 2, 4 },
     };
-    const RomSet sets[] = { { "padre", padre, ROM_N(padre), 0, 0 }, { "clon", clon, ROM_N(clon), 0, 5 } };
-    const RomJuego juego = { "padre", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+    static const ArcadeMaquina maquina = { .ancho = 8, .alto = 8, .cuadros_por_segundo = 60.0, .audio_hz = 48000 };
+    const ArcadeSet sets[] = {
+        GAME("1990", padre, NULL,    maquina, 2, 3, 0, "Nadie", "Un juego (World)", 0),
+        GAME("1991", clon,  "padre", maquina, 4, 6, 5, "Otro",  "Un juego (Japan)", 1),
+    };
+    const ArcadeSets juego = { "padre", sets, ROM_N(sets), comunes, ROM_N(comunes) };
     RomRegion r[REGIONES] = { { prog, sizeof prog }, { gfx, sizeof gfx }, { nv, sizeof nv } };
 
+    /* La fila de la tabla: cada columna en su campo, y las ROM de t_<set> */
+    const ArcadeSet *s = arcade_set(&juego, "clon", NULL, 0);
+    OK(s == &sets[1] && !strcmp(s->anio, "1991") && !strcmp(s->padre, "padre") && s->maquina == &maquina && s->jugadores == 4);
+    OK(s->botones == 6 && s->opciones == 5 && !strcmp(s->fabricante, "Otro") && !strcmp(s->titulo, "Un juego (Japan)"));
+    OK(s->sin_volcado == 1 && s->trozos == t_clon && s->n == 4 && !sets[0].padre && sets[0].n == 2);
+    OK(arcade_set(&juego, "nada", err, sizeof err) == NULL && strstr(err, "set desconocido: nada") && strstr(err, "no es un set de padre"));
+
     OK(roms_archivos(&juego, &sets[0]) == 3 && roms_archivos(&juego, &sets[1]) == 3);
-    OK(roms_set(&juego, "clon", NULL, 0) == &sets[1] && roms_set(&juego, "clon", NULL, 0)->opciones == 5);
-    OK(roms_set(&juego, "nada", err, sizeof err) == NULL && strstr(err, "set desconocido: nada") && strstr(err, "no es un set de padre"));
     OK(strcmp(roms_nombre(&juego, 0), "padre") == 0 && strcmp(roms_nombre(&juego, 1), "clon") == 0);
     OK(roms_nombre(&juego, -1) == NULL && roms_nombre(&juego, 2) == NULL);
     OK(roms_fin(&juego, &sets[1], PROG) == TAM && roms_fin(&juego, &sets[1], NV) == TAM && roms_fin(&juego, &sets[1], 7) == 0);
@@ -223,17 +232,23 @@ static void cargador(const char *dir)
     OK(roms_cargar(&juego, dir, "nada", r, REGIONES, err, sizeof err) == 1 && strstr(err, "set desconocido: nada"));
 
     /* Con el CRC-32 bueno y otro SHA-1 tampoco vale. Y dos filas pueden pedir el mismo nombre con distinto contenido */
-    const RomTrozo otro_sha[] = { { "p.bin", 0, TAM, crc_a, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
-    const RomTrozo mismo_nombre[] = {
+    const RomTrozo t_otro_sha[] = { { "p.bin", 0, TAM, crc_a, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    const RomTrozo t_mismo[] = {
         { "g.bin", 0, TAM, crc_b, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 },
         { "g.bin", 0, TAM, crc_a, sha_a, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
     };
-    const RomSet raros[] = { { "sha", otro_sha, 1, 0, 0 }, { "clon", mismo_nombre, 2, 0, 0 } };
-    const RomJuego juego2 = { "sha", raros, ROM_N(raros), NULL, 0 };
-    OK(roms_cargar(&juego2, dir, "sha", r, REGIONES, err, sizeof err) == 1 && strstr(err, "p.bin: SHA-1 ") == err);
-    escribir(del_clon, "g.bin", bytes_a, TAM);
+    const ArcadeSet raros[] = {
+        GAME("1990", otro_sha, NULL,       maquina, 1, 1, 0, "Nadie", "Otro SHA-1", 0),
+        GAME("1990", mismo,    "otro_sha", maquina, 1, 1, 0, "Nadie", "El mismo nombre", 0),
+    };
+    const ArcadeSets juego2 = { "otro_sha", raros, ROM_N(raros), NULL, 0 };
+    char del_otro[1024];
+    snprintf(del_otro, sizeof del_otro, "%s/mismo", dir);
+    OK(crear_carpeta(del_otro) == 0);
+    OK(roms_cargar(&juego2, dir, "otro_sha", r, REGIONES, err, sizeof err) == 1 && strstr(err, "p.bin: SHA-1 ") == err);
+    escribir(del_otro, "g.bin", bytes_a, TAM);
     OK(roms_archivos(&juego2, &raros[1]) == 2);
-    OK(roms_cargar(&juego2, dir, "clon", r, REGIONES, err, sizeof err) == 0 && !memcmp(prog, bytes_b, TAM) && !memcmp(gfx, bytes_a, TAM));
+    OK(roms_cargar(&juego2, dir, "mismo", r, REGIONES, err, sizeof err) == 0 && !memcmp(prog, bytes_b, TAM) && !memcmp(gfx, bytes_a, TAM));
 
     /* Una imagen cruda del programa */
     char ruta[1024];

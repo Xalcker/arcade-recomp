@@ -251,7 +251,7 @@ int main(int argc, char **argv)
             malos++;
             continue;
         }
-        const RomSet *info = roms_set(cps1_juego.roms, s, NULL, 0);
+        const ArcadeSet *info = arcade_set(cps1_juego.roms, s, NULL, 0);
         printf("%s: %d archivos correctos\n", s, roms_archivos(cps1_juego.roms, info));
         if (info->sin_volcado)
             printf("%s: aviso: faltan %d ROM que MAME no tiene volcadas; el juego está incompleto\n", s, info->sin_volcado);

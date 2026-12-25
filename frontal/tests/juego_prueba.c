@@ -2,7 +2,8 @@
  * Un juego de mentira para probar `frontal` sin ROM: la «placa» es un contador de cuadros y unos acumuladores de lo pulsado, la
  * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó. Tiene una
  * opción al momento (imagen ancha, con un margen verde a cada lado), otra que se aplica al reiniciar (el nivel, guardado en la
- * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Declara seis botones.
+ * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Tiene dos sets, cada uno con su
+ * máquina y sus botones.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,9 +32,11 @@ typedef struct {
 static void *abrir(const char *roms, const char *set, int interprete, char *err, size_t errn)
 {
     (void)roms;
+    (void)set;                      /* un set que no está en la tabla no llega aquí */
     (void)interprete;
-    if (strcmp(set, "prueba")) { snprintf(err, errn, "set desconocido: %s", set); return NULL; }
-    return calloc(1, sizeof(Maquina));
+    Maquina *m = calloc(1, sizeof *m);
+    if (!m) snprintf(err, errn, "sin memoria");
+    return m;
 }
 
 static void cerrar(void *m) { free(m); }
@@ -162,10 +165,21 @@ static int servicio(void *p)
 
 static const char *error(const void *p) { return ((const Maquina *)p)->rota ? "fallo de prueba" : NULL; }
 
+static const ArcadeMaquina maquina = {
+    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO, .cuadros_por_segundo = 60.0, .audio_hz = 48000,
+};
+/* El de dos botones tiene otra máquina: la ventana usa la del set que abre */
+static const ArcadeMaquina otra_maquina = {
+    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO / 2, .cuadros_por_segundo = 30.0, .audio_hz = 24000,
+};
+static const ArcadeSet filas[] = {
+    GAME_SIN_ROMS("2026", prueba,  NULL,     maquina,      4, 6, 0, "Nadie", "Juego de prueba"),
+    GAME_SIN_ROMS("2026", prueba2, "prueba", otra_maquina, 4, 2, 0, "Nadie", "Juego de prueba (2 botones)"),
+};
+static const ArcadeSets tabla = { "juego_prueba", filas, 2, NULL, 0 };
+
 const ArcadeJuego arcade_juego = {
-    "juego_prueba", "prueba", ANCHO, ALTO, 60.0, 48000,
-    abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
+    &tabla, "prueba", abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
     ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL,
-    6                               /* botones */
 };

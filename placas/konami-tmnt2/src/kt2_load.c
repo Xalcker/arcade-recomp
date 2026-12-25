@@ -6,9 +6,9 @@
 
 int kt2_controles_de_set(const char *set, int *jugadores, int *start)
 {
-    const RomSet *s = roms_set(&kt2_roms, set, NULL, 0);
+    const ArcadeSet *s = arcade_set(&kt2_roms, set, NULL, 0);
     if (!s) return 1;
-    *jugadores = s->opciones & KT2_2_JUGADORES ? 2 : 4;
+    *jugadores = s->jugadores;
     *start = (s->opciones & KT2_CON_START) != 0;
     return 0;
 }

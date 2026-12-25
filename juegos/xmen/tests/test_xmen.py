@@ -42,7 +42,8 @@ NUCLEOS = ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c", "er5911/eeprom_er5
            "k053247/k053247.c", "k053251/k053251.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c",
            "z80/z80.c", "k054321/k321.c", "k054539/k539.c", "remuestreo/lofi.c")
 FUENTES = [os.path.join(JUEGO, "src", n) for n in ("xmen_load.c", "xmen_bus.c", "xmen_placa.c", "xmen_oraculo.c",
-                                                   "xmen_video.c", "xmen_sets.c", "xmen_sonido.c", "xmen_estado.c")] + [
+                                                   "xmen_video.c", "xmen_maquina.c", "xmen_sets.c", "xmen_sonido.c",
+                                                   "xmen_estado.c")] + [
     os.path.join(RAIZ, "nucleos", *n.split("/")) for n in NUCLEOS] + chasis.FUENTES
 INCLUIR = [os.path.join(JUEGO, "src")] + chasis.INCLUIR + [os.path.join(RAIZ, "nucleos", n.split("/")[0]) for n in NUCLEOS] + [
     os.path.join(RAIZ, "nucleos", "m68k_placa")]       # solo cabeceras

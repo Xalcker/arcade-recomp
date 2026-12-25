@@ -1,7 +1,7 @@
 /*
- * Lo que cada juego de CPS1 dice de sí mismo, en juegos/<id>/src/<id>_juego.c: el tamaño de sus gráficos, el reloj y el perfil de
- * cada set (dónde está su E/S, qué CPS-B y qué mapeador lleva y qué tiene de más). La placa no nombra a ningún juego: agregar uno
- * no toca placas/cps1, salvo que traiga un chip o una rareza que aquí no estén.
+ * Lo que cada juego de CPS1 dice de sí mismo, en juegos/<id>/src/<id>_juego.c: el tamaño de sus gráficos y el perfil de cada set
+ * (dónde está su E/S, qué CPS-B y qué mapeador lleva y qué tiene de más). La placa no nombra a ningún juego: agregar uno no toca
+ * placas/cps1, salvo que traiga un chip o una rareza que aquí no estén.
  *
  * Un perfil es una fila por hardware, con los sets que lo comparten:
  *
@@ -10,9 +10,10 @@
  *         .es = { CPS1_ES_3_BOTONES(0x20, 0x0004), .dip = { 0xFF, 0xF4, 0x9F } },
  *         .video = { .cpsb = &cps1_b04, .mapa = &MIPAL } },
  *   };
- *   const Cps1Juego cps1_juego = { &cps1_roms, 0x200000, 10, PERFILES, ROM_N(PERFILES) };
+ *   const Cps1Juego cps1_juego = { &cps1_roms, 0x200000, PERFILES, ROM_N(PERFILES) };
  *
- * La E/S de un set se mide en MAME con placas/cps1/mame/perfil_es.lua. La tabla de sets (cps1_roms) se genera desde la ficha.
+ * La E/S de un set se mide en MAME con placas/cps1/mame/perfil_es.lua. La tabla de sets (cps1_roms) se genera desde la ficha y
+ * dice con qué máquina corre cada uno: con el 68000 a 10 o a 12 MHz (cps1_maquina.c).
  */
 #ifndef CPS1_JUEGO_H
 #define CPS1_JUEGO_H
@@ -29,14 +30,14 @@ typedef struct {
 } Cps1Perfil;
 
 typedef struct {
-    const RomJuego *roms;       /* la tabla de sets */
+    const ArcadeSets *roms;     /* la tabla de sets */
     uint32_t gfx_tam;           /* tamaño de la región de gráficos */
-    int mhz;                    /* reloj del 68000 de todos sus sets */
     const Cps1Perfil *perfiles;
     int n_perfiles;
 } Cps1Juego;
 
-extern const RomJuego cps1_roms;        /* juegos/<id>/src/<id>_sets.c, generado */
+extern const ArcadeMaquina cps1_10mhz, cps1_12mhz;
+extern const ArcadeSets cps1_roms;      /* juegos/<id>/src/<id>_sets.c, generado */
 extern const Cps1Juego cps1_juego;      /* juegos/<id>/src/<id>_juego.c */
 
 /* El perfil de un set, o NULL si el juego no lo tiene */

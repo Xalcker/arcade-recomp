@@ -42,7 +42,8 @@ static void correr(void *m, long desde, long hasta)
 
 static uint32_t imagen_crc(void *m)
 {
-    return crc32_calcular(arcade_juego.imagen(m), (size_t)arcade_juego.ancho * arcade_juego.alto * sizeof(uint32_t));
+    const ArcadeMaquina *q = arcade_juego.sets->sets[0].maquina;
+    return crc32_calcular(arcade_juego.imagen(m), (size_t)q->ancho * (size_t)q->alto * sizeof(uint32_t));
 }
 
 static uint8_t *estado(void *m, size_t *n)

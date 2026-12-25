@@ -105,8 +105,6 @@ static const char *comparar(const Xmen *a, const Xmen *b)
     return NULL;
 }
 
-static int jugadores(const char *set) { (void)set; return 4; }      /* en los sets de dos, los otros dos no llegan al juego */
-
 static const uint8_t *dibujar(Xmen *g, long k)
 {
     static u8 rgb[XM_ANCHO * XM_ALTO * 3];
@@ -126,15 +124,14 @@ static void resumen(const Xmen *g, const char *set)
 }
 
 const RunPlaca run_placa = {
-    .roms = &xmen_roms,
+    .sets = &xmen_roms,
 #ifdef XMEN_CON_RECOMP
     .set_recomp = XMEN_SET_RECOMP, .cuadro_nativo = xmen_cuadro_nativo,
 #endif
     .con_roms = "XMEN_ROMS",
-    .frames = 1500, .ram_base = XM_RAM_BASE, .irqs = 1u << 3 | 1u << 5,
-    .ancho = XM_ANCHO, .alto = XM_ALTO, .audio_hz = (int)XM_AUD_HZ,
+    .frames = 1500, .ram_base = XM_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = xmen_cuadro, .comparar = comparar, .jugadores = jugadores, .oraculo = xmen_oraculo_abrir,
+    .cargar = cargar, .cuadro = xmen_cuadro, .comparar = comparar, .oraculo = xmen_oraculo_abrir,
     .estado = xmen_estado, .audio = xmen_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
     .medir_watchdog = medir_watchdog, .inicio = xmen_cuadro_inicio, .despues = xmen_despues,
     .nvram = nvram, .nvram_tam = XM_NV_TAM,

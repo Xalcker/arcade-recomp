@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de snowbros. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/snowbros/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/snowbros/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "snowbros_load.h"
 
@@ -55,13 +54,14 @@ static const RomTrozo t_snowbrosj[] = {
       SB_REG_PROG, ROM_BYTE, 0, 0x0, 0x20000, 0x1 },
 };
 
-static const RomSet sets[] = {
-    { "snowbros", t_snowbros, ROM_N(t_snowbros), 0, 0 },
-    { "snowbrosa", t_snowbrosa, ROM_N(t_snowbrosa), 0, 0 },
-    { "snowbrosb", t_snowbrosb, ROM_N(t_snowbrosb), 0, 0 },
-    { "snowbrosc", t_snowbrosc, ROM_N(t_snowbrosc), 0, 0 },
-    { "snowbrosd", t_snowbrosd, ROM_N(t_snowbrosd), 0, SB_DSW1_SIN_REGION },
-    { "snowbrosj", t_snowbrosj, ROM_N(t_snowbrosj), 0, SB_DSW1_SIN_REGION },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1990", snowbros,  NULL,       snowbros_maquina, 2, 3, 0,                  "Toaplan",                   "Snow Bros. - Nick & Tom (set 1)",           0),
+    GAME("1990", snowbrosa, "snowbros", snowbros_maquina, 2, 3, 0,                  "Toaplan",                   "Snow Bros. - Nick & Tom (set 2)",           0),
+    GAME("1990", snowbrosb, "snowbros", snowbros_maquina, 2, 3, 0,                  "Toaplan",                   "Snow Bros. - Nick & Tom (set 3)",           0),
+    GAME("1990", snowbrosc, "snowbros", snowbros_maquina, 2, 3, 0,                  "Toaplan",                   "Snow Bros. - Nick & Tom (set 4)",           0),
+    GAME("1990", snowbrosd, "snowbros", snowbros_maquina, 2, 3, SB_DSW1_SIN_REGION, "Toaplan (Dooyong license)", "Snow Bros. - Nick & Tom (Dooyong license)", 0),
+    GAME("1990", snowbrosj, "snowbros", snowbros_maquina, 2, 3, SB_DSW1_SIN_REGION, "Toaplan",                   "Snow Bros. - Nick & Tom (Japan)",           0),
 };
 
-const RomJuego snowbros_roms = { "snowbros", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+const ArcadeSets snowbros_roms = { "snowbros", sets, 6, comunes, ROM_N(comunes) };

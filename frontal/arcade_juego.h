@@ -11,6 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "arcade_maquina.h"     /* placas/comun/src: la máquina y los sets del juego */
+
 #define ARCADE_JUGADORES 4
 #define ARCADE_BOTONES   6          /* los botones de juego de cada jugador, a lo más */
 
@@ -58,11 +60,10 @@ typedef struct {
 } ArcadePagina;
 
 typedef struct ArcadeJuego {
-    const char *id;             /* el de juegos/<id> */
+    /* La tabla del juego: su id, y de cada set la máquina (tamaño de la imagen, cuadros por segundo y muestras de audio) y los
+     * botones, que son los que muestra el menú y con los que se reparte un mando */
+    const ArcadeSets *sets;
     const char *set;            /* el set que se abre si no se pide otro: el preparado al compilar */
-    int ancho, alto;            /* píxeles de la imagen; se muestra en 4:3 (ver ancho_actual) */
-    double cuadros_por_segundo;
-    int frecuencia_audio;       /* muestras por segundo de lo que entrega audio() */
 
     /* Carga las ROM del set. `interprete` != 0 pide no usar el código recompilado. NULL y un mensaje en err si falla */
     void *(*abrir)(const char *roms, const char *set, int interprete, char *err, size_t errn);
@@ -85,7 +86,7 @@ typedef struct ArcadeJuego {
 
     /* Lo que sigue es opcional (NULL si el juego no lo tiene). Los drivers inicializan en orden, así que lo nuevo va al final */
 
-    /* El ancho de imagen() ahora, si el juego sabe dibujar más a lo ancho que `ancho`: la ventana mantiene la altura y
+    /* El ancho de imagen() ahora, si el juego sabe dibujar más a lo ancho que su máquina: la ventana mantiene la altura y
      * ensancha la proporción en la misma medida */
     int (*ancho_actual)(const void *m);
     /* Las páginas de opciones (a lo más ARCADE_PAGINAS): devuelve cuántas y deja en *p la primera. Se pide tras encender */
@@ -100,9 +101,6 @@ typedef struct ArcadeJuego {
      * Las dos o ninguna */
     size_t (*instantanea_guardar)(void *m, uint8_t *dst, size_t n);
     int (*instantanea_cargar)(void *m, const uint8_t *src, size_t n);    /* 0 si va bien */
-    /* Cuántos botones de juego tiene cada jugador (1 a ARCADE_BOTONES): el menú muestra solo esos y de ahí sale cómo se reparten
-     * en un mando. 0 son 2 */
-    int botones;
 } ArcadeJuego;
 
 extern const ArcadeJuego arcade_juego;

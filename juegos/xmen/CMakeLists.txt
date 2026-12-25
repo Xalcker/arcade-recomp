@@ -33,6 +33,7 @@ add_library(xmen_core STATIC
   src/xmen_bus.c
   src/xmen_estado.c
   src/xmen_load.c
+  src/xmen_maquina.c
   src/xmen_oraculo.c
   src/xmen_placa.c
   src/xmen_sets.c

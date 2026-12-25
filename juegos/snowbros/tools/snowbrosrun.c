@@ -87,8 +87,6 @@ static const char *comparar(const Snowbros *a, const Snowbros *b)
     return NULL;
 }
 
-static int jugadores(const char *set) { (void)set; return 2; }
-
 static const uint8_t *dibujar(Snowbros *g, long k)
 {
     static u8 rgb[SB_ANCHO * SB_ALTO * 3];
@@ -107,15 +105,14 @@ static void resumen(const Snowbros *g, const char *set)
 }
 
 const RunPlaca run_placa = {
-    .roms = &snowbros_roms,
+    .sets = &snowbros_roms,
 #ifdef SNOWBROS_CON_RECOMP
     .set_recomp = SNOWBROS_SET_RECOMP, .cuadro_nativo = snowbros_cuadro_nativo,
 #endif
     .con_roms = "SNOWBROS_ROMS",
-    .frames = 600, .ram_base = SB_RAM_BASE, .irqs = 1u << 4 | 1u << 3 | 1u << 2,
-    .ancho = SB_ANCHO, .alto = SB_ALTO, .audio_hz = (int)SB_AUD_HZ,
+    .frames = 600, .ram_base = SB_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
-    .cargar = cargar, .cuadro = snowbros_cuadro, .comparar = comparar, .jugadores = jugadores, .oraculo = snowbros_oraculo_abrir,
+    .cargar = cargar, .cuadro = snowbros_cuadro, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,
     .estado = snowbros_estado, .audio = snowbros_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
     .medir_watchdog = medir_watchdog, .inicio = snowbros_cuadro_inicio, .despues = snowbros_despues,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),

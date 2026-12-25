@@ -17,8 +17,21 @@
 static const RomTrozo COMUNES[] = {
     { "prueba.bin", 0, 0x1000, PRUEBA_CRC, PRUEBA_SHA1, 0, ROM_LINEAL, 0, 0, 0x1000, 0 },
 };
-static const RomSet SETS[] = { { "prueba", 0, 0, 0, 0 }, { "pruebaj", 0, 0, 0, 0 } };
-static const RomJuego JUEGO = { "prueba", SETS, 2, COMUNES, 1 };
+static const ArcadeMaquina MAQUINA = {
+    .chip = { { "maincpu", "Motorola MC68000", 120000 }, { "ymsnd", "YM2151 OPM", 3579545 } },
+    .ancho = 4, .alto = 2, .cuadros_por_segundo = 60.0, .audio_hz = 6000, .irqs = 1u << 4,
+};
+/* El clon tiene otra máquina: el run tiene que tomar la del set que corre, no la del padre */
+static const ArcadeMaquina MAQUINA_J = {
+    .chip = { { "maincpu", "Motorola MC68000", 120000 } },
+    .ancho = 4, .alto = 2, .cuadros_por_segundo = 60.0, .audio_hz = 3000, .irqs = 1u << 4 | 1u << 2,
+};
+/* Los dos llevan solo la ROM común */
+static const ArcadeSet SETS[] = {
+    GAME_SIN_ROMS("1990",  prueba,  NULL,     MAQUINA,   2, 1, 0, "Prueba", "Una prueba (World)"),
+    GAME_SIN_ROMS("1991?", pruebaj, "prueba", MAQUINA_J, 4, 3, 0, "Prueba", "Una prueba (Japan)"),
+};
+static const ArcadeSets JUEGO = { "prueba", SETS, 2, COMUNES, 1 };
 
 /* --- La placa --- */
 
@@ -113,7 +126,6 @@ static int cargar(Prueba *g, const RunOpciones *o, const uint8_t *nvram, char *e
 }
 
 static const char *comparar(const Prueba *a, const Prueba *b) { return a->mando != b->mando ? "mando" : NULL; }
-static int jugadores(const char *set) { return !strcmp(set, "pruebaj") ? 4 : 2; }
 
 static int volcar(Prueba *g, const char *ruta, const char *set, uint64_t maximo)
 {
@@ -186,14 +198,13 @@ static const RunOpcion OPCIONES[] = {
 };
 
 const RunPlaca run_placa = {
-    .roms = &JUEGO,
+    .sets = &JUEGO,
 #ifdef PRUEBA_CON_RECOMP
     .set_recomp = "prueba", .cuadro_nativo = cuadro_nativo,
 #endif
-    .con_roms = "PRUEBA_ROMS", .frames = 20, .ram_base = 0x100000, .irqs = 1u << 4, .ancho = 4, .alto = 2, .audio_hz = 6000,
-    .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .cargar = cargar, .cuadro = cuadro, .comparar = comparar,
-    .jugadores = jugadores, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar, .medir_irq = medir_irq,
-    .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar,
-    .medir_watchdog = medir_watchdog, .inicio = inicio, .despues = despues, .nvram = nvram, .nvram_tam = 4,
+    .con_roms = "PRUEBA_ROMS", .frames = 20, .ram_base = 0x100000, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
+    .cargar = cargar, .cuadro = cuadro, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio,
+    .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen, .revisar = revisar, .video = video, .antes = antes,
+    .terminar = terminar, .medir_watchdog = medir_watchdog, .inicio = inicio, .despues = despues, .nvram = nvram, .nvram_tam = 4,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

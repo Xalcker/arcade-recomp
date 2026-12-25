@@ -238,6 +238,7 @@ set(CORE_SOURCES
     src/machine/savestate.c src/machine/rewind.c
     src/video/chips.c src/video/video.c
     src/sound/k053260.c src/sound/ym2151.c
+    src/simpsons_maquina.c src/simpsons_sets.c
     src/mods/mods.c
     ${NUCLEOS}/k052109/k052109.c
     ${NUCLEOS}/k053247/k053247.c
@@ -257,6 +258,8 @@ endif()
 add_library(simpsons_core STATIC ${CORE_SOURCES})
 target_include_directories(simpsons_core PUBLIC src src/cpu src/machine
     ${NUCLEOS}/k052109 ${NUCLEOS}/k053247 ${NUCLEOS}/k053251 ${NUCLEOS}/k053260 ${NUCLEOS}/ym2151 ${NUCLEOS}/z80)
+include("${RAIZ}/placas/comun/comun.cmake")
+arcade_descripcion(simpsons_core)
 if(NOT SIMPSONS_WITH_MODS)
     target_compile_definitions(simpsons_core PUBLIC SIMPSONS_NO_MODS=1)
 endif()

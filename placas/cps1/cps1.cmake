@@ -29,6 +29,7 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_es.c"
     "${CPS1_DIR}/src/cps1_estado.c"
     "${CPS1_DIR}/src/cps1_load.c"
+    "${CPS1_DIR}/src/cps1_maquina.c"
     "${CPS1_DIR}/src/cps1_oraculo.c"
     "${CPS1_DIR}/src/cps1_placa.c"
     "${CPS1_DIR}/src/cps1_sonido.c"

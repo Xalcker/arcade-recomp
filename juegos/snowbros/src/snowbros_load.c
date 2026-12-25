@@ -22,7 +22,7 @@ int snowbros_cargar_set(Snowbros *g, const char *carpeta, const char *set, char 
     RomRegion r[SB_REGIONES];
     regiones(g, r);
     if (roms_cargar(&snowbros_roms, carpeta, set, r, SB_REGIONES, err, errn)) return 1;
-    dips_de_fabrica(g, roms_set(&snowbros_roms, set, NULL, 0)->opciones);
+    dips_de_fabrica(g, arcade_set(&snowbros_roms, set, NULL, 0)->opciones);
     return 0;
 }
 

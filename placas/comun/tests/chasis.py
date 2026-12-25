@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(COMUN, "tools"))
 import comun  # noqa: E402
 from sets_desde_ficha import juegos_de  # noqa: E402,F401
 
-FUENTES = [os.path.join(COMUN, "src", n) for n in ("roms.c", "oraculo.c", "estado_placa.c")] + [
+FUENTES = [os.path.join(COMUN, "src", n) for n in ("arcade_maquina.c", "roms.c", "oraculo.c", "estado_placa.c")] + [
     os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1")]
 INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1")]
 RUN = os.path.join(COMUN, "src", "run.c")
@@ -31,7 +31,7 @@ def leer_tabla(ruta):
         texto = f.read()
     trozos = {n: {(a, int(t, 16), c, s) for a, t, c, s, _ in FILA.findall(cuerpo)} for n, cuerpo in
               re.findall(r"static const RomTrozo (\w+)\[\] = \{\n(.*?)\n\};", texto, re.DOTALL)}
-    sets = re.findall(r'^    \{ "([a-z0-9_]+)", t_\1, ROM_N\(t_\1\), ', texto, re.MULTILINE)
+    sets = re.findall(r'^    GAME\("[^"]*", +([a-z0-9_]+),', texto, re.MULTILINE)
     return {s: trozos["t_" + s] | trozos.get("comunes", set()) for s in sets}, sets
 
 

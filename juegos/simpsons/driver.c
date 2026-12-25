@@ -16,10 +16,10 @@
 #include "savestate.h"
 #include "settings.h"
 #include "simpsons.h"
+#include "simpsons_maquina.h"
 #include "video/video.h"
 
 #define EEPROM_TAM SETTINGS_EEPROM_SIZE
-#define FRECUENCIA 55930                 /* SOUND_RATE (3579545 / 64) redondeado */
 
 /* las páginas, en el orden del menú */
 enum { PAGINA_IMAGEN, PAGINA_AJUSTES, PAGINA_MODS, PAGINAS };
@@ -242,8 +242,7 @@ static int estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_
     Maquina *m = p;
     int r = state_read(&m->g, src, n);
     if (r == -3) {
-        int otro = romset_find(state_file_set());
-        snprintf(err, errn, "es de otra versión del juego (%s)", otro >= 0 ? romset_get(otro)->title : state_file_set());
+        snprintf(err, errn, "es de otra versión del juego (%s)", simpsons_titulo(state_file_set()));
         return 1;
     }
     if (r) { snprintf(err, errn, "no es un estado de esta versión del programa"); return 1; }
@@ -305,9 +304,7 @@ static const char *error(const void *p)
 }
 
 const ArcadeJuego arcade_juego = {
-    "simpsons", "simpsons", SCREEN_W, SCREEN_H, FRAME_RATE, FRECUENCIA,
-    abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
+    &simpsons_sets, "simpsons", abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, NULL,
-    ancho_actual, paginas, opcion, poner, servicio, error, instantanea_guardar, instantanea_cargar,
-    2                               /* botones */
+    ancho_actual, paginas, opcion, poner, servicio, error, instantanea_guardar, instantanea_cargar
 };

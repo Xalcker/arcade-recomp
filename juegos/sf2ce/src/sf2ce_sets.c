@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de sf2ce. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/sf2ce/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/sf2ce/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "cps1_load.h"
 
@@ -1756,46 +1755,47 @@ static const RomTrozo t_sf2yyc[] = {
       CPS1_REG_PROG, ROM_BYTE, 0, 0x0, 0x20000, 0x140001 },
 };
 
-static const RomSet sets[] = {
-    { "sf2ce", t_sf2ce, ROM_N(t_sf2ce), 0, 0 },
-    { "sf2acc", t_sf2acc, ROM_N(t_sf2acc), 0, 0 },
-    { "sf2acca", t_sf2acca, ROM_N(t_sf2acca), 0, 0 },
-    { "sf2accp2", t_sf2accp2, ROM_N(t_sf2accp2), 0, 0 },
-    { "sf2amf", t_sf2amf, ROM_N(t_sf2amf), 2, 0 },
-    { "sf2amf2", t_sf2amf2, ROM_N(t_sf2amf2), 0, 0 },
-    { "sf2bhh", t_sf2bhh, ROM_N(t_sf2bhh), 0, 0 },
-    { "sf2cebltw", t_sf2cebltw, ROM_N(t_sf2cebltw), 0, 0 },
-    { "sf2ceea", t_sf2ceea, ROM_N(t_sf2ceea), 0, 0 },
-    { "sf2ceec", t_sf2ceec, ROM_N(t_sf2ceec), 0, 0 },
-    { "sf2ceja", t_sf2ceja, ROM_N(t_sf2ceja), 0, 0 },
-    { "sf2cejb", t_sf2cejb, ROM_N(t_sf2cejb), 0, 0 },
-    { "sf2cejc", t_sf2cejc, ROM_N(t_sf2cejc), 0, 0 },
-    { "sf2cet", t_sf2cet, ROM_N(t_sf2cet), 0, 0 },
-    { "sf2ceua", t_sf2ceua, ROM_N(t_sf2ceua), 0, 0 },
-    { "sf2ceub", t_sf2ceub, ROM_N(t_sf2ceub), 0, 0 },
-    { "sf2ceuc", t_sf2ceuc, ROM_N(t_sf2ceuc), 0, 0 },
-    { "sf2ceupl", t_sf2ceupl, ROM_N(t_sf2ceupl), 0, 0 },
-    { "sf2dkot2", t_sf2dkot2, ROM_N(t_sf2dkot2), 0, 0 },
-    { "sf2dongb", t_sf2dongb, ROM_N(t_sf2dongb), 0, 0 },
-    { "sf2koryu", t_sf2koryu, ROM_N(t_sf2koryu), 0, 0 },
-    { "sf2level", t_sf2level, ROM_N(t_sf2level), 0, 0 },
-    { "sf2m10", t_sf2m10, ROM_N(t_sf2m10), 0, 0 },
-    { "sf2m2", t_sf2m2, ROM_N(t_sf2m2), 0, 0 },
-    { "sf2m3", t_sf2m3, ROM_N(t_sf2m3), 0, 0 },
-    { "sf2m4", t_sf2m4, ROM_N(t_sf2m4), 0, 0 },
-    { "sf2m5", t_sf2m5, ROM_N(t_sf2m5), 0, 0 },
-    { "sf2m6", t_sf2m6, ROM_N(t_sf2m6), 0, 0 },
-    { "sf2m7", t_sf2m7, ROM_N(t_sf2m7), 0, 0 },
-    { "sf2m8", t_sf2m8, ROM_N(t_sf2m8), 0, 0 },
-    { "sf2rb", t_sf2rb, ROM_N(t_sf2rb), 0, 0 },
-    { "sf2rb2", t_sf2rb2, ROM_N(t_sf2rb2), 0, 0 },
-    { "sf2rb3", t_sf2rb3, ROM_N(t_sf2rb3), 0, 0 },
-    { "sf2re", t_sf2re, ROM_N(t_sf2re), 0, 0 },
-    { "sf2red", t_sf2red, ROM_N(t_sf2red), 0, 0 },
-    { "sf2reda", t_sf2reda, ROM_N(t_sf2reda), 0, 0 },
-    { "sf2redp2", t_sf2redp2, ROM_N(t_sf2redp2), 0, 0 },
-    { "sf2v004", t_sf2v004, ROM_N(t_sf2v004), 0, 0 },
-    { "sf2yyc", t_sf2yyc, ROM_N(t_sf2yyc), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1992",  sf2ce,     NULL,    cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (World 920513)",                       0),
+    GAME("1992",  sf2acc,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Accelerator!, bootleg, set 1)",       0),
+    GAME("1992",  sf2acca,   "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Accelerator!, bootleg, set 2)",       0),
+    GAME("1992",  sf2accp2,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg (Testron)", "Street Fighter II': Champion Edition (Accelerator Pt.II, bootleg)",         0),
+    GAME("1992",  sf2amf,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Alpha Magic-F, bootleg)",             2),
+    GAME("1992",  sf2amf2,   "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (L735 Test Rom, bootleg, set 1)",      0),
+    GAME("1992",  sf2bhh,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Hung Hsi, bootleg)",                  0),
+    GAME("1992",  sf2cebltw, "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition ('Taiwan' bootleg with PAL)",          0),
+    GAME("1992",  sf2ceea,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (World 920313)",                       0),
+    GAME("1992",  sf2ceec,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (World 920803)",                       0),
+    GAME("1992",  sf2ceja,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (Japan 920322)",                       0),
+    GAME("1992",  sf2cejb,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (Japan 920513)",                       0),
+    GAME("1992",  sf2cejc,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (Japan 920803)",                       0),
+    GAME("1992",  sf2cet,    "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (Taiwan 920313)",                      0),
+    GAME("1992",  sf2ceua,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (USA 920313)",                         0),
+    GAME("1992",  sf2ceub,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (USA 920513)",                         0),
+    GAME("1992",  sf2ceuc,   "sf2ce", cps1_12mhz, 2, 6, 0, "Capcom",            "Street Fighter II': Champion Edition (USA 920803)",                         0),
+    GAME("1992",  sf2ceupl,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg (UPL?)",    "Street Fighter II': Champion Edition (Japan 920322, UPL bootleg?)",         0),
+    GAME("1992",  sf2dkot2,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Double K.O. Turbo II, bootleg)",      0),
+    GAME("1992",  sf2dongb,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Dongfang Bubai protection, bootleg)", 0),
+    GAME("1992",  sf2koryu,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg)",        0),
+    GAME("1992",  sf2level,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (bootleg with level selection)",       0),
+    GAME("1992",  sf2m10,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M10, bootleg)",                       0),
+    GAME("1992",  sf2m2,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M2, bootleg)",                        0),
+    GAME("1992",  sf2m3,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M3, bootleg)",                        0),
+    GAME("1992",  sf2m4,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M4, bootleg)",                        0),
+    GAME("1992",  sf2m5,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M5, bootleg)",                        0),
+    GAME("1992",  sf2m6,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M6, bootleg)",                        0),
+    GAME("1992",  sf2m7,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M7, bootleg)",                        0),
+    GAME("1992",  sf2m8,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (M8, bootleg)",                        0),
+    GAME("1992",  sf2rb,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Rainbow, bootleg, set 1)",            0),
+    GAME("1992",  sf2rb2,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Rainbow, bootleg, set 2)",            0),
+    GAME("1992",  sf2rb3,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Rainbow, bootleg, set 3)",            0),
+    GAME("1992",  sf2re,     "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (RE, bootleg)",                        0),
+    GAME("1992",  sf2red,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Red Wave, bootleg, set 1)",           0),
+    GAME("1992",  sf2reda,   "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Red Wave, bootleg, set 2)",           0),
+    GAME("1992?", sf2redp2,  "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (Red Wave PtII, bootleg)",             0),
+    GAME("1992",  sf2v004,   "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (V004, bootleg)",                      0),
+    GAME("1992",  sf2yyc,    "sf2ce", cps1_12mhz, 2, 6, 0, "bootleg",           "Street Fighter II': Champion Edition (YYC, bootleg)",                       0),
 };
 
-const RomJuego cps1_roms = { "sf2ce", sets, ROM_N(sets), 0, 0 };
+const ArcadeSets cps1_roms = { "sf2ce", sets, 39, NULL, 0 };

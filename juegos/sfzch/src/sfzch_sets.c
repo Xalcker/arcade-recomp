@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de sfzch. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/sfzch/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/sfzch/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "cps1_load.h"
 
@@ -158,10 +157,11 @@ static const RomTrozo t_sfzbch[] = {
       CPS1_REG_OKI, ROM_LINEAL, 0, 0x0, 0x20000, 0x20000 },
 };
 
-static const RomSet sets[] = {
-    { "sfzch", t_sfzch, ROM_N(t_sfzch), 0, 0 },
-    { "sfach", t_sfach, ROM_N(t_sfach), 0, 0 },
-    { "sfzbch", t_sfzbch, ROM_N(t_sfzbch), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1995", sfzch,  NULL,    cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter Zero (CPS Changer, Japan 951020)",                            0),
+    GAME("1995", sfach,  "sfzch", cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727)", 0),
+    GAME("1995", sfzbch, "sfzch", cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter Zero (CPS Changer, Brazil 950727)",                           0),
 };
 
-const RomJuego cps1_roms = { "sfzch", sets, ROM_N(sets), 0, 0 };
+const ArcadeSets cps1_roms = { "sfzch", sets, 3, NULL, 0 };

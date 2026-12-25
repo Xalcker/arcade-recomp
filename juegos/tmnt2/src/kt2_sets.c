@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de tmnt2. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/tmnt2/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/tmnt2/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "kt2_load.h"
 
@@ -116,14 +115,15 @@ static const RomTrozo t_tmnt2o[] = {
       KT2_REG_EEPROM, ROM_LINEAL, 0, 0x0, 0x80, 0x0 },
 };
 
-static const RomSet sets[] = {
-    { "tmnt2", t_tmnt2, ROM_N(t_tmnt2), 0, 0 },
-    { "tmht22pe", t_tmht22pe, ROM_N(t_tmht22pe), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "tmht24pe", t_tmht24pe, ROM_N(t_tmht24pe), 0, 0 },
-    { "tmnt22pu", t_tmnt22pu, ROM_N(t_tmnt22pu), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "tmnt24pu", t_tmnt24pu, ROM_N(t_tmnt24pu), 0, KT2_CON_START },
-    { "tmnt2a", t_tmnt2a, ROM_N(t_tmnt2a), 0, KT2_CON_START },
-    { "tmnt2o", t_tmnt2o, ROM_N(t_tmnt2o), 0, KT2_CON_START },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1991", tmnt2,    NULL,    kt2_maquina, 4, 2, 0,             "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UAA)", 0),
+    GAME("1991", tmht22pe, "tmnt2", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Teenage Mutant Hero Turtles: Turtles in Time (2 Players ver EBA)",  0),
+    GAME("1991", tmht24pe, "tmnt2", kt2_maquina, 4, 2, 0,             "Konami", "Teenage Mutant Hero Turtles: Turtles in Time (4 Players ver EAA)",  0),
+    GAME("1991", tmnt22pu, "tmnt2", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (2 Players ver UDA)", 0),
+    GAME("1991", tmnt24pu, "tmnt2", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UEA)", 0),
+    GAME("1991", tmnt2a,   "tmnt2", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver ADA)", 0),
+    GAME("1991", tmnt2o,   "tmnt2", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)", 0),
 };
 
-const RomJuego kt2_roms = { "tmnt2", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+const ArcadeSets kt2_roms = { "tmnt2", sets, 7, comunes, ROM_N(comunes) };

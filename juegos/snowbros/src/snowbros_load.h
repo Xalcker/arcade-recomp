@@ -10,10 +10,11 @@
 
 enum { SB_REG_PROG, SB_REG_Z80, SB_REG_GFX, SB_REGIONES };
 
-/* RomSet.opciones: el bit 0 de DSW1 no es la región, y de fábrica vale 1 */
+/* ArcadeSet.opciones: el bit 0 de DSW1 no es la región, y de fábrica vale 1 */
 #define SB_DSW1_SIN_REGION 1u
 
-extern const RomJuego snowbros_roms;
+extern const ArcadeMaquina snowbros_maquina;
+extern const ArcadeSets snowbros_roms;
 
 /* Carga un set entero: el programa del 68000 (g->rom), el del Z80 (g->zrom) y los gráficos (g->gfx), y pone los interruptores
  * DIP de fábrica del set (g->dip_a, g->dip_b). 0 si va bien; si no, 1, un mensaje en err y nada cambiado. */

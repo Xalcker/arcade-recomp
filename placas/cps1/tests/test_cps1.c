@@ -20,7 +20,7 @@
 
 /* Los perfiles de los juegos, juntos: cada archivo define los mismos nombres, así que aquí se le cambian. La tabla de sets no hace
  * falta */
-const RomJuego cps1_roms = { "", 0, 0, 0, 0 };
+const ArcadeSets cps1_roms = { "", 0, 0, 0, 0 };
 #define cps1_juego juego_ffight
 #define PERFILES PERFILES_FFIGHT
 #include "../../../juegos/ffight/src/ffight_juego.c"
@@ -79,18 +79,22 @@ static void cargador(const char *dir)
     sha1_hex(bytes_a, TAM, sha_a);
     sha1_hex(bytes_b, TAM, sha_b);
 
-    const RomTrozo padre[] = {
+    const RomTrozo todas[] = {
         { "p.bin", 0, TAM, crc32_calcular(bytes_a, TAM), sha_a, CPS1_REG_PROG, ROM_LINEAL, 0, 0, TAM, 0 },
         { "g.bin", 0, TAM, crc32_calcular(bytes_b, TAM), sha_b, CPS1_REG_GFX, ROM_LINEAL, 0, 0, TAM, 0 },
     };
     /* `nuevo` está en la ficha y nadie le ha puesto perfil */
-    const RomSet sets[] = { { "juego", padre, 2, 0, 0 }, { "juegob", padre, 2, 0, 0 }, { "nuevo", padre, 2, 0, 0 } };
-    const RomJuego roms = { "juego", sets, ROM_N(sets), 0, 0 };
+    const ArcadeSet sets[] = {
+        GAME_SIN_ROMS("1990", juego,  NULL,    cps1_12mhz, 2, 6, 0, "Nadie", "Un juego"),
+        GAME_SIN_ROMS("1990", juegob, "juego", cps1_10mhz, 2, 6, 0, "Nadie", "Un clon"),
+        GAME_SIN_ROMS("1990", nuevo,  "juego", cps1_12mhz, 2, 6, 0, "Nadie", "Otro clon"),
+    };
+    const ArcadeSets roms = { "juego", sets, ROM_N(sets), todas, ROM_N(todas) };
     const Cps1Perfil perfiles[] = {
         { .sets = "juegoa juego", .es = { CPS1_ES_6_BOTONES_B21 }, .video = { .cpsb = &cps1_b21, .mapa = &cps1_stf29 } },
         { .sets = "juegob", .es = { CPS1_ES_3_BOTONES(0x20, 4) }, .video = { .cpsb = &cps1_b04, .mapa = &cps1_stf29 }, .ram_extra = 1 },
     };
-    const Cps1Juego juego = { &roms, 64, 12, perfiles, ROM_N(perfiles) };
+    const Cps1Juego juego = { &roms, 64, perfiles, ROM_N(perfiles) };
 
     /* El nombre tiene que ser el de un set entero */
     OK(cps1_perfil(&juego, "juego") == &perfiles[0] && cps1_perfil(&juego, "juegoa") == &perfiles[0]);
@@ -115,6 +119,7 @@ static void cargador(const char *dir)
     OK(cps1_cargar_set(&g, &juego, dir, "nuevo", err, sizeof err) == 1);
     OK(strstr(err, "perfil") != NULL && strstr(err, "juegos/juego/src/juego_juego.c") != NULL);
     OK(cps1_cargar_set(&g, &juego, dir, "juegob", err, sizeof err) == 0 && g.ext != NULL && g.placa == &perfiles[1].es);
+    OK(g.linea == 640);                         /* el reloj es el de la máquina de cada set: este va a 10 MHz */
     OK(cps1_cargar_set(&g, &juego, dir, "nada", err, sizeof err) == 1 && strstr(err, "no es un set") != NULL);
     cps1_liberar(&g);
 }

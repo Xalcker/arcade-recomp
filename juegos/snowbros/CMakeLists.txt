@@ -25,6 +25,7 @@ add_library(snowbros_core STATIC
   src/snowbros_bus.c
   src/snowbros_estado.c
   src/snowbros_load.c
+  src/snowbros_maquina.c
   src/snowbros_oraculo.c
   src/snowbros_placa.c
   src/snowbros_sets.c

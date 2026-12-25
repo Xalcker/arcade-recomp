@@ -10,21 +10,13 @@
 #include "roms.h"
 #include "sha1.h"
 
-const RomSet *roms_set(const RomJuego *j, const char *set, char *err, size_t errn)
-{
-    for (int i = 0; i < j->n; i++)
-        if (strcmp(j->sets[i].set, set) == 0) return &j->sets[i];
-    snprintf(err, errn, "set desconocido: %s (no es un set de %s)", set, j->id);
-    return NULL;
-}
-
-const char *roms_nombre(const RomJuego *j, int i)
+const char *roms_nombre(const ArcadeSets *j, int i)
 {
     return i >= 0 && i < j->n ? j->sets[i].set : NULL;
 }
 
 /* El trozo i-ésimo de un set, en el orden en que se aplican: los comunes y después los suyos */
-static const RomTrozo *trozo(const RomJuego *j, const RomSet *s, int i)
+static const RomTrozo *trozo(const ArcadeSets *j, const ArcadeSet *s, int i)
 {
     return i < j->n_comunes ? &j->comunes[i] : &s->trozos[i - j->n_comunes];
 }
@@ -35,7 +27,7 @@ static int mismo_archivo(const RomTrozo *a, const RomTrozo *b)
     return a->tam == b->tam && strcmp(a->nombre, b->nombre) == 0 && strcmp(a->sha1, b->sha1) == 0;
 }
 
-int roms_archivos(const RomJuego *j, const RomSet *s)
+int roms_archivos(const ArcadeSets *j, const ArcadeSet *s)
 {
     int n = 0;
     for (int i = 0; i < j->n_comunes + s->n; i++) {
@@ -85,7 +77,7 @@ int roms_colocar(uint8_t *region, uint32_t tam_region, const RomTrozo *t, const 
     return 0;
 }
 
-uint32_t roms_fin(const RomJuego *j, const RomSet *s, int region)
+uint32_t roms_fin(const ArcadeSets *j, const ArcadeSet *s, int region)
 {
     uint64_t fin = 0;
     for (int i = 0; i < j->n_comunes + s->n; i++) {
@@ -134,7 +126,7 @@ static int probar(const char *ruta, const RomTrozo *a, uint8_t *d, char *err, si
 
 /* La i-ésima carpeta donde puede estar un archivo del set: la del clon, la del padre y las de los demás sets. Devuelve 0
  * cuando ya no hay más. */
-static int carpeta_candidata(const RomJuego *j, const char *carpeta, const char *set, int i, char *dir, size_t dirn)
+static int carpeta_candidata(const ArcadeSets *j, const char *carpeta, const char *set, int i, char *dir, size_t dirn)
 {
     if (i == 0) snprintf(dir, dirn, "%s/%s", carpeta, set);
     else if (i == 1) snprintf(dir, dirn, "%s", carpeta);
@@ -145,7 +137,7 @@ static int carpeta_candidata(const RomJuego *j, const char *carpeta, const char 
 
 /* Busca y comprueba un archivo; devuelve sus bytes (que hay que liberar) o NULL con el mensaje en err. Se queda con el primero
  * que coincide: el mismo nombre puede tener otro contenido en la carpeta de otro clon. */
-static uint8_t *leer_verificado(const RomJuego *j, const char *carpeta, const char *set, const RomTrozo *a, char *err, size_t errn)
+static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const char *set, const RomTrozo *a, char *err, size_t errn)
 {
     uint8_t *d = malloc(a->tam);
     if (!d) { snprintf(err, errn, "sin memoria"); return NULL; }
@@ -168,10 +160,10 @@ static uint8_t *leer_verificado(const RomJuego *j, const char *carpeta, const ch
     return NULL;
 }
 
-int roms_cargar(const RomJuego *j, const char *carpeta, const char *set, const RomRegion *regiones, int n_regiones, char *err,
+int roms_cargar(const ArcadeSets *j, const char *carpeta, const char *set, const RomRegion *regiones, int n_regiones, char *err,
                 size_t errn)
 {
-    const RomSet *s = roms_set(j, set, err, errn);
+    const ArcadeSet *s = arcade_set(j, set, err, errn);
     if (!s) return 1;
     int n = j->n_comunes + s->n, malo = 0;
     /* Los bytes del archivo de cada trozo; los de un archivo que ya se leyó son los mismos, y los suelta quien los leyó */

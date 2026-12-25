@@ -36,8 +36,8 @@ import chasis  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 PLACA = os.path.join(RAIZ, "placas", "konami-tmnt2")
 # Lo mismo que lleva la biblioteca tmnt2_core: la placa común, lo del juego y los núcleos
-FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", "kt2_io.c", "kt2_load.c", "kt2_oraculo.c", "kt2_placa.c",
-                                                   "kt2_sonido.c", "kt2_video.c")] + [
+FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", "kt2_io.c", "kt2_load.c", "kt2_maquina.c",
+                                                   "kt2_oraculo.c", "kt2_placa.c", "kt2_sonido.c", "kt2_video.c")] + [
     os.path.join(JUEGO, "src", n) for n in ("kt2_formato.c", "kt2_sets.c", "tmnt2_prot.c")] + [
     os.path.join(NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "er5911/eeprom_er5911.c", "k052109/k052109.c",
                                                   "k053251/k053251.c", "k053260/k260.c", "m68k/m68k.c", "m68k/m68k_dis.c",

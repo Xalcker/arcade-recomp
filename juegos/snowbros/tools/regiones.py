@@ -5,6 +5,7 @@ aporta los bytes pares y el segundo los impares).
 """
 CABECERA = "snowbros_load.h"
 NOMBRE = "snowbros_roms"
+MAQUINA = "snowbros_maquina"
 COMUNES = True
 REGIONES = {
     "maincpu": ("SB_REG_PROG", "ROM_BYTE"),

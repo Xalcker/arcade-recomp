@@ -13,6 +13,7 @@
  */
 #include "simpsons.h"
 #include "romsets.h"
+#include "../simpsons_maquina.h"
 #include "memlog.h"
 #include "../cpu/kruntime.h"
 #include "../video/chips.h"
@@ -124,7 +125,7 @@ int machine_load_set(Machine *m, int set, const char *dir, char *err, int errlen
     }
     machine_free_roms(m); /* por si se carga de nuevo desde el launcher */
     m->romset = set;
-    m->nplayers = rs->players;
+    m->nplayers = arcade_set(&simpsons_sets, rs->id, NULL, 0)->jugadores; /* las pruebas ven que estén los mismos sets */
     for (int i = 0; i < 4; i++) {
         if (load_file(dir, set, rs->prog[i].name, 0x20000, rs->prog[i].crc, &b, err, errlen))
             return -1;

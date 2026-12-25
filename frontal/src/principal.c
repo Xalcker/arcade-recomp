@@ -4,6 +4,7 @@
  *
  *   <juego> CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete] [--sin-sonido]
  *           [--opcion clave=valor]... [--cuadros N] [--guion ARCHIVO] [--sin-ritmo] [--foto ARCHIVO.ppm]
+ *   <juego> --describir      escribe la máquina y los sets del juego (placas/comun/src/arcade_maquina.h) y sale
  *
  * La memoria no volátil y los estados van a la carpeta de datos (arcade_datos/<juego> por omisión), un archivo por set: <set>.nv,
  * <set>.sav (la ranura 0) y <set>.1.sav a <set>.9.sav. Las opciones del juego que no viven en la memoria no volátil van en
@@ -48,6 +49,8 @@
 
 static struct {
     const ArcadeJuego *j;
+    const ArcadeSet *fila;          /* la del set en la tabla del juego, y su máquina */
+    const ArcadeMaquina *maquina;
     void *m;
     SDL_Window *ventana;
     SDL_Renderer *render;
@@ -79,7 +82,7 @@ static uint32_t capa_pixeles[MENU_ANCHO * MENU_ALTO];
 static void fallo(const char *texto)
 {
     fprintf(stderr, "%s\n", texto);
-    if (!p.desatendido) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, p.j->id, texto, p.ventana);
+    if (!p.desatendido) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, p.j->sets->id, texto, p.ventana);
 }
 
 /* Un aviso corto: en el menú si está abierto; si no, sobre el juego */
@@ -229,7 +232,8 @@ static void opciones_leer(void)
 static void opciones_guardar(void)
 {
     char ruta[600], texto[2048];
-    size_t n = (size_t)snprintf(texto, sizeof texto, "# Opciones de %s: clave=posición del valor en el menú, desde 0\n", p.j->id);
+    size_t n = (size_t)snprintf(texto, sizeof texto, "# Opciones de %s: clave=posición del valor en el menú, desde 0\n",
+                                p.j->sets->id);
     for (int pag = 0; pag < p.n_paginas; pag++)
         for (int op = 0; !p.paginas[pag].reinicia && op < p.paginas[pag].n; op++)
             if (n < sizeof texto)
@@ -371,7 +375,7 @@ static void leer_mando(int i, uint8_t pulsada[AC_TOTAL])
     unsigned mando = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > UMBRAL_EJE ? MANDO_GATILLO : 0;
     for (size_t b = 0; b < SDL_arraysize(de_juego); b++)
         if (SDL_GetGamepadButton(g, de_juego[b].boton)) mando |= de_juego[b].bit;
-    unsigned juego = arcade_mando_botones(p.j->botones, mando);
+    unsigned juego = arcade_mando_botones(p.fila->botones, mando);
     for (int k = 0; k < ARCADE_BOTONES; k++)
         if (juego & (1u << k)) pulsada[AC_DE(i, AC_BOTON(k))] = 1;
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
@@ -435,7 +439,7 @@ static void abrir_menu(void)
 {
     menu_abrir(&p.menu, p.ranura, p.cfg.volumen, (SDL_GetWindowFlags(p.ventana) & SDL_WINDOW_FULLSCREEN) != 0,
                ranuras_ocupadas());
-    menu_botones(&p.menu, p.j->botones);
+    menu_botones(&p.menu, p.fila->botones);
     menu_opciones(&p.menu, p.paginas, p.n_paginas);
     for (int pag = 0; pag < p.n_paginas; pag++)
         for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++)
@@ -540,7 +544,7 @@ static void sacar_audio(int tirar)
 
 static void esperar_reloj(void)
 {
-    Uint64 periodo = (Uint64)(1e9 / p.j->cuadros_por_segundo), ahora = SDL_GetTicksNS();
+    Uint64 periodo = (Uint64)(1e9 / p.maquina->cuadros_por_segundo), ahora = SDL_GetTicksNS();
     if (!p.proximo || ahora > p.proximo + 5 * periodo) p.proximo = ahora;
     if (ahora < p.proximo) SDL_DelayPrecise(p.proximo - ahora);
     p.proximo += periodo;
@@ -549,7 +553,7 @@ static void esperar_reloj(void)
 static void esperar(void)
 {
     if (!p.audio) { esperar_reloj(); return; }
-    int cuadro_bytes = (int)(p.j->frecuencia_audio / p.j->cuadros_por_segundo) * 4;
+    int cuadro_bytes = (int)(p.maquina->audio_hz / p.maquina->cuadros_por_segundo) * 4;
     Uint64 desde = SDL_GetTicks();
     p.proximo = 0;
     while (SDL_GetAudioStreamQueued(p.audio) > CUADROS_EN_COLA * cuadro_bytes) {
@@ -567,7 +571,7 @@ static void dibujar(void)
 {
     int w = 0, h = 0, x, y, dw, dh;
     SDL_GetCurrentRenderOutputSize(p.render, &w, &h);
-    arcade_encajar_en(w, h, 4 * p.ancho, 3 * p.j->ancho, &x, &y, &dw, &dh);
+    arcade_encajar_en(w, h, 4 * p.ancho, 3 * p.maquina->ancho, &x, &y, &dw, &dh);
     SDL_FRect imagen = { (float)x, (float)y, (float)dw, (float)dh };
     SDL_SetRenderDrawColor(p.render, 0, 0, 0, 255);
     SDL_RenderClear(p.render);
@@ -604,14 +608,15 @@ static void presentar(void)
     SDL_RenderPresent(p.render);
 }
 
-static int ancho_de_imagen(void) { return p.j->ancho_actual ? p.j->ancho_actual(p.m) : p.j->ancho; }
+static int ancho_de_imagen(void) { return p.j->ancho_actual ? p.j->ancho_actual(p.m) : p.maquina->ancho; }
 
 /* La textura con el ancho que tiene ahora la imagen. 0 si va bien */
 static int crear_textura(void)
 {
     SDL_DestroyTexture(p.textura);
     p.ancho = ancho_de_imagen();
-    p.textura = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, p.ancho, p.j->alto);
+    p.textura = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, p.ancho,
+                                  p.maquina->alto);
     if (!p.textura) return 1;
     SDL_SetTextureScaleMode(p.textura, p.cfg.suave ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     return 0;
@@ -624,7 +629,7 @@ static void refrescar_imagen(void)
         int w = 0, h = 0;
         if (!(SDL_GetWindowFlags(p.ventana) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) &&
             SDL_GetWindowSize(p.ventana, &w, &h))
-            SDL_SetWindowSize(p.ventana, h * 4 * p.ancho / (3 * p.j->ancho), h);
+            SDL_SetWindowSize(p.ventana, h * 4 * p.ancho / (3 * p.maquina->ancho), h);
     }
     SDL_UpdateTexture(p.textura, NULL, p.j->imagen(p.m), p.ancho * 4);
 }
@@ -690,7 +695,7 @@ static int averiada(void)
 static void poner_titulo(void)
 {
     char titulo[200];
-    snprintf(titulo, sizeof titulo, "%s (%s) - %s%s", p.j->id, p.set, p.j->recompilado(p.m) ? "recompilado" : "intérprete",
+    snprintf(titulo, sizeof titulo, "%s (%s) - %s%s", p.j->sets->id, p.set, p.j->recompilado(p.m) ? "recompilado" : "intérprete",
              p.prueba ? " - modo de prueba" : "");
     SDL_SetWindowTitle(p.ventana, titulo);
 }
@@ -728,6 +733,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--sin-sonido")) sin_sonido = 1;
         else if (!strcmp(argv[i], "--sin-ritmo")) sin_ritmo = 1;
         else if (!strcmp(argv[i], "--pantalla-completa")) completa = 1;
+        else if (!strcmp(argv[i], "--describir")) { arcade_describir(p.j->sets, stdout); return 0; }
         else if (argv[i][0] != '-' && !roms) roms = argv[i];
         else { fprintf(stderr, "argumento no válido: %s\n", argv[i]); mal_uso = 1; }
     }
@@ -735,7 +741,8 @@ int main(int argc, char **argv)
         fprintf(stderr,
                 "uso: %s CARPETA_DE_ROMS [--set nombre] [--escala N] [--pantalla-completa] [--datos carpeta] [--interprete]\n"
                 "     [--sin-sonido] [--opcion clave=valor] [--cuadros N] [--guion ARCHIVO] [--sin-ritmo]\n"
-                "     [--foto ARCHIVO.ppm]\n", p.j->id);
+                "     [--foto ARCHIVO.ppm]\n"
+                "     %s --describir\n", p.j->sets->id, p.j->sets->id);
         return 2;
     }
     p.desatendido = cuadros_max > 0 || ruta_guion != NULL;
@@ -745,6 +752,9 @@ int main(int argc, char **argv)
     char err[600] = "";
     if (ruta_guion && arcade_guion_leer(&guion, ruta_guion, err, sizeof err)) { fallo(err); return 1; }
 
+    p.fila = arcade_set(p.j->sets, p.set, err, sizeof err);
+    if (!p.fila) { fallo(err); return 1; }
+    p.maquina = p.fila->maquina;
     p.m = p.j->abrir(roms, p.set, interprete, err, sizeof err);
     if (!p.m) { fallo(err); return 1; }
 
@@ -753,7 +763,7 @@ int main(int argc, char **argv)
         snprintf(p.ruta_config, sizeof p.ruta_config, "%s/arcade.ini", datos);
     } else {
         CREAR_CARPETA("arcade_datos");
-        snprintf(p.datos, sizeof p.datos, "arcade_datos/%s", p.j->id);
+        snprintf(p.datos, sizeof p.datos, "arcade_datos/%s", p.j->sets->id);
         snprintf(p.ruta_config, sizeof p.ruta_config, "arcade_datos/arcade.ini");
     }
     CREAR_CARPETA(p.datos);
@@ -766,11 +776,11 @@ int main(int argc, char **argv)
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) { fallo(SDL_GetError()); p.j->cerrar(p.m); return 1; }
     config_fabrica(&p.cfg);
     config_leer(&p.cfg, p.ruta_config);
-    int alto = p.j->alto * escala;
+    int alto = p.maquina->alto * escala;
     completa = completa || p.cfg.completa;
     SDL_WindowFlags marcas = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (completa ? SDL_WINDOW_FULLSCREEN : 0);
-    if (!SDL_CreateWindowAndRenderer(p.j->id, alto * 4 * ancho_de_imagen() / (3 * p.j->ancho), alto, marcas, &p.ventana,
-                                     &p.render) ||
+    if (!SDL_CreateWindowAndRenderer(p.j->sets->id, alto * 4 * ancho_de_imagen() / (3 * p.maquina->ancho), alto, marcas,
+                                     &p.ventana, &p.render) ||
         crear_textura() ||
         !(p.capa = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MENU_ANCHO, MENU_ALTO))) {
         fallo(SDL_GetError());
@@ -783,7 +793,7 @@ int main(int argc, char **argv)
     SDL_SetTextureBlendMode(p.capa, SDL_BLENDMODE_BLEND);
     if (completa) SDL_HideCursor();
     if (!sin_sonido && SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-        SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, p.j->frecuencia_audio };
+        SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, p.maquina->audio_hz };
         p.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
         if (p.audio) SDL_ResumeAudioStreamDevice(p.audio);
         else fprintf(stderr, "sin audio: %s\n", SDL_GetError());
@@ -818,7 +828,7 @@ int main(int argc, char **argv)
         if (ruta_guion) nueva = leer_guion(&guion, pulsada);
         else leer_controles(pulsada);
         unsigned ordenes = arcade_ordenes(antes, pulsada);
-        double ahora = ruta_guion ? (double)p.cuadro / p.j->cuadros_por_segundo : (double)SDL_GetTicks() / 1000.0;
+        double ahora = ruta_guion ? (double)p.cuadro / p.maquina->cuadros_por_segundo : (double)SDL_GetTicks() / 1000.0;
         if (ordenes & AC_ORDEN(AC_SALIR)) break;
 
         if (p.en_menu && p.menu.esperando) {           /* nada más que la tecla nueva, o cancelar */
@@ -886,7 +896,7 @@ int main(int argc, char **argv)
 
     double s = (double)(SDL_GetTicksNS() - inicio - parado) / 1e9;
     long jugadas = p.cuadro - paradas;
-    printf("%s: %ld cuadros en %.2f s (%.2f cuadros/s), %s, audio %s\n", p.j->id, jugadas, s,
+    printf("%s: %ld cuadros en %.2f s (%.2f cuadros/s), %s, audio %s\n", p.j->sets->id, jugadas, s,
            s > 0 ? (double)jugadas / s : 0.0, p.j->recompilado(p.m) ? "recompilado" : "intérprete", con_audio ? "sí" : "no");
     if (p.j->resumen) {
         char linea[256];

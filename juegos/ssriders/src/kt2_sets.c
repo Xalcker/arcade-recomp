@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de ssriders. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/ssriders/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/ssriders/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "kt2_load.h"
 
@@ -214,20 +213,21 @@ static const RomTrozo t_ssridersuda[] = {
       KT2_REG_EEPROM, ROM_LINEAL, 0, 0x0, 0x80, 0x0 },
 };
 
-static const RomSet sets[] = {
-    { "ssriders", t_ssriders, ROM_N(t_ssriders), 0, 0 },
-    { "ssridersabd", t_ssridersabd, ROM_N(t_ssridersabd), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "ssridersadd", t_ssridersadd, ROM_N(t_ssridersadd), 0, KT2_CON_START },
-    { "ssriderseaa", t_ssriderseaa, ROM_N(t_ssriderseaa), 0, 0 },
-    { "ssridersebc", t_ssridersebc, ROM_N(t_ssridersebc), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "ssridersebd", t_ssridersebd, ROM_N(t_ssridersebd), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "ssridersjac", t_ssridersjac, ROM_N(t_ssridersjac), 0, 0 },
-    { "ssridersjad", t_ssridersjad, ROM_N(t_ssridersjad), 0, 0 },
-    { "ssridersjbd", t_ssridersjbd, ROM_N(t_ssridersjbd), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "ssridersuab", t_ssridersuab, ROM_N(t_ssridersuab), 0, 0 },
-    { "ssridersuac", t_ssridersuac, ROM_N(t_ssridersuac), 0, 0 },
-    { "ssridersubc", t_ssridersubc, ROM_N(t_ssridersubc), 0, KT2_2_JUGADORES | KT2_CON_START },
-    { "ssridersuda", t_ssridersuda, ROM_N(t_ssridersuda), 0, KT2_CON_START },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1991", ssriders,    NULL,       kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver EAC)", 0),
+    GAME("1991", ssridersabd, "ssriders", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Sunset Riders (2 Players ver ABD)", 0),
+    GAME("1991", ssridersadd, "ssriders", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Sunset Riders (4 Players ver ADD)", 0),
+    GAME("1991", ssriderseaa, "ssriders", kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver EAA)", 0),
+    GAME("1991", ssridersebc, "ssriders", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Sunset Riders (2 Players ver EBC)", 0),
+    GAME("1991", ssridersebd, "ssriders", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Sunset Riders (2 Players ver EBD)", 0),
+    GAME("1991", ssridersjac, "ssriders", kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver JAC)", 0),
+    GAME("1991", ssridersjad, "ssriders", kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver JAD)", 0),
+    GAME("1991", ssridersjbd, "ssriders", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Sunset Riders (2 Players ver JBD)", 0),
+    GAME("1991", ssridersuab, "ssriders", kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver UAB)", 0),
+    GAME("1991", ssridersuac, "ssriders", kt2_maquina, 4, 2, 0,             "Konami", "Sunset Riders (4 Players ver UAC)", 0),
+    GAME("1991", ssridersubc, "ssriders", kt2_maquina, 2, 2, KT2_CON_START, "Konami", "Sunset Riders (2 Players ver UBC)", 0),
+    GAME("1991", ssridersuda, "ssriders", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Sunset Riders (4 Players ver UDA)", 0),
 };
 
-const RomJuego kt2_roms = { "ssriders", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+const ArcadeSets kt2_roms = { "ssriders", sets, 13, comunes, ROM_N(comunes) };

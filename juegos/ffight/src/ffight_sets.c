@@ -1,7 +1,6 @@
 /*
  * Tabla de sets de ffight. GENERADA por placas/comun/tools/sets_desde_ficha.py
- * desde juegos/ffight/ficha.md: no la edites. Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de
- * las ROM.
+ * desde juegos/ffight/ficha.md: no la edites. Datos de MAME 0.289; no lleva ningún dato de las ROM.
  */
 #include "cps1_load.h"
 
@@ -532,20 +531,21 @@ static const RomTrozo t_ffightuc[] = {
       CPS1_REG_OKI, ROM_LINEAL, 0, 0x0, 0x20000, 0x20000 },
 };
 
-static const RomSet sets[] = {
-    { "ffight", t_ffight, ROM_N(t_ffight), 0, 0 },
-    { "ffighta", t_ffighta, ROM_N(t_ffighta), 0, 0 },
-    { "ffightj", t_ffightj, ROM_N(t_ffightj), 0, 0 },
-    { "ffightj1", t_ffightj1, ROM_N(t_ffightj1), 0, 0 },
-    { "ffightj2", t_ffightj2, ROM_N(t_ffightj2), 0, 0 },
-    { "ffightj3", t_ffightj3, ROM_N(t_ffightj3), 0, 0 },
-    { "ffightj4", t_ffightj4, ROM_N(t_ffightj4), 0, 0 },
-    { "ffightjh", t_ffightjh, ROM_N(t_ffightjh), 0, 0 },
-    { "ffightu", t_ffightu, ROM_N(t_ffightu), 0, 0 },
-    { "ffightu1", t_ffightu1, ROM_N(t_ffightu1), 0, 0 },
-    { "ffightua", t_ffightua, ROM_N(t_ffightua), 0, 0 },
-    { "ffightub", t_ffightub, ROM_N(t_ffightub), 0, 0 },
-    { "ffightuc", t_ffightuc, ROM_N(t_ffightuc), 0, 0 },
+/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */
+static const ArcadeSet sets[] = {
+    GAME("1989", ffight,   NULL,     cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (World, set 1)",               0),
+    GAME("1989", ffighta,  "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (World, set 2)",               0),
+    GAME("1989", ffightj,  "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (Japan)",                      0),
+    GAME("1989", ffightj1, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (Japan 900112)",               0),
+    GAME("1989", ffightj2, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (Japan 900305)",               0),
+    GAME("1989", ffightj3, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (Japan 900405)",               0),
+    GAME("1989", ffightj4, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (Japan 900613)",               0),
+    GAME("1989", ffightjh, "ffight", cps1_10mhz, 2, 3, 0, "bootleg", "Street Smart / Final Fight (Japan, hack)", 0),
+    GAME("1989", ffightu,  "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (USA, set 1)",                 0),
+    GAME("1989", ffightu1, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (USA, set 2)",                 0),
+    GAME("1989", ffightua, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (USA 900112)",                 0),
+    GAME("1989", ffightub, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (USA 900424)",                 0),
+    GAME("1989", ffightuc, "ffight", cps1_10mhz, 2, 3, 0, "Capcom",  "Final Fight (USA 900613)",                 0),
 };
 
-const RomJuego cps1_roms = { "ffight", sets, ROM_N(sets), 0, 0 };
+const ArcadeSets cps1_roms = { "ffight", sets, 13, NULL, 0 };

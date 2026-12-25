@@ -10,7 +10,8 @@
 
 enum { XM_REG_PROG, XM_REG_Z80, XM_REG_TILES, XM_REG_SPRITES, XM_REG_PCM, XM_REG_EEPROM, XM_REGIONES };
 
-extern const RomJuego xmen_roms;
+extern const ArcadeMaquina xmen_maquina;
+extern const ArcadeSets xmen_roms;
 
 /* Carga el set en g: ROM del 68000 y del Z80, gráficos, muestras y EEPROM de fábrica. 0 si va bien; si no, 1, un mensaje en
  * err y nada cambiado. */

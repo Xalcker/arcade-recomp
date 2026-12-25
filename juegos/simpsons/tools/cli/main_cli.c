@@ -12,6 +12,7 @@
  *                [--set ID]          versión del juego (set de MAME: simpsons, simpsons2pj...); por omisión simpsons.
  *                                    Con --mode discover y sin --cov, la cobertura va a coverage/ID_cov.txt
  *                [--list-sets]       lista las versiones con ROMs completas en --rom-dir y las recompiladas en el binario
+ *                [--describir]       escribe la máquina y los sets del juego (no pide --rom-dir) y sale
  *                [--setting I=V ...] cambia el ajuste I (0-7) antes de arrancar y corrige la suma de la EEPROM
  *                                    (también se acepta --set I=V, por compatibilidad)
  *                [--nvram f] [--nvram-out f]  carga / guarda la EEPROM (128 bytes)
@@ -26,6 +27,7 @@
 #include "../../src/machine/rewind.h"
 #include "../../src/machine/settings.h"
 #include "../../src/machine/romsets.h"
+#include "../../src/simpsons_maquina.h"
 #include "modtest.h"
 #include <time.h>
 #include "../../src/cpu/kruntime.h"
@@ -442,6 +444,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--nvram") && i + 1 < argc) nvram_path = argv[++i];
         else if (!strcmp(argv[i], "--nvram-out") && i + 1 < argc) nvram_out = argv[++i];
         else if (!strcmp(argv[i], "--list-sets")) list_sets = 1;
+        else if (!strcmp(argv[i], "--describir")) { arcade_describir(&simpsons_sets, stdout); return 0; }
         else if ((!strcmp(argv[i], "--set") || !strcmp(argv[i], "--setting")) && i + 1 < argc) {
             /* --setting I=V: ajuste I (0..7, ver settings.c) con el valor V, antes de arrancar;
              * --set ID: versión del juego (un valor con la forma I=V se toma como ajuste, como antes) */
@@ -515,7 +518,7 @@ int main(int argc, char **argv)
             char why[160] = "";
             int ok = romset_check(romdir, i, why, sizeof why) == 0;
             printf("%-13s %-3s %-9s %s%s%s\n", romset_get(i)->id, ok ? "ROM" : "---", kruntime_has_set(romset_get(i)->id) ? "compilado" : "sin-codigo",
-                   romset_get(i)->title, ok ? "" : " — ", why);
+                   simpsons_titulo(romset_get(i)->id), ok ? "" : " — ", why);
         }
         return 0;
     }
@@ -554,7 +557,7 @@ int main(int argc, char **argv)
         return 1;
     }
     int nb = kruntime_init(mode);
-    printf("versión: %s — %s\n", game_set, romset_get(set)->title);
+    printf("versión: %s — %s\n", game_set, simpsons_titulo(game_set));
     printf("bloques recompilados: %d\n", nb);
     if (players > m.nplayers)
         players = m.nplayers; /* las versiones de 2 jugadores solo tienen 2 juegos de controles */
@@ -652,9 +655,8 @@ int main(int argc, char **argv)
         if (state_path && f == load_at) {
             int lr = state_load_file(&m, state_path);
             if (lr == -3) {
-                int o = romset_find(state_file_set());
                 fprintf(stderr, "%s es un estado de otra versión del juego (%s) y no se puede cargar en «%s»\n", state_path,
-                        o >= 0 ? romset_get(o)->title : state_file_set(), game_set);
+                        simpsons_titulo(state_file_set()), game_set);
                 return 1;
             }
             if (lr) { fprintf(stderr, "no se pudo cargar %s (%d)\n", state_path, lr); return 1; }
