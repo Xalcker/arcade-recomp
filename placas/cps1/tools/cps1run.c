@@ -124,10 +124,10 @@ static int cargar(Cps1 *g, const RunOpciones *o, const uint8_t *nvram, char *err
     (void)nvram;
     if (o->imagen) {
         if (cps1_cargar_imagen(g, o->imagen, err, errn)) return 1;
-        g->placa = cps1_es_placa(cps1_juego.roms.id);       /* la E/S del set padre */
+        g->placa = &cps1_perfil(&cps1_juego, cps1_juego.roms->id)->es;       /* la E/S del set padre */
         g->linea = 64u * (u32)cps1_juego.mhz;
     } else if (cps1_cargar_set(g, &cps1_juego, o->carpeta, o->set, err, errn)) return 1;
-    cps1_encender(g, o->set);
+    cps1_encender(g);
     return 0;
 }
 
@@ -156,7 +156,7 @@ static int jugadores(const char *set) { (void)set; return CPS1_JUGADORES; }
 
 static int volcar(Cps1 *g, const char *ruta, const char *set, uint64_t maximo)
 {
-    return cps1_oraculo_abrir(g, ruta, cps1_juego.roms.id, set, maximo);
+    return cps1_oraculo_abrir(g, ruta, cps1_juego.roms->id, set, maximo);
 }
 
 static Cps1Imagen *imagen;
@@ -187,7 +187,7 @@ static void resumen(const Cps1 *g, const char *set)
 }
 
 const RunPlaca run_placa = {
-    .roms = &cps1_juego.roms,
+    .roms = &cps1_roms,
 #ifdef CPS1_CON_RECOMP
     .set_recomp = CPS1_SET_RECOMP, .cuadro_nativo = cps1_cuadro_nativo,
 #endif

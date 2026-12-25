@@ -34,10 +34,9 @@ class Partida(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
-        tabla = os.path.join(JUEGO, "src", "ffight_sets.c")
         cls.check, cls.run_ = (os.path.join(cls.dir.name, n + ext) for n in ("ffightcheck", "ffightrun"))
-        placa.compilar(cc, cls.check, placa.CPS1CHECK + [tabla])
-        placa.compilar(cc, cls.run_, placa.CPS1RUN + [tabla])
+        placa.compilar(cc, cls.check, placa.CPS1CHECK + placa.del_juego("ffight"))
+        placa.compilar(cc, cls.run_, placa.CPS1RUN + placa.del_juego("ffight"))
 
     @classmethod
     def tearDownClass(cls):
@@ -87,10 +86,9 @@ class Partida(unittest.TestCase):
     def test_el_driver_de_la_ventana(self):
         frontal = os.path.join(RAIZ, "frontal")
         exe = os.path.join(self.dir.name, "test_driver" + (".exe" if os.name == "nt" else ""))
-        placa.compilar(placa.compilador(), exe, [
+        placa.compilar(placa.compilador(), exe, placa.del_juego("ffight") + [
             os.path.join(placa.PLACA, "tests", "test_driver.c"), os.path.join(placa.PLACA, "src", "cps1_driver.c"),
-            os.path.join(JUEGO, "driver.c"), os.path.join(JUEGO, "src", "ffight_sets.c"),
-            "-I", frontal, '-DCPS1_SET_RECOMP="ffight"'])
+            os.path.join(JUEGO, "driver.c"), "-I", frontal, '-DCPS1_SET_RECOMP="ffight"'])
         r = placa.ejecutar([exe, os.path.join(self.roms, "ffight")], timeout=900)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("test_driver: ok", r.stdout)

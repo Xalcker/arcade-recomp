@@ -144,7 +144,7 @@ python -m unittest discover -s nucleos/sha1 -p "test_*.py"
 
 ## CPS1 (sf2, sf2ce, sf2hf, sfzch)
 
-Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha). Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo), **G5** (sonido) y **G6** (partida), y **G7** (cierre) acotada porque todavía no hay launcher: se juegan en la ventana común, con estado guardado (cada uno explica cómo en su README). El juego corre con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra, también en partidas de 10 minutos con uno y con dos jugadores. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
+Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el bus del 68000 sobre `nucleos/m68k`, el cargador y el comprobador de ROM. Cada juego aporta su tabla de sets (generada desde su ficha) y el perfil de cada set, en `src/<juego>_juego.c`: dónde está su E/S, qué CPS-B y qué mapeador lleva y las rarezas de los piratas. La placa no nombra a ningún set. Tienen hechas **G2** (arranque), **G3** (recompilación), **G4** (vídeo), **G5** (sonido) y **G6** (partida), y **G7** (cierre) acotada porque todavía no hay launcher: se juegan en la ventana común, con estado guardado (cada uno explica cómo en su README). El juego corre con el intérprete o con su código recompilado, su volcado por cuadro sale igual al de MAME 0.289, sus capturas son idénticas píxel a píxel y su audio, muestra a muestra, también en partidas de 10 minutos con uno y con dos jugadores. El cargador arma los 81 sets de las fichas como MAME, incluidos los hackeos y las copias piratas que acomodan la ROM a su manera. Dos están incompletos porque a MAME le faltan volcados (`sf2stt`, que no arranca, y `sf2amf`).
 
 [Final Fight](juegos/ffight/README.md) (`juegos/ffight/`) usa la misma placa. El driver de la ventana, el estado guardado y las entradas que juegan de verdad (`--pelear` y `--avanzar`) están en `placas/cps1/`, comunes a todos sus juegos.
 
@@ -183,7 +183,7 @@ build/sf2/sf2run RUTA/roms/sf2 --mode validate --frames 3600 --seed 2
 análisis (CMake toma las que haya en `build/sf2/trazas/`; `sf2ce` la necesita para no dejar nada al intérprete). El generador es
 común: [`nucleos/m68k_gen/`](nucleos/m68k_gen/PROCEDENCIA.md).
 
-El vídeo (CPS-A y CPS-B) está en `placas/cps1/src/cps1_video.c`, port de `cps1_v.cpp` de MAME (BSD-3-Clause). Con `--png` se guarda una captura cada `--cada` fotogramas (en una carpeta que ya exista), que se comparan con las de `placas/cps1/mame/captura.lua` usando `python tools/oraculo/oraculo.py imagenes`:
+El vídeo (CPS-A y CPS-B) está en `placas/cps1/src/cps1_video.c`, port de `cps1_v.cpp` de MAME (BSD-3-Clause, con su aviso, que también llevan los perfiles de cada juego). Con `--png` se guarda una captura cada `--cada` fotogramas (en una carpeta que ya exista), que se comparan con las de `placas/cps1/mame/captura.lua` usando `python tools/oraculo/oraculo.py imagenes`:
 
 ```powershell
 build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --png CARPETA --cada 100

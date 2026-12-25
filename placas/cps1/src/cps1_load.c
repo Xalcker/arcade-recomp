@@ -3,11 +3,22 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-#include "cps1_es.h"
 #include "cps1_load.h"
 #include "cps1_sonido.h"
-#include "cps1_video.h"
+
+const Cps1Perfil *cps1_perfil(const Cps1Juego *j, const char *set)
+{
+    const size_t n = strlen(set);
+    for (int i = 0; i < j->n_perfiles; i++)
+        for (const char *p = j->perfiles[i].sets; *p; p += strspn(p, " ")) {
+            const size_t k = strcspn(p, " ");
+            if (k == n && memcmp(p, set, n) == 0) return &j->perfiles[i];
+            p += k;
+        }
+    return NULL;
+}
 
 static void regiones(Cps1 *g, RomRegion r[CPS1_REGIONES])
 {
@@ -19,24 +30,20 @@ static void regiones(Cps1 *g, RomRegion r[CPS1_REGIONES])
 
 int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char *set, char *err, size_t errn)
 {
-    const RomSet *s = roms_set(&j->roms, set, err, errn);
-    if (!s) return 1;
+    if (!roms_set(j->roms, set, err, errn)) return 1;
 
     cps1_liberar(g);
-    g->placa = cps1_es_placa(set);
-    if (!g->placa) {
-        snprintf(err, errn, "%s: no tiene perfil de E/S (placas/cps1/src/cps1_es.c)", set);
+    const Cps1Perfil *p = cps1_perfil(j, set);
+    if (!p) {
+        snprintf(err, errn, "%s: no tiene perfil (juegos/%s/src/%s_juego.c)", set, j->roms->id, j->roms->id);
         return 1;
     }
-    g->video = cps1_video_cfg(set);
-    if (!g->video) {
-        snprintf(err, errn, "%s: no tiene perfil de vídeo (placas/cps1/src/cps1_video.c)", set);
-        return 1;
-    }
+    g->placa = &p->es;
+    g->video = &p->video;
     g->linea = 64u * (u32)j->mhz;           /* una línea dura 64 µs */
     g->gfx = malloc(j->gfx_tam);
-    if (s->opciones & CPS1_RAM_EXTRA) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
-    if (!g->gfx || ((s->opciones & CPS1_RAM_EXTRA) && !g->ext) || cps1_sonido_crear(g)) {
+    if (p->ram_extra) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
+    if (!g->gfx || (p->ram_extra && !g->ext) || cps1_sonido_crear(g)) {
         snprintf(err, errn, "sin memoria");
         cps1_liberar(g);
         return 1;
@@ -45,7 +52,7 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
 
     RomRegion r[CPS1_REGIONES];
     regiones(g, r);
-    if (roms_cargar(&j->roms, carpeta, set, r, CPS1_REGIONES, err, errn)) {
+    if (roms_cargar(j->roms, carpeta, set, r, CPS1_REGIONES, err, errn)) {
         cps1_liberar(g);
         return 1;
     }

@@ -3,7 +3,6 @@
 Los 6 sets comparten el programa del Z80 y los gráficos; cada uno cambia los dos archivos del 68000 (ROM_LOAD16_BYTE: el primero
 aporta los bytes pares y el segundo los impares).
 """
-JUEGOS = ("snowbros",)
 CABECERA = "snowbros_load.h"
 NOMBRE = "snowbros_roms"
 COMUNES = True

@@ -4,6 +4,7 @@
 --
 --   MAME_MEDIDA   archivo de salida (por omisión, medida_irq.txt)
 --   MAME_IRQS     entradas tras las que MAME sale (600)
+--   MAME_MHZ      reloj del 68000 del juego, el de su <id>_juego.c (10 o 12). Obligatorio: MAME no se lo dice a sus scripts
 --
 -- Entre «el 68000 lee el vector» y «empieza a atender la IRQ» (lo que anota <juego>run) hay siempre los mismos ciclos, así que
 -- la diferencia entre las dos medidas tiene que ser constante. La entrada de prueba es la de volcado_cuadros.lua solo si se
@@ -13,8 +14,7 @@ local cpu_dev = maquina.devices[":maincpu"]
 local cpu = cpu_dev.spaces["program"]
 local ruta = os.getenv("MAME_MEDIDA") or "medida_irq.txt"
 local maximo = tonumber(os.getenv("MAME_IRQS") or "600")
-local reloj = (emu.romname():match("^sf2ce") or emu.romname():match("^sf2hf") or emu.romname():match("^sf[az]")) and 12000000
-  or 10000000
+local reloj = assert(tonumber(os.getenv("MAME_MHZ")), "medir_irq.lua: falta MAME_MHZ, el reloj del 68000 del juego") * 1000000
 local f = assert(io.open(ruta, "wb"))
 local n = 0
 TAPS_MEDIDA = {}

@@ -121,7 +121,7 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
   | 0x900000-0x92FFFF | RAM de vídeo, 192 KiB | G1 (hecha) |
   | 0xFF0000-0xFFFFFF | RAM de trabajo, 64 KiB | G1 (hecha) |
 
-  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME. Lo que el 68000 escribe en los latches llega al Z80 en su instante (`cps1_sonido.c`); el latch 2 solo toma el byte bajo. Lo que no tiene dispositivo se lee como 0.
+  Desde G2 la E/S de la tabla tiene dispositivo (`placas/cps1/src/cps1_es.c`); lo que cada set contesta se midió en MAME y está en su perfil (`juegos/sfzch/src/sfzch_juego.c`). Lo que el 68000 escribe en los latches llega al Z80 en su instante (`cps1_sonido.c`); el latch 2 solo toma el byte bajo. Lo que no tiene dispositivo se lee como 0.
 - Vector y nivel de la IRQ de vídeo: **nivel 2**, autovector 26 (el vector está en 0x68). Leído en la ROM del set padre: apunta a 0x001068; SSP y PC de reset, 0x00FF8000 y 0x000950. Se pide al empezar el vblank (línea 240).
 
 ## CPU de sonido y chips
@@ -151,7 +151,7 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 - Pantalla `screen`: raster, 384x224 visibles, rotación 0, 59.637405 Hz.
 - Reloj de píxel 8000000 Hz; total 512x262; horizontal visible 64 a 448, vertical visible 16 a 240.
 - Línea en la que se pide la IRQ de vídeo: 240, el inicio del vblank (medida en MAME: 599 de 600 entradas leen el vector en esa línea; la otra es la primera, cuando el juego la desenmascara).
-- Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set (tabla en `cps1_video.c`). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
+- Dibujo (`placas/cps1/src/cps1_video.h`): tres capas de scroll (8x8, 16x16 y 32x32, SCROLL2 con desplazamiento por línea), sprites, el orden y la prioridad de capas del CPS-B y la paleta de 3072 colores con brillo. Dónde tiene el CPS-B esos registros, qué mapeador reparte los tiles y las particularidades de los piratas cambian con el set y están en su perfil (`juegos/sfzch/src/sfzch_juego.c`, con el mapeador SFZ63B). En cada vblank la tabla de sprites se copia para el cuadro siguiente. La capa de estrellas no está: ningún set tiene ROM de estrellas.
 
 ## Almacenamiento
 
@@ -202,7 +202,7 @@ La RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es dond
 | OKI MSM6295 ADPCM | `nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Mezcla de audio | `nucleos/remuestreo`: port a C del remuestreador «lofi» de MAME (ver su `PROCEDENCIA.md`) | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `92ae840` |
 | Placa de sonido | `placas/cps1/src/cps1_sonido.c`; el orden de sus sucesos parte de `runtime/sound.c` de `Xalcker/SF2Recomp` (mismo titular) | MIT | SF2Recomp `92ae840` |
-| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
+| Chips de vídeo (CPS-A y CPS-B) | `placas/cps1/src/cps1_video.c` y el perfil de los sets, `juegos/sfzch/src/sfzch_juego.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman); la forma de dibujar parte de `runtime/video.c` de `Xalcker/SF2Recomp` (mismo titular), sin sus modos anchos | BSD-3-Clause (la de MAME) | MAME 0.289; SF2Recomp `446be88` |
 | Capturas PNG | `nucleos/png` (del escritor de `tmnt2run`) y `placas/cps1/mame/captura.lua` | MIT | este repo |
 | Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`, `nucleos/crc32` y `nucleos/sha1`; sin EEPROM | MIT | este repo |
 | E/S, IRQ de vblank y volcado | `placas/cps1/src/` (nuevo); la E/S de cada set, medida en MAME 0.289 | MIT | este repo |

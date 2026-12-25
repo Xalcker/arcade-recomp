@@ -27,21 +27,42 @@ enum {
     CPSA_CONTROL = 17               /* bit 0: desplazamiento por línea; 2 y 3: SCROLL2 y SCROLL3; 15: volteo */
 };
 
-struct Cps1CpsB;                    /* cps1_video.c */
-struct Cps1Mapa;
+/* Dónde tiene cada tirada del CPS-B sus registros de dibujo: desplazamientos en bytes desde el principio del CPS-B */
+typedef struct {
+    u8  capas_ctl;                  /* control de capas: qué capa se dibuja en cada lugar y cuáles están encendidas */
+    u8  prioridad[4];               /* por grupo de tile: los pens que quedan delante de los sprites */
+    u8  paleta_ctl;                 /* qué páginas de la paleta se copian */
+    u16 encendida[3];               /* bits del control de capas que encienden SCROLL1, SCROLL2 y SCROLL3 */
+} Cps1CpsB;
+
+/* CPS-B-01 a CPS-B-21, y el que imitan algunos piratas */
+extern const Cps1CpsB cps1_b01, cps1_b02, cps1_b03, cps1_b04, cps1_b05, cps1_b11, cps1_b12, cps1_b13, cps1_b14, cps1_b15, cps1_b17,
+                      cps1_b18, cps1_b21, cps1_b_pirata;
+
+/* El mapeador de la placa B: la PAL que reparte los códigos de tile entre los bancos de la ROM de gráficos. Un código se pasa a
+ * unidades de 8x8 (los de 16x16 valen 2 y los de 32x32, 8), se busca el rango de su tipo y se lleva a la posición de su banco;
+ * fuera de todos los rangos, el tile es transparente. El de un solo juego va en su <id>_juego.c */
+enum {
+    CPS1_TILE_OBJ = 1, CPS1_TILE_S1 = 2, CPS1_TILE_S2 = 4, CPS1_TILE_S3 = 8,    /* sprites, SCROLL1, SCROLL2 y SCROLL3 */
+    CPS1_TILE_TODOS = 15
+};
+typedef struct {
+    u32 bancos[4];                  /* tamaños en unidades de 8x8 */
+    int n;                          /* rangos */
+    struct { u8 tipos; u32 ini, fin; u8 banco; } r[6];
+} Cps1Mapa;
+
+/* STF29 (sf2) y S9263B (sf2ce y sf2hf): dos PAL distintas con los mismos rangos */
+extern const Cps1Mapa cps1_stf29;
 
 /* Lo que distingue el dibujo de un set */
 typedef struct Cps1VideoCfg {
-    const char *sets;               /* separados por espacios */
-    const struct Cps1CpsB *cpsb;    /* dónde tiene el CPS-B el control de capas, las prioridades y el control de la paleta */
-    const struct Cps1Mapa *mapa;    /* la PAL que reparte los códigos de tile entre los bancos de la ROM de gráficos */
+    const Cps1CpsB *cpsb;
+    const Cps1Mapa *mapa;
     u8  pirata;                     /* 0; 0x41 o 0x42: corren las capas, fijan la base de sprites y los dibujan al revés */
     u16 cpsa2, cpsa2_tam;           /* otra ventana (desde 0x800000) a los registros del CPS-A que usan algunos piratas, o 0 */
     u16 capas2;                     /* otra dirección del control de capas del CPS-B, o 0 */
 } Cps1VideoCfg;
-
-/* La de un set, o NULL si no está en la tabla */
-const Cps1VideoCfg *cps1_video_cfg(const char *set);
 
 /* Estado inicial de los registros, la paleta y la tabla de sprites */
 void cps1_video_encender(Cps1 *g);

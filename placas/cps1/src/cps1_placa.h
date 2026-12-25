@@ -14,8 +14,8 @@
 #define CPS1_LINEAS         262u
 #define CPS1_CICLOS_CUADRO(g)   ((u64)CPS1_LINEAS * (g)->linea)
 
-/* Memorias y registros a cero, lecturas de protección del set en su sitio y reset del 68000. El set ya está cargado */
-void cps1_encender(Cps1 *g, const char *set);
+/* Memorias y registros a cero, lecturas de protección de la placa en su sitio y reset del 68000. El set ya está cargado */
+void cps1_encender(Cps1 *g);
 
 /* Corre un cuadro: de su vblank al siguiente */
 void cps1_cuadro(Cps1 *g);

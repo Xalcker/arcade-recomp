@@ -1,6 +1,6 @@
 /*
- * CPS1 (Capcom, 1988): la placa que comparten sf2, sf2ce, sf2hf y sfzch (CPS Changer). Aquí está lo que ve el 68000; el
- * núcleo común (nucleos/m68k) lo toma por M68K_HOST_HEADER (m68k_host.h). Mapa según MAME 0.289 (cps1.cpp, main_map):
+ * CPS1 (Capcom, 1988): la placa, sin nada de ningún juego (eso va en su <id>_juego.c; ver cps1_juego.h). Aquí está lo que ve el
+ * 68000; el núcleo común (nucleos/m68k) lo toma por M68K_HOST_HEADER (m68k_host.h). Mapa según MAME 0.289 (cps1.cpp, main_map):
  *
  *   0x000000-0x3FFFFF  ROM de programa (lo que no tiene chip se lee como 0)
  *   0x800000-0x8001FF  E/S, CPS-A, CPS-B y latches de sonido (cps1_es.h; cambia de un set a otro)

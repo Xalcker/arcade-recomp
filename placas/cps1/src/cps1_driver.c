@@ -43,7 +43,7 @@ void *cps1_drv_abrir(const char *roms, const char *set, int interprete, char *er
 #else
     (void)interprete;
 #endif
-    cps1_encender(&m->g, m->set);
+    cps1_encender(&m->g);
     m->programa = cps1_estado_programa(&m->g);   /* tras encender: las protecciones de algunos piratas cambian la ROM */
     return m;
 mal:
@@ -74,7 +74,7 @@ void cps1_drv_reiniciar(void *p)
 {
     Maquina *m = p;
     const int prueba = m->g.prueba;
-    cps1_encender(&m->g, m->set);
+    cps1_encender(&m->g);
     m->g.prueba = prueba;
 }
 

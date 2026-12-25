@@ -10,7 +10,7 @@
 #include "cps1_video.h"
 #include "m68k_tiempo.h"
 
-void cps1_encender(Cps1 *g, const char *set)
+void cps1_encender(Cps1 *g)
 {
     memset(g->ram, 0, sizeof g->ram);
     memset(g->vram, 0, sizeof g->vram);
@@ -34,7 +34,7 @@ void cps1_encender(Cps1 *g, const char *set)
     g->irq_hasta = 0;
     g->vblank_pendiente = 0;
     g->est_irq = g->est_irq_ack = g->irq_vistas = 0;
-    cps1_es_proteger(g, set);
+    cps1_es_proteger(g);
     m68k_reset(g);
     g->cyc = M68K_CICLO_INICIAL;    /* la fase de MAME (medido con las primeras escrituras del arranque) */
     m68k_tiempo_empezar(g);

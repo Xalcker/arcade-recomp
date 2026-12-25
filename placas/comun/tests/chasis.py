@@ -2,6 +2,7 @@
 
   FUENTES, INCLUIR     lo mismo que agrega arcade_chasis() en CMake, para las pruebas que compilan sin él
   RUN                  el main de <id>run (arcade_run), que se compila junto al archivo donde la placa define su run_placa
+  juegos_de(placa)     los juegos de una placa compartida, sin tener que anotarlos en sus pruebas
   TablaDeLaFicha      la prueba de que la tabla de sets de un juego es la de su ficha.md
 """
 import os
@@ -12,7 +13,9 @@ COMUN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAIZ = os.path.dirname(os.path.dirname(COMUN))
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
+sys.path.insert(0, os.path.join(COMUN, "tools"))
 import comun  # noqa: E402
+from sets_desde_ficha import juegos_de  # noqa: E402,F401
 
 FUENTES = [os.path.join(COMUN, "src", n) for n in ("roms.c", "oraculo.c", "estado_placa.c")] + [
     os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1")]
