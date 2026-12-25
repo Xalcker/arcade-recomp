@@ -37,9 +37,9 @@ Desde el 25 de diciembre de 2026 los usan todos los juegos que llevan el chip. L
 | CPS1 | ciclos del chip, que son los de su Z80 (1) | las generadas |
 | X-Men | ciclos del chip, la mitad de los de su Z80 (1) | las generadas |
 | TMNT2 y Sunset Riders | 1/3 579 545 de ciclo del 68000 (16 000 000), sin redondear | las generadas más una: su audio no cuenta la del instante 0 |
-| Simpsons | ciclos del chip, de muestra en muestra (1) | 0: no acorta el primer periodo, y tampoco modela el ocupado |
+| Simpsons | ciclos del chip, de muestra en muestra (1) | las generadas más una, por lo mismo |
 
-Lo de Simpsons no es como MAME (medido en `docs/INVENTARIO.md`, «Temporizadores del YM2151 en Simpsons»). Los dos juegos de konami-tmnt2 y Simpsons los guardan en los campos de siempre, para que los estados ya guardados sigan sirviendo.
+Simpsons no modela el ocupado, y MAME sí (medido en `docs/INVENTARIO.md`, «Temporizadores del YM2151 en Simpsons»). Los dos juegos de konami-tmnt2 y Simpsons los guardan en los campos de siempre, para que los estados ya guardados sigan sirviendo.
 
 ## Quién lo usa
 
