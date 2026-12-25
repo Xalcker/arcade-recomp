@@ -204,7 +204,7 @@ La pila de supervisor nace en 0x103FFE (vector 0) y en 3000 fotogramas bajó has
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #22 (`2598cd6`) |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; arcade-recomp #20 (`ef1aa97`) |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e`; arcade-recomp #20 (`ef1aa97`) |
 | YM3812 OPL2 | [`nucleos/ym3812`](../../nucleos/ym3812/PROCEDENCIA.md): port a C de `ymfm` (`ymfm_opl`), el núcleo que usa MAME 0.289 para este chip, y sus temporizadores | BSD-3-Clause (ymfm, Aaron Giles) | ymfm de la etiqueta `mame0289` (blobs en su `PROCEDENCIA.md`) |
 | Remuestreador del audio | [`nucleos/remuestreo`](../../nucleos/remuestreo/PROCEDENCIA.md) de este repo, sin cambios | BSD-3-Clause (MAME) | El de este repo |
 | Chips de vídeo y de E/S | Código propio de este repo (la E/S en G2 y el Kaneko Pandora en G4), con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |

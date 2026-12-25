@@ -1,4 +1,4 @@
-# Lo que comparte el build de los juegos: los núcleos por su nombre y el código recompilado del 68000. Lo incluye el .cmake de
+# Lo que comparte el build de los juegos: los núcleos por su nombre y el código recompilado de la CPU principal. Lo incluye el .cmake de
 # cada placa (placas/*/*.cmake) o el CMakeLists.txt de un juego con placa propia:
 #
 #   include("${RAIZ}/nucleos/nucleos.cmake")
@@ -22,11 +22,13 @@ function(arcade_nucleos objetivo)
   endforeach()
 endfunction()
 
-# El recompilador del 68000 de una placa: el generador común (nucleos/m68k_gen) con `fuente`, donde está su M68kGenPlaca, y la
-# biblioteca de la placa, que carga las ROM
+# El recompilador de una placa: el generador común (nucleos/m68k_gen, o el que se diga detrás) con `fuente`, donde está su
+# M68kGenPlaca o su Z80GenPlaca, y la biblioteca de la placa, que carga las ROM
 function(arcade_recompilador nombre nucleo fuente)
+  set(generador m68k_gen ${ARGN})
+  list(GET generador -1 generador)
   add_executable(${nombre} "${fuente}")
-  arcade_nucleos(${nombre} m68k_gen)
+  arcade_nucleos(${nombre} ${generador})
   target_link_libraries(${nombre} PRIVATE ${nucleo})
 endfunction()
 
@@ -36,7 +38,7 @@ endfunction()
 #   RECOMPILADOR  el programa que lo genera (arcade_recompilador)
 #   NUCLEO        la biblioteca de la placa
 #   DESPACHADOR   el .c que corre lo generado (ARCADE_DESPACHADOR, de placas/comun/comun.cmake)
-#   PREFIJO       el del M68kGenPlaca: el recompilador escribe <prefijo>_gen.h
+#   PREFIJO       el del M68kGenPlaca o el Z80GenPlaca: el recompilador escribe <prefijo>_gen.h
 #   ROMS, SET     la carpeta del set padre y el set que se genera
 #   GEN_DIR       dónde queda lo generado
 #   PROGRAMAS     los que lo usan: se enlazan con la biblioteca
@@ -60,12 +62,12 @@ function(arcade_recompilado biblioteca)
     message(FATAL_ERROR "No existe la carpeta de ROMs del set padre: ${R_ROMS}")
   endif()
 
-  # Cuántos code_NN.c escribe el generador lo dice su cabecera
-  set(cabecera "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/m68k_gen/m68k_gen.h")
+  # Cuántos code_NN.c escribe el generador lo dice la cabecera común
+  set(cabecera "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/gen/gen.h")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${cabecera}")
-  file(STRINGS "${cabecera}" linea REGEX "^#define M68K_GEN_ARCHIVOS +[0-9]+$")
+  file(STRINGS "${cabecera}" linea REGEX "^#define GEN_ARCHIVOS +[0-9]+$")
   if(NOT linea MATCHES " ([0-9]+)$")
-    message(FATAL_ERROR "No se encontró M68K_GEN_ARCHIVOS en ${cabecera}")
+    message(FATAL_ERROR "No se encontró GEN_ARCHIVOS en ${cabecera}")
   endif()
   math(EXPR ultimo "${CMAKE_MATCH_1} - 1")
   set(generado "${R_GEN_DIR}/dispatch.c")

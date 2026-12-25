@@ -353,7 +353,7 @@ Las dos pilas tienen 0x200 bytes cada una: la de usuario termina en 0x104C00 y l
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo: copia de `shared/` de retrorecomp, con el guardia de `M68K_INL` anotado como parche | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm que salió de este juego | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
 | Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME, que salió de este juego | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
 | Chips de vídeo y de E/S | Código propio (`placas/konami-tmnt2/src/kt2_io.c`, `kt2_video.c` y `kt2_sonido.c`; la protección, en `juegos/ssriders/src/ss_prot.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | MAME 0.289 como referencia |

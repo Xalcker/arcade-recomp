@@ -377,7 +377,7 @@ Pilas (6000 fotogramas, `xmenrun --pila`): la de usuario nace en 0x113E00 y baja
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
 | CPU principal (Motorola MC68000) | [`nucleos/m68k`](../../nucleos/m68k/PROCEDENCIA.md) de este repo, sin cambios; el recompilador es [`nucleos/m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md) | MIT (retrorecomp y este repo, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f`; este repo (G1) |
-| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
+| Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo, sin cambios | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md) de este repo | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | El de este repo |
 | Konami 054539 ADPCM | [`nucleos/k054539`](../../nucleos/k054539/PROCEDENCIA.md): no hay núcleo MIT, es un port a C de `src/devices/sound/k054539.cpp` de MAME, con su aviso | BSD-3-Clause (MAME) | `mame0289` |
 | Chips de vídeo | [`nucleos/k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`nucleos/k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`nucleos/k053251`](../../nucleos/k053251/PROCEDENCIA.md) de este repo. MAME 0.289 solo como referencia de datos y comportamiento | MIT (este repo, mismo titular que `simpsons-arcade-recomp`) | Este repo |

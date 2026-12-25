@@ -1,49 +1,20 @@
 /*
- * El planificador de las placas con 68000 (ver planificador.h).
+ * El planificador (ver planificador.h). De la CPU principal solo conoce las cpu_* de CPU_HEADER (cpu.h).
  */
 #include <string.h>
 
-#include "m68k.h"
-#include M68K_HOST_HEADER
+#include "cpu.h"
+#include PLACA_HEADER
+#include CPU_HEADER
 
 #include "oraculo.h"
 #include "planificador.h"
 
-typedef struct M68K_HOST Placa;
-
-/* --- Los tiempos del 68000 --- */
-
-#ifdef PLAN_SIN_TIEMPOS_DE_MAME
-
-#define AJUSTE_MAX 0u
-static void empezar(Placa *g) { (void)g; }
-static void seguir(Placa *g) { (void)g; }
-static void anotar(Placa *g, int entrada) { (void)g; (void)entrada; }
-static int la_ve(const Placa *g, uint64_t ciclo) { (void)g; (void)ciclo; return 1; }
-static uint64_t reconocer(Placa *g) { return g->cyc; }
-
-#else
-
-#include "m68k_tiempo.h"
-
-#define AJUSTE_MAX M68K_AJUSTE_MAX
-static void empezar(Placa *g) { g->irq_hasta = 0; m68k_tiempo_empezar(g); }
-static void seguir(Placa *g) { m68k_tiempo_seguir(g); }
-static void anotar(Placa *g, int entrada) { m68k_tiempo_anotar(g, entrada); }
-
-/* El 68000 decide si atiende una IRQ antes de terminar la instrucción (nucleos/m68k_irq): la que llega después espera a la
- * siguiente. Parado en STOP la ve al momento */
-static int la_ve(const Placa *g, uint64_t ciclo) { return g->cpu.stopped || g->irq_hasta >= ciclo; }
-
-/* La entrada por autovector espera al reloj E. Devuelve el ciclo en que termina el reconocimiento */
-static uint64_t reconocer(Placa *g)
-{
-    const uint64_t fin_iack = m68k_reloj_e(g->cyc);
-    g->cyc = m68k_ciclo_tras_iack(fin_iack);
-    return fin_iack;
-}
-
+#ifdef CPU_DEFINIR
+CPU_DEFINIR     /* lo que esa CPU no define en su núcleo */
 #endif
+
+typedef struct PLACA Placa;
 
 /* --- De líneas a ciclos --- */
 
@@ -57,7 +28,7 @@ static uint64_t mcd(uint64_t a, uint64_t b)
     return a;
 }
 
-/* El ciclo del 68000 en que empieza la línea n, contada desde el encendido. Hacia abajo: MAME corre la CPU hasta el ciclo entero
+/* El ciclo de la CPU en que empieza la línea n, contada desde el encendido. Hacia abajo: MAME corre la CPU hasta el ciclo entero
  * anterior a la hora de la línea, y ahí lo que pasa en ella ya pasó (medido: hacia arriba, algunas IRQ se atienden una
  * instrucción más tarde que en MAME). `pizca`: MAME cuenta el tiempo en attosegundos enteros; si el periodo del reloj de los
  * píxeles no lo es, lo trunca, y la línea que caería justo en un ciclo cae una pizca antes, o sea en el anterior (medido en
@@ -120,7 +91,7 @@ static void pedir(Placa *g, int nivel, uint64_t ciclo)
     p->pedidas[nivel]++;
 }
 
-/* Lo que ya tocaba en el ciclo en que está el 68000 */
+/* Lo que ya tocaba en el ciclo en que está la CPU */
 static void hasta_ahora(Placa *g)
 {
     Planificador *p = &g->plan;
@@ -133,7 +104,7 @@ static void hasta_ahora(Placa *g)
     }
 }
 
-/* El 68000 ve la IRQ pedida de nivel más alto, de las que ya puede ver. Y con eso, hasta cuándo no hay nada que decidir */
+/* La CPU ve la IRQ pedida de nivel más alto, de las que ya puede ver. Y con eso, hasta cuándo no hay nada que decidir */
 static void mirar_irq(Placa *g)
 {
     Planificador *p = &g->plan;
@@ -141,9 +112,9 @@ static void mirar_irq(Placa *g)
     for (int n = 7; n && !vista; n--) {
         if (!(p->irq_pend >> n & 1u)) continue;
         if (!alta) alta = n;
-        if (la_ve(g, p->irq_ciclo[n])) vista = n;
+        if (cpu_ve_irq(g, p->irq_ciclo[n])) vista = n;
     }
-    g->cpu.ipl = (uint8_t)vista;
+    cpu_poner_irq(g, vista);
 
     p->proximo = 0;
     if (oraculo_activo || vista != alta) return;
@@ -154,7 +125,7 @@ static void mirar_irq(Placa *g)
 static int decidir(Placa *g)
 {
     Planificador *p = &g->plan;
-    anotar(g, p->entrada);
+    cpu_tiempo_anotar(g, p->entrada);
     p->entrada = 0;
     hasta_ahora(g);
     mirar_irq(g);
@@ -175,8 +146,8 @@ int plan_despues(Placa *g)
 #ifdef PLAN_TRAS_INSTRUCCION
     PLAN_TRAS_INSTRUCCION(g);
 #endif
-    if (g->cyc + AJUSTE_MAX < g->plan.proximo) {
-        seguir(g);
+    if (g->cyc + CPU_AJUSTE_MAX < g->plan.proximo) {
+        cpu_tiempo_seguir(g);
         return 0;
     }
     return decidir(g);
@@ -199,7 +170,7 @@ void plan_cuadro_inicio(Placa *g)
 void plan_cuadro(Placa *g)
 {
     plan_cuadro_inicio(g);
-    m68k_run(g, plan_despues);
+    cpu_correr(g, plan_despues);
     g->cuadros++;
 }
 
@@ -212,8 +183,7 @@ void plan_reiniciar(Placa *g)
     p->entrada = 0;
     p->proximo = 0;
     p->perro_armado = 0;
-    m68k_reset(g);
-    empezar(g);
+    cpu_reiniciar(g);
 }
 
 void plan_encender(Placa *g, const ArcadeMaquina *maquina)
@@ -226,18 +196,13 @@ void plan_encender(Placa *g, const ArcadeMaquina *maquina)
     limpio.evento_ciclo = UINT64_MAX;       /* hasta que empiece el primer cuadro no pasa nada */
     *p = limpio;
     tomar_la_maquina(p, maquina);
-    memset(g->exc_count, 0, sizeof g->exc_count);
+    cpu_limpiar(g);
     g->cyc = 0;
-    g->jb = NULL;
     g->unmapped = 0;
     g->ult_sin_dispositivo = 0;
     g->cuadros = 0;
-    g->met_c0 = 0;
     plan_reiniciar(g);
-#ifndef PLAN_SIN_TIEMPOS_DE_MAME
-    g->cyc = M68K_CICLO_INICIAL;        /* la fase de MAME con el vblank y con el reloj E */
-    empezar(g);
-#endif
+    cpu_poner_en_fase(g);
 }
 
 void plan_perro_tocar(Placa *g)
@@ -257,11 +222,11 @@ void plan_irq_soltar(Placa *g, int nivel)
     g->plan.proximo = 0;
 }
 
-/* El 68000 atiende la IRQ (lo llama nucleos/m68k) */
-void m68k_int_ack(Placa *g, int nivel)
+/* La CPU atiende la IRQ (la llama su núcleo) */
+void CPU_AL_ATENDER(Placa *g, int nivel)
 {
     Planificador *p = &g->plan;
-    const uint64_t fin_iack = reconocer(g);
+    const uint64_t fin_iack = cpu_reconocer(g);
     p->irq_pend &= (uint8_t)~(p->fijo.sueltas & 1u << nivel);
     p->entrada = 1;
     p->proximo = 0;
@@ -275,9 +240,7 @@ void m68k_int_ack(Placa *g, int nivel)
 const char *plan_comparar(const Placa *a, const Placa *b)
 {
     const Planificador *x = &a->plan, *y = &b->plan;
-#ifndef PLAN_SIN_TIEMPOS_DE_MAME
-    if (a->ins_ini != b->ins_ini || a->ins_op != b->ins_op || a->irq_hasta != b->irq_hasta) return "tiempo o punto de la IRQ";
-#endif
+    if (cpu_tiempo_distinto(a, b)) return "tiempo o punto de la IRQ";
     if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento) return "cuadro";
     if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo)) return "IRQ pedidas";
     if (memcmp(x->pedidas, y->pedidas, sizeof x->pedidas) || memcmp(x->atendidas, y->atendidas, sizeof x->atendidas))

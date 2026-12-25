@@ -1,4 +1,5 @@
-"""Pruebas del programa que corre un juego sin ventana (placas/comun/src/run.c), con una placa inventada (prueba/placa.c).
+"""Pruebas del programa que corre un juego sin ventana (placas/comun/src/run.c), con una placa inventada (prueba/placa.c). Son las
+mismas con un 68000 (Run) y con un Z80 (RunZ80); lo que cambia de una CPU a otra son los atributos de la clase.
 
     python -m unittest discover -s placas/comun/tests -p "test_run.py"
 
@@ -16,6 +17,7 @@ import wave
 import zlib
 
 import chasis
+import compuertas
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PLACA = os.path.join(AQUI, "prueba")
@@ -42,7 +44,37 @@ def programa():
     return bytes(m)
 
 
+def programa_z80():
+    """Lo mismo: cuenta en 0x4000 y en 0x4010, copia el mando a 0x4012 y toca el perro guardián."""
+    m = bytearray(0x1000)
+
+    def w(pc, codigo):
+        m[pc:pc + len(bytes.fromhex(codigo))] = bytes.fromhex(codigo)
+
+    w(0x00, "31 00 50  ED 56  FB")                      # ld sp,$5000 / im 1 / ei
+    w(0x06, "2A 10 40  23  22 10 40")                   # 06: ld hl,($4010) / inc hl / ld ($4010),hl
+    w(0x0D, "2A 00 50  22 12 40  32 02 50  18 EE")      # ld hl,($5000) / ld ($4012),hl / ld ($5002),a / jr 06
+    w(0x38, "E5  2A 00 40  23  22 00 40  E1  FB  ED 4D")        # push hl / inc ($4000) / pop hl / ei / reti
+    return bytes(m)
+
+
 class Run(unittest.TestCase):
+    OPCIONES, NUCLEOS, INCLUIR = (), ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c"), ("bus", "m68k", "m68k_irq", "m68k_placa")
+    PROGRAMA = staticmethod(programa)
+    CPU, CHIP, NIVEL = "68000", "Motorola MC68000", 4
+    ORDEN = "big"                       # el de los bytes de una palabra en la RAM
+    RAM, UNO = 0x100000, 0x100001       # dónde empieza, y el byte bajo de la cuenta de IRQ
+    ARRANCA = r"PC=000100 con SSP=101000"
+    LEER = "000100,200000,fffffe", ("leer 000100 16=46fc 8=46\n", "leer 200000 16=0000 8=00\n")
+    REGISTROS = r"PC=0001\w\w SR=20\d\d detenido=0"
+    VECTOR = "000200"                   # como lo dice el volcado
+    DEL_CLON = r"\A1 2 \d+ 000[0-9A-F]{3}\n2 4 \d+ 000[0-9A-F]{3}\n3 2 "       # con su nivel, porque tiene dos
+    PC_DEL_PERRO = "0001[0-9A-F]{2}"
+    PILAS = "prueba: pilas: supervisor 100FFA-101000, usuario FFFFFFFF-000000\n"
+    TRAZA = ("000100", "000104", "00010A", "000114", "00011A", "000200", "000206")
+    ROMPER = ("RAM de trabajo", "ciclos", "registros", "PC o SR", "IRQ pendiente o CPU detenido", "mando", "fotogramas",
+              "accesos sin dispositivo", "excepciones", "perro guardián")
+
     @classmethod
     def setUpClass(cls):
         cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
@@ -50,16 +82,16 @@ class Run(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         d = cls.dir.name
-        rom = programa()
+        rom = cls.PROGRAMA()
         cls.roms, cls.imagen = os.path.join(d, "roms"), os.path.join(d, "imagen.bin")
         os.mkdir(cls.roms)
         for ruta in (os.path.join(cls.roms, "prueba.bin"), cls.imagen):
             with open(ruta, "wb") as f:
                 f.write(rom)
-        nucleos = [os.path.join(chasis.NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c")]
+        nucleos = [os.path.join(chasis.NUCLEOS, *n.split("/")) for n in cls.NUCLEOS]
         base = [cc, "-std=c99", "-Wall", "-Wextra", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-DPRUEBA_CRC=0x%08xu" % zlib.crc32(rom),
-                '-DPRUEBA_SHA1="%s"' % hashlib.sha1(rom).hexdigest()]
-        for i in [PLACA] + chasis.INCLUIR + [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]:
+                '-DPRUEBA_SHA1="%s"' % hashlib.sha1(rom).hexdigest(), *cls.OPCIONES]
+        for i in [PLACA] + chasis.INCLUIR + [os.path.join(chasis.NUCLEOS, n) for n in cls.INCLUIR]:
             base += ["-I", i]
         for nombre, extra in (("exe", ["-DPRUEBA_CON_RECOMP"]), ("sin_recomp", [])):
             exe = os.path.join(d, nombre + EXT)
@@ -95,10 +127,14 @@ class Run(unittest.TestCase):
         self.assertEqual(r.returncode, codigo, r.stdout + r.stderr)
         return r
 
+    def palabra(self, ram, donde):
+        return int.from_bytes(ram[donde:donde + 2], self.ORDEN)
+
     def test_la_ayuda_dice_todas_las_opciones(self):
         r = self.correr("--ayuda", roms=False)
         for o in ("--set NOMBRE", "--mode MODO", "--estado-cargar ARCHIVO", "--medir-watchdog ARCHIVO", "--pila", "--nvram ARCHIVO",
-                  "--romper K", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA"):
+                  "--romper K", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA",
+                  "el ciclo y el PC de cada IRQ que atiende el " + self.CPU):
             self.assertIn(o, r.stdout)
         self.assertEqual(r.stderr, "")
 
@@ -106,21 +142,21 @@ class Run(unittest.TestCase):
         r = self.correr("--describir", roms=False)
         self.assertEqual(r.stdout.splitlines(), [
             "prueba: imagen de 4x2, 60.000000 cuadros por segundo, audio a 6000 Hz",
-            "  maincpu       120000 Hz  Motorola MC68000",
+            "  maincpu       120000 Hz  " + self.CHIP,
             "  ymsnd        3579545 Hz  YM2151 OPM",
             "  10 líneas por cuadro, vblank en la 0",
-            "  IRQ de nivel 4 en la línea 0, hasta que la CPU la atiende",
+            "  IRQ de nivel %d en la línea 0, hasta que la CPU la atiende" % self.NIVEL,
             "  perro guardián de 1 s",
             "2 sets:",
             "  prueba       -         1990  jugadores: 2  botones: 1  Una prueba (World), Prueba",
             "  pruebaj      prueba    1991? jugadores: 4  botones: 3  Una prueba (Japan), Prueba"])
 
     def test_la_maquina_es_la_del_set_que_corre(self):
-        """El clon tiene su propia máquina: otra frecuencia de audio y dos niveles de IRQ, que se anotan con su nivel."""
+        """El clon tiene su propia máquina: otra frecuencia de audio y dos IRQ por cuadro."""
         self.correr("--set", "pruebaj", "--wav", self.en("j.wav"), "--medir-irq", self.en("j"))
         with wave.open(self.en("j.wav")) as w:
             self.assertEqual(w.getframerate(), 3000)
-        self.assertRegex(self.leer("j").decode(), r"\A1 2 \d+ 000[0-9A-F]{3}\n2 4 \d+ 000[0-9A-F]{3}\n3 2 ")
+        self.assertRegex(self.leer("j").decode(), self.DEL_CLON)
 
     def test_lo_que_se_usa_mal_sale_con_2_y_dice_por_que(self):
         for args, dice in (
@@ -143,7 +179,7 @@ class Run(unittest.TestCase):
                 (("--mode", "validate", "--pila"), "son del intérprete"),
                 (("--mode", "validate", "--wav", "x"), "corre dos placas"),
                 (("--mode", "validate", "--dump-frames", "x"), "corre dos placas"),
-                (("--anotar-ram", "101000"), "--anotar-ram va de 100000 a 100FFF"),
+                (("--anotar-ram", "%X" % (self.RAM + 0x1000)), "--anotar-ram va de %06X a %06X" % (self.RAM, self.RAM + 0xFFF)),
                 (("--todos",), "van con --comprobar"),
                 (("--leer", "0"), "van con --comprobar"),
                 (("--comprobar", "--todos", "--set", "prueba"), "--todos"),
@@ -197,13 +233,14 @@ class Run(unittest.TestCase):
             f.write(programa)
         return self.en("roms")
 
-    def test_comprobar_las_rom_de_un_set_y_lo_que_ve_el_68000(self):
-        r = self.correr("--comprobar", "--volcar", self.en("v"), "--leer", "000100,200000,fffffe", "--instrucciones", 1000)
-        self.assertRegex(r.stdout, r"\Aprueba: 1 archivos correctos \(tamaño, CRC-32 y SHA-1\); el 68000 arranca en PC=000100 con SSP=101000\n")
-        self.assertIn("leer 000100 16=46fc 8=46\n", r.stdout)
-        self.assertIn("leer 200000 16=0000 8=00\n", r.stdout)
+    def test_comprobar_las_rom_de_un_set_y_lo_que_ve_la_cpu(self):
+        direcciones, dice = self.LEER
+        r = self.correr("--comprobar", "--volcar", self.en("v"), "--leer", direcciones, "--instrucciones", 1000)
+        self.assertRegex(r.stdout, r"\Aprueba: 1 archivos correctos \(tamaño, CRC-32 y SHA-1\); el %s arranca en %s\n" % (self.CPU, self.ARRANCA))
+        for linea in dice:
+            self.assertIn(linea, r.stdout)
         self.assertRegex(r.stdout, r"\nprueba: 1000 instrucciones: PC=\w{6} .*accesos sin dispositivo: 0")
-        self.assertEqual(self.leer("v.rom"), programa())
+        self.assertEqual(self.leer("v.rom"), self.PROGRAMA())
         self.assertEqual(self.leer("v.nvram"), b"\xff" * 4)
         self.assertNotIn("fotogramas", r.stdout)
 
@@ -212,7 +249,7 @@ class Run(unittest.TestCase):
         r = self.correr("--comprobar", "--todos", codigo=1)
         self.assertIn("pruebaj: FALLA: ese set no tiene gráficos\n", r.stdout)
         self.assertTrue(r.stdout.endswith("1 de 2 sets correctos\n"), r.stdout)
-        mala = bytearray(programa())
+        mala = bytearray(self.PROGRAMA())
         mala[0x800] = 1
         r = self.correr(self.carpeta_con(mala), "--comprobar", "--todos", roms=False, codigo=1)
         self.assertRegex(r.stdout, r"\Aprueba: FALLA: prueba\.bin: CRC-32 \w{8}, se esperaba \w{8} ")
@@ -222,22 +259,22 @@ class Run(unittest.TestCase):
 
     def test_corre_los_fotogramas_pedidos_con_la_entrada_que_toca(self):
         r = self.correr("--ram-final", self.en("ram"))
-        self.assertRegex(r.stdout, r"prueba: 20 fotogramas, 40\d{3} ciclos del 68000, PC=0001\w\w SR=20\d\d detenido=0, accesos sin "
-                                   r"dispositivo: 0 \(último 000000\)\nprueba: interruptor 00\n$")
+        self.assertRegex(r.stdout, r"prueba: 20 fotogramas, 40\d{3} ciclos del %s, %s, accesos sin dispositivo: 0 \(último 000000\)\n"
+                                   r"prueba: interruptor 00\n$" % (self.CPU, self.REGISTROS))
         ram = self.leer("ram")
-        self.assertEqual((len(ram), ram[0x12:0x14].hex()), (0x1000, "0113"))    # el fotograma 19 con la semilla 1
-        self.assertEqual(int.from_bytes(ram[0:2], "big"), CUADROS - 1)
-        for args, mando in ((("--frames", 7, "--seed", 2), "0206"), (("--sin-entrada",), "0000"),
-                            (("--jugar", "--jugadores", 2), "8213"), (("--imagen", self.imagen), "0113")):
+        self.assertEqual((len(ram), self.palabra(ram, 0x12)), (0x1000, 0x0113))  # el fotograma 19 con la semilla 1
+        self.assertEqual(self.palabra(ram, 0), CUADROS - 1)
+        for args, mando in ((("--frames", 7, "--seed", 2), 0x0206), (("--sin-entrada",), 0),
+                            (("--jugar", "--jugadores", 2), 0x8213), (("--imagen", self.imagen), 0x0113)):
             with self.subTest(args=args):
                 self.correr(*args, "--ram-final", self.en("ram"), roms="--imagen" not in args)
-                self.assertEqual(self.leer("ram")[0x12:0x14].hex(), mando)
+                self.assertEqual(self.palabra(self.leer("ram"), 0x12), mando)
 
     def test_el_volcado_y_sus_binarios(self):
         os.mkdir(self.en("bin"))
         self.correr("--dump-frames", self.en("v.txt"), "--dump-samples", 5, "--binarios", self.en("bin"))
         v = self.leer("v.txt").decode()
-        self.assertIn("# set prueba\n# emisor recomp pruebarun\n# irq main 000200\n", v)
+        self.assertIn("# set prueba\n# emisor recomp pruebarun\n# irq main %s\n" % self.VECTOR, v)
         self.assertEqual(re.findall(r"^H (\d+)", v, re.M), ["1", "2", "3", "4", "5"])
         self.assertEqual(v.count("\nW "), 1)
         # la IRQ del fotograma 0 llega en el 1, y el volcado termina en la siguiente a la última pedida
@@ -248,20 +285,23 @@ class Run(unittest.TestCase):
         self.assertIn("\nH 60 ", self.leer("v.txt").decode())
 
     def test_las_medidas(self):
-        r = self.correr("--medir-irq", self.en("i"), "--medir-watchdog", self.en("w"), "--pila", "--anotar-ram", "100001",
+        r = self.correr("--medir-irq", self.en("i"), "--medir-watchdog", self.en("w"), "--pila", "--anotar-ram", "%06X" % self.UNO,
                         "--frames", 4)
         irq = [x.split() for x in self.leer("i").decode().splitlines()]
         self.assertEqual([x[0] for x in irq], ["1", "2", "3"])
         self.assertTrue(all(re.fullmatch(r"000[0-9A-F]{3}", x[2]) and 2000 * n <= int(x[1]) < 2000 * n + 100
                             for n, x in enumerate(irq, 1)), irq)
+        self.assertRegex(self.leer("w").decode(), r"\A1 \d+ %s\n2 " % self.PC_DEL_PERRO)
+        self.assertIn("ram %06X: fotograma 2: 01 -> 02\n" % self.UNO, r.stdout)
+        self.assertIn(self.PILAS, r.stdout)
+        self.otras_medidas(irq)
+
+    def otras_medidas(self, irq):
         # este programa las mide al leer el vector, y el otro, al atenderlas: el mismo PC y unos ciclos antes
         self.correr("--medir-irq", self.en("j"), "--frames", 4, exe=self.sin_recomp)
         al_atender = [x.split() for x in self.leer("j").decode().splitlines()]
         self.assertEqual([x[2] for x in al_atender], [x[2] for x in irq])
         self.assertTrue(all(0 < int(b[1]) - int(a[1]) < 50 for a, b in zip(al_atender, irq)), (al_atender, irq))
-        self.assertRegex(self.leer("w").decode(), r"\A1 \d+ 0001[0-9A-F]{2}\n2 ")
-        self.assertIn("ram 100001: fotograma 2: 01 -> 02\n", r.stdout)
-        self.assertRegex(r.stdout, r"prueba: pilas: supervisor 100FFA-101000, usuario FFFFFFFF-000000\n")
         m = bytearray(programa())                       # la pila baja una vez y ya no vuelve arriba
         struct.pack_into(">I", m, 4, 0x300)
         struct.pack_into(">4H", m, 0x300, 0x4E71, 0x598F, 0x6000, 0x0100 - 0x306 & 0xFFFF)     # nop / subq.l #4,sp / bra 100
@@ -272,8 +312,7 @@ class Run(unittest.TestCase):
 
     def test_la_traza_son_las_instrucciones_de_la_rom(self):
         self.correr("--trace", self.en("t"))
-        self.assertEqual(self.leer("t").decode().splitlines(),
-                         ["00:000100", "00:000104", "00:00010A", "00:000114", "00:00011A", "00:000200", "00:000206"])
+        self.assertEqual(self.leer("t").decode().splitlines(), ["00:" + x for x in self.TRAZA])
 
     def test_el_audio_las_capturas_y_la_memoria_que_se_conserva(self):
         with open(self.en("nv"), "wb") as f:
@@ -313,8 +352,7 @@ class Run(unittest.TestCase):
         self.assertIn("prueba: sin diferencias en 20 fotogramas entre el intérprete y el código recompilado", r.stdout)
         # validate deja probar otro set: si el código no es el suyo, lo dice al separarse
         self.correr("--mode", "validate", "--set", "pruebaj")
-        for i, que in enumerate(("RAM de trabajo", "ciclos", "registros", "PC o SR", "IRQ pendiente o CPU detenido", "mando",
-                                 "fotogramas", "accesos sin dispositivo", "excepciones", "perro guardián")):
+        for i, que in enumerate(self.ROMPER):
             with self.subTest(que=que):
                 r = self.correr("--mode", "validate", "--romper", 6, "--romper-que", i, codigo=1)
                 self.assertRegex(r.stdout, "^DIFERENCIA en el fotograma 6: " + que +
@@ -335,6 +373,66 @@ class Run(unittest.TestCase):
             f.write(m)
         r = self.correr("--imagen", self.en("mala.bin"), roms=False, codigo=1)
         self.assertEqual(re.findall(r"^imagen: excepciones vector (\d+): \d+$", r.stdout, re.M), ["4"], r.stdout)
+
+
+class RunZ80(Run):
+    OPCIONES = ("-DPLACA_CPU_Z80",)
+    NUCLEOS, INCLUIR = ("bus_z80/bus_z80.c", "z80/z80.c"), ("bus_z80", "z80", "z80_placa", "m68k")      # m68k, por metrica.h
+    PROGRAMA = staticmethod(programa_z80)
+    CPU, CHIP, NIVEL = "Z80", "Zilog Z80", 1
+    ORDEN = "little"
+    RAM, UNO = 0x4000, 0x4000
+    ARRANCA = "PC=0000"
+    LEER = "000000,005000,00fffe", ("leer 000000 16=0031 8=31\n", "leer 005000 16=0000 8=00\n")
+    REGISTROS = r"PC=00\w\w SP=\w{4} IM=1"
+    VECTOR = "0038"
+    DEL_CLON = r"\A1 \d+ 0000[0-9A-F]{2}\n2 \d+ 0000[0-9A-F]{2}\n3 "       # las dos son la INT
+    PC_DEL_PERRO = "000013"
+    PILAS = "prueba: pila: 4FFC-5000\n"
+    TRAZA = tuple("%06X" % a for a in (0x00, 0x03, 0x05, 0x06, 0x09, 0x0A, 0x0D, 0x10, 0x13, 0x16, 0x38, 0x39, 0x3C, 0x3D, 0x40, 0x41, 0x42))
+    ROMPER = ("RAM de trabajo", "ciclos", "registros", "PC", "IRQ pendiente o HALT", "mando", "fotogramas", "accesos sin dispositivo",
+              "registros", "perro guardián")
+    test_una_excepcion_que_no_se_espera_se_dice_y_cuenta_como_fallo = None         # el Z80 no tiene
+
+    def otras_medidas(self, irq):
+        self.correr("--medir-irq", self.en("j"), "--frames", 4, exe=self.sin_recomp)
+        self.assertEqual([x.split() for x in self.leer("j").decode().splitlines()], irq)
+        pcs = {int(x, 16) for x in self.TRAZA}
+        self.assertTrue(all(int(x[2], 16) in pcs for x in irq), "no es el PC que quedó en la pila: %s" % irq)
+
+    def test_im_2_y_un_halt_que_espera(self):
+        """El vector lo pone el programa por el puerto 0, y en HALT cada IRQ lo despierta una vez."""
+        m = bytearray(0x1000)
+        inicio = bytes.fromhex("31 00 50  3E 03 ED 47  3E F0 D3 00  ED 5E  FB  76  2A 10 40 23 22 10 40  32 02 50  18 F3")
+        m[0:len(inicio)] = inicio               # ld sp / ld i,3 / out (0),$F0 / im 2 / ei / 0E: halt / inc ($4010) / perro / jr 0E
+        m[0x38:0x3A] = b"\x18\xFE"              # si entrara por aquí, no saldría
+        m[0x3F0:0x3F2] = b"\x00\x04"
+        manejador = bytes.fromhex("E5 2A 00 40 23 22 00 40 E1 FB ED 4D")
+        m[0x400:0x400 + len(manejador)] = manejador
+        with open(self.en("im2.bin"), "wb") as f:
+            f.write(m)
+        r = self.correr("--imagen", self.en("im2.bin"), "--ram-final", self.en("ram"), "--medir-irq", self.en("i"), roms=False)
+        ram = self.leer("ram")
+        self.assertEqual((self.palabra(ram, 0), self.palabra(ram, 0x10)), (CUADROS - 1, CUADROS - 1), r.stdout)
+        self.assertRegex(r.stdout, r" IM=2 en HALT, accesos sin dispositivo: 0 ")
+        irq = [x.split() for x in self.leer("i").decode().splitlines()]
+        self.assertEqual({x[2] for x in irq}, {"00000F"})        # la que sigue al HALT
+        # la línea cae en el ciclo de antes (la pizca del planificador), se ve al acabar una vuelta de 4 ciclos del HALT y la entrada dura 19
+        self.assertTrue(all(0 <= int(x[1]) - 19 - (2000 * n - 1) < 4 for n, x in enumerate(irq, 1)), irq)
+
+    def test_el_programa_inventado_de_las_compuertas(self):
+        """compuertas.programa_z80, que cada juego corre con su código recompilado: aquí, que hace lo que dice en IM 1 y en IM 2."""
+        for vector, modo in ((None, 1), ((0x3F0, 0), 2)):
+            with self.subTest(modo=modo):
+                with open(self.en("inventado.bin"), "wb") as f:
+                    f.write(compuertas.programa_z80(ram=0x4000, pila=0x5000, vector=vector, perro=0x5002, antes=((0x4020, 0x5A),), vacio=0x6000))
+                r = self.correr("--imagen", self.en("inventado.bin"), "--ram-final", self.en("ram"), "--medir-watchdog", self.en("w"), roms=False)
+                ram = self.leer("ram")
+                self.assertEqual((self.palabra(ram, 0), ram[0x20]), (CUADROS - 1, 0x5A), r.stdout)
+                vueltas = self.palabra(ram, 0x10)
+                self.assertGreater(vueltas, 200)
+                self.assertRegex(r.stdout, r" SP=5000 IM=%d, accesos sin dispositivo: (%d|%d) \(último 006000\)" % (modo, vueltas, vueltas - 1))
+                self.assertIn(len(self.leer("w").splitlines()), (vueltas, vueltas - 1))
 
 
 if __name__ == "__main__":

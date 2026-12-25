@@ -266,7 +266,7 @@ class PlacaPropia(unittest.TestCase):
         self.assertEqual([f.split("(")[0].strip() for f in fallos], ["imagen_crc", ""], fallos)
         self.assertIn("muestras1 > ", fallos[1])
         pasan = set(re.findall(r"^(test_\w+) .*\.\.\. ok$", r.stderr, re.MULTILINE))
-        self.assertLessEqual({"test_g0_la_carpeta_pasa_el_validador", "test_g1_las_rom_de_cada_set_y_el_68000_desde_el_reset",
+        self.assertLessEqual({"test_g0_la_carpeta_pasa_el_validador", "test_g1_las_rom_de_cada_set_y_la_cpu_desde_el_reset",
                               "test_g2_cada_set_arranca_y_dos_corridas_dan_lo_mismo", "test_g3_un_programa_inventado_corre_igual_recompilado",
                               "test_g3_cada_set_recompilado_corre_como_el_interprete", "test_g6_cada_set_juega_una_partida_larga_sin_reinicios",
                               "test_g7_el_driver_cumple_el_contrato", "test_la_tabla_de_sets_es_la_de_la_ficha"}, pasan, r.stderr)

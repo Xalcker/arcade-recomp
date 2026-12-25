@@ -244,7 +244,17 @@ python -m unittest discover -s nucleos/m68k_placa
 python -m unittest discover -s nucleos/bus
 ```
 
-[`placas/comun/`](placas/comun/README.md): el chasis de las placas con 68000. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos menos Simpsons. Pruebas:
+[`nucleos/bus_z80/`](nucleos/bus_z80/PROCEDENCIA.md), [`nucleos/z80_placa/`](nucleos/z80_placa/PROCEDENCIA.md) y [`nucleos/z80_gen/`](nucleos/z80_gen/PROCEDENCIA.md): lo mismo para un Z80 que lleva el juego. Su mapa como tabla, el bucle que lo corre y su recompilador, que comparte con el del 68000 lo de [`nucleos/gen/`](nucleos/gen/PROCEDENCIA.md). Pruebas:
+
+```powershell
+python -m unittest discover -s nucleos/bus_z80
+```
+
+```powershell
+python -m unittest discover -s nucleos/z80_gen
+```
+
+[`placas/comun/`](placas/comun/README.md): el chasis de las placas con 68000 o con Z80. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos menos Simpsons. Pruebas:
 
 ```powershell
 python -m unittest discover -s placas/comun/tests -p "test_*.py"

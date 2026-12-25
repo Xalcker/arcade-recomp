@@ -981,8 +981,8 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (Zilog Z80) | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
-| Recompilador del Z80 | `shared/z80_recomp.h` y `shared/z80_heuristicas.h` de retrorecomp, el que usa SMSRecomp. Entra a `nucleos/z80` antes de G1, con el chasis abierto al Z80 | MIT (retrorecomp, mismo titular) | retrorecomp `5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f` |
+| CPU principal (Zilog Z80) | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
+| Recompilador del Z80 | [`nucleos/z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) de este repo, sobre `z80_recomp.h` y `z80_heuristicas.h` de retrorecomp, copia sin cambios en `nucleos/z80` | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | Namco WSG | Código propio, `nucleos/namco_wsg`, que se escribe en G5 a partir de lo que se mida y se compara muestra a muestra con MAME; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
 | Chips de vídeo y de E/S | Código propio de este repo, con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
 | Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)). El juego no tiene EEPROM ni NVRAM | MIT (este repo) | Este repo |

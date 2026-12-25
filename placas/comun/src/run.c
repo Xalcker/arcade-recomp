@@ -8,12 +8,12 @@
 
 #include "run.h"
 
-#include "bus.h"
+#include CPU_HEADER
 #include "metrica.h"
 #include "oraculo.h"
 #include "png.h"
 
-typedef struct M68K_HOST Placa;
+typedef struct PLACA Placa;
 
 int run_modo = RUN_INTERP;
 
@@ -34,7 +34,7 @@ static const char *volcar, *lecturas;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
-    { "--imagen", RUN_TEXTO, &op.imagen, 0, "ARCHIVO", "una imagen cruda del programa del 68000 en vez de CARPETA" },
+    { "--imagen", RUN_TEXTO, &op.imagen, 0, "ARCHIVO", "una imagen cruda del programa del " CPU_NOMBRE " en vez de CARPETA" },
     { "--mode", RUN_TEXTO, &modo, 0, "MODO", "interp (el intérprete, por omisión), recomp (el código recompilado, con su métrica) o "
                                              "validate (los dos, comparados fotograma a fotograma)" },
     { "--frames", RUN_NUM, &frames, 0, "N", "hasta qué fotograma corre" },
@@ -52,14 +52,14 @@ static const RunOpcion COMUNES[] = {
     { "--anotar-ram", RUN_HEX, &vigilada, 0, "DIR", "avisa cuando cambia ese byte de la RAM de trabajo" },
     { "--estado-cargar", RUN_TEXTO, &estado_cargar, 0, "ARCHIVO", "sigue desde un estado guardado, en su fotograma" },
     { "--estado-guardar", RUN_TEXTO, &estado_guardar, 0, "ARCHIVO", "guarda el estado al terminar" },
-    { "--medir-irq", RUN_TEXTO, &medida_irq, 0, "ARCHIVO", "el ciclo y el PC de cada IRQ que atiende el 68000" },
-    { "--pila", RUN_SI, &pila, 1, NULL, "dice por dónde anduvieron las pilas del 68000" },
+    { "--medir-irq", RUN_TEXTO, &medida_irq, 0, "ARCHIVO", "el ciclo y el PC de cada IRQ que atiende el " CPU_NOMBRE },
+    { "--pila", RUN_SI, &pila, 1, NULL, "dice por dónde anduvieron las pilas del " CPU_NOMBRE },
     { "--describir", RUN_SI, &describir, 1, NULL, "la máquina y sus sets, y nada más: no pide las ROM" },
     { "--ayuda", RUN_SI, &ayuda, 1, NULL, "esto" },
     { "--comprobar", RUN_SI, &comprobar, 1, NULL, "comprueba las ROM del set (tamaño, CRC-32 y SHA-1) sin correr el juego" },
     { "--todos", RUN_SI, &todos, 1, NULL, "con --comprobar, todos los sets" },
-    { "--instrucciones", RUN_NUM, &instrucciones, 0, "N", "con --comprobar, corre N instrucciones del 68000 desde el reset, sin IRQ" },
-    { "--volcar", RUN_TEXTO, &volcar, 0, "PREFIJO", "con --comprobar, PREFIJO.rom (el programa como lo ve el 68000) y "
+    { "--instrucciones", RUN_NUM, &instrucciones, 0, "N", "con --comprobar, corre N instrucciones del " CPU_NOMBRE " desde el reset, sin IRQ" },
+    { "--volcar", RUN_TEXTO, &volcar, 0, "PREFIJO", "con --comprobar, PREFIJO.rom (el programa como lo ve el " CPU_NOMBRE ") y "
                                                     "PREFIJO.<región>, como mame/volcar_programa.lua" },
     { "--leer", RUN_TEXTO, &lecturas, 0, "DIR,DIR...", "con --comprobar, lee esas direcciones por el bus, como volcar_programa.lua" },
 };
@@ -267,7 +267,7 @@ static int guardar_traza(const u32 *t)
     FILE *f = fopen(traza, "wb");
     if (!f) return falla("no se pudo crear %s", traza);
     size_t n = 0;
-    for (size_t i = 0; i < sizeof g.rom / 2; i++)
+    for (size_t i = 0; i < sizeof g.rom / CPU_INS_MIN; i++)
         if (t[i]) {
             const uint32_t pc = t[i] & 0x7FFFFFFFu;
             fprintf(f, "%02X:%06X\n", (unsigned)(pc >> 19), (unsigned)pc);
@@ -347,23 +347,13 @@ static void anotar_irq(const Placa *p, int nivel, uint32_t pc)
     fprintf(f_irq, "%llu %06X\n", (unsigned long long)p->cyc, (unsigned)(pc & 0xFFFFFFu));
 }
 
-static void anotar_al_atender(Placa *p, int nivel) { anotar_irq(p, nivel, p->cpu.pc); }
+static void anotar_al_atender(Placa *p, int nivel) { anotar_irq(p, nivel, cpu_pc_interrumpido(p)); }
 
-static uint32_t ram16(const Placa *p, uint32_t a)
-{
-    a = (a - run_placa.ram_base) & (sizeof p->ram - 1u);
-    return (uint32_t)p->ram[a] << 8 | p->ram[(a + 1) & (sizeof p->ram - 1u)];
-}
-
-void run_vector(Placa *p, int nivel)
-{
-    const uint32_t sp = p->cpu.a[7];        /* ahí está el SR, y detrás el PC */
-    anotar_irq(p, nivel, ram16(p, sp + 2) << 16 | ram16(p, sp + 4));
-}
+void run_vector(Placa *p, int nivel) { anotar_irq(p, nivel, cpu_pc_apilado(p, p->ram, run_placa.ram_base, sizeof p->ram)); }
 
 static void anotar_watchdog(Placa *p)
 {
-    if (f_wd) fprintf(f_wd, "%ld %llu %06X\n", ++n_wd, (unsigned long long)p->cyc, (unsigned)(p->cpu.pc & 0xFFFFFFu));
+    if (f_wd) fprintf(f_wd, "%ld %llu %06X\n", ++n_wd, (unsigned long long)p->cyc, (unsigned)cpu_pc(p));
 }
 
 /* Abre los archivos de las medidas y pone los ganchos. 0 si va bien */
@@ -383,16 +373,16 @@ static int medir(void)
     return 0;
 }
 
-/* Hasta dónde llegaron las pilas dentro de la RAM: [0], la de usuario, y [1], la de supervisor */
-static uint32_t pila_min[2] = { 0xFFFFFFFFu, 0xFFFFFFFFu }, pila_max[2];
+/* Hasta dónde llegaron las pilas dentro de la RAM */
+static uint32_t pila_min[CPU_PILAS], pila_max[CPU_PILAS];
 
 static int despues_con_pila(Placa *p)
 {
-    const uint32_t a7 = p->cpu.a[7] & 0xFFFFFFu;
-    const int s = p->cpu.s ? 1 : 0;
-    if (a7 - run_placa.ram_base <= sizeof p->ram) {
-        if (a7 < pila_min[s]) pila_min[s] = a7;
-        if (a7 > pila_max[s]) pila_max[s] = a7;
+    int s;
+    const uint32_t sp = cpu_pila(p, &s);
+    if (sp - run_placa.ram_base <= sizeof p->ram) {
+        if (sp < pila_min[s]) pila_min[s] = sp;
+        if (sp > pila_max[s]) pila_max[s] = sp;
     }
     return plan_despues(p);
 }
@@ -403,21 +393,17 @@ static int despues_con_pila(Placa *p)
 static const char *comparar(const Placa *a, const Placa *b)
 {
     if (a->cyc != b->cyc) return "ciclos";
-    if (memcmp(a->cpu.d, b->cpu.d, sizeof a->cpu.d) || memcmp(a->cpu.a, b->cpu.a, sizeof a->cpu.a) || a->cpu.osp != b->cpu.osp)
-        return "registros";
-    if (a->cpu.pc != b->cpu.pc || m68k_get_sr(&a->cpu) != m68k_get_sr(&b->cpu)) return "PC o SR";
-    if (a->cpu.ipl != b->cpu.ipl || a->cpu.stopped != b->cpu.stopped || a->cpu.halted != b->cpu.halted)
-        return "IRQ pendiente o CPU detenido";
+    const char *d = cpu_comparar(a, b);
+    if (d) return d;
     if (memcmp(a->ram, b->ram, sizeof a->ram)) return "RAM de trabajo";
-    const char *d = plan_comparar(a, b);
+    d = plan_comparar(a, b);
     if (!d) d = run_placa.comparar(a, b);
     if (d) return d;
     if (a->cuadros != b->cuadros) return "fotogramas";
-    if (a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo) return "accesos sin dispositivo";
-    return memcmp(a->exc_count, b->exc_count, sizeof a->exc_count) ? "excepciones" : NULL;
+    return a->unmapped != b->unmapped || a->ult_sin_dispositivo != b->ult_sin_dispositivo ? "accesos sin dispositivo" : NULL;
 }
 
-/* La métrica y el criterio de G3 (docs/ALTA-JUEGO.md): ninguna instrucción del 68000 fuera del código recompilado */
+/* La métrica y el criterio de G3 (docs/ALTA-JUEGO.md): ninguna instrucción de la CPU fuera del código recompilado */
 static int criterio_g3(const Placa *p)
 {
     metrica_imprimir(&metrica, p->cyc);
@@ -429,31 +415,16 @@ static int criterio_g3(const Placa *p)
     return ok;
 }
 
-/* Las excepciones que no se esperan de un juego que anda: ni las IRQ de esos niveles ni los TRAP. Las dice y las cuenta */
-static unsigned long excepciones_raras(unsigned niveles)
-{
-    unsigned long raras = 0;
-    for (int v = 0; v < VEC_COUNT; v++) {
-        const int nivel = v - VEC_AUTO1 + 1;
-        if (!g.exc_count[v] || (nivel >= 1 && nivel <= 7 && niveles >> nivel & 1u) || (v >= VEC_TRAP0 && v < VEC_TRAP0 + 16))
-            continue;
-        printf("%s: excepciones vector %d: %lu\n", op.set, v, (unsigned long)g.exc_count[v]);
-        raras += g.exc_count[v];
-    }
-    return raras;
-}
-
 /* La línea común y las excepciones que no se esperan. Cuántas hubo */
 static unsigned long resumen(long k)
 {
-    printf("%s: %ld fotogramas, %llu ciclos del 68000, PC=%06X SR=%04X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n",
-           op.set, k, (unsigned long long)g.cyc, (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)m68k_get_sr(&g.cpu), g.cpu.halted,
-           (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
-    const unsigned long raras = excepciones_raras(arcade_niveles_irq(maquina));
+    char registros[80];
+    cpu_decir(&g, registros, sizeof registros);
+    printf("%s: %ld fotogramas, %llu ciclos del " CPU_NOMBRE ", %s, accesos sin dispositivo: %lu (último %06X)\n", op.set, k,
+           (unsigned long long)g.cyc, registros, (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
+    const unsigned long raras = cpu_excepciones_raras(&g, op.set, arcade_niveles_irq(maquina));
     run_placa.resumen(&g, op.set);
-    if (pila)
-        printf("%s: pilas: supervisor %06X-%06X, usuario %06X-%06X\n", op.set, (unsigned)pila_min[1], (unsigned)pila_max[1],
-               (unsigned)pila_min[0], (unsigned)pila_max[0]);
+    if (pila) cpu_decir_pilas(op.set, pila_min, pila_max);
     return raras;
 }
 
@@ -489,32 +460,33 @@ static void leer_direcciones(void)
 {
     for (const char *p = lecturas; p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL) {
         const uint32_t a = (uint32_t)strtoul(p, NULL, 16) & 0xFFFFFFu;
-        const unsigned palabra = m68k_rd16(&g, a), byte = m68k_rd8(&g, a);
+        const unsigned palabra = cpu_leer16(&g, a), byte = cpu_leer8(&g, a);
         printf("leer %06x 16=%04x 8=%02x\n", (unsigned)a, palabra, byte);
     }
 }
 
-/* Un set: 0 si sus ROM son las de MAME y, con --instrucciones, el 68000 las corre sin detenerse ni dar excepciones */
+/* Un set: 0 si sus ROM son las de MAME y, con --instrucciones, la CPU las corre sin detenerse ni dar excepciones */
 static int comprobar_set(const char *set)
 {
-    char err[1200] = "";
+    char err[1200] = "", registros[80];
     op.set = set;
     if (run_placa.cargar(&g, &op, NULL, err, sizeof err) || (run_placa.video && run_placa.video(&g, &op, err, sizeof err))) {
         printf("%s: FALLA: %s\n", set, err);
         return 1;
     }
     const ArcadeSet *s = arcade_set(run_placa.sets, set, NULL, 0);
-    printf("%s: %d archivos correctos (tamaño, CRC-32 y SHA-1); el 68000 arranca en PC=%06X con SSP=%06X\n", set,
-           roms_archivos(run_placa.sets, s), (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)(g.cpu.a[7] & 0xFFFFFFu));
+    cpu_decir_reset(&g, registros, sizeof registros);
+    printf("%s: %d archivos correctos (tamaño, CRC-32 y SHA-1); el " CPU_NOMBRE " arranca en %s\n", set,
+           roms_archivos(run_placa.sets, s), registros);
     if (s->sin_volcado) printf("%s: le faltan %d ROM que MAME no tiene volcadas\n", set, s->sin_volcado);
 
     int mal = 0;
     if (instrucciones) {
         long hechas = 0;
-        for (; hechas < instrucciones && !g.cpu.halted; hechas++) m68k_step(&g);
+        for (; hechas < instrucciones && !cpu_detenida(&g); hechas++) cpu_paso(&g);
         printf("%s: %ld instrucciones: PC=%06X detenido=%d, accesos sin dispositivo: %lu (último %06X)\n", set, hechas,
-               (unsigned)(g.cpu.pc & 0xFFFFFFu), g.cpu.halted, (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
-        mal = excepciones_raras(0) || g.cpu.halted;
+               (unsigned)cpu_pc(&g), cpu_detenida(&g), (unsigned long)g.unmapped, (unsigned)g.ult_sin_dispositivo);
+        mal = cpu_excepciones_raras(&g, set, 0) || cpu_detenida(&g);
     }
     if (volcar) {
         mal |= volcar_region("rom", g.rom, sizeof g.rom);
@@ -529,9 +501,9 @@ static int comprobar_set(const char *set)
 
 static int comprobar_roms(void)
 {
-    const char *mapa = bus_error(&m68k_mapa);
+    const char *mapa = cpu_mapa_error();
     if (mapa) {
-        printf("%s: FALLA: en el mapa del 68000, %s\n", run_placa.sets->id, mapa);
+        printf("%s: FALLA: en el mapa del " CPU_NOMBRE ", %s\n", run_placa.sets->id, mapa);
         return 1;
     }
     if (!todos) return comprobar_set(op.set ? op.set : run_placa.sets->id);
@@ -572,7 +544,7 @@ int main(int argc, char **argv)
     }
     u32 *t = NULL;
     if (traza) {
-        t = calloc(sizeof g.rom / 2, sizeof *t);
+        t = calloc(sizeof g.rom / CPU_INS_MIN, sizeof *t);
         if (!t) return falla("sin memoria");
         g.trace = t;
     }
@@ -581,12 +553,13 @@ int main(int argc, char **argv)
     const long desde = (long)g.cuadros;         /* 0, o el fotograma en que se guardó el estado */
     int byte = -1, bien = 1;
     long k;
-    for (k = desde; k < frames && !g.cpu.halted && !(volcado && oraculo_hecho()); k++) {
+    for (int i = 0; i < CPU_PILAS; i++) pila_min[i] = 0xFFFFFFFFu;
+    for (k = desde; k < frames && !cpu_detenida(&g) && !(volcado && oraculo_hecho()); k++) {
         preparar(&g, k, entrada);
         if (run_modo == RUN_RECOMP) run_placa.cuadro_nativo(&g);
         else if (pila) {
             plan_cuadro_inicio(&g);
-            m68k_run(&g, despues_con_pila);
+            cpu_correr(&g, despues_con_pila);
             g.cuadros++;
         } else plan_cuadro(&g);
         if (run_modo == RUN_VALIDATE) {
@@ -595,7 +568,7 @@ int main(int argc, char **argv)
             const char *d = comparar(&g, &g2);
             if (d) {
                 printf("DIFERENCIA en el fotograma %ld: %s (intérprete PC=%06X, recompilado PC=%06X)\n", k, d,
-                       (unsigned)(g.cpu.pc & 0xFFFFFFu), (unsigned)(g2.cpu.pc & 0xFFFFFFu));
+                       (unsigned)cpu_pc(&g), (unsigned)cpu_pc(&g2));
                 return 1;
             }
         }
@@ -633,7 +606,7 @@ int main(int argc, char **argv)
     if (t) fallos |= guardar_traza(t);
     if (fallos) return 1;
 
-    if (resumen(k) || g.cpu.halted) bien = 0;
+    if (resumen(k) || cpu_detenida(&g)) bien = 0;
     if (run_modo == RUN_VALIDATE)
         printf("%s: sin diferencias en %ld fotogramas entre el intérprete y el código recompilado: registros, memorias, chips y "
                "ciclos iguales\n", op.set, k - desde);

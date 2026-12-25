@@ -14,7 +14,10 @@ que dice qué hace tras cada instrucción e incluye lo común ([`nucleos/m68k_pl
 | `m68k_gen.c` | El generador | Port de `juegos/tmnt2/tools/tmnt2recomp.c` de este repo (commit `f0eb3fc`, blob `ce0f1794bd0c2c0786b0d774a3a7b20333c57597`), que lo es de `ssrecomp` (Sunset Riders) y este de `gen/src/genrecomp/genrecomp.c` de [retrorecomp](https://github.com/Xalcker/retrorecomp) |
 | `m68k_gen.h`, `test_m68k_gen.py`, `pruebas/` | La interfaz con la placa y las pruebas | Escritos aquí |
 
-Comparte con los demás recompiladores del repo `nucleos/m68k/m68k_recomp.h` (las ayudas del análisis) y `m68k_ops.h` (lo que
+La línea de comandos y la escritura de los archivos están en [`nucleos/gen`](../gen/PROCEDENCIA.md), que comparte con el generador del
+[Z80](../z80_gen/PROCEDENCIA.md).
+
+Comparte con los demás recompiladores del 68000 `nucleos/m68k/m68k_recomp.h` (las ayudas del análisis) y `m68k_ops.h` (lo que
 hace cada instrucción en el código generado), que son copia de retrorecomp y no se tocan.
 
 Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.

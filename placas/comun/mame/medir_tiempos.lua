@@ -1,17 +1,18 @@
--- En qué ciclo del 68000 atiende MAME cada IRQ y toca el juego el perro guardián (G2), para compararlo con `<id>run --medir-irq` y
+-- En qué ciclo de la CPU principal atiende MAME cada IRQ y toca el juego el perro guardián (G2), para compararlo con `<id>run --medir-irq` y
 -- `--medir-watchdog`. El guion de cada juego (mame/medir_tiempos.lua) solo pone su tabla:
 --
 --   dofile(aqui .. "../../../placas/comun/mame/medir_tiempos.lua") {
---     reloj = 8000000,                   -- el del 68000: MAME no se lo dice a sus guiones
---     niveles = { 2, 3, 4 },             -- los de sus IRQ, todas por autovector
+--     reloj = 8000000,                   -- el de la CPU: MAME no se lo dice a sus guiones
+--     niveles = { 2, 3, 4 },             -- los de las IRQ de un 68000, todas por autovector. Con un Z80, en su lugar:
+--     rutina = 0x38,                     -- la de la IRQ en IM 1; en IM 2, vector = la dirección de su entrada de la tabla
 --     perro = 0x200000,                  -- la dirección del perro guardián; sin ella no se mide
 --     entrada = dofile(aqui .. "entrada.lua"),
 --   }
 --
 -- Variables de entorno:
 --
---   MAME_IRQ          una línea «n ciclo pc» por cada vez que el 68000 lee el vector de una IRQ, con el PC que apiló; si el juego usa
---                     más de un nivel, «n nivel ciclo pc»
+--   MAME_IRQ          una línea «n ciclo pc» por cada vez que la CPU entra en una IRQ (el 68000, al leer su vector; el Z80, al leer el
+--                     primer código de la rutina), con el PC que apiló; si el juego usa más de un nivel, «n nivel ciclo pc»
 --   MAME_WD           una línea «n ciclo pc» por cada toque
 --   MAME_FOTOGRAMAS   fotogramas tras los que MAME sale (1500)
 --
@@ -37,7 +38,15 @@ return function(t)
   -- En una variable global: si Lua los recoge como basura, MAME quita los taps sin avisar
   TAPS_MEDIDA = {}
   local vectores, toques = 0, 0
-  for _, nivel in ipairs(t.niveles) do
+  if cpu_dev.state["IM"] then                   -- un Z80
+    local rutina = t.rutina or cpu:read_u16(t.vector)
+    TAPS_MEDIDA[1] = cpu:install_read_tap(rutina, rutina, "rutina", function()
+      if cpu_dev.state["PC"].value ~= rutina then return end        -- alguien lee la ROM: no es una IRQ
+      vectores = vectores + 1
+      firq:write(string.format("%d %d %06X\n", vectores, ciclo(), cpu:read_u16(cpu_dev.state["SP"].value)))
+    end)
+  end
+  for _, nivel in ipairs(t.niveles or {}) do
     local v = 0x60 + nivel * 4
     TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_read_tap(v, v + 1, "vector" .. nivel, function(_, _, mascara)
       if mascara ~= 0xFFFF or cpu_dev.state["PC"].value ~= v then return end    -- alguien lee la tabla: no es una IRQ
@@ -48,9 +57,10 @@ return function(t)
     end)
   end
   if fwd then
-    TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_write_tap(t.perro, t.perro + 1, "perro", function()
+    local pc = cpu_dev.state[cpu_dev.state["IM"] and "CURPC" or "PC"]       -- el Z80 ya va por la instrucción siguiente
+    TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_write_tap(t.perro, t.perro + cpu.data_width // 8 - 1, "perro", function()
       toques = toques + 1
-      fwd:write(string.format("%d %d %06X\n", toques, ciclo(), cpu_dev.state["PC"].value & 0xFFFFFF))
+      fwd:write(string.format("%d %d %06X\n", toques, ciclo(), pc.value & 0xFFFFFF))
     end)
   end
 

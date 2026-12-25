@@ -4,9 +4,9 @@
  */
 #include "planificador_recomp.h"
 
-void plan_cuadro_nativo(struct M68K_HOST *g)
+void plan_cuadro_nativo(struct PLACA *g)
 {
     plan_cuadro_inicio(g);
-    m68k_run_hybrid(g, plan_despues, m68k_nativo);
+    PLAN_CORRER_NATIVO(g);
     g->cuadros++;
 }

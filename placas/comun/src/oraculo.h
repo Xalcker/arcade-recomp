@@ -1,7 +1,7 @@
 /*
  * Volcado por cuadro del oráculo (formato v1, docs/ORACULO.md): el mismo que escribe en MAME ../mame/volcado_cuadros.lua.
  *
- * Un cuadro es cada entrada del 68000 a la IRQ que la placa declara. La muestra se toma con el contexto ya apilado y antes de
+ * Un cuadro es cada entrada de la CPU principal a la IRQ que la placa declara. La muestra se toma con el contexto ya apilado y antes de
  * la primera instrucción del manejador, que es lo que se ve justo tras la instrucción en que se atendió la IRQ.
  *
  * La placa declara qué se vuelca y qué se observa, y de esa misma tabla salen la cabecera, la línea H y el filtro de los
@@ -37,7 +37,8 @@ typedef struct {
 typedef struct {
     const char *juego, *set;
     const char *programa;       /* quién lo escribe; NULL = «<juego>run» */
-    int nivel;                  /* la IRQ del 68000 que marca el cuadro */
+    int de_16_bits;             /* 1: las direcciones de la CPU principal son de 16 bits (un Z80) y van con 4 cifras */
+    int nivel;                  /* la IRQ de la CPU principal que marca el cuadro */
     uint32_t vector;            /* su rutina */
     int sin_vector;             /* 1: la cabecera no la dice (Sunset Riders) */
     OraculoRegion regiones[ORACULO_REGIONES];
@@ -67,7 +68,7 @@ void oraculo_binarios(const char *carpeta);
 
 /* --- Ganchos --- */
 
-/* El 68000 atiende una interrupción (m68k_int_ack) */
+/* La CPU principal atiende una interrupción (lo llama el planificador) */
 void oraculo_irq(const void *placa, int nivel);
 
 /*
@@ -85,7 +86,9 @@ void oraculo_muestra(void);
 
 /* Escritura del 68000: `a` alineada a palabra y `mascara`, los bytes que cuentan (0xFF00, 0x00FF o 0xFFFF) */
 void oraculo_escritura(const void *placa, uint32_t a, uint16_t dato, uint16_t mascara);
-/* Lectura del 68000: `a` es la dirección del acceso y `bytes` su ancho (1 o 2) */
+/* La de una CPU principal de 8 bits */
+void oraculo_escritura8(const void *placa, uint32_t a, uint8_t dato);
+/* Lectura de la CPU principal: `a` es la dirección del acceso y `bytes` su ancho (1 o 2) */
 void oraculo_lectura(const void *placa, uint32_t a, uint16_t valor, int bytes);
 /* Escritura de la CPU de sonido, en el cuadro que lleva el volcado en este momento */
 void oraculo_audio(const void *placa, uint16_t dir, uint8_t dato);

@@ -1,8 +1,8 @@
-# El chasis de las placas con 68000
+# El chasis de las placas
 
 Lo que toda placa necesita alrededor de sus chips y no tiene nada de ninguna: describir el juego, cargar las ROM, llevar el tiempo
-del cuadro, escribir el volcado del oráculo, guardar el estado y correr sin ventana. Hecho el 24 y el 25 de diciembre de 2026 para
-sustituir las copias que tenían CPS1, `konami-tmnt2`, Snow Bros y X-Men (cuatro cargadores, cuatro bucles de cuadro, cuatro
+del cuadro, escribir el volcado del oráculo, guardar el estado y correr sin ventana. La CPU principal puede ser un 68000 o un Z80.
+Hecho el 24 y el 25 de diciembre de 2026 para sustituir las copias que tenían CPS1, `konami-tmnt2`, Snow Bros y X-Men (cuatro cargadores, cuatro bucles de cuadro, cuatro
 oráculos, cuatro estados y cinco programas `run`).
 
 | Archivo | Qué hace | Qué pone la placa |
@@ -10,13 +10,14 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan los diez juegos, también Simpsons | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
-| `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve el 68000 y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
-| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado: `AFTER`, `LEAVE` y el despachador | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
+| `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
+| `src/cpu.h`, `src/cpu_68000.h` y `src/cpu_z80.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es | Nada |
+| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado, sea de [`m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md) o de [`z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
-| `mame/volcar_programa.lua` | Lo que el 68000 y las demás CPU tienen en su espacio, para compararlo con lo que carga el juego | Sus regiones, en una tabla |
-| `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles y la dirección del perro |
+| `mame/volcar_programa.lua` | Lo que la CPU principal y las demás tienen en su espacio, para compararlo con lo que carga el juego | Sus regiones, en una tabla |
+| `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles de sus IRQ (o la rutina, en un Z80) y la dirección del perro |
 | `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan los diez juegos, también Simpsons | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
 | `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
@@ -62,13 +63,16 @@ En MAME, la máquina dice qué IRQ sale en cada línea y un planificador común 
 cuadro.
 
 - **La pantalla** va como en el `set_raw` de MAME: el reloj de los píxeles, los de una línea y las líneas de un cuadro. `vblank` es la
-  línea en que empieza el vblank y `cuadro`, la línea en que empieza el cuadro que corre la placa. De ahí sale, en ciclos del 68000,
-  el principio de cada línea, contado siempre desde el encendido.
+  línea en que empieza el vblank y `cuadro`, la línea en que empieza el cuadro que corre la placa. De ahí sale, en ciclos de la CPU
+  principal, el principio de cada línea, contado siempre desde el encendido.
 - **Cada IRQ** es una línea, un nivel y quién la suelta: `ARCADE_HOLD_LINE`, la CPU al atenderla; `ARCADE_ASSERT_LINE`, el juego, y
   entonces el bus de la placa llama a `plan_irq_soltar`. Si el juego puede apagarla en un chip, la placa pone `irq_abierta`.
 - **El perro guardián** es `perro_ms`. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
   terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
+- **La CPU principal** está aparte, en `cpu_68000.h` y `cpu_z80.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
+  planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
+- **En el Z80** la línea INT es el nivel 1. En IM 2, el byte del vector lo da la placa con `Z80_INT_BUS(g)`, en su `z80_host.h`.
 - **Los tiempos finos del 68000** ([`m68k_tiempo.h`](../../nucleos/m68k_placa/m68k_tiempo.h)) ya están puestos: cuándo ve la CPU
   una IRQ, la espera del reloj E y las instrucciones que duran distinto. `konami-tmnt2` no los usa
   (`PLAN_SIN_TIEMPOS_DE_MAME`): se midió contra MAME sin ellos, y ponérselos cambiaría sus salidas.
@@ -82,7 +86,7 @@ mismo ciclo en los dos.
 Lo que se compara con MAME se escribe una vez en cada lado: `src/oraculo.c` en el recompilador y `mame/volcado_cuadros.lua` en MAME. En
 la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan archivos cortos:
 
-- **`volcado_cuadros.lua`** es una tabla: el nivel de la IRQ, las regiones y los accesos que se anotan. El de `juegos/snowbros` es el
+- **`volcado_cuadros.lua`** es una tabla: el nivel de la IRQ (con un Z80, su rutina), las regiones y los accesos que se anotan. El de `juegos/snowbros` es el
   ejemplo corto, y las opciones están al inicio del guion común. Una región que cae dentro de otra (las `*_sin_pila`) se saca de ella,
   y el hash de lo que no cambió de un cuadro a otro no se recalcula: el mismo volcado de X-Men bajó de 16 a 6 segundos, y el de `sf2`, de
   10 a 4.
@@ -124,7 +128,7 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    `estado_del_gabinete` y `estado_anillo`. **Un puntero nuevo en la estructura de la placa se aparta aquí**, y también
    `g->plan.fijo`. Si cambia la estructura, se sube la versión: un estado de antes se rechaza y dice por qué.
 7. **El run** (`tools/<placa>run.c`) define `run_placa`, sin `main`. Con `--comprobar` revisa las ROM de un set (o de `--todos`), el mapa
-   de memoria y el arranque del 68000, y escribe lo que ve cada CPU (`--volcar`) y lo que dan unas direcciones (`--leer`).
+   de memoria y el arranque de la CPU, y escribe lo que ve cada CPU (`--volcar`) y lo que dan unas direcciones (`--leer`).
 8. **CMake.** Un juego con placa propia:
 
    ```cmake
@@ -132,12 +136,17 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    arcade_placa_propia(mijuego bus m68k m68k_irq m68k_placa z80 ym2151)
    ```
 
-   Una placa que comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` y `arcade_run`.
+   La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, y si no, el Z80 (`bus_z80 z80 z80_placa`). Una placa que
+   comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80) y `arcade_run`.
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
    del programa inventado con el que se prueba el código recompilado sin ROM. Las dos que hay son `juegos/snowbros` y `juegos/xmen`.
 
-`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (`M68K_HOST`), como `nucleos/m68k` y
-`nucleos/bus`. Los demás no saben qué placa los usa.
+`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h` o el
+`Z80_HOST` de su `z80_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
+los usa.
+
+**Con un Z80**, la estructura de la placa lleva la ROM en `rom[]` tal como la ve la CPU: el byte de la dirección `a` está en `rom[a]`, y lo
+que no es ROM se queda en 0.
 
 ## Qué queda fuera
 
@@ -185,8 +194,8 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 ```
 
 No usan ROM. (`tests/compuertas.py` no está en esa lista: lo corren las pruebas de cada juego.) `tests/prueba/` es una placa inventada con la que se prueba el run entero (opciones, volcado, audio, capturas, estados y
-los tres modos). `test_comun.py` comprueba además que las tablas estén al día con las fichas y que ninguna placa vuelva a escribir por
+los tres modos), una vez con un 68000 y otra con un Z80. `test_comun.py` comprueba además que las tablas estén al día con las fichas y que ninguna placa vuelva a escribir por
 su cuenta lo que hace el chasis. `test_planificador.c` prueba el planificador con esa placa: en qué ciclo cae cada línea, el orden de
 lo que pasa en el cuadro, quién suelta cada IRQ, cuándo la ve el 68000, el perro guardián y que el atajo dé lo mismo que mirar tras
-cada instrucción. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con su ficha:
+cada instrucción. `test_planificador_z80.c` prueba lo que cambia con un Z80. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con su ficha:
 chips, relojes, pantalla, líneas y sets.
