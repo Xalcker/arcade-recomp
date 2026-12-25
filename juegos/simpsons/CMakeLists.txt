@@ -244,6 +244,7 @@ set(CORE_SOURCES
     ${NUCLEOS}/k053251/k053251.c
     ${NUCLEOS}/k053260/k260.c
     ${NUCLEOS}/ym2151/opm.c
+    ${NUCLEOS}/ym2151/opm_temporizadores.c
     ${NUCLEOS}/z80/z80.c
     ${GEN_SOURCES})
 if(SIMPSONS_WITH_INTERP)
@@ -284,6 +285,8 @@ endif()
 add_executable(test_driver tests/test_driver.c)
 target_include_directories(test_driver PRIVATE "${RAIZ}/frontal")
 target_link_libraries(test_driver PRIVATE simpsons_core)
+add_executable(test_ym2151 tests/test_ym2151.c)
+target_link_libraries(test_ym2151 PRIVATE simpsons_core)
 
 # El juego con la ventana común (frontal, sobre SDL3): driver.c es lo único que Simpsons pone
 include("${RAIZ}/frontal/frontal.cmake")
@@ -295,6 +298,7 @@ endif()
 # ---------------------------------------------------------------- pruebas
 enable_testing()
 add_test(NAME driver COMMAND test_driver)
+add_test(NAME ym2151 COMMAND test_ym2151)
 if(SIMPSONS_ROMS AND "simpsons" IN_LIST BUILD_SETS)
     add_test(NAME driver_roms COMMAND test_driver "${SIMPSONS_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
     # el código generado, instrucción a instrucción contra el intérprete

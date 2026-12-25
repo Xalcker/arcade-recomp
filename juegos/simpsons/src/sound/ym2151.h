@@ -1,4 +1,4 @@
-/* Yamaha YM2151 (OPM) para Simpsons: registros, temporizadores y bit de estado. La síntesis FM está en opm.c. */
+/* El YM2151 (OPM) de la placa de Simpsons, sobre el chip común (nucleos/ym2151). */
 #ifndef YM2151_H
 #define YM2151_H
 

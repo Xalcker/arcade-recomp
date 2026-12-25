@@ -41,7 +41,7 @@ FUENTES = [os.path.join(PLACA, "src", n) for n in ("kt2_bus.c", "kt2_estado.c", 
     os.path.join(JUEGO, "src", n) for n in ("kt2_formato.c", "kt2_sets.c", "tmnt2_prot.c")] + [
     os.path.join(NUCLEOS, *n.split("/")) for n in ("bus/bus.c", "er5911/eeprom_er5911.c", "k052109/k052109.c",
                                                   "k053251/k053251.c", "k053260/k260.c", "m68k/m68k.c", "m68k/m68k_dis.c",
-                                                  "ym2151/opm.c", "z80/z80.c")] + chasis.FUENTES
+                                                  "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES
 INCLUIR = [os.path.join(JUEGO, "src"), os.path.join(PLACA, "src"), os.path.join(PLACA, "tools")] + chasis.INCLUIR + [
     os.path.join(NUCLEOS, n) for n in ("bus", "er5911", "k052109", "k053251", "k053260", "m68k", "m68k_gen",
                                        "m68k_placa", "ym2151", "z80")]

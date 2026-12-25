@@ -1,6 +1,6 @@
 # YM2151 común: procedencia
 
-Copia común del YM2151 (OPM, síntesis FM de 8 canales con 4 operadores) de arcade-recomp, hecha el 20 de diciembre de 2026 al empezar G5 de TMNT2. Es un **port a C de ymfm** (Aaron Giles), el núcleo que usa MAME 0.289 para este chip, que ya existía en Sunset Riders y, casi igual, en Simpsons. Aquí solo está el generador de sonido: los temporizadores A y B, los indicadores de estado y el bit de ocupado van en cada juego (en TMNT2, `juegos/tmnt2/src/tmnt2_sonido.c`).
+Copia común del YM2151 (OPM, síntesis FM de 8 canales con 4 operadores) de arcade-recomp, hecha el 20 de diciembre de 2026 al empezar G5 de TMNT2. Es un **port a C de ymfm** (Aaron Giles), el núcleo que usa MAME 0.289 para este chip, que ya existía en Sunset Riders y, casi igual, en Simpsons. El generador de sonido (`opm.c`) es el que viene de ahí; los temporizadores A y B, los indicadores de estado y el bit de ocupado se escribieron aquí (`opm_temporizadores.c`, abajo).
 
 ## De dónde sale
 
@@ -26,16 +26,26 @@ Copia común del YM2151 (OPM, síntesis FM de 8 canales con 4 operadores) de arc
 2. **Respaldo de MSVC para `__builtin_clz`**: `ceros_izq()` usa `_BitScanReverse` con MSVC y `__builtin_clz` con clang y gcc. Es el mismo que ya llevaba la copia de Simpsons. Con clang o gcc el código que se genera es el mismo que el de Sunset.
 3. Nada más: la estructura `Opm`, las funciones (`opm_iniciar`, `opm_reiniciar`, `opm_escribir`, `opm_modo`, `opm_csm`, `opm_muestra`) y toda la aritmética son las de Sunset, sin tocar.
 
-## Qué queda fuera
+## Los temporizadores
 
-Los temporizadores A y B, los indicadores de estado (bits 0 y 1) y el bit de ocupado (bit 7) del registro de estado no están aquí: cada juego los pone en su sonido. El modelo de Sunset (en ciclos de la CPU principal, con la parte fraccionaria arrastrada, el primer periodo del B con `total_clocks + 1` y el ocupado de 64 ciclos del chip) es el que sigue MAME y el que usa TMNT2; el de Simpsons cuenta muestras y no modela el ocupado (ver `docs/INVENTARIO.md`, «Sonido»).
+`opm_temporizadores.c` lleva los temporizadores A y B, los indicadores de estado (bits 0 y 1) y el bit de ocupado (bit 7). Es la lógica de ymfm (Aaron Giles, BSD-3-Clause), la que usa MAME 0.289, escrita en C para G5 de Street Fighter II, el 22 de diciembre de 2026 (`Xalcker/SF2Recomp` la tomaba del propio ymfm en C++); lleva el mismo aviso. La prueban `test_opm_temporizadores.c` y, con las ROM, la comparación de cada juego contra MAME.
 
-Desde el 22 de diciembre de 2026, con G5 de Street Fighter II, esos temporizadores también están aquí para las placas que miden el tiempo en ciclos del chip: `opm_temporizadores.c` (CPS1, cuyo Z80 lleva el mismo cristal que el YM2151). Es la lógica de los temporizadores de ymfm (Aaron Giles, BSD-3-Clause), la que usa MAME 0.289, escrita en C (`Xalcker/SF2Recomp` la tomaba del propio ymfm en C++); lleva el mismo aviso. La prueban `test_opm_temporizadores.c` y, con las ROM de SF2, la comparación contra MAME. TMNT2, Sunset Riders y Simpsons todavía no la usan.
+Desde el 25 de diciembre de 2026 los usan todos los juegos que llevan el chip. Lo que cambia de una placa a otra se lo dice ella:
+
+| Placa | Unidad de tiempo (`ciclo`) | Muestras al cargar el B |
+|---|---|---|
+| CPS1 | ciclos del chip, que son los de su Z80 (1) | las generadas |
+| X-Men | ciclos del chip, la mitad de los de su Z80 (1) | las generadas |
+| TMNT2 y Sunset Riders | 1/3 579 545 de ciclo del 68000 (16 000 000), sin redondear | las generadas más una: su audio no cuenta la del instante 0 |
+| Simpsons | ciclos del chip, de muestra en muestra (1) | 0: no acorta el primer periodo, y tampoco modela el ocupado |
+
+Lo de Simpsons no es como MAME (medido en `docs/INVENTARIO.md`, «Temporizadores del YM2151 en Simpsons»). Los dos juegos de konami-tmnt2 y Simpsons los guardan en los campos de siempre, para que los estados ya guardados sigan sirviendo.
 
 ## Quién lo usa
 
 - **TMNT2** (`placas/konami-tmnt2/src/kt2_sonido.c`), desde G5.
-- **Street Fighter II, Champion Edition, Hyper Fighting y Street Fighter Zero del CPS Changer** (`placas/cps1/src/cps1_sonido.c`), desde G5: el generador y los temporizadores.
+- **Street Fighter II, Champion Edition, Hyper Fighting, Street Fighter Zero del CPS Changer y Final Fight** (`placas/cps1/src/cps1_sonido.c`), desde sus G5.
+- **X-Men** (`juegos/xmen/src/xmen_sonido.c`).
 - **Sunset Riders** (el mismo `kt2_sonido.c`; antes, su `ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
 - **The Simpsons** (`juegos/simpsons/`), desde el 22 de diciembre de 2026, cuando entró al repo: su `src/sound/opm.c` (idéntico a este) se borró; el adaptador de su placa es `src/sound/ym2151.c`.
 

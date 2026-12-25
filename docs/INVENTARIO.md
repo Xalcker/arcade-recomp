@@ -155,6 +155,20 @@ Entre el volcado de antes y el de ahora, las lecturas de `0x1FC4` y las escritur
 
 **Conclusión:** el Z80 de Simpsons no es la causa de que no siga a MAME desde el arranque. Con la cuenta de ciclos y la semántica del chip (el común pasa el 99,81 % de las SingleStepTests) la distancia es la misma, así que la causa está en el modelo de tiempo de la placa: los candidatos que quedan de arriba son el bit de ocupado del YM2151 que no se modela, los temporizadores contados en muestras y no en ciclos, el avance del Z80 por líneas de vídeo y el modelo del NMI del K053260. Ninguno se probó por separado.
 
+### Temporizadores del YM2151 en Simpsons (25 de diciembre de 2026)
+
+Los temporizadores ya son los comunes (`nucleos/ym2151/opm_temporizadores.c`), y Simpsons los usa de modo que su salida no cambia: de muestra en muestra, con el primer periodo del B entero y sin el ocupado. Con eso se pudieron probar, en una copia, los dos candidatos del YM2151. Mismas opciones que arriba (`--mode recomp`, 3600 entradas a la IRQ, con `--dump-chips`) y MAME 0.289:
+
+| | Hoy | Primer periodo del B como MAME | Eso y el ocupado | Todo en ciclos del chip | MAME |
+|---|---|---|---|---|---|
+| Escrituras al YM2151 | 238 324 | 248 674 | 248 510 | 248 434 | 248 448 |
+| Iguales a las de MAME desde el principio | 23 836 | 25 132 (hasta el cuadro 11) | 25 132 | 25 132 | |
+| Escrituras al K053260 | 10 815 | 11 184 | 11 152 | 11 174 | 11 157 |
+| Iguales a las de MAME desde el principio | 669 | 1087 (hasta el cuadro 12) | 1087 | 1087 | |
+| Veces que el programa carga el temporizador B | 32 301 | 34 023 | 33 996 | 33 961 | 33 976 |
+
+**Conclusión:** la causa principal es el primer periodo del temporizador B. El programa del Z80 lo para y lo vuelve a cargar en cada paso, así que todos sus periodos son «el primero»: sin el ajuste de MAME, la música va un 5 % lenta. El ocupado y contar en ciclos afinan el resto. Ninguno se aplicó: cambian el sonido del juego. Lo que queda distinto desde el cuadro 11 no se investigó.
+
 ## YM2151
 
 **Síntesis.** `opm.c` y `ss_opm.c` son el mismo port de ymfm (Aaron Giles, BSD-3-Clause): 22 líneas de diferencia, todas portabilidad (guardas de inclusión, cabecera, y `__builtin_clz` con su sustituto
@@ -162,7 +176,8 @@ para MSVC en la copia de Simpsons). Las tablas (`opm_tablas.h` y `ss_opm_tablas.
 en este equipo, y no se repitió.
 
 **Temporizadores y estado** (`ym2151.c` contra `ss_sonido.c`): ver «Sonido». Aquí solo la lista: en Simpsons los temporizadores cuentan muestras y se mueven al generarlas; el periodo del B es `(256 − NB) × 16` muestras sin el ajuste del primer
-periodo; no hay bit de ocupado. En Sunset, los dos se cuentan en ciclos del 68000 con la parte fraccionaria arrastrada, el primer periodo del B lleva `(total_clocks + 1) & 15` y el bit 7 del estado es el ocupado durante 64 ciclos del chip.
+periodo; no hay bit de ocupado. En Sunset, los dos se cuentan en ciclos del 68000 con la parte fraccionaria arrastrada, el primer periodo del B lleva `(total_clocks + 1) & 15` y el bit 7 del estado es el ocupado durante 64 ciclos del chip. **Desde el 25 de diciembre de 2026 la lógica es una sola**,
+`nucleos/ym2151/opm_temporizadores.c`, para todos los juegos; lo que Simpsons no modela lo decide su adaptador.
 
 ## K053260
 

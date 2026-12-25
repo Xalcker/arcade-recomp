@@ -13,7 +13,33 @@ static OpmTemp t;
 static void modo(uint8_t v, uint64_t ahora)
 {
     opm_modo(&o, v);
-    opm_temp_control(&t, &o, v, ahora);
+    opm_temp_control(&t, &o, v, ahora, o.relojes, 1);
+}
+
+/* Lo mismo en otra unidad: todo dura `ciclo` veces más, y con las mismas muestras vence lo mismo y en el mismo orden */
+static void otra_unidad(uint32_t ciclo)
+{
+    static Opm p, q;
+    OpmTemp x, y;
+    opm_iniciar(&p);
+    opm_escribir(&p, 0x10, 0xF7);
+    opm_escribir(&p, 0x11, 0x02);
+    opm_escribir(&p, 0x12, 0xFD);
+    opm_modo(&p, 0x0F);
+    q = p;
+    opm_temp_iniciar(&x);
+    opm_temp_iniciar(&y);
+    opm_temp_control(&x, &p, 0x0F, 777, 21, 1);
+    opm_temp_control(&y, &q, 0x0F, 777ull * ciclo, 21, ciclo);
+    OK(x.b == 777 + 3 * 1024 - 5 * 64);
+    for (int i = 0; i < 50; i++) {
+        OK(opm_temp_siguiente(&y) == opm_temp_siguiente(&x) * ciclo);
+        opm_temp_vencer(&x, &p, 1);
+        opm_temp_vencer(&y, &q, ciclo);
+        OK(y.a == x.a * ciclo && y.b == x.b * ciclo && y.estado == x.estado);
+    }
+    opm_temp_ocupar(&y, 5ull * ciclo, ciclo);
+    OK(opm_temp_estado(&y, 69ull * ciclo - 1) == 0x83 && opm_temp_estado(&y, 69ull * ciclo) == 0x03);
 }
 
 int main(void)
@@ -27,7 +53,7 @@ int main(void)
     opm_escribir(&o, 0x11, 0x03);
     modo(0x05, 1000);                           /* cargar A y dejar que ponga su indicador */
     OK(opm_temp_siguiente(&t) == 1064 && !opm_temp_irq(&t));
-    opm_temp_vencer(&t, &o);
+    opm_temp_vencer(&t, &o, 1);
     OK(opm_temp_irq(&t) && opm_temp_estado(&t, 1064) == 0x01 && opm_temp_siguiente(&t) == 1128);
     modo(0x15, 1070);                           /* borrar el indicador no reinicia el que ya corre */
     OK(!opm_temp_irq(&t) && opm_temp_siguiente(&t) == 1128);
@@ -36,7 +62,7 @@ int main(void)
 
     /* Sin el bit que lo permite, desborda sin poner el indicador */
     modo(0x01, 2000);
-    opm_temp_vencer(&t, &o);
+    opm_temp_vencer(&t, &o, 1);
     OK(!opm_temp_irq(&t) && opm_temp_siguiente(&t) == 2128);
     modo(0x00, 2100);
 
@@ -45,13 +71,13 @@ int main(void)
     o.relojes = 19;
     modo(0x0A, 3000);
     OK(opm_temp_siguiente(&t) == 3000 + 1024 - 3 * 64);
-    opm_temp_vencer(&t, &o);
+    opm_temp_vencer(&t, &o, 1);
     OK(opm_temp_estado(&t, 9000) == 0x02 && opm_temp_siguiente(&t) == 3000 + 1024 - 3 * 64 + 1024);
     modo(0x20, 4000);
     OK(!opm_temp_irq(&t) && opm_temp_siguiente(&t) == OPM_NUNCA);
 
     /* Ocupado durante 64 ciclos tras una escritura */
-    opm_temp_ocupar(&t, 5000);
+    opm_temp_ocupar(&t, 5000, 1);
     OK(opm_temp_estado(&t, 5000) == 0x80 && opm_temp_estado(&t, 5063) == 0x80 && opm_temp_estado(&t, 5064) == 0);
 
     /* CSM: solo el desbordamiento de A toca las teclas */
@@ -60,6 +86,9 @@ int main(void)
     modo(0x00, 6001);
     modo(0x8A, 6002);
     OK(opm_temp_csm(&t, &o) == 0);
+
+    otra_unidad(2);
+    otra_unidad(16000000);                      /* la de placas/konami-tmnt2 */
 
     if (fallos) return 1;
     printf("opm_temporizadores: ok\n");

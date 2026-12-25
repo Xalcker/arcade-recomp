@@ -23,6 +23,7 @@
  */
 #include "opm_temporizadores.h"
 
+/* Los periodos, en ciclos del chip */
 static uint64_t periodo_a(const Opm *o)
 {
     unsigned na = (unsigned)o->reg[0x10] << 2 | (o->reg[0x11] & 3u);
@@ -41,38 +42,33 @@ void opm_temp_iniciar(OpmTemp *t)
     t->estado = 0;
 }
 
-void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora)
+void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, uint32_t muestras, uint32_t ciclo)
 {
     if (dato & 0x10) t->estado &= (uint8_t)~0x01u;
     if (dato & 0x20) t->estado &= (uint8_t)~0x02u;
     /* cargar un temporizador que ya corre no lo reinicia; bajar el bit de carga lo para */
     if (!(dato & 0x02)) t->b = OPM_NUNCA;
-    else if (t->b == OPM_NUNCA) t->b = ahora + periodo_b(o) - (uint64_t)(o->relojes & 15u) * 64u;
+    else if (t->b == OPM_NUNCA) t->b = ahora + (periodo_b(o) - (muestras & 15u) * 64u) * ciclo;
     if (!(dato & 0x01)) t->a = OPM_NUNCA;
-    else if (t->a == OPM_NUNCA) t->a = ahora + periodo_a(o);
+    else if (t->a == OPM_NUNCA) t->a = ahora + periodo_a(o) * ciclo;
 }
 
-void opm_temp_ocupar(OpmTemp *t, uint64_t ahora) { t->ocupado_fin = ahora + 64u; }
+void opm_temp_ocupar(OpmTemp *t, uint64_t ahora, uint32_t ciclo) { t->ocupado_fin = ahora + (uint64_t)64u * ciclo; }
 
 uint64_t opm_temp_siguiente(const OpmTemp *t) { return t->a <= t->b ? t->a : t->b; }
 
 int opm_temp_csm(const OpmTemp *t, const Opm *o) { return t->a <= t->b && (o->reg[0x14] & 0x80); }
 
-void opm_temp_vencer(OpmTemp *t, Opm *o)
+void opm_temp_vencer(OpmTemp *t, Opm *o, uint32_t ciclo)
 {
     if (t->a <= t->b) {
         if (o->reg[0x14] & 0x04) t->estado |= 0x01u;
         if (o->reg[0x14] & 0x80) opm_csm(o);
-        t->a += periodo_a(o);
+        t->a += periodo_a(o) * ciclo;
     } else {
         if (o->reg[0x14] & 0x08) t->estado |= 0x02u;
-        t->b += periodo_b(o);
+        t->b += periodo_b(o) * ciclo;
     }
-}
-
-uint8_t opm_temp_estado(const OpmTemp *t, uint64_t ahora)
-{
-    return (uint8_t)(t->estado | (ahora < t->ocupado_fin ? 0x80u : 0u));
 }
 
 int opm_temp_irq(const OpmTemp *t) { return (t->estado & 3u) != 0; }

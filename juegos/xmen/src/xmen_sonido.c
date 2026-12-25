@@ -131,7 +131,7 @@ static void sucesos(Xmen *g, u64 t)
             s->avisos_n--;
         } else {
             if (opm_temp_csm(&s->temp, &s->opm)) ym_hasta(s, t_ym_z);
-            opm_temp_vencer(&s->temp, &s->opm);
+            opm_temp_vencer(&s->temp, &s->opm, 1u);
         }
     }
 }
@@ -182,11 +182,11 @@ static void ym_escribir(XmenSonido *s, u8 v, u64 t)
     ym_hasta(s, t);
     if (s->ym_dir == 0x14) {
         opm_modo(&s->opm, v);
-        opm_temp_control(&s->temp, &s->opm, v, t / 2u);
+        opm_temp_control(&s->temp, &s->opm, v, t / 2u, s->opm.relojes, 1u);
     } else {
         opm_escribir(&s->opm, s->ym_dir, v);
     }
-    opm_temp_ocupar(&s->temp, t / 2u);
+    opm_temp_ocupar(&s->temp, t / 2u, 1u);
 }
 
 void z80_write(Xmen *g, uint16_t a, uint8_t v)
