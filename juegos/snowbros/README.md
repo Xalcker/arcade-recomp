@@ -6,6 +6,8 @@ y lo que sale de ellas (el código generado, las imágenes, el audio, los estado
 
 ## Jugar
 
+Lo más cómodo es [`arcade`](../../arcade/README.md), que lo prepara y lo abre: `arcade snowbros`. A mano:
+
 Hacen falta CMake 3.20 o más reciente, Ninja, clang (LLVM) y SDL 3 (ver [`frontal/README.md`](../../frontal/README.md)). La carpeta
 de ROM es la del set padre `snowbros`, con cada clon en una subcarpeta con su nombre. Desde la raíz del repo:
 
@@ -46,5 +48,5 @@ completa la da `snowbrosrun --ayuda`.
 ## Cómo se comprobó
 
 La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta, con lo que quedó acotado, en
-[`ESTADO.md`](ESTADO.md). Lo que falta: todavía no hay launcher (`arcade`, ver el [estándar](../../docs/ESTANDAR.md)), la ventana no
+[`ESTADO.md`](ESTADO.md). Lo que falta: la ventana no
 se ha probado fuera de Windows y la partida automática no pasa de los primeros pisos, así que los jefes no se han comparado con MAME.

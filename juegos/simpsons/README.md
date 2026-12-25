@@ -54,6 +54,8 @@ Sin Visual Studio se puede compilar con LLVM-MinGW y [`cmake/llvm-mingw-toolchai
 
 ## Jugar
 
+Lo más cómodo es [`arcade`](../../arcade/README.md), que lo prepara y lo abre: `arcade simpsons`. Si lo compilaste a mano:
+
 ```powershell
 .\build\simpsons\simpsons.exe C:\ruta\roms\simpsons
 ```
@@ -195,7 +197,7 @@ Cada entrada de `manifest.json` lleva `code`, `tiles_w`, `tiles_h`, `tile_codes`
 ## Lo que la ventana anterior tenía y esta no
 
 - La prueba de sonido y música (reproducía las 46 piezas y los efectos sin arrancar el juego).
-- El launcher: elegir la carpeta de ROMs, la versión, la escala, el modo de la CPU y «Volver al launcher». Hoy son opciones de la línea de órdenes; el resto lo hará `arcade`, que todavía no existe.
+- Del launcher: la escala, el modo de la CPU y «Volver al launcher». Las dos primeras son opciones de la línea de órdenes; la carpeta de ROMs y la versión se eligen en [`arcade`](../../arcade/README.md).
 - El menú con la tipografía del propio juego y el aviso «— mods» en la barra de título.
 
 ## Licencia

@@ -6,6 +6,8 @@ guardados) no se versiona.
 
 ## Jugar
 
+Lo más cómodo es [`arcade`](../../arcade/README.md), que lo prepara y lo abre: `arcade tmnt2`. A mano:
+
 Hacen falta CMake 3.20 o más reciente, Ninja, clang (LLVM) y SDL 3 (ver [`frontal/README.md`](../../frontal/README.md)). La
 carpeta de ROM es la del set padre `tmnt2`, con cada clon en una subcarpeta con su nombre. Desde la raíz del repo:
 
@@ -67,5 +69,5 @@ cmake --build build/tmnt2
 ## Cómo se comprobó
 
 La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta, con lo que quedó acotado, en
-[`ESTADO.md`](ESTADO.md). Lo más visible que falta: todavía no hay launcher (`arcade`, ver el [estándar](../../docs/ESTANDAR.md)),
-la ventana común no se ha probado en macOS y la partida comparada con MAME llega hasta el principio del nivel 2.
+[`ESTADO.md`](ESTADO.md). Lo más visible que falta: la ventana común no se ha probado en macOS y la partida comparada con MAME llega
+hasta el principio del nivel 2.

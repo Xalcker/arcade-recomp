@@ -60,6 +60,7 @@ void config_fabrica(Config *c)
     c->volumen = 100;
     c->completa = 0;
     c->suave = 0;
+    c->roms[0] = 0;
 }
 
 /* "j1_arr" ... para las líneas del archivo */
@@ -75,7 +76,7 @@ void config_leer(Config *c, const char *ruta)
 {
     FILE *f = fopen(ruta, "r");
     if (!f) return;
-    char linea[128];
+    char linea[CONFIG_ROMS + 16];
     int numero = 0;
     uint8_t dicho[AC_SALIR] = { 0 };    /* las acciones que el archivo menciona */
     while (fgets(linea, sizeof linea, f)) {
@@ -95,6 +96,9 @@ void config_leer(Config *c, const char *ruta)
                 bien = 1;
             } else if (!strcmp(linea, "filtro_suave")) {
                 c->suave = atoi(valor) != 0;
+                bien = 1;
+            } else if (!strcmp(linea, "roms")) {
+                snprintf(c->roms, sizeof c->roms, "%s", valor);
                 bien = 1;
             } else {
                 int a = arcade_accion_de_nombre(linea);
@@ -129,6 +133,7 @@ int config_guardar(const Config *c, const char *ruta)
     if (!f) return 1;
     fprintf(f, "# Configuración común de arcade-recomp. Las teclas son por posición física (teclado en inglés)\n");
     fprintf(f, "volumen=%d\npantalla_completa=%d\nfiltro_suave=%d\n", c->volumen, c->completa, c->suave);
+    if (c->roms[0]) fprintf(f, "roms=%s\n", c->roms);
     Config de_fabrica;
     config_teclas_de_fabrica(&de_fabrica);
     for (int a = 0; a < AC_SALIR; a++) {
