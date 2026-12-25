@@ -27,7 +27,7 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
         *tam = (size_t)n;
     } else {
         if (cps1_cargar_set(&g, &cps1_juego, carpeta, set, err, errn)) return 1;
-        *tam = cps1_tam_programa(cps1_buscar_set(&cps1_juego, set));
+        *tam = roms_fin(&cps1_juego.roms, roms_set(&cps1_juego.roms, set, NULL, 0), CPS1_REG_PROG);
     }
     *rom = g.rom;
     return 0;
@@ -127,9 +127,9 @@ static int copias(const uint8_t *rom, size_t tam, M68kGenCopia *c)
 int main(int argc, char **argv)
 {
     char programa[64];
-    snprintf(programa, sizeof programa, "%srecomp", cps1_juego.id);
+    snprintf(programa, sizeof programa, "%srecomp", cps1_juego.roms.id);
     const M68kGenPlaca placa = {
-        .programa = programa, .tipo = "Cps1", .prefijo = "cps1", .set_padre = cps1_juego.id, .vectores = VEC_COUNT,
+        .programa = programa, .tipo = "Cps1", .prefijo = "cps1", .set_padre = cps1_juego.roms.id, .vectores = VEC_COUNT,
         /* Los vectores 48-63 están reservados por Motorola y sf2ce pone ahí código (el arranque salta a 0x0000C0) */
         .codigo_desde = 0xC0,
         .mapa = &m68k_mapa, .cargar = cargar, .copias = copias,

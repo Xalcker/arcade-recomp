@@ -1,4 +1,4 @@
--- La entrada de prueba de snowbros en MAME, con las mismas reglas que `snowbrosrun` (entrada y entrada_avanzar en
+-- La entrada de prueba de snowbros en MAME, con las mismas reglas que `snowbrosrun` (ficha y avanzar en
 -- tools/snowbrosrun.c). La cargan volcado_cuadros.lua y captura.lua.
 --
 --   MAME_ENTRADA      ficha (por defecto: la de la ficha, P1 sola) o avanzar (la de `snowbrosrun --avanzar`)

@@ -36,8 +36,8 @@ class Partida(unittest.TestCase):
         ext = ".exe" if os.name == "nt" else ""
         tabla = os.path.join(JUEGO, "src", "ffight_sets.c")
         cls.check, cls.run_ = (os.path.join(cls.dir.name, n + ext) for n in ("ffightcheck", "ffightrun"))
-        placa.compilar(cc, cls.check, [os.path.join(placa.PLACA, "tools", "cps1check.c"), tabla])
-        placa.compilar(cc, cls.run_, [os.path.join(placa.PLACA, "tools", "cps1run.c"), tabla])
+        placa.compilar(cc, cls.check, placa.CPS1CHECK + [tabla])
+        placa.compilar(cc, cls.run_, placa.CPS1RUN + [tabla])
 
     @classmethod
     def tearDownClass(cls):

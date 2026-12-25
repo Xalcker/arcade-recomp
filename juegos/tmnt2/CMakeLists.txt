@@ -13,17 +13,13 @@ project(tmnt2 C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/konami-tmnt2/kt2.cmake")
 
-# tmnt2_core, tmnt2check, tmnt2recomp, la prueba del driver y el juego con la ventana común
+# tmnt2_core, tmnt2check, tmnt2recomp, tmnt2run, la prueba del driver y el juego con la ventana común
 kt2_juego(tmnt2 tmnt2)
-
-add_executable(tmnt2run tools/tmnt2run.c "${KT2_DIR}/tools/kt2_diag.c")
-target_include_directories(tmnt2run PRIVATE "${KT2_DIR}/tools")
-target_link_libraries(tmnt2run PRIVATE tmnt2_core)
 
 set(TMNT2_ROMS "" CACHE PATH "Carpeta del set padre tmnt2, para generar el código recompilado")
 set(TMNT2_SET "tmnt2" CACHE STRING "Set del que se genera el código recompilado")
 set(TMNT2_TRAZAS_DIR "${CMAKE_BINARY_DIR}/trazas" CACHE PATH "Trazas (*.trace, de tmnt2run --trace) que se suman al descubrimiento")
 
 if(TMNT2_ROMS)
-  kt2_recompilado(tmnt2 tmnt2 tmnt2_recompilado "${TMNT2_ROMS}" "${TMNT2_SET}" "${CMAKE_BINARY_DIR}/gen" "${TMNT2_TRAZAS_DIR}" tmnt2run)
+  kt2_recompilado(tmnt2 tmnt2 tmnt2_recompilado "${TMNT2_ROMS}" "${TMNT2_SET}" "${CMAKE_BINARY_DIR}/gen" "${TMNT2_TRAZAS_DIR}")
 endif()

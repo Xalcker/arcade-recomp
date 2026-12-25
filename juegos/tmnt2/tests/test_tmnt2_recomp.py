@@ -31,8 +31,9 @@ from test_tmnt2 import (FUENTES, INCLUIR, JUEGO, PLACA, RAIZ, SETS, TMNT2RECOMP,
 SETS_COMPILADOS = tuple(os.environ.get("TMNT2_SETS_RECOMP", "tmnt2,tmnt2a").split(","))
 
 
-def compilar_generado(cc, gen, salida):
-    """Compila dispatch.c y los code_NN.c de `gen` (en paralelo), el resto del juego y tmnt2run con -DKT2_CON_RECOMP"""
+def compilar_generado(cc, gen, salida, set_="tmnt2"):
+    """Compila dispatch.c y los code_NN.c de `gen` (el del set `set_`, en paralelo), el resto del juego y tmnt2run con
+    -DKT2_CON_RECOMP"""
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, "dispatch.c")] + sorted(os.path.join(gen, n) for n in os.listdir(gen) if re.fullmatch(r"code_\d\d\.c", n))
@@ -44,7 +45,8 @@ def compilar_generado(cc, gen, salida):
     def una(fuente):
         o = os.path.join(obj, "%s_%s.o" % (os.path.basename(os.path.dirname(fuente)), os.path.basename(fuente)[:-2]))
         # -w: el código generado trae etiquetas sin usar y otros avisos esperables (cada función lleva todas sus instrucciones)
-        c = subprocess.run([cc, "-std=c99", "-O1", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DKT2_CON_RECOMP"] + incluir + ["-c", "-o", o, fuente],
+        c = subprocess.run([cc, "-std=c99", "-O1", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DKT2_CON_RECOMP",
+                            '-DKT2_SET_RECOMP="%s"' % set_] + incluir + ["-c", "-o", o, fuente],
                            capture_output=True, encoding="utf-8", errors="replace")
         if c.returncode != 0:
             raise AssertionError(c.stderr)
@@ -106,7 +108,7 @@ class Recompilacion(unittest.TestCase):
             r = cls.generar(s, gen, "--trace", cls.trazar(s))
             assert r.returncode == 0, r.stdout + r.stderr
             exe = os.path.join(cls.dir.name, "tmnt2run_recomp-%s%s" % (s, ".exe" if os.name == "nt" else ""))
-            compilar_generado(cls.cc, gen, exe)
+            compilar_generado(cls.cc, gen, exe, s)
             cls.construidos[s] = exe
         return cls.construidos[s]
 
@@ -344,7 +346,7 @@ class CodigoRecompilado(Recompilacion):
         exe = self.recompilado("tmnt2")
         r = ejecutar(exe, self.carpeta, "--set", "tmnt2a", "--mode", "validate", "--frames", 1500)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("DIFERENCIA en el cuadro", r.stdout)
+        self.assertIn("DIFERENCIA en el fotograma", r.stdout)
 
 
 class Partida(Recompilacion):
@@ -373,7 +375,7 @@ class Partida(Recompilacion):
                 r = self.generar(s, gen, "--trace", self.trazar(s, "ficha-%s.trace" % s), "--trace", traza)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 exe = os.path.join(self.dir.name, "tmnt2run_partida-%s%s" % (s, ".exe" if os.name == "nt" else ""))
-                compilar_generado(self.cc, gen, exe)
+                compilar_generado(self.cc, gen, exe, s)
                 r = ejecutar(exe, self.carpeta, "--set", s, "--mode", "validate", "--frames", 30000, "--avanzar", "--seed", 2, "--jugadores", 4)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertIn("sin diferencias en 30000 fotogramas", r.stdout)

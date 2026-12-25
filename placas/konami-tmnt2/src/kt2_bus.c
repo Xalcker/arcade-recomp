@@ -16,7 +16,7 @@ void (*kt2_gancho_escritura)(Kt2 *g, u32 a, u16 dato, u16 lanes);
 static void escritura(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
     a &= ~1u;
-    if (kt2_oraculo_activo) kt2_oraculo_w68k(g, a, dato, mascara);
+    if (oraculo_activo) oraculo_escritura(g, a, dato, mascara);
     if (kt2_gancho_escritura) kt2_gancho_escritura(g, a, dato, mascara);
 }
 
@@ -40,18 +40,13 @@ static const BusRango RANGOS[] = {
     BUS_ES (0x600000, 0x603FFF,              kt2_k052109_leer, kt2_k052109_escribir),
 };
 
-#ifdef KT2_ORACULO_LECTURAS
 static void al_leer(Kt2 *g, u32 a, u16 v, int bytes)
 {
-    if (kt2_oraculo_activo) kt2_oraculo_r68k(g, a, v, bytes);
+    if (oraculo_activo) oraculo_lectura(g, a, v, bytes);
 }
-#endif
 
 const BusMapa m68k_mapa = {
-    .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = KT2_BUS_VACIO, .al_escribir = escritura,
-#ifdef KT2_ORACULO_LECTURAS
-    .al_leer = al_leer,
-#endif
+    .rangos = RANGOS, .n = BUS_FILAS(RANGOS), .vacio = KT2_BUS_VACIO, .al_leer = al_leer, .al_escribir = escritura,
 };
 
 /* Instrucción RESET: en estos arcades no hay un periférico que deba reiniciarse aquí (como en MAME) */
@@ -63,6 +58,6 @@ void (*kt2_gancho_irq)(Kt2 *g, int level);
 
 void m68k_int_ack(Kt2 *g, int level)
 {
-    if (kt2_oraculo_activo) kt2_oraculo_irq(g, level);
+    if (oraculo_activo) oraculo_irq(g, level);
     if (kt2_gancho_irq) kt2_gancho_irq(g, level);
 }

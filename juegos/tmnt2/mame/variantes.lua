@@ -2,7 +2,8 @@
 -- cada una (fotogramas 1509, 1519, ... 1859: las compara `oraculo.py imagenes` con cuadro_1510.png, cuadro_1520.png...). La
 -- entrada es la de captura.lua, así que hasta el fotograma 1500 la partida es la misma que la de tmnt2run.
 --
--- Qué se fuerza, de 10 en 10 fotogramas desde el 1500 (índice i = 0..35; la tabla es la de forzar_variante en tmnt2run.c):
+-- Qué se fuerza, de 10 en 10 fotogramas desde el 1500 (índice i = 0..35; la tabla es la de `variante` en
+-- placas/konami-tmnt2/tools/kt2run.c):
 --   registro 5 del K053251 (enable): {0x3E, 0x2E, 0x3D}[i % 3 + 1]
 --   atenuación 0x1C0300 bits 4-6:    {0, 3, 7}[(i // 3) % 3 + 1]
 --   0x1C0200 bits 3-4 (dim_c):       {0x00, 0x10}[(i // 9) % 2 + 1]

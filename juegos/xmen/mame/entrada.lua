@@ -1,4 +1,4 @@
--- La entrada de prueba de xmen en MAME, con las mismas reglas que `xmenrun` (entrada en tools/xmenrun.c). La cargan
+-- La entrada de prueba de xmen en MAME, con las mismas reglas que `xmenrun` (ficha, avanzar y prueba en tools/xmenrun.c). La cargan
 -- volcado_cuadros.lua y captura.lua.
 --
 --   MAME_SEMILLA      la semilla (1)

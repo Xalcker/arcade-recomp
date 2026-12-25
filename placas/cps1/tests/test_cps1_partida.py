@@ -21,7 +21,8 @@ import tempfile
 import unittest
 import wave
 
-from test_cps1 import NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar, ejecutar, oraculo
+from test_cps1 import (CPS1CHECK, CPS1RUN, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar,
+                       ejecutar, oraculo)
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
@@ -38,7 +39,7 @@ def tabla_de(juego):
 
 def construir(cc, carpeta, nombre, juego):
     exe = os.path.join(carpeta, juego + nombre + EXT)
-    compilar(cc, exe, [os.path.join(PLACA, "tools", "cps1%s.c" % nombre), tabla_de(juego)])
+    compilar(cc, exe, {"check": CPS1CHECK, "run": CPS1RUN}[nombre] + [tabla_de(juego)])
     return exe
 
 

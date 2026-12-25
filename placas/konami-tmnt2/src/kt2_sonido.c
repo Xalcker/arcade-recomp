@@ -226,7 +226,7 @@ static void rearmar_nmi(Kt2 *g, u64 ciclo)
 void z80_write(Kt2 *g, uint16_t a, uint8_t v)
 {
     if (a < 0xF000u) return;                /* ROM */
-    if (kt2_oraculo_activo) kt2_oraculo_wz80(g, a, v);     /* volcado del oráculo: YM2151, K053260 y rearme del NMI */
+    if (oraculo_activo) oraculo_audio(g, a, v);     /* volcado del oráculo: YM2151, K053260 y rearme del NMI */
     if (a < 0xF800u) { g->zram[a - 0xF000u] = v; return; }
     if (a == 0xF800u) { g->est_z80_ym++; g->ym_dir = v; return; }
     if (a == 0xF801u) { ym_escribir_dato(g, v); return; }

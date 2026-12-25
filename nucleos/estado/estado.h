@@ -1,8 +1,8 @@
 /*
  * El envoltorio de un estado guardado: un bloque de bytes (el que arme la placa, sin ROM ni punteros) comprimido por rachas de
- * ceros, con una cabecera que comprueba que el archivo es de esa placa, de esa versión y de ese programa. Es el formato de
- * el estado guardado de TMNT2 (mismo titular), puesto en común para no tener otra copia; la placa konami-tmnt2 lo usa para el de
- * TMNT2, y Sunset conserva su formato (juegos/ssriders/src/kt2_formato.c).
+ * ceros, con una cabecera que comprueba que el archivo es de esa placa, de esa versión y de ese programa. Es el formato del
+ * estado guardado de TMNT2 (mismo titular), puesto en común para no tener otra copia. Lo usa placas/comun/src/estado_placa.c para
+ * todas las placas con 68000; Sunset conserva su formato (juegos/ssriders/src/kt2_formato.c).
  *
  * Seis palabras de 32 bits little-endian (magia, versión, tamaño del bloque, CRC-32 del programa, CRC-32 del contenido y su
  * tamaño) y el contenido, por tandas [u32 n + n bytes tal cual][u32 ceros].

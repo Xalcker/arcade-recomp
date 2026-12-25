@@ -1,0 +1,112 @@
+"""Pruebas del chasis común de las placas (placas/comun), sin las ROM de ningún juego.
+
+    python -m unittest discover -s placas/comun/tests -p "test_*.py"
+
+Hace falta un compilador de C (clang, gcc o cc); sin él se saltan las pruebas en C.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import chasis
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+GENERADOR = os.path.join(chasis.COMUN, "tools", "sets_desde_ficha.py")
+
+
+def ejecutar(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", **kw)
+
+
+class EnC(unittest.TestCase):
+    """Cada pieza del chasis con un juego o una placa inventados. El run está en test_run.py."""
+
+    def correr(self, nombre):
+        cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
+        if not cc:
+            self.skipTest("sin compilador de C")
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, nombre + (".exe" if os.name == "nt" else ""))
+            cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]
+            for i in chasis.INCLUIR:
+                cmd += ["-I", i]
+            c = ejecutar(cmd + ["-o", exe, os.path.join(AQUI, nombre + ".c")] + chasis.FUENTES)
+            self.assertEqual((c.returncode, c.stderr.strip() if "clang" in os.path.basename(cc) else ""), (0, ""), c.stderr)
+            carpeta = os.path.join(d, "vacia")
+            os.mkdir(carpeta)
+            r = ejecutar([exe, carpeta])
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertRegex(r.stdout, r"\d+ comprobaciones, 0 fallos")
+
+    def test_el_cargador(self):
+        self.correr("test_roms")
+
+    def test_el_volcado_del_oraculo(self):
+        self.correr("test_oraculo")
+
+    def test_el_estado_guardado(self):
+        self.correr("test_estado_placa")
+
+
+class Tablas(unittest.TestCase):
+    def test_las_tablas_de_todos_los_juegos_estan_al_dia(self):
+        r = ejecutar([sys.executable, GENERADOR, "--comprobar"], env=dict(os.environ, PYTHONUTF8="1"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_un_juego_que_no_existe(self):
+        r = ejecutar([sys.executable, GENERADOR, "--comprobar", "pacman"], env=dict(os.environ, PYTHONUTF8="1"))
+        self.assertEqual(r.returncode, 2)
+
+
+class Capas(unittest.TestCase):
+    """El chasis no conoce ninguna placa, y nada de lo que hace vuelve a escribirse en una."""
+
+    def test_el_chasis_no_nombra_a_ninguna_placa(self):
+        carpeta = os.path.join(chasis.COMUN, "src")
+        for n in sorted(os.listdir(carpeta)):
+            with open(os.path.join(carpeta, n), encoding="utf-8") as f:
+                codigo = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.DOTALL)
+            self.assertIsNone(re.search(r"\b(cps1|kt2|snowbros|xmen|sb|xm|ss|tmnt2)_\w+|\b(Cps1|Kt2|Snowbros|Xmen)\b", codigo, re.I), n)
+
+    def test_solo_el_chasis_lo_hace(self):
+        vistos = 0
+        for base in ("placas", "juegos"):
+            for raiz, carpetas, nombres in os.walk(os.path.join(chasis.RAIZ, base)):
+                rel = os.path.relpath(raiz, chasis.RAIZ).replace(os.sep, "/")
+                if rel in ("placas/comun", "juegos/simpsons"):      # Simpsons tiene su propio chasis: otra CPU
+                    carpetas[:] = []
+                    continue
+                if os.path.basename(raiz) not in ("src", "tools"):
+                    continue
+                for n in nombres:
+                    if not n.endswith(".c"):
+                        continue
+                    vistos += 1
+                    with open(os.path.join(raiz, n), encoding="utf-8") as f:
+                        codigo = f.read()
+                    prohibido = {'"# oraculo': "escribe el volcado", "estado_empaquetar(": "empaqueta su estado",
+                                 "RIFF": "escribe un WAV"}
+                    if not n.endswith("check.c"):       # los <id>check dicen el SHA-1 de la ROM ya armada
+                        prohibido["sha1_hex("] = "comprueba ROM"
+                    if n.endswith("run.c"):
+                        prohibido["int main("] = "tiene un main"
+                    for texto, que in prohibido.items():
+                        self.assertFalse(texto in codigo, "%s/%s %s por su cuenta" % (rel, n, que))
+        self.assertGreater(vistos, 40)
+
+
+class Archivos(unittest.TestCase):
+    def test_finales_de_linea_lf(self):
+        for raiz, carpetas, nombres in os.walk(chasis.COMUN):
+            carpetas[:] = [c for c in carpetas if c != "__pycache__"]
+            for n in nombres:
+                with open(os.path.join(raiz, n), "rb") as f:
+                    self.assertNotIn(b"\r", f.read(), os.path.join(raiz, n))
+
+
+if __name__ == "__main__":
+    unittest.main()

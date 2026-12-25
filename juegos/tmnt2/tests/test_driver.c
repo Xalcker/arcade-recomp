@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "estado.h"
 #include "kt2_driver.c"
 #include "../driver.c"
 
@@ -56,7 +57,7 @@ int main(void)
 
     CHECK(strcmp(arcade_juego.id, "tmnt2") == 0);
     CHECK(arcade_juego.ancho == KT2_ANCHO && arcade_juego.alto == KT2_ALTO);
-    CHECK(arcade_juego.estado_tam(&m) == kt2_estado_tam());
+    CHECK(arcade_juego.estado_tam(&m) == estado_cota(sizeof(Kt2)));
 
     if (fallos) { fprintf(stderr, "test_driver: %d fallos\n", fallos); return 1; }
     puts("test_driver: PASS");

@@ -1,21 +1,11 @@
 /*
- * Pruebas de G1, G2, G4, G5 y G7 de TMNT2 sin ROM de ningún juego: el CRC-32, el entrelazado del programa del 68000, la lista de
- * sets, los errores del cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y
- * la E/S (entradas, monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990
- * que arma sprites, el búfer de sprites del K053245, el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el
- * NMI del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en test_driver.c. Las pruebas con
- * tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py y
- * test_tmnt2_sonido.py.
- *
- *   clang -std=c99 -Wall -Wextra -I ../src -I ../../../nucleos/m68k -I ../../../nucleos/sha1 -I ../../../nucleos/er5911 \
- *         -I ../../../nucleos/z80 -I ../../../nucleos/k053260 -I ../../../nucleos/ym2151 -I ../../../nucleos/k052109 \
- *         -I ../../../nucleos/k053251 \
- *         -o test_tmnt2 test_tmnt2.c ../src/kt2_load.c ../src/kt2_bus.c ../src/kt2_io.c ../src/kt2_placa.c \
- *         ../src/kt2_oraculo.c ../src/kt2_prot.c ../src/kt2_video.c ../src/kt2_sonido.c ../src/kt2_estado.c \
- *         ../../../nucleos/m68k/m68k.c \
- *         ../../../nucleos/sha1/sha1.c ../../../nucleos/er5911/eeprom_er5911.c ../../../nucleos/z80/z80.c \
- *         ../../../nucleos/k053260/k260.c ../../../nucleos/ym2151/opm.c ../../../nucleos/k052109/k052109.c \
- *         ../../../nucleos/k053251/k053251.c -lm && ./test_tmnt2
+ * Pruebas de G1, G2, G4, G5 y G7 de TMNT2 sin ROM de ningún juego: el CRC-32, los controles de cada set, los errores del
+ * cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S (entradas,
+ * monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que arma
+ * sprites, el búfer de sprites del K053245, el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el NMI
+ * del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en test_driver.c. Las pruebas con tus ROM (los
+ * 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py, que también compila y
+ * corre este programa, y en test_tmnt2_sonido.py.
  */
 #include <stdio.h>
 #include <string.h>
@@ -60,31 +50,14 @@ static void t_crc32(void)
     }
 }
 
-static u8 mitad[4][0x20000];
-
-static void t_entrelazar(void)
-{
-    for (int k = 0; k < 4; k++)
-        for (size_t i = 0; i < 0x20000; i++) mitad[k][i] = (u8)(i * 7 + (size_t)k * 61 + 1);
-    memset(g.rom, 0xAA, sizeof g.rom);
-    kt2_entrelazar(&g, mitad[0], mitad[1], mitad[2], mitad[3]);
-    CHECK(g.rom[0] == mitad[0][0] && g.rom[1] == mitad[1][0] && g.rom[2] == mitad[0][1] && g.rom[3] == mitad[1][1],
-          "02 aporta los bytes pares y 03 los impares del primer cuarto");
-    CHECK(g.rom[0x3FFFE] == mitad[0][0x1FFFF] && g.rom[0x3FFFF] == mitad[1][0x1FFFF], "el primer cuarto acaba en 0x3FFFF");
-    CHECK(g.rom[0x40000] == mitad[2][0] && g.rom[0x40001] == mitad[3][0], "04 y 05 empiezan en 0x040000");
-    CHECK(g.rom[0x7FFFE] == mitad[2][0x1FFFF] && g.rom[0x7FFFF] == mitad[3][0x1FFFF], "y acaban en 0x07FFFF");
-    int ceros = 1;
-    for (size_t i = KT2_ROM_DATOS; i < KT2_ROM_TAM; i++) if (g.rom[i]) { ceros = 0; break; }
-    CHECK(ceros, "0x080000-0x0FFFFF queda en 0 (la ventana de ROM es de 1 MB, los archivos llenan 512 KB)");
-}
-
+/* La tabla se compara con la ficha en test_tmnt2.py y el cargador se prueba en placas/comun/tests: aquí, lo de la placa */
 static void t_sets_y_errores(void)
 {
     static const char *const esperados[] = { "tmnt2", "tmht22pe", "tmht24pe", "tmnt22pu", "tmnt24pu", "tmnt2a", "tmnt2o" };
-    CHECK(kt2_num_sets() == 7, "7 sets (el padre y 6 clones), hay %d", kt2_num_sets());
-    for (int i = 0; i < 7; i++)
-        CHECK(kt2_nombre_de_set(i) && strcmp(kt2_nombre_de_set(i), esperados[i]) == 0, "el set %d es %s", i, esperados[i]);
-    CHECK(kt2_nombre_de_set(-1) == NULL && kt2_nombre_de_set(7) == NULL, "fuera de rango: NULL");
+    CHECK(kt2_roms.n == 7, "7 sets (el padre y 6 clones), hay %d", kt2_roms.n);
+    for (int i = 0; i < kt2_roms.n; i++)
+        CHECK(roms_fin(&kt2_roms, &kt2_roms.sets[i], KT2_REG_PROG) == KT2_ROM_DATOS, "%s: los archivos llenan 512 KB de la ventana de 1 MB",
+              roms_nombre(&kt2_roms, i));
     /* Los controles de cada set (MAME: ssridr4p, ssrid4ps y ssriders): jugadores y si hay botón Start */
     static const int controles[][2] = { { 4, 0 }, { 2, 1 }, { 4, 0 }, { 2, 1 }, { 4, 1 }, { 4, 1 }, { 4, 1 } };
     for (int i = 0; i < 7; i++) {
@@ -102,10 +75,10 @@ static void t_sets_y_errores(void)
     CHECK(kt2_cargar_set(&g, "carpeta/que/no/existe", "tmnt2", NULL, err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
           "carpeta que no existe: «%s»", err);
     err[0] = 0;
-    CHECK(kt2_verificar_graficos("carpeta/que/no/existe", "tmnt2a", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
+    CHECK(kt2_cargar_graficos("carpeta/que/no/existe", "tmnt2a", NULL, NULL, err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
           "gráficos de una carpeta que no existe: «%s»", err);
     err[0] = 0;
-    CHECK(kt2_verificar_graficos(".", "nada", err, sizeof err) == 1 && strstr(err, "set desconocido: nada"), "gráficos de un set desconocido");
+    CHECK(kt2_cargar_graficos(".", "nada", NULL, NULL, err, sizeof err) == 1 && strstr(err, "set desconocido: nada"), "gráficos de un set desconocido");
 }
 
 /* --- El bus --- */
@@ -815,9 +788,9 @@ static void t_oraculo(void)
     io_preparar();
     w16(0x1000, 0x60FE);
     kt2_encender(&g, NULL);
-    CHECK(kt2_oraculo_activo == 0, "sin volcado abierto, no se anota nada");
+    CHECK(oraculo_activo == 0, "sin volcado abierto, no se anota nada");
     m68k_wr8(&g, 0x1C0201, 0x02);            /* no se anota: el volcado no está abierto */
-    CHECK(kt2_oraculo_abrir(&g, ruta, "tmnt2", 2) == 0 && kt2_oraculo_activo == 1, "abre el volcado");
+    CHECK(kt2_oraculo_abrir(&g, ruta, "tmnt2", 2) == 0 && oraculo_activo == 1, "abre el volcado");
     m68k_wr8(&g, 0x1C0201, 0x06);
     m68k_wr16(&g, 0x1C0300, 0x0102);
     m68k_wr8(&g, 0x5C0601, 0x5A);
@@ -831,8 +804,8 @@ static void t_oraculo(void)
     (void)m68k_rd8(&g, 0x1C0103);
     (void)m68k_rd16(&g, 0x1C0102);
     (void)m68k_rd16(&g, 0x1C0000);          /* no está declarado */
-    kt2_oraculo_cerrar();
-    CHECK(kt2_oraculo_activo == 0, "cierra el volcado");
+    oraculo_cerrar(g.cuadros);
+    CHECK(oraculo_activo == 0, "cierra el volcado");
     FILE *f = fopen(ruta, "rb");
     CHECK(f != NULL, "el archivo existe");
     if (f) {
@@ -875,6 +848,20 @@ static void escribir_archivo(const char *ruta, const u8 *buf, size_t n)
 
 static void le32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
 
+static int guardar_estado(const char *ruta, char *err, size_t errn)
+{
+    EstadoPlaca e;
+    kt2_estado(&g, &e);
+    return estado_placa_guardar(&e, ruta, err, errn);
+}
+
+static int cargar_estado(const char *ruta, char *err, size_t errn)
+{
+    EstadoPlaca e;
+    kt2_estado(&g, &e);
+    return estado_placa_cargar(&e, ruta, err, errn);
+}
+
 /* Cargar `n` bytes de `buf` como archivo de estado tiene que fallar con ese texto en el mensaje y dejar la placa como estaba */
 static void estado_rechazado(const u8 *buf, size_t n, const char *texto, const char *caso)
 {
@@ -883,7 +870,7 @@ static void estado_rechazado(const u8 *buf, size_t n, const char *texto, const c
     snprintf(ruta, sizeof ruta, "%s/kt2_test_estado_malo.sav", carpeta_tmp);
     escribir_archivo(ruta, buf, n);
     memcpy(&antes, &g, sizeof g);
-    CHECK(kt2_estado_cargar(&g, ruta, err, sizeof err) == 1 && strstr(err, texto), "%s: se rechaza (%s)", caso, err);
+    CHECK(cargar_estado(ruta, err, sizeof err) == 1 && strstr(err, texto), "%s: se rechaza (%s)", caso, err);
     CHECK(memcmp(&antes, &g, sizeof g) == 0, "%s: la placa queda como estaba", caso);
     remove(ruta);
 }
@@ -906,7 +893,7 @@ static void t_estado(void)
     kt2_encender(&g, NULL);
     for (int i = 0; i < 3; i++) kt2_cuadro(&g);
 
-    CHECK(kt2_estado_guardar(&g, ruta, err, sizeof err) == 0, "guarda el estado: %s", err);
+    CHECK(guardar_estado(ruta, err, sizeof err) == 0, "guarda el estado: %s", err);
     memcpy(&guardado, &g, sizeof g);
     for (int i = 0; i < 4; i++) kt2_cuadro(&g);
     memcpy(&seguido, &g, sizeof g);
@@ -921,7 +908,7 @@ static void t_estado(void)
     g.cyc = 5;
     g.trace = &marca;
     g.video = (struct Kt2Video *)&marca;
-    CHECK(kt2_estado_cargar(&g, ruta, err, sizeof err) == 0, "carga el estado: %s", err);
+    CHECK(cargar_estado(ruta, err, sizeof err) == 0, "carga el estado: %s", err);
     CHECK(g.trace == &marca && (void *)g.video == (void *)&marca, "los punteros de la placa no se cargan");
     CHECK(g.rom[0x1006] == 0x60 && g.zrom[3] == 0x34 && g.kmuestras[5] == 0x5A, "ni las ROM");
     g.trace = NULL;
@@ -964,8 +951,8 @@ static void t_estado(void)
     le32(malo + 20, (u32)(n + 4 - 24));
     estado_rechazado(malo, n + 4, "dañado", "bytes de más");
 
-    CHECK(kt2_estado_cargar(&g, "no/existe.sav", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"), "un archivo que no está: %s", err);
-    CHECK(kt2_estado_guardar(&g, "no/existe/x.sav", err, sizeof err) == 1 && strstr(err, "no se pudo crear"), "no se puede crear: %s", err);
+    CHECK(cargar_estado("no/existe.sav", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"), "un archivo que no está: %s", err);
+    CHECK(guardar_estado("no/existe/x.sav", err, sizeof err) == 1 && strstr(err, "no se pudo crear"), "no se puede crear: %s", err);
     remove(ruta);
 }
 
@@ -973,7 +960,6 @@ int main(int argc, char **argv)
 {
     if (argc > 1) carpeta_tmp = argv[1];
     t_crc32();
-    t_entrelazar();
     t_sets_y_errores();
     t_bus();
     t_cpu();

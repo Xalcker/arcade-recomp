@@ -1,23 +1,13 @@
-#!/usr/bin/env python3
-"""Genera juegos/<id>/src/<id>_sets.c, la tabla del cargador de CPS1, desde juegos/<id>/ficha.md.
+"""Cómo entran en sus regiones los archivos de los juegos de CPS1, para placas/comun/tools/sets_desde_ficha.py.
 
-    python placas/cps1/tools/sets_desde_ficha.py sf2 sf2ce sf2hf sfzch ffight
-    python placas/cps1/tools/sets_desde_ficha.py --comprobar sf2 sf2ce sf2hf sfzch ffight
-
-La ficha es la fuente única de nombres, tamaños, CRC-32, SHA-1 y desplazamientos. Aquí va solo lo que la ficha no trae: cómo
-entra cada archivo en su región. Lo normal se deduce de los desplazamientos; lo que algunos piratas hacen distinto está
-abajo, set por set. Todo se midió contra las regiones que arma MAME 0.289, y las pruebas repiten la comparación. Con
---comprobar no escribe: sale con 1 si algún archivo no está al día.
+Lo normal se deduce de los desplazamientos; lo que algunos piratas hacen distinto está abajo, set por set. Todo se midió contra
+las regiones que arma MAME 0.289 (placas/cps1/mame/volcar_regiones.lua), y las pruebas repiten la comparación.
 """
-import os
-import sys
-
-AQUI = os.path.dirname(os.path.abspath(__file__))
-RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(AQUI)))
-sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
-import comun  # noqa: E402
-
-REGIONES = {"maincpu": "CPS1_REG_PROG", "gfx": "CPS1_REG_GFX", "audiocpu": "CPS1_REG_Z80", "oki": "CPS1_REG_OKI"}
+JUEGOS = ("sf2", "sf2ce", "sf2hf", "sfzch", "ffight")
+CABECERA = "cps1_load.h"
+# El modo de cada archivo lo decide modo(), no esta tabla
+REGIONES = {"maincpu": ("CPS1_REG_PROG", None), "gfx": ("CPS1_REG_GFX", None), "audiocpu": ("CPS1_REG_Z80", None),
+            "oki": ("CPS1_REG_OKI", None)}
 GFX_TAM = {"sf2": 0x600000, "sf2ce": 0x600000, "sf2hf": 0x600000, "sfzch": 0x800000, "ffight": 0x200000}
 # reloj del 68000 de todos los sets del juego (MAME). En ffight, ffightae iría a 12 MHz, pero es un hackeo y no está en la ficha
 MHZ = {"sf2": 10, "sf2ce": 12, "sf2hf": 12, "sfzch": 12, "ffight": 10}
@@ -63,16 +53,16 @@ RAM_EXTRA = ("sf2ceupl", "sf2m10")
 
 
 def modo(set_, rom, de_la_region):
-    """CPS1_* de un archivo, según su región y los desplazamientos de sus vecinos."""
+    """ROM_* de un archivo, según su región y los desplazamientos de sus vecinos."""
     desp = int(rom.offset or "0", 16)
     pareja = any(o.tam == rom.tam and int(o.offset or "0", 16) == desp ^ 1 for o in de_la_region)
     if rom.region == "maincpu":
         if pareja:
-            return "CPS1_BYTE"
-        return "CPS1_LINEAL" if (set_, rom.nombre) in SIN_INTERCAMBIO else "CPS1_INTERCAMBIO"
+            return "ROM_BYTE"
+        return "ROM_LINEAL" if (set_, rom.nombre) in SIN_INTERCAMBIO else "ROM_INTERCAMBIO"
     if rom.region == "gfx":
-        return "CPS1_BYTE64" if pareja else "CPS1_PALABRA64"
-    return "CPS1_LINEAL"
+        return "ROM_BYTE64" if pareja else "ROM_PALABRA64"
+    return "ROM_LINEAL"
 
 
 def trozos(set_, rom):
@@ -112,80 +102,14 @@ def filas(set_, roms):
     for nombre, desp in DE_OTRA_REGION.get(set_, ()):
         r = por_nombre[nombre]
         mitad = r.tam // 2
-        res.append((r, "gfx", "CPS1_PARES64", 0, 0, mitad, desp))
-        res.append((r, "gfx", "CPS1_PARES64", 0, mitad, mitad, desp + 4))
+        res.append((r, "gfx", "ROM_PARES64", 0, 0, mitad, desp))
+        res.append((r, "gfx", "ROM_PARES64", 0, mitad, mitad, desp + 4))
     return res
 
 
-def cadena(texto):
-    return '"%s"' % texto.replace("\\", "\\\\").replace('"', '\\"')
+def opciones(set_):
+    return "CPS1_RAM_EXTRA" if set_ in RAM_EXTRA else "0"
 
 
-def ident(set_):
-    return "t_" + set_
-
-
-def generar(juego):
-    with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
-        _, _, sets, errores = comun.parsear_ficha(f.read())
-    if errores:
-        raise SystemExit("\n".join(errores))
-    nombres = sorted(sets, key=lambda s: (s != juego, s))  # el padre primero
-
-    out = [
-        "/*",
-        " * Tabla de sets de %s. GENERADA por placas/cps1/tools/sets_desde_ficha.py desde juegos/%s/ficha.md: no la edites." % (juego, juego),
-        " * Nombres, tamaños, CRC-32 y SHA-1 de MAME 0.289; no lleva ningún dato de las ROM.",
-        " */",
-        '#include "cps1_load.h"',
-        "",
-    ]
-    for s in nombres:
-        out.append("static const Cps1Trozo %s[] = {" % ident(s))
-        for r, region, m, cambia, desde, largo, desp in filas(s, sets[s][1]):
-            merge = cadena(r.merge) if r.merge and r.merge != r.nombre else "0"
-            out.append("    { %s, %s, 0x%x, 0x%su, %s,\n      %s, %s, %d, 0x%x, 0x%x, 0x%x }," % (
-                cadena(r.nombre), merge, r.tam, r.crc, cadena(r.sha1), REGIONES[region], m, cambia, desde, largo, desp))
-        out.append("};")
-        out.append("")
-    out.append("static const Cps1Set sets[] = {")
-    for s in nombres:
-        sin_volcado = sum(1 for r in sets[s][1] if r.region in REGIONES and r.estado == "nodump")
-        out.append("    { %s, %s, (int)(sizeof %s / sizeof %s[0]), 0x%x, %d, %d }," % (
-            cadena(s), ident(s), ident(s), ident(s), GFX_TAM[juego], sin_volcado, s in RAM_EXTRA))
-    out.append("};")
-    out.append("")
-    out.append("const Cps1Juego cps1_juego = { %s, sets, (int)(sizeof sets / sizeof sets[0]), %d };" % (cadena(juego), MHZ[juego]))
-    out.append("")
-    return "\n".join(out)
-
-
-def main(argv):
-    comprobar = "--comprobar" in argv
-    juegos = [a for a in argv if not a.startswith("--")]
-    if not juegos or any(j not in GFX_TAM for j in juegos):
-        print(__doc__)
-        return 2
-    mal = 0
-    for juego in juegos:
-        ruta = os.path.join(RAIZ, "juegos", juego, "src", juego + "_sets.c")
-        texto = generar(juego)
-        if comprobar:
-            actual = None
-            if os.path.isfile(ruta):
-                with open(ruta, encoding="utf-8", newline="") as f:
-                    actual = f.read()
-            if actual != texto:
-                print("no está al día: %s" % ruta)
-                mal = 1
-            continue
-        os.makedirs(os.path.dirname(ruta), exist_ok=True)
-        with open(ruta, "w", encoding="utf-8", newline="\n") as f:
-            f.write(texto)
-        print("%s: %d sets" % (ruta, texto.count("static const Cps1Trozo")))
-    return mal
-
-
-if __name__ == "__main__":
-    comun.configurar_salida()
-    sys.exit(main(sys.argv[1:]))
+def definicion(juego):
+    return "const Cps1Juego cps1_juego = { JUEGO, 0x%x, %d };" % (GFX_TAM[juego], MHZ[juego])

@@ -1,35 +1,42 @@
 /*
  * Los formatos de archivo de TMNT2: el estado guardado (kt2_estado.h), que es el envoltorio común (nucleos/estado) con la
- * magia «TM2S» y la versión 1, y la cabecera del volcado del oráculo (kt2_oraculo.h).
+ * magia «TM2S» y la versión 1, y lo que declara el volcado del oráculo (kt2_oraculo.h).
  */
-#include "estado.h"
 #include "kt2_estado.h"
 #include "kt2_oraculo.h"
 
-#define MAGIA    0x53324D54u    /* «TM2S» */
-#define VERSION  1u
+const Kt2Formato kt2_formato = { 0x53324D54u, 1u, NULL };       /* «TM2S» */
 
-void kt2_oraculo_cabecera(FILE *f, const Kt2 *g, const char *set)
-{
-    u32 irq = ((u32)g->rom[0x70] << 24) | ((u32)g->rom[0x71] << 16) | ((u32)g->rom[0x72] << 8) | g->rom[0x73];
-    fprintf(f, "# oraculo 1\n# juego tmnt2\n# set %s\n# emisor recomp tmnt2run\n# irq main %06x\n# hash adler32\n", set, (unsigned)irq);
-    fprintf(f, "# region ram main 104000 4000\n# region spr main 180000 4000\n# region pal main 140000 1000\n# region zram audio f000 800\n");
-    fprintf(f, "# region ram_baja_sin_pila main 104000 440\n# region ram_media_sin_pila main 10447c 284\n"
-               "# region ram_alta_sin_pila main 104b00 3500\n");
-    fprintf(f, "# nota las pilas (USP 104900 y SSP 104b00, 200 bytes cada una) y los registros que guarda el manejador de la IRQ "
-               "(104440-10447b) quedan fuera de las tres regiones *_sin_pila: dependen del punto exacto donde llega la IRQ\n");
-    fprintf(f, "# entrada moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha\n");
-    fprintf(f, "# observa W main 5c0600 5c0605\n# observa W main 1c0200 1c0201\n# observa W main 1c0300 1c0301\n");
-    fprintf(f, "# observa W audio f800 f801\n# observa W audio fa00 fa2f\n# observa W audio fc00 fc00\n");
-    fprintf(f, "# observa R main 1c0100 1c0103 primeras %u\n", KT2_ORACULO_LECTURAS);
-}
+/*
+ * La RAM principal sin el contexto de la CPU interrumpida. Comparando la RAM de MAME y la de aquí en 1500 entradas a la IRQ,
+ * solo se separan:
+ *   - 0x104AFB-0x104AFF: el SR y el PC que apila la IRQ en la pila de supervisor (SSP en 0x104B00, vector 0);
+ *   - 0x1048F3-0x1048FF: el fondo de la pila de usuario (USP en 0x104900 al entrar en la IRQ), datos de llamadas anteriores;
+ *   - 0x104443 y 0x10447B (en 1 a 4 de cada 600 cuadros, ±1): el byte bajo de D0 y de A6 en el área donde el manejador guarda
+ *     los registros de la CPU interrumpida con su primer MOVEM.L d0-d7/a0-a6,($104440): 0x104440-0x10447B.
+ * Se deja fuera 0x200 bytes por pila, como en Sunset (0x104700-0x104AFF), y el área de los registros guardados: quedan tres
+ * tramos.
+ */
+static const Kt2Tramo TRAMOS[] = {
+    { "ram_baja_sin_pila",  0x000u, 0x440u },
+    { "ram_media_sin_pila", 0x47Cu, 0x284u },
+    { "ram_alta_sin_pila",  0xB00u, KT2_RAM_TAM - 0xB00u },
+};
 
-size_t kt2_formato_escribir(u8 *dst, size_t cabe, u32 crc_programa, const u8 *datos, size_t n)
-{
-    return estado_empaquetar(dst, cabe, MAGIA, VERSION, crc_programa, datos, n);
-}
+static const OraculoObserva OBSERVA[] = {
+    { 'W', "main",  0x5C0600, 0x5C0605, 0 },    /* el K053260 y el disparo de la IRQ del Z80 */
+    { 'W', "main",  0x1C0200, 0x1C0201, 0 },    /* la EEPROM */
+    { 'W', "main",  0x1C0300, 0x1C0301, 0 },    /* el control */
+    { 'W', "audio", 0xF800,   0xF801,   0 },
+    { 'W', "audio", 0xFA00,   0xFA2F,   0 },
+    { 'W', "audio", 0xFC00,   0xFC00,   0 },
+    { 'R', "main",  0x1C0100, 0x1C0103, 64 },   /* las primeras lecturas de las monedas y la EEPROM */
+};
 
-int kt2_formato_leer(u8 *datos, size_t n, const u8 *src, size_t tam, u32 crc_programa, char *err, size_t errn)
-{
-    return estado_desempaquetar(datos, n, src, tam, MAGIA, VERSION, crc_programa, err, errn);
-}
+const Kt2Volcado kt2_volcado = {
+    .tramos = TRAMOS, .n_tramos = sizeof TRAMOS / sizeof TRAMOS[0],
+    .nota = "las pilas (USP 104900 y SSP 104b00, 200 bytes cada una) y los registros que guarda el manejador de la IRQ "
+            "(104440-10447b) quedan fuera de las tres regiones *_sin_pila: dependen del punto exacto donde llega la IRQ",
+    .entrada = "moneda 1 en los fotogramas 100-102 de cada 500, P1 con la regla de la ficha",
+    .observa = OBSERVA, .n_observa = sizeof OBSERVA / sizeof OBSERVA[0],
+};

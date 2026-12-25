@@ -39,18 +39,14 @@ int main(int argc, char **argv)
     long cuadros = argc > 2 ? strtol(argv[2], NULL, 10) : 600;
 
     char err[256];
-    if (kt2_cargar_programa(&placa, argv[1], err, sizeof err) != 0) {
+    if (kt2_cargar_set(&placa, argv[1], KT2_ID, NULL, err, sizeof err) != 0) {
         fprintf(stderr, "FALLA: %s\n", err);
         return 1;
     }
     puts("programa: 4 archivos con CRC-32 y SHA-1 de MAME: OK");
-    if (kt2_cargar_sonido(&placa, argv[1], err, sizeof err) != 0) {
-        fprintf(stderr, "FALLA: %s\n", err);
-        return 1;
-    }
-    puts("sonido: 064e01.2f con CRC-32 y SHA-1 de MAME: OK");
+    puts("sonido: 064e01.2f y 064e06.1d con CRC-32 y SHA-1 de MAME: OK");
 
-    u8 eeprom[128];              /* la imagen de fábrica sale de tu ROM (kt2_sets.c): sin ella, el juego no arranca */
+    u8 eeprom[128];              /* la imagen de fábrica sale de tu ROM (ss_eeprom.c): sin ella, el juego no arranca */
     if (ss_eeprom_de_fabrica(&placa, eeprom) != 0) {
         fprintf(stderr, "FALLA: la ROM no tiene la imagen de fábrica de la EEPROM esperada (otra revisión)\n");
         return 1;

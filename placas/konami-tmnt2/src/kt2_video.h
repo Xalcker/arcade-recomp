@@ -24,8 +24,8 @@ typedef struct Kt2Video Kt2Video;
 Kt2Video *kt2_video_nuevo(void);
 void        kt2_video_libre(Kt2Video *v);
 
-/* Carga y decodifica las ROM de gráficos del set (kt2_cargar_graficos: tamaño, CRC-32 y SHA-1 de MAME); con set NULL, las de
- * la carpeta del set padre. 0 si todo coincide; si no, 1 y un mensaje. */
+/* Carga y decodifica las ROM de gráficos del set (kt2_cargar_graficos: tamaño, CRC-32 y SHA-1 de MAME). 0 si todo coincide;
+ * si no, 1 y un mensaje. */
 int kt2_video_cargar(Kt2Video *v, const char *carpeta, const char *set, char *err, size_t errn);
 
 /* Las llama la placa si g->video no es NULL: al empezar el cuadro y al empezar el vblank */

@@ -4,17 +4,18 @@
 #   cmake --build build/ssriders
 #   ctest --test-dir build/ssriders
 #
-# Sin SS_ROMS se compilan sscheck, ssrecomp, las pruebas sin ROM y ssriders (el juego con la ventana común, si se encuentra
-# SDL3; SDL3_DIR dice dónde) con el intérprete. Con SS_ROMS (la carpeta del set ssriders), ssrecomp genera el C del 68000 de
-# SS_SET durante el build, y se compilan además ssrun y las pruebas que usan las ROM. El código generado no se versiona y queda
-# en la carpeta del build.
+# Sin SS_ROMS se compilan sscheck, ssrecomp, ssrun, las pruebas sin ROM y ssriders (el juego con la ventana común, si se
+# encuentra SDL3; SDL3_DIR dice dónde) con el intérprete. Con SS_ROMS (la carpeta del set ssriders), ssrecomp genera el C del
+# 68000 de SS_SET durante el build, ssrun y ssriders lo usan y se agregan las pruebas que usan las ROM. El código generado no se
+# versiona y queda en la carpeta del build.
 cmake_minimum_required(VERSION 3.20)
 project(sunsetriders C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/konami-tmnt2/kt2.cmake")
 
-# ss_core, sscheck, ssrecomp, la prueba del driver y el juego con la ventana común
+# ss_core, sscheck, ssrecomp, ssrun, la prueba del driver y el juego con la ventana común
 kt2_juego(ssriders ss)
+target_sources(ss_core PRIVATE src/ss_eeprom.c)
 
 # Pruebas sin ROMs: bus, entrelazado y CRC-32
 add_executable(test_load tests/test_load.c)
@@ -51,18 +52,15 @@ set(SS_SET "ssriders" CACHE STRING "Set del que se genera el código recompilado
 set(SS_TRAZAS_DIR "${CMAKE_BINARY_DIR}/ssrecomp/trazas" CACHE PATH "Trazas (*.trace) que ssrecomp suma al descubrimiento")
 
 if(SS_ROMS)
-  # Corre el juego con el intérprete o con el código generado (métrica y criterio de F3)
-  add_executable(ssrun tools/ssrun.c "${KT2_DIR}/tools/kt2_diag.c")
-  target_include_directories(ssrun PRIVATE "${KT2_DIR}/tools")
-  kt2_recompilado(ssriders ss ss_recomp_rt "${SS_ROMS}" "${SS_SET}" "${CMAKE_BINARY_DIR}/ssrecomp/gen" "${SS_TRAZAS_DIR}" ssrun)
+  kt2_recompilado(ssriders ss ss_recomp_rt "${SS_ROMS}" "${SS_SET}" "${CMAKE_BINARY_DIR}/ssrecomp/gen" "${SS_TRAZAS_DIR}")
 
   # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
-  add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --diff --frames 300)
+  add_test(NAME recomp_diff COMMAND ssrun "${SS_ROMS}" --set "${SS_SET}" --mode validate --frames 300)
   # El dibujo con tus gráficos: la pantalla de Konami con PRESS START tiene que dar siempre la misma imagen
   add_test(NAME video_roms COMMAND test_video "${SS_ROMS}")
   # Los 13 sets de MAME, cada uno con su EEPROM; los que no estén en la carpeta hacen fallar la prueba
   add_test(NAME sets_roms COMMAND test_sets "${SS_ROMS}")
   add_test(NAME estado_roms COMMAND test_estado "${SS_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 else()
-  message(STATUS "Sin SS_ROMS: no se genera el código recompilado (ssrun y las pruebas con ROM no se construyen)")
+  message(STATUS "Sin SS_ROMS: no se genera el código recompilado ni se agregan las pruebas con ROM")
 endif()

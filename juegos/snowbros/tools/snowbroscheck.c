@@ -105,12 +105,12 @@ int main(int argc, char **argv)
         else return uso();
     }
     if (!carpeta || (todos && set) || (todos && volcar_rom)) return uso();
-    if (!todos && !set) set = snowbros_nombre_de_set(0);
+    if (!todos && !set) set = snowbros_roms.id;
 
     int malos = 0;
     if (todos) {
-        for (int i = 0; i < snowbros_num_sets(); i++) malos += comprobar(carpeta, snowbros_nombre_de_set(i), instrucciones, NULL, leer);
-        printf("%d de %d sets coinciden\n", snowbros_num_sets() - malos, snowbros_num_sets());
+        for (int i = 0; i < snowbros_roms.n; i++) malos += comprobar(carpeta, roms_nombre(&snowbros_roms, i), instrucciones, NULL, leer);
+        printf("%d de %d sets coinciden\n", snowbros_roms.n - malos, snowbros_roms.n);
     } else {
         malos = comprobar(carpeta, set, instrucciones, volcar_rom, leer);
     }

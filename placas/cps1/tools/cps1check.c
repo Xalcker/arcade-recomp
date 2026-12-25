@@ -212,7 +212,7 @@ static int usar(const char *dir_volcado, const char *lecturas, int ram, long ins
 
 int main(int argc, char **argv)
 {
-    const char *carpeta = NULL, *set = cps1_juego.id, *dir_volcado = NULL, *lecturas = NULL, *imagen = NULL;
+    const char *carpeta = NULL, *set = cps1_juego.roms.id, *dir_volcado = NULL, *lecturas = NULL, *imagen = NULL;
     const char *ruta_perfil = NULL;
     long instrucciones = 0;
     int todos = 0, ram = 0;
@@ -221,7 +221,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "--listar") == 0) {
-            for (int k = 0; k < cps1_juego.n; k++) puts(cps1_juego.sets[k].set);
+            for (int k = 0; k < cps1_juego.roms.n; k++) puts(roms_nombre(&cps1_juego.roms, k));
             return 0;
         }
         if (strcmp(a, "--todos") == 0) todos = 1;
@@ -240,19 +240,19 @@ int main(int argc, char **argv)
         if (cps1_cargar_imagen(&placa, imagen, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
         return usar(dir_volcado, lecturas, ram, instrucciones);
     }
-    if (!carpeta) { fprintf(stderr, "uso: %scheck CARPETA [--set S | --todos] | --listar | --imagen ARCHIVO\n", cps1_juego.id); return 2; }
+    if (!carpeta) { fprintf(stderr, "uso: %scheck CARPETA [--set S | --todos] | --listar | --imagen ARCHIVO\n", cps1_juego.roms.id); return 2; }
 
     int malos = 0;
-    int n = todos ? cps1_juego.n : 1;
+    int n = todos ? cps1_juego.roms.n : 1;
     for (int k = 0; k < n; k++) {
-        const char *s = todos ? cps1_juego.sets[k].set : set;
+        const char *s = todos ? roms_nombre(&cps1_juego.roms, k) : set;
         if (cps1_cargar_set(&placa, &cps1_juego, carpeta, s, err, sizeof err)) {
             fprintf(stderr, "%s\n", err);
             malos++;
             continue;
         }
-        const Cps1Set *info = cps1_buscar_set(&cps1_juego, s);
-        printf("%s: %d archivos correctos\n", s, cps1_archivos(info));
+        const RomSet *info = roms_set(&cps1_juego.roms, s, NULL, 0);
+        printf("%s: %d archivos correctos\n", s, roms_archivos(&cps1_juego.roms, info));
         if (info->sin_volcado)
             printf("%s: aviso: faltan %d ROM que MAME no tiene volcadas; el juego está incompleto\n", s, info->sin_volcado);
         if (!todos) {

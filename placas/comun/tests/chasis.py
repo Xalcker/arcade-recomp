@@ -1,0 +1,53 @@
+"""Lo que las pruebas de cada placa y de cada juego toman del chasis común.
+
+  FUENTES, INCLUIR     lo mismo que agrega arcade_chasis() en CMake, para las pruebas que compilan sin él
+  RUN                  el main de <id>run (arcade_run), que se compila junto al archivo donde la placa define su run_placa
+  TablaDeLaFicha      la prueba de que la tabla de sets de un juego es la de su ficha.md
+"""
+import os
+import re
+import sys
+
+COMUN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAIZ = os.path.dirname(os.path.dirname(COMUN))
+NUCLEOS = os.path.join(RAIZ, "nucleos")
+sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
+import comun  # noqa: E402
+
+FUENTES = [os.path.join(COMUN, "src", n) for n in ("roms.c", "oraculo.c", "estado_placa.c")] + [
+    os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1")]
+INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1")]
+RUN = os.path.join(COMUN, "src", "run.c")
+
+FILA = re.compile(r'\{ "([^"]+)", (?:0|"[^"]+"), 0x([0-9a-f]+), 0x([0-9a-f]{8})u, "([0-9a-f]{40})",\n +([A-Z0-9_]+),')
+
+
+def leer_tabla(ruta):
+    """({set: {(nombre, tam, crc, sha1)}} con lo suyo y lo común, [sets en su orden]) de un <id>_sets.c, sin usar el generador."""
+    with open(ruta, encoding="utf-8") as f:
+        texto = f.read()
+    trozos = {n: {(a, int(t, 16), c, s) for a, t, c, s, _ in FILA.findall(cuerpo)} for n, cuerpo in
+              re.findall(r"static const RomTrozo (\w+)\[\] = \{\n(.*?)\n\};", texto, re.DOTALL)}
+    sets = re.findall(r'^    \{ "([a-z0-9_]+)", t_\1, ROM_N\(t_\1\), ', texto, re.MULTILINE)
+    return {s: trozos["t_" + s] | trozos.get("comunes", set()) for s in sets}, sets
+
+
+class TablaDeLaFicha:
+    """Se combina con unittest.TestCase: cada juego pone JUEGO (su carpeta), TABLA (el .c), LEIDAS (las regiones de la ficha que
+    la placa lee) y N_SETS."""
+
+    def test_la_tabla_de_sets_es_la_de_la_ficha(self):
+        with open(os.path.join(self.JUEGO, "ficha.md"), encoding="utf-8") as f:
+            _, _, ficha, errores = comun.parsear_ficha(f.read())
+        self.assertEqual(errores, [])
+        tabla, orden = leer_tabla(os.path.join(self.JUEGO, "src", self.TABLA))
+        self.assertEqual(orden[0], os.path.basename(self.JUEGO), "el padre va primero")
+        self.assertEqual(sorted(orden), sorted(ficha))
+        self.assertEqual(len(orden), self.N_SETS)
+        for s, (_, roms) in ficha.items():
+            con_volcado = [r for r in roms if r.estado != "nodump"]
+            todos = {(r.nombre, r.tam, r.crc, r.sha1) for r in con_volcado}
+            leidos = {(r.nombre, r.tam, r.crc, r.sha1) for r in con_volcado if r.region in self.LEIDAS}
+            # nada que no esté en la ficha y nada de lo que la placa lee se queda fuera
+            self.assertEqual(tabla[s] - todos, set(), s)
+            self.assertEqual(leidos - tabla[s], set(), s)

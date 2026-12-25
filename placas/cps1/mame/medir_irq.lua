@@ -31,7 +31,7 @@ TAPS_MEDIDA[1] = cpu:install_read_tap(0x68, 0x69, "irq2", function(offset, data,
     n = n + 1
     -- la pila de supervisor tiene ya SR (2 bytes) y PC (4 bytes)
     local sp = cpu_dev.state["SP"].value
-    f:write(string.format("%d %d %06x\n", n, math.floor(maquina.time:as_double() * reloj + 0.5), cpu:read_u32(sp + 2) & 0xFFFFFF))
+    f:write(string.format("%d %d %06X\n", n, math.floor(maquina.time:as_double() * reloj + 0.5), cpu:read_u32(sp + 2) & 0xFFFFFF))
   end)
   if not ok then print("medir_irq.lua: ERROR " .. tostring(e)) end
   if not ok or n >= maximo then fin() end

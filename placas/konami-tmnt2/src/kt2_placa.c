@@ -70,14 +70,14 @@ static void vblank_inicio(Kt2 *g)
 int kt2_despues(Kt2 *g)
 {
     int64_t t = (int64_t)(g->cyc - g->cuadro_ini);    /* con signo: el primer cuadro empieza (nominal) después del reset */
-    if (kt2_oraculo_activo && !g->vblank_hecho && t >= (int64_t)KT2_CICLOS_VBLANK) {
+    if (oraculo_activo && !g->vblank_hecho && t >= (int64_t)KT2_CICLOS_VBLANK) {
         /* La RAM del Z80 del volcado es la del instante del vblank (ver kt2_oraculo.h): el Z80 llega hasta ahí antes de seguir
          * con el resto de la instrucción del 68000. No cambia el resultado: es el mismo avance en dos tramos. */
         kt2_sonido_hasta(g, g->cuadro_ini + KT2_CICLOS_VBLANK);
         kt2_oraculo_vblank(g);
     }
     kt2_sonido_al_dia(g);          /* el Z80 y el K053260 van al mismo ciclo que el 68000 */
-    if (kt2_oraculo_activo) kt2_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
+    if (oraculo_activo) kt2_oraculo_despues(g);   /* si el 68000 acaba de entrar en la IRQ: muestra del volcado */
 
     if (!g->vblank_hecho && t >= (int64_t)KT2_CICLOS_VBLANK) {
         g->vblank_hecho = 1;

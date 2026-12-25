@@ -24,8 +24,8 @@ import sys
 import tempfile
 import unittest
 
-from test_cps1 import (AQUI, FUENTES, INCLUIR, JUEGOS, NO_ARRANCA, NUCLEOS, PLACA, RAIZ, compilador, compilar,
-                       ejecutar)
+from test_cps1 import (AQUI, CPS1CHECK, CPS1RUN, FUENTES, INCLUIR, JUEGOS, NO_ARRANCA, NUCLEOS, PLACA, RAIZ, compilador,
+                       compilar, ejecutar)
 from test_cps1_partida import GANA
 
 sys.path.insert(0, os.path.join(NUCLEOS, "m68k_gen", "pruebas"))
@@ -60,7 +60,7 @@ def construir_run(cc, gen, juego, exe, set_=None):
     obj = os.path.join(gen, "obj")
     os.makedirs(obj, exist_ok=True)
     fuentes = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
-    fuentes += FUENTES + [os.path.join(PLACA, "src", "cps1_recomp.c"), os.path.join(PLACA, "tools", "cps1run.c"), tabla_de(juego)]
+    fuentes += FUENTES + CPS1RUN + [os.path.join(PLACA, "src", "cps1_recomp.c"), tabla_de(juego)]
     incluir = []
     for d in INCLUIR + [gen]:
         incluir += ["-I", d]
@@ -158,7 +158,7 @@ class ConRom(unittest.TestCase):
             roms = os.path.join(cls.roms, juego)
             cls.generador[juego] = construir_recomp(cc, carpeta, juego)
             cls.interprete[juego] = os.path.join(carpeta, juego + "run" + EXT)
-            compilar(cc, cls.interprete[juego], [os.path.join(PLACA, "tools", "cps1run.c"), tabla_de(juego)])
+            compilar(cc, cls.interprete[juego], CPS1RUN + [tabla_de(juego)])
             traza = os.path.join(carpeta, "semilla1.trace")
             r = ejecutar([cls.interprete[juego], roms, "--frames", str(CUADROS), "--trace", traza])
             assert r.returncode == 0, r.stdout + r.stderr
@@ -226,8 +226,8 @@ class CadaSet(unittest.TestCase):
             sets = []
             for juego in GANA:          # los de lucha; los sets de Final Fight se recompilan jugando con --avanzar
                 check, interprete = (os.path.join(d, juego + n + EXT) for n in ("check", "run"))
-                compilar(cc, check, [os.path.join(PLACA, "tools", "cps1check.c"), tabla_de(juego)])
-                compilar(cc, interprete, [os.path.join(PLACA, "tools", "cps1run.c"), tabla_de(juego)])
+                compilar(cc, check, CPS1CHECK + [tabla_de(juego)])
+                compilar(cc, interprete, CPS1RUN + [tabla_de(juego)])
                 generador = construir_recomp(cc, d, juego)
                 sets += [(juego, s, interprete, generador) for s in ejecutar([check, "--listar"]).stdout.split()
                          if s not in NO_ARRANCA]
