@@ -121,6 +121,18 @@ static void t_para(void)
     CHECK(z80_tramos_correr(&g, &g.t, 6, 1) == 2 && g.accesos == 2 && g.ult == 6, "y la que sigue empieza en el 6");
 }
 
+/* De un NOP que se para en el 2, ya hecho, faltan dos ciclos que van juntos. Con el tramo siguiente de uno llega al 4 */
+static void t_media_lectura(void)
+{
+    programa(&g, "00 00 23 00");
+    CHECK(z80_tramos_correr(&g, &g.t, 0, 1) == 2 && z80_tramos_correr(&g, &g.t, 2, 1) == 2, "la segunda mitad no se parte: %llu",
+          (unsigned long long)g.t.hasta);
+    CHECK(z80_tramos_correr(&g, &g.t, 4, 1) == 2, "otra vez en la mitad");
+    CHECK(z80_tramos_correr(&g, &g.t, 1000, 1) == 2 && z80_tramos_correr(&g, &g.t, 1002, 1) == 2 && g.ult == 1002, "tampoco tras una parada: %llu",
+          (unsigned long long)g.ult);
+    CHECK(z80_tramos_correr(&g, &g.t, 1004, 1) == 2 && z80_tramos_correr(&g, &g.t, 1006, 1) == 1, "los internos de INC HL, sí");
+}
+
 static void t_corte(void)
 {
     programa(&g, "3E55 320080 320180 18F6");
@@ -133,6 +145,12 @@ static void t_corte(void)
     g.mem[0x8000] = 0x70;                                   /* cambia mientras está a la mitad */
     z80_tramos_correr(&g, &g.t, a, 30);
     CHECK(g.mem[0x8000] == 0x01, "la que quedó a medias recuerda lo que leyó: %02X", g.mem[0x8000]);
+    /* Parada a la mitad de LD A,(8000), entre el ciclo 7 y el 1000: le faltan los accesos del 7 y del 10 */
+    programa(&g, "3A0080 00");
+    g.mem[0x8000] = 0x21;
+    CHECK(z80_tramos_correr(&g, &g.t, 0, 7) == 7 && g.accesos == 2, "a la mitad");
+    CHECK(z80_tramos_correr(&g, &g.t, 1000, 6) == 6 && g.accesos == 4 && g.ult == 1003 && g.t.cpu.a == 0x21 && g.t.cyc == 1006,
+          "tras una parada sigue donde iba: %llu", (unsigned long long)g.ult);
 }
 
 static void t_lineas(void)
@@ -196,6 +214,7 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "--ciclos")) return ciclos();
     t_tramos();
     t_para();
+    t_media_lectura();
     t_corte();
     t_lineas();
     printf("%d comprobaciones, %d fallos\n", total, fallos);

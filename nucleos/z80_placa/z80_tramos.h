@@ -33,6 +33,8 @@ typedef struct {
     uint64_t cyc;               /* el ciclo en que empieza la instrucción en curso, o la que sigue */
     uint64_t fin;               /* el primero que ya no es de este tramo */
     uint64_t acceso;            /* el del último acceso */
+    uint64_t hasta;             /* dónde terminó el tramo anterior */
+    uint64_t tras;              /* cuándo acabó el último acceso de la instrucción anterior */
     Z80Paso  paso;
     uint8_t  irq;               /* la línea INT */
     uint8_t  nmi, nmi_pide;     /* la línea NMI, y si subió desde que se atendió la última */
@@ -114,21 +116,20 @@ static inline void z80_tramos_cortar(Z80Tramos *t)
 }
 
 /* Dónde se para MAME si el tramo se acaba entre el último acceso que hizo la instrucción y el ciclo `sigue`: no parte un acceso (el de un código lo
- * hace en dos mitades), y los ciclos internos los cuenta de uno en uno */
-static inline uint64_t z80_tramos_para(const Z80Tramos *t, uint64_t sigue)
+ * hace en dos mitades), y los ciclos internos los cuenta de uno en uno. Deja en `tras` cuándo termina ese acceso */
+static inline uint64_t z80_tramos_para(Z80Tramos *t, uint64_t sigue)
 {
     const Z80Paso *p = &t->paso;
     const int entra = p->tipo == Z80_ES_NMI || p->tipo == Z80_ES_IRQ, n = p->van;
     const uint8_t b0 = p->leido[0];
-    uint64_t c;
-    if (entra) c = n ? z80_tramos_ciclo(t, n - 1) + 3 : sigue;
+    if (entra) t->tras = n ? z80_tramos_ciclo(t, n - 1) + 3 : sigue;
     else {                              /* un HALT lee códigos aunque no les haga caso */
         const int codigo = n < 2 || (n == 2 && (b0 == 0xCB || b0 == 0xDD || b0 == 0xED || b0 == 0xFD));
-        c = n ? z80_tramos_ciclo(t, n - 1) : t->cyc;
+        const uint64_t c = n ? z80_tramos_ciclo(t, n - 1) : t->cyc;
+        t->tras = c + (codigo ? 4 : 3);
         if (codigo && t->fin <= c + 2) return c + 2;
-        c += codigo ? 4 : 3;
     }
-    if (t->fin <= c) return c;
+    if (t->fin <= t->tras) return t->tras;
     return t->fin < sigue ? t->fin : sigue;
 }
 
@@ -139,13 +140,16 @@ static inline void z80_tramos_nmi(Z80Tramos *t, int estado)
     t->nmi = (uint8_t)(estado != 0);
 }
 
-/* Corre un tramo de `ciclos` desde `desde`, que es donde MAME la dejó, y dice cuántos corrió. t->cyc puede ir por delante de eso: los ciclos
- * internos del final de una instrucción aquí ya pasaron */
+/* Corre un tramo de `ciclos` desde `desde` y dice cuántos corrió. Si `desde` no es donde terminó el anterior, entre tanto estuvo parada y sigue donde
+ * iba. t->cyc puede ir por delante: los ciclos internos del final de una instrucción aquí ya pasaron */
 static inline uint32_t z80_tramos_correr(struct Z80_HOST *g, Z80Tramos *t, uint64_t desde, uint32_t ciclos)
 {
     Z80Paso *p = &t->paso;
     uint64_t hasta = 0;
+    t->cyc += desde - t->hasta;
+    t->tras += desde - t->hasta;
     t->fin = desde + ciclos;
+    if (!p->a_medias && t->cyc >= t->fin && t->tras > t->fin) hasta = t->tras;  /* le falta media lectura de un código */
     while (p->a_medias || t->cyc < t->fin) {
         if (!p->a_medias) {             /* las líneas las mira al empezar cada instrucción */
             Z80 *z = &t->cpu;
@@ -167,7 +171,8 @@ static inline uint32_t z80_tramos_correr(struct Z80_HOST *g, Z80Tramos *t, uint6
         if (termina >= t->fin) hasta = z80_tramos_para(t, termina);
         t->cyc = termina;
     }
-    return (uint32_t)((hasta ? hasta : t->fin) - desde);
+    t->hasta = hasta ? hasta : t->fin;
+    return (uint32_t)(t->hasta - desde);
 }
 
 /* El reset del chip: los registros que no toca siguen como estaban. `desde`: los ciclos que lleva, en marcha o parada */
@@ -193,7 +198,7 @@ static inline void z80_tramos_reiniciar(Z80Tramos *t, uint64_t desde)
     z->sp = antes.sp;
     t->nmi_pide = 0;
     t->paso = (Z80Paso){ .tipo = Z80_ES_INSTRUCCION };
-    t->cyc = desde;
+    t->cyc = t->hasta = t->tras = desde;
 }
 
 /* Al darle corriente: la estructura ya viene en cero, y lo que el chip deja sin definir va como en MAME */
@@ -201,7 +206,7 @@ static inline void z80_tramos_encender(Z80Tramos *t)
 {
     t->cpu.f = 0x40;
     t->cpu.ix = t->cpu.iy = 0xFFFF;
-    z80_tramos_reiniciar(t, 0);
+    t->paso.tipo = Z80_ES_INSTRUCCION;
 }
 
 #endif
