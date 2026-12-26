@@ -17,11 +17,11 @@ static u8 nadie(Puckman *g, u16 a) { (void)g; (void)a; return 0xBF; }
 /* Los puertos son activos bajos. La palanca va cableada en otro orden: arriba, izquierda, derecha, abajo */
 static u8 palanca(u8 p) { return (u8)((p & 1) | (p >> 2 & 1) << 1 | (p >> 3 & 1) << 2 | (p >> 1 & 1) << 3); }
 
-/* 0x5000: la palanca 1, la prueba de tableros (0x10, sin pulsar), las dos monedas y el crédito de servicio */
-static u8 puerto0(Puckman *g, u16 a) { (void)a; return (u8)~(palanca(g->p1) | g->monedas << 5); }
+/* 0x5000: la palanca 1, la prueba de tableros, las dos monedas y el crédito de servicio */
+static u8 puerto0(Puckman *g, u16 a) { (void)a; return (u8)~(palanca(g->p1) | g->tableros << 4 | g->monedas << 5); }
 
-/* 0x5040: la palanca 2, que solo se usa en la mesa, el interruptor de prueba, los dos Start y el tipo de mueble (0x80, vertical) */
-static u8 puerto1(Puckman *g, u16 a) { (void)a; return (u8)~(palanca(g->p2) | g->servicio << 4 | g->start << 5); }
+/* 0x5040: la palanca 2, que solo se usa en la mesa, el interruptor de prueba, los dos Start y el tipo de mueble */
+static u8 puerto1(Puckman *g, u16 a) { (void)a; return (u8)~(palanca(g->p2) | g->servicio << 4 | g->start << 5 | g->mesa << 7); }
 
 static u8 interruptores1(Puckman *g, u16 a) { (void)a; return g->dsw1; }
 static u8 interruptores2(Puckman *g, u16 a) { (void)g; (void)a; return 0; }

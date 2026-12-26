@@ -26,6 +26,16 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
     # El programa inventado: la IRQ se abre y se reconoce en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
     PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), reconoce=((0x5000, 0), (0x5000, 1)), perro=0x50C0,
                     antes=((0x5000, 1),), vacio=0x4800)
+    # Lo que hace la palanca en la primera partida está grabado: pasa los dos primeros niveles sin perder una vida, y sigue el primer
+    # intermedio. Al acabarse, y en las otras dos, la mueve la regla de la ficha. En la mesa, la pantalla se voltea para el jugador 2
+    PARTIDA = os.path.join(JUEGO, "tests", "partida.txt")
+    PARTIDAS = {
+        "dos niveles": (("--jugar", "--partida", PARTIDA), {"MAME_ENTRADA": "jugar", "MAME_PARTIDA": PARTIDA}),
+        "dos jugadores en la mesa": (("--jugar", "--jugadores", "2", "--mesa"),
+                                     {"MAME_ENTRADA": "jugar", "MAME_JUGADORES": "2", "MAME_MESA": "1"}),
+        "de nivel en nivel": (("--jugar", "--tableros"), {"MAME_ENTRADA": "jugar", "MAME_TABLEROS": "1"}),
+    }
+    CUADROS_PARTIDA = 12000
 
     @compuertas.compuerta(1)
     def test_g1_las_demas_regiones_de_cada_clon_son_las_de_mame(self):
@@ -78,6 +88,14 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
             with self.subTest(semilla=semilla):
                 _, a, b = self.programa_como_en_mame(programa_al_azar.programa(semilla, programa_al_azar.SONIDO), 1500, 500)
                 self.audios_iguales(a, b)
+
+    @compuertas.compuerta(6)
+    def test_g6_la_partida_grabada_pasa_dos_niveles_sin_perder_una_vida(self):
+        ram = os.path.join(self.tmp(), "ram.bin")
+        self.correr(self.roms(), "--frames", 10700, "--ram-final", ram, *self.PARTIDAS["dos niveles"][0])
+        with open(ram, "rb") as f:
+            r = f.read()
+        self.assertEqual((r[0xE13], r[0xE14]), (2, 3))      # los niveles pasados y las vidas, en 0x4E13 y 0x4E14
 
 
 if __name__ == "__main__":

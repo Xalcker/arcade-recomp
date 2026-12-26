@@ -15,7 +15,7 @@ void puckman_encender(Puckman *g)
     g->latch = g->vector = 0;
     g->escribe_cyc = g->escribe_n = g->tardes = 0;
     puckman_sonido_iniciar(g);
-    g->p1 = g->p2 = g->monedas = g->start = g->servicio = 0;
+    g->p1 = g->p2 = g->monedas = g->start = 0;
     plan_encender(g, &puckman_maquina);
 }
 

@@ -1028,6 +1028,14 @@ Titan (hack of Pac-Man)
 - Entrada de prueba del oráculo: la misma en `mame/entrada.lua` y en `puckmanrun`, por fotograma. Moneda 1 en los fotogramas 300-302 de cada
   500, Start 1 en los 330-332, y la palanca 1 en una dirección distinta cada 40 fotogramas, los 8 primeros: `((k / 40) * 7 + semilla) mod
   4` (arriba, abajo, izquierda y derecha). Con la semilla 1 la partida arranca.
+- **La partida (G6):** `puckmanrun --jugar` y, en MAME, `MAME_ENTRADA=jugar`. El juego es determinista, así que la palanca va grabada en
+  `tests/partida.txt`: pasa los dos primeros niveles sin perder una vida, en 10 648 fotogramas, y llega al primer intermedio. Los niveles
+  pasados están en 0x4E13 y las vidas en 0x4E14 (medido).
+- **El mueble de mesa** (`--mesa`, `MAME_MESA=1`): el juego voltea la pantalla con el bit 3 del latch en el turno del jugador 2 y lee su
+  palanca en `IN1`.
+- **La prueba de tableros** (`--tableros`, `MAME_TABLEROS=1`), el «Rack Test» de MAME: da por pasado cada nivel al empezarlo. En 68 000
+  fotogramas del padre recorre los 256 niveles, con la pantalla partida del último, y vuelve a empezar: el volcado, el audio y las 136
+  capturas son los de MAME 0.289.
 
 ## Cuadro del oráculo
 
