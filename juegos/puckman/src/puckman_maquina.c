@@ -7,7 +7,7 @@
 const ArcadeMaquina puckman_maquina = {
     .chip = {
         { "maincpu", "Zilog Z80", PM_RELOJ },
-        { "namco",   "Namco WSG", PM_WSG_HZ },
+        { "namco",   "Namco WSG", PM_RELOJ / 32u },
     },
     .ancho = PM_ANCHO, .alto = PM_ALTO, .audio_hz = PM_AUD_HZ,
     .pantalla = { .pixel_hz = PM_PIXEL, .pixeles = 384, .lineas = 264, .vblank = 224, .cuadro = 224 },

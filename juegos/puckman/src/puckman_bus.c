@@ -5,6 +5,7 @@
  */
 #include "bus_z80.h"
 #include "oraculo.h"
+#include "puckman_sonido.h"
 #include "puckman_video.h"
 #include "z80_escritura.h"
 
@@ -47,17 +48,18 @@ static void sprites_xy(Puckman *g, u16 a, u8 dato)
     g->sprites_xy[a & 0x0F] = dato;
 }
 
-/* El bit de la IRQ también la reconoce: apagarlo suelta la que esté pedida. POR COMPLETAR (G5): el sonido */
+/* El bit de la IRQ también la reconoce: apagarlo suelta la que esté pedida */
 static void latch(Puckman *g, u16 a, u8 dato)
 {
     const u64 cuando = ciclo(g);
     const u8 antes = g->latch;
     g->latch = (u8)((g->latch & ~(1u << (a & 7))) | (dato & 1u) << (a & 7));
     if (!(g->latch & 1u << PM_L_IRQ)) plan_irq_soltar(g, 1);
+    if ((a & 7) == PM_L_SONIDO) puckman_sonido_encender(g, dato & 1, cuando);
     if ((a & 7) == PM_L_VOLTEO) puckman_video_escribir(g, PM_VISTA_LATCH, antes, cuando);
 }
 
-static void sonido(Puckman *g, u16 a, u8 dato) { g->wsg[a & 0x1F] = dato & 0x0F; }
+static void sonido(Puckman *g, u16 a, u8 dato) { puckman_sonido_escribir(g, a & 0x1Fu, dato, ciclo(g)); }
 static void perro(Puckman *g, u16 a, u8 dato) { (void)a; (void)dato; plan_perro_tocar(g); }
 /* La placa pirata cambia el 0xFA del arranque por 0x78 (medido en los cuatro de sus sets que usan IM 2). No suelta la IRQ */
 static void vector(Puckman *g, u16 a, u8 dato) { (void)a; g->vector = g->pirata && dato == 0xFA ? 0x78 : dato; }

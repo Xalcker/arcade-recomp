@@ -1,4 +1,4 @@
-"""Un programa del Z80 que escribe al azar en todo lo que se ve en Pac-Man: las losetas, los sprites y el volteo.
+"""Un programa del Z80 que escribe al azar en todo lo que se ve y se oye en Pac-Man: las losetas, los sprites, el volteo y el sonido.
 
 Usa cada instrucción que escribe en memoria, con esperas al azar entre una y otra, así que las escrituras caen en cualquier ciclo: también
 a la mitad de una instrucción que cruza el fin del cuadro. Falta EX (SP),HL, que nucleos/z80 escribe en el otro orden (su PROCEDENCIA.md).
@@ -8,6 +8,7 @@ import random
 ROM = 0x4000
 # (primera dirección, cuántas, cuánto pesa)
 VIDEO = ((0x4000, 0x800, 6), (0x4FF0, 0x10, 2), (0x5060, 0x10, 2), (0x5003, 1, 1))
+SONIDO = ((0x5040, 0x20, 16), (0x5001, 1, 1))
 PERRO = 200000                  # ciclos entre un toque y otro: aguanta 16 cuadros de 50688
 
 
@@ -39,6 +40,9 @@ def programa(semilla, zonas):
     def una():
         a, fin = donde()
         v, vv, que = r.randrange(256), r.randrange(0x10000), r.randrange(17)
+        if a == 0x5001 and r.random() < 0.7:        # que casi siempre suene
+            v |= 1
+            que = 0
         dos = a + 1 < fin                           # caben dos bytes
         if que <= 1 or (not dos and que in (7, 8, 9, 10, 11)):
             ld_a(v)

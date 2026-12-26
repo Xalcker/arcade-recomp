@@ -11,7 +11,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "lofi.h"
 #include "metrica.h"
+#include "namco_wsg.h"
 #include "planificador.h"
 #include "z80.h"
 
@@ -42,8 +44,10 @@ typedef uint64_t u64;
 #define PM_CRISTAL   18432000u
 #define PM_RELOJ     (PM_CRISTAL / 6u)
 #define PM_PIXEL     (PM_CRISTAL / 3u)
-#define PM_WSG_HZ    (PM_RELOJ / 32u)       /* las muestras del sonido de Namco */
+#define PM_WSG_HZ    (PM_RELOJ / 16u)       /* las muestras del sonido de Namco: dos por cada una del chip (namco_wsg.h) */
 #define PM_AUD_HZ    48000                  /* la salida, estéreo */
+#define PM_FLUJO_ANILLO 8192u               /* las muestras del chip que se guardan, y las de la salida sin leer (potencias de 2) */
+#define PM_AUD_ANILLO   16384u
 
 /* El latch de 0x5000-0x5007 (un LS259): un bit por salida */
 enum { PM_L_IRQ, PM_L_SONIDO, PM_L_AUXILIAR, PM_L_VOLTEO, PM_L_LUZ1, PM_L_LUZ2, PM_L_MONEDERO, PM_L_CONTADOR };
@@ -61,7 +65,6 @@ typedef struct Puckman {
     /* E/S */
     u8   latch;                 /* bit PM_L_* = esa salida */
     u8   vector;                /* lo que el juego dejó en el puerto 0 */
-    u8   wsg[32];               /* 0x5040: los registros del sonido, de 4 bits */
     u8   dsw1;                  /* los interruptores, tal como se leen */
     u8   pirata;                /* 1: la placa pirata (PM_PLACA_PIRATA) */
     u8   p1, p2;                /* palancas, activas altas: bits 0-3 = arriba, abajo, izquierda, derecha */
@@ -70,10 +73,19 @@ typedef struct Puckman {
     u8   servicio;              /* 1: el interruptor de prueba */
 
     /* La escritura en curso, y lo que la imagen de este cuadro todavía no ve (puckman_bus.c y puckman_video.c) */
-    u64  escribe_cyc;           /* cuándo empezó la última instrucción que escribió en el vídeo */
+    u64  escribe_cyc;           /* cuándo empezó la última instrucción que escribió en el vídeo o en el sonido */
     u8   escribe_n;             /* y cuántas veces */
     u8   tardes;
     struct { u16 donde; u8 antes; } tarde[2];
+
+    /* El sonido (puckman_sonido.c) */
+    NamcoWsg wsg;               /* 0x5040 */
+    float    wsg_f[PM_FLUJO_ANILLO];    /* sus muestras, 1 = fondo de escala */
+    u64      wsg_n;             /* las generadas */
+    Lofi     rs;                /* de su frecuencia a la de la salida */
+    int16_t  salida[PM_AUD_ANILLO];     /* mono */
+    u64      aud_n, aud_leidas;
+    u64      mezclas;           /* hechas: la k-ésima es la del instante k / 50 s */
 
     /* El tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */

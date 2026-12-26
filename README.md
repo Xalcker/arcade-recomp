@@ -228,6 +228,8 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 
 [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md): el OKI MSM6295 (cuatro voces ADPCM), port a C de MAME (BSD-3-Clause).
 
+[`nucleos/namco_wsg/`](nucleos/namco_wsg/PROCEDENCIA.md): el generador de sonido de Namco (tres voces de tabla de onda) de Pac-Man, escrito aquí.
+
 [`nucleos/remuestreo/`](nucleos/remuestreo/PROCEDENCIA.md): el remuestreador con el que MAME mezcla los chips, port a C (BSD-3-Clause).
 
 [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md): en qué momento el 68000 decide si atiende una interrupción, instrucción por instrucción, como MAME (datos de su microcódigo, BSD-3-Clause). Lo usa CPS1; el núcleo `m68k` no cambia.

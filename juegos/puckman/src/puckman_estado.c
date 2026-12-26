@@ -17,4 +17,6 @@ void puckman_estado(Puckman *g, EstadoPlaca *e)
     ESTADO_APARTE(e, g->trace);
     ESTADO_APARTE(e, g->plan.fijo);
     estado_del_gabinete(e, &g->dsw1, sizeof g->dsw1);
+    estado_anillo(e, g->wsg_f, sizeof g->wsg_f[0], PM_FLUJO_ANILLO, estado_flujo_desde(g->aud_n, g->rs.fs, g->rs.ft), g->wsg_n);
+    estado_anillo(e, g->salida, sizeof g->salida[0], PM_AUD_ANILLO, g->aud_leidas, g->aud_n);
 }
