@@ -1,0 +1,41 @@
+"""Las pruebas de Pac-Man: las de cada compuerta (placas/comun/tests/compuertas.py, que dice qué variables de entorno las activan) y lo
+que solo tiene este juego.
+
+    python -m unittest discover -s juegos/puckman/tests -p "test_*.py"
+"""
+import glob
+import os
+import sys
+import unittest
+
+JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(JUEGO)), "placas", "comun", "tests"))
+import compuertas  # noqa: E402
+
+
+class PuckMan(compuertas.Compuertas, unittest.TestCase):
+    JUEGO = JUEGO
+    # Donde no hay ningún chip (0x4800), los puertos y los interruptores, y los espejos de todo eso
+    LECTURAS = "004800,004bfe,006800,00c900,00e800,005000,005040,005080,0050c0,005100,007fc0,00ff80,00bffe"
+    # El programa inventado: la IRQ se abre en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
+    PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), perro=0x50C0, antes=((0x5000, 1),), vacio=0x4800)
+
+    @compuertas.compuerta(1)
+    def test_g1_las_demas_regiones_de_cada_clon_son_las_de_mame(self):
+        """Aquí son pequeñas, y hay piratas con chips más grandes de los que la placa ve solo una parte."""
+        self.con_mame()
+        for s in list(self.juego.sets)[1:]:
+            with self.subTest(set=s):
+                tmp = self.tmp()
+                de_mame, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
+                self.mame(s, "volcar_programa.lua", tmp, MAME_SALIDA=de_mame)
+                self.correr(self.roms(), "--comprobar", "--set", s, "--volcar", nuestro)
+                archivos = sorted(glob.glob(nuestro + ".*"))
+                self.assertEqual(len(archivos), 4)
+                for a in archivos:
+                    with open(a, "rb") as f, open(de_mame + a[len(nuestro):], "rb") as g:
+                        self.assertEqual(f.read(), g.read(), os.path.basename(a))
+
+
+if __name__ == "__main__":
+    unittest.main()

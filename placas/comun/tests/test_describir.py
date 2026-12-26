@@ -34,7 +34,7 @@ def de_la_ficha(ruta):
     reloj = re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz\.", cpu, re.M)
     chips = [(modelo.group(2), reloj.group(1), modelo.group(1))]
     chips += [(e, hz, n) for n, e, hz in re.findall(r"^- (.+) \(`(\w+)`, (?:cpu|audio)\): (\d+) Hz\.", sonido, re.M)]
-    imagen = re.search(r"^- Pantalla `\w+`: \w+, (\d+)x(\d+) visibles, rotación 0, ([\d.]+) Hz\.", secciones["Vídeo"], re.M).groups()
+    imagen = re.search(r"^- Pantalla `\w+`: \w+, (\d+)x(\d+) visibles, rotación \d+, ([\d.]+) Hz\.", secciones["Vídeo"], re.M).groups()
     lineas = re.search(r"^- Reloj de píxel \d+ Hz; total \d+x(\d+); .* vertical visible \d+ a (\d+)\.", secciones["Vídeo"], re.M)
     if not lineas:          # la pantalla que MAME describe por su frecuencia, escrita a mano (Snow Bros)
         lineas = re.search(r"^- Reloj de píxel: .* (\d+) líneas por cuadro .*el vblank empieza en la (\d+)", secciones["Vídeo"], re.M)
@@ -81,6 +81,8 @@ class Describir(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             exe = os.path.join(d, "describir" + (".exe" if os.name == "nt" else ""))
             cmd = [self.cc, "-std=c99", "-Wall", "-Wextra", "-D_CRT_SECURE_NO_WARNINGS", "-DTABLA=" + nombre]
+            if not any(os.path.isfile(os.path.join(c, "m68k_host.h")) for c in carpetas):
+                cmd.append("-DPLACA_CPU_Z80")           # la CPU principal es un Z80 (o la de Simpsons, que no usa cpu.h)
             for i in carpetas + chasis.INCLUIR + glob.glob(os.path.join(chasis.NUCLEOS, "*", "")):
                 cmd += ["-I", i.rstrip("\\/")]
             fuentes = [os.path.join(AQUI, "describir.c"), os.path.join(chasis.COMUN, "src", "arcade_maquina.c"), maquina[0], tabla]

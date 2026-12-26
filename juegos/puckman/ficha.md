@@ -923,10 +923,38 @@ Titan (hack of Pac-Man)
 
 - Modelo según MAME: Zilog Z80 (`maincpu`).
 - Reloj del dispositivo en MAME: 3072000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
-- Reloj efectivo del bus: POR COMPLETAR.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): POR COMPLETAR.
-- Vector y nivel de la IRQ de vídeo: POR COMPLETAR.
-- Medido en los 41 sets, 1500 cuadros de cada uno en MAME 0.289, para elegir cómo se corre:
+- Reloj efectivo del bus: 3.072 MHz (el cristal de 18.432 MHz entre 6), sin esperas.
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones), medido en MAME 0.289 con scripts de Lua en los 41 sets; el código de MAME
+  no se copia. El espejo son los bits de la dirección que la placa no mira:
+
+  | Direcciones | Espejo | Lectura | Escritura |
+  |---|---|---|---|
+  | 0x0000-0x3FFF | 0x8000 (salvo la placa pirata) | ROM, 16 KB | nada |
+  | 0x4000-0x43FF | 0xA000 | RAM de vídeo: la loseta | la misma |
+  | 0x4400-0x47FF | 0xA000 | RAM de color: la paleta de la loseta | la misma |
+  | 0x4800-0x4BFF | 0xA000 | 0xBF: no hay ningún chip habilitado | nada |
+  | 0x4C00-0x4FEF | 0xA000 | RAM de trabajo | la misma |
+  | 0x4FF0-0x4FFF | 0xA000 | RAM de los 8 sprites (forma y paleta) | la misma |
+  | 0x5000-0x5007 | 0xAF38 | `IN0` | latch LS259, un bit por dirección: 0 IRQ, 1 sonido, 3 volteo, 4 y 5 luces de Start, 6 monedero, 7 contador de monedas |
+  | 0x5040-0x505F | 0xAF00 | `IN1` | registros del WSG (4 bits) |
+  | 0x5060-0x506F | 0xAF00 | `IN1` | posición X e Y de los 8 sprites |
+  | 0x5070-0x507F | 0xAF00 | `IN1` | nada |
+  | 0x5080 | 0xAF3F | `DSW1` | nada |
+  | 0x50C0 | 0xAF3F | `DSW2`: 0 | perro guardián |
+  | 0x8000-0xBFFF | — | en la placa pirata, otros 16 KB de ROM | nada |
+  | Puerto 0x00 | — | nada | el byte del vector de la interrupción |
+
+  Con eso quedan ocupados los 64 KB. En los 41 sets, los 32 KB de ROM que ve el Z80, las demás regiones y 13 lecturas de prueba
+  (con sus espejos) son, byte a byte, las de MAME (G1).
+- Vector y nivel de la IRQ de vídeo: la única línea INT del Z80. En IM 1, la rutina está en 0x0038; en IM 2, en la tabla de 0x3FFA y
+  0x3FFC (el juego escribe 0xFA en el puerto 0 al arrancar y 0xFC al jugar), que en `puckman` llevan a 0x3000 y 0x008D.
+- **La placa pirata** (`abscam`, `mspacmab3`, `mspacmab5`, `piranha`, `piranhao` y `titanpac`): el Z80 ve otra ROM en 0x8000 y los chips
+  tienen líneas cruzadas. En el programa, los bits de datos 3 y 5; en los gráficos, los de datos 4 y 6 y los de dirección 0 y 2. Se
+  midió comparando los archivos con lo que ve MAME, y lo deshace el cargador (`puckman_load.c`).
+- **Chips más grandes que el original:** de `1.bin` (32 KB, `pacmansp`) el Z80 solo ve los primeros 16 KB, y su `2.bin` trae al revés
+  los dos bloques de 2 KB de en medio. De las tres PROM de 512 bytes de `mspacmab3` se usa la primera mitad, y su cuarta PROM
+  (`gdp02_prom`) no la lee nada de lo que se emula.
+- Medido en los 41 sets, 1500 cuadros de cada uno en MAME 0.289, para elegir cómo se corre (G0):
   - **Dónde está el código:** todo se ejecuta desde la ROM, nada desde la RAM y sin bancos. `mspacmab3` y `mspacmab5` ejecutan además
     desde 0x86C5-0x97C1.
   - **Mapas:** hay dos. En `abscam`, `mspacmab3`, `mspacmab5`, `piranha`, `piranhao` y `titanpac` hay ROM en 0x8000-0xBFFF; en los otros
@@ -938,7 +966,8 @@ Titan (hack of Pac-Man)
 
 - Namco WSG (`namco`, audio): 96000 Hz.
 - Dispositivos según MAME: `z80`, `ls259`, `namco_wsg`.
-- Mapa de memoria de la CPU de sonido y de los chips: POR COMPLETAR.
+- Mapa de memoria de la CPU de sonido y de los chips: no hay CPU de sonido. Los registros del WSG están en 0x5040-0x505F del Z80 y el bit
+  1 del latch enciende el sonido.
 
 ## Vídeo
 
@@ -950,7 +979,10 @@ Titan (hack of Pac-Man)
 ## Almacenamiento
 
 - Sin EEPROM ni NVRAM según MAME.
-- Imagen de fábrica: POR COMPLETAR (el set no trae ninguna).
+- Imagen de fábrica: ninguna. El récord se pierde al apagar la máquina.
+- `DSW1` de fábrica: 0xC9 en 39 sets, 0xC8 en `pacuman` y 0xCC en `pacmanpe`. Los bits, según MAME: 0-1 monedas, 2-3 vidas, 4-5 vida
+  extra, 6 dificultad y 7 nombres de los fantasmas. `pacuman` y `pacmanpe` tienen otra tabla de monedas, `pacmanpe` da las vidas con un
+  solo bit (el 2), y los 6 sets de la placa pirata y `piranhah` no tienen el de los nombres.
 - Interruptores DIP:
   - Coinage (por omisión: 1 Coin/1 Credit)
   - Lives (por omisión: 3)
@@ -962,6 +994,10 @@ Titan (hack of Pac-Man)
 
 - Jugadores: 2; monedas: 2; servicio: no.
 - Control `joy`, 4 vías: jugadores 1, 2.
+- Puertos (activos bajos, medidos en los 41 sets). `IN0` (0x5000): bits 0-3 la palanca 1 (arriba, izquierda, derecha, abajo), 4 la prueba
+  de tableros (un interruptor de MAME), 5 y 6 las monedas 1 y 2, y 7 el crédito de servicio. `IN1` (0x5040): bits 0-3 la palanca 2,
+  que solo se usa en la mesa, 4 el interruptor de prueba, 5 y 6 Start 1 y 2, y 7 el tipo de mueble (1: vertical). En `pacmanpe`, MAME
+  llama «Coin 2» al bit 5 y «Coin 1» al 6.
 - Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
 
 ## Cuadro del oráculo
