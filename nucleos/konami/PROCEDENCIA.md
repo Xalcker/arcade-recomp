@@ -7,7 +7,8 @@ de 2026; reemplaza a la que traía `simpsons-arcade-recomp`, que contaba los cic
 | Archivo | Qué es | Origen |
 |---|---|---|
 | `konami_tabla.h` | Una fila por código de operación: nombre, modo, a dónde sigue y lo que hace, en C | Escrito aquí |
-| `konami_ops.h` | Los accesos, las banderas, la dirección efectiva, los bloques y la entrada a una interrupción, con sus ciclos | Escrito aquí |
+| `konami_ops.h` | La dirección efectiva, los desplazamientos, los bloques y la entrada a una interrupción, con sus ciclos | Escrito aquí |
+| [`../familia6809/`](../familia6809/PROCEDENCIA.md) | Los accesos, las banderas, la aritmética y las pilas, que comparte con el [6809](../m6809/PROCEDENCIA.md) | Escrito aquí |
 | `konami.c`, `konami.h` | El decodificador y el intérprete, que compila la tabla | Escritos aquí |
 | `test_konami.py`, `pruebas/` | Las pruebas, con programas inventados y sin ROM | Escritos aquí |
 
