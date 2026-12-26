@@ -1,9 +1,9 @@
 /*
- * OKI MSM6295 (ver okim6295.h). Port a C de okim6295.cpp y okiadpcm.cpp de MAME 0.289, a través de runtime/oki6295.c de
- * Xalcker/SF2Recomp (ver PROCEDENCIA.md).
+ * OKI MSM6295 (ver okim6295.h). Port a C de okim6295.cpp de MAME 0.289, a través de runtime/oki6295.c de Xalcker/SF2Recomp (ver
+ * PROCEDENCIA.md). El ADPCM, que era okiadpcm.cpp, está en nucleos/oki_adpcm.
  *
  * BSD-3-Clause
- * copyright-holders: Mirko Buffoni, Aaron Giles (okim6295.cpp); Andrew Gardner, Aaron Giles (okiadpcm.cpp)
+ * copyright-holders: Mirko Buffoni, Aaron Giles (okim6295.cpp)
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following
  * conditions are met:
@@ -25,13 +25,7 @@
 
 #include "okim6295.h"
 
-/* Paso de la señal: floor(16 x 1,1^n), n = 0..48 */
-static const int16_t pasos[49] = {
-    16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190,
-    209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552,
-};
-
-static const int8_t cambio_paso[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
+#include "../oki_adpcm/oki_adpcm.h"
 
 /* Atenuación del segundo byte: 0, -3,2, -6, -9,2, -12, -14,5, -18, -20,5 y -24 dB; el resto, silencio */
 static const uint8_t volumenes[16] = { 32, 22, 16, 11, 8, 6, 4, 3, 2 };
@@ -88,15 +82,7 @@ int32_t okim_muestra(Okim6295 *o, const uint8_t *rom)
         OkimVoz *voz = &o->voz[v];
         if (!voz->sonando) continue;
         unsigned nibble = rom[(voz->base + voz->muestra / 2u) & (OKIM_ROM_TAM - 1u)] >> ((voz->muestra & 1u) ? 0 : 4) & 15u;
-        int paso = pasos[voz->paso];
-        int dif = paso / 8;
-        if (nibble & 4) dif += paso;
-        if (nibble & 2) dif += paso / 2;
-        if (nibble & 1) dif += paso / 4;
-        int senal = voz->senal + ((nibble & 8) ? -dif : dif);
-        voz->senal = (int16_t)(senal > 2047 ? 2047 : senal < -2048 ? -2048 : senal);
-        int n = voz->paso + cambio_paso[nibble & 7];
-        voz->paso = (uint8_t)(n > 48 ? 48 : n < 0 ? 0 : n);
+        voz->senal = oki_adpcm(voz->senal, &voz->paso, nibble);
         suma += voz->senal * voz->volumen / 32;         /* MAME trunca hacia cero el producto en coma flotante */
         if (++voz->muestra >= voz->total) voz->sonando = 0;
     }

@@ -42,7 +42,7 @@ void opm_temp_iniciar(OpmTemp *t)
     t->estado = 0;
 }
 
-void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, uint32_t muestras, uint32_t ciclo)
+void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, uint32_t muestras, uint64_t ciclo)
 {
     if (dato & 0x10) t->estado &= (uint8_t)~0x01u;
     if (dato & 0x20) t->estado &= (uint8_t)~0x02u;
@@ -53,13 +53,20 @@ void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, ui
     else if (t->a == OPM_NUNCA) t->a = ahora + periodo_a(o) * ciclo;
 }
 
-void opm_temp_ocupar(OpmTemp *t, uint64_t ahora, uint32_t ciclo) { t->ocupado_fin = ahora + (uint64_t)64u * ciclo; }
+void opm_temp_ocupar(OpmTemp *t, uint64_t ahora, uint64_t ciclo) { t->ocupado_fin = ahora + 64u * ciclo; }
 
 uint64_t opm_temp_siguiente(const OpmTemp *t) { return t->a <= t->b ? t->a : t->b; }
 
 int opm_temp_csm(const OpmTemp *t, const Opm *o) { return t->a <= t->b && (o->reg[0x14] & 0x80); }
 
-void opm_temp_vencer(OpmTemp *t, Opm *o, uint32_t ciclo)
+void opm_temp_mover(OpmTemp *t, uint64_t cuanto)
+{
+    if (t->a != OPM_NUNCA) t->a -= cuanto;
+    if (t->b != OPM_NUNCA) t->b -= cuanto;
+    t->ocupado_fin = t->ocupado_fin > cuanto ? t->ocupado_fin - cuanto : 0;
+}
+
+void opm_temp_vencer(OpmTemp *t, Opm *o, uint64_t ciclo)
 {
     if (t->a <= t->b) {
         if (o->reg[0x14] & 0x04) t->estado |= 0x01u;
