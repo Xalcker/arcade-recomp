@@ -53,18 +53,22 @@ class Nucleo(unittest.TestCase):
 
 class UnSoloChip(unittest.TestCase):
     def test_nadie_mas_calcula_los_periodos(self):
-        """Los temporizadores son de aquí: una placa que lea sus registros (0x10 a 0x12) está haciendo otra copia."""
+        """Los temporizadores son de aquí: quien lea sus registros (0x10 a 0x12) está haciendo otra copia."""
         raiz = os.path.dirname(os.path.dirname(AQUI))
-        vistos = 0
-        for carpeta in ("juegos", "placas"):
+        vistos = set()
+        for carpeta in ("juegos", "placas", "nucleos"):
             for base, _, archivos in os.walk(os.path.join(raiz, carpeta)):
+                if os.path.samefile(base, AQUI):
+                    continue
                 for nombre in archivos:
                     if nombre.endswith((".c", ".h")) and os.path.basename(base) != "tests":
                         with open(os.path.join(base, nombre), encoding="utf-8", errors="replace") as f:
                             texto = f.read()
-                        vistos += "opm_temp_vencer(" in texto
+                        if "opm_temp_vencer(" in texto:
+                            vistos.add(nombre)
                         self.assertNotRegex(texto, r"opm\.reg\[0x1[0-2]\]", os.path.join(base, nombre))
-        self.assertEqual(vistos, 4, "las placas con YM2151: CPS1, konami-tmnt2, X-Men y Simpsons")
+        # konami_sonido es el de TMNT2, Sunset Riders y Simpsons.
+        self.assertEqual(vistos, {"cps1_sonido.c", "konami_sonido.c", "xmen_sonido.c"})
 
 
 class Licencia(unittest.TestCase):
