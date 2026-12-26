@@ -38,11 +38,10 @@ def en_raiz(*patron):
 
 
 def pruebas_de_python(entorno, fallos):
-    carpetas = ["tools/alta", "tools/oraculo", "tools/inventario"]
-    carpetas += [c for c in en_raiz("nucleos", "*") if os.path.isdir(os.path.join(RAIZ, c))]
-    carpetas += ["frontal/tests", "arcade/tests"]
-    carpetas += en_raiz("placas", "*", "tests")
-    carpetas += en_raiz("juegos", "*", "tests")
+    # Solo las carpetas con pruebas: hay núcleos que no tienen (los prueban los que los usan), y unittest da por fallida una sin ninguna
+    carpetas = []
+    for patron in (("tools", "*"), ("nucleos", "*"), ("frontal", "tests"), ("arcade", "tests"), ("placas", "*", "tests"), ("juegos", "*", "tests")):
+        carpetas += sorted({os.path.dirname(r) for r in en_raiz(*patron, "test*.py")})
     for carpeta in carpetas:
         print("\n== pruebas de %s" % carpeta, flush=True)
         if not correr([sys.executable, "-m", "unittest", "discover", "-s", carpeta], entorno):
