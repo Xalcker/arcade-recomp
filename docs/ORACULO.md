@@ -22,7 +22,7 @@ arranque pueden pasar fotogramas de vídeo sin cuadro.
   temporizador. La lectura del vector (2 a 4 µs después del vblank) ve al Z80 donde acabó la última: casi siempre en el vblank, o
   en el primer temporizador que haya vencido después. Un recompilador que lleva las CPU ciclo a ciclo tiene que tomar esa foto ahí,
   a media instrucción si la franja acaba ahí, y resumirla en el cuadro de esa IRQ. Medido en Sunset Riders y TMNT2 (6000 cuadros de
-  cada uno): `zram` es la de MAME en todos. Con la del vblank a secas difería en 138. En Simpsons no se ha comprobado.
+  cada uno): `zram` es la de MAME en todos. Con la del vblank a secas difería en 138. En Simpsons pasa lo mismo.
 - **El instante depende del driver: hay que medirlo.** En CPS1, MAME deja al Z80 donde estaba cuando el 68000 termina su
   reconocimiento de la IRQ, no en el vblank: en `sf2` (3000 fotogramas) la RAM del Z80 difiere en 287 cuadros si se toma en
   el vblank y en ninguno si se toma al terminar el reconocimiento, sin las escrituras que la instrucción en curso haga
@@ -173,7 +173,7 @@ binario (LF en cualquier sistema) y por eso `legado` necesita `--crlf` para repr
 
 **Corrección a PLAN.md:** el SHA-256 `6b70328e…` es del volcado del **recompilador** (3737 líneas, fotogramas 4203), no
 de MAME. El de MAME (`build/mame_frames.txt`, fotogramas 4208) es `6d736d971f5cb23d9fb19a75e653211c4cd1eaa2fd9397c3a420f90c66c81606`.
-Los dos no coinciden: es la divergencia que explica [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md).
+Los dos no coinciden: era la divergencia que explica [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md).
 
 Los volcados anteriores de Sunset (`resumen.csv` y `sonido.log`) no se convierten: su cuadro era el fotograma de vídeo
 de MAME (no la entrada a la IRQ), y el recompilador nunca escribió `resumen.csv`. Se sustituyen por el v1.
@@ -201,11 +201,10 @@ de niveles y la correlación del nivel por segundo y de la envolvente de 10 ms (
 
 | Juego | MAME | Recompilador |
 |---|---|---|
-| Simpsons | `juegos/simpsons/mame/volcado_cuadros.lua` | `simpsons-cli --dump-frames ARCHIVO --dump-samples N` |
 | Los de CPS1 | `placas/cps1/mame/volcado_cuadros.lua` | `<id>run --dump-frames ARCHIVO --dump-samples N` |
 | Los demás | `juegos/<id>/mame/volcado_cuadros.lua` | Igual |
 
-Los de las placas con 68000 son un solo emisor, `placas/comun/src/oraculo.c`: cada placa declara sus regiones y lo que observa, y de esa
+Los del recompilador son un solo emisor, `placas/comun/src/oraculo.c`: cada placa declara sus regiones y lo que observa, y de esa
 tabla salen la cabecera, las líneas `H` y el filtro de los sucesos ([`placas/comun`](../placas/comun/README.md)).
 
 Los de MAME también son uno solo, `placas/comun/mame/volcado_cuadros.lua`, incluido el de Simpsons: el archivo de cada juego o placa es

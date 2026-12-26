@@ -94,6 +94,16 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Pengo.* **Una entrada mantenida no siempre es una entrada larga:** en MAME la moneda es un pulso de dos cuadros por mucho que se apriete
   (`PORT_IMPULSE`). El juego espera a que pase sin hacer nada más, y con la tecla mantenida se quedaba parado.
 - *Snow Bros.* **Lo que MAME arma tarde:** el perro guardián de esta placa no cuenta hasta el primer toque.
+- *Simpsons.* **Una CPU sin SingleStepTests se mide en MAME con un programa inventado:** uno que pasa por cada instrucción con cada modo, con
+  registros y banderas al azar, puesto en lugar del programa del juego, y se comparan todos los accesos con su ciclo
+  (`nucleos/konami/pruebas`). Salieron de ahí los ciclos de toda la CPU Konami, y la huella de lo que anotó MAME deja la prueba corriendo
+  sin MAME ni ROM.
+- *Simpsons.* **Si la CPU de MAME cuenta cada acceso en su ciclo, el núcleo también tiene que hacerlo.** Con los ciclos sumados al final de
+  la instrucción, una que cruza el vblank ve los chips como estaban antes o después de lo debido. La placa pone `plan_placa.exacta` y su bus
+  llama a `PLAN_AL_DIA`.
+- *Simpsons.* **Los mandos se leen cuando MAME dibuja,** y con `VIDEO_UPDATE_AFTER_VBLANK` eso es al terminar el vblank y no al empezar.
+  Leídos al empezar, en una partida de cuatro jugadores la RAM difería en 5 cuadros de 4000 y se volvía a igualar. El cuadro de la placa
+  empieza donde MAME lee los mandos (`.cuadro` de su `ArcadeMaquina`).
 - *TMNT2.* **El indicador de vblank de un puerto incluye el final:** el bit NVBLK de TMNT2 vale 0 desde la línea de inicio del
   vblank (`vbstart`) hasta la línea `vbend` del cuadro siguiente. Con solo la parte de arriba, 9 de las 64 primeras lecturas del
   arranque salían mal. Lo midió un volcado de las lecturas (`R main … primeras 64`) en el estado inicial.
@@ -240,7 +250,7 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   MAME, BSD-3-Clause, porque no apareció ninguno MIT del chip) y los temporizadores del YM2151
   (`nucleos/ym2151/opm_temporizadores.c`). La placa (`placas/cps1/src/cps1_sonido.c`) es común a los cuatro juegos.
 - *TMNT2.* **Cuando la familia de hardware ya la hizo otro juego, el sonido se porta del que sigue a MAME:** el de TMNT2 partió del
-  `ss_sonido.c` de Sunset Riders (hoy los dos usan `placas/konami-tmnt2/src/kt2_sonido.c`; en MAME, `tmnt2_state` y `ssriders_state`
+  `ss_sonido.c` de Sunset Riders (hoy los dos, y Simpsons, usan `nucleos/konami_sonido`; en MAME, `tmnt2_state` y `ssriders_state`
   comparten el mapa del Z80 y los mismos chips) con lo que cambia en este arcade: la mezcla del K053260 (0,75 y no 0,70), la ROM de
   muestras (2 MB) y el programa del Z80. No hizo falta tocar el modelo de tiempo. El YM2151 pasó a un núcleo común, `nucleos/ym2151`
   (copia con procedencia del port de ymfm de Sunset, con su aviso BSD-3-Clause y una prueba que fija su salida); el Z80 y el K053260

@@ -7,18 +7,18 @@ oráculos, cuatro estados y cinco programas `run`).
 
 | Archivo | Qué hace | Qué pone la placa |
 |---|---|---|
-| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan todos los juegos, también Simpsons | Un `const ArcadeMaquina` |
+| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
-| `src/cpu.h`, `src/cpu_68000.h` y `src/cpu_z80.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es | Nada |
-| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado, sea de [`m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md) o de [`z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
+| `src/cpu.h`, `src/cpu_68000.h`, `src/cpu_z80.h` y `src/cpu_konami.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es | Nada |
+| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado, sea de [`m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md), de [`z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) o de [`konami_gen`](../../nucleos/konami_gen/PROCEDENCIA.md) | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
 | `mame/volcar_programa.lua` | Lo que la CPU principal y las demás tienen en su espacio, para compararlo con lo que carga el juego | Sus regiones, en una tabla |
 | `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles de sus IRQ (o la rutina, en un Z80) y la dirección del perro |
-| `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan todos los juegos, también Simpsons | La misma tabla, en Lua |
+| `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
 | `mame/entrada.lua` | La regla de la ficha, la partida grabada y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
 | `mame/programa.lua` | Un programa inventado en lugar del que trae el set, como `<id>run --programa` | Nada |
@@ -53,11 +53,11 @@ static const ArcadeSet sets[] = {                   /* generada desde ficha.md: 
   segundo, el audio, los jugadores y los botones. La máquina se escribe con las constantes con las que corre la placa.
 - **La máquina la da el set.** Dos sets de un juego pueden tener máquinas distintas; hoy ninguno lo necesita. CPS1 tiene dos,
   `cps1_10mhz` y `cps1_12mhz`, y el reloj de la ficha dice cuál es la de cada juego.
-- `<id>run --describir` (y `<id> --describir` en la ventana, y `simpsons-cli --describir`) escribe la máquina y los sets, sin ROM.
+- `<id>run --describir` (y `<id> --describir` en la ventana) escribe la máquina y los sets, sin ROM.
 - **Aquí solo hay lo que algún programa usa.** Los cuadros por segundo salen de la pantalla, y las IRQ y el perro guardián los corre
   el planificador.
 - Donde la placa hace a propósito algo distinto de MAME, se anota: `JUGADORES` en `regiones.py` (`simpsons2p2`, al que MAME da cuatro
-  jugadores y aquí tiene dos) y las excepciones de `tests/test_describir.py` (el ancho de Simpsons: 320 en MAME y 288 aquí).
+  jugadores y aquí tiene dos).
 
 ## El planificador
 
@@ -141,18 +141,26 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    arcade_placa_propia(mijuego bus m68k m68k_irq m68k_placa z80 ym2151)
    ```
 
-   La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, y si no, el Z80 (`bus_z80 z80 z80_placa`). Una placa que
+   La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, la CPU Konami si lleva `konami` y, si no, el Z80
+   (`bus_z80 z80 z80_placa`). Una placa que
    comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80) y `arcade_run`.
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
-   del programa inventado con el que se prueba el código recompilado sin ROM. Las que hay son `juegos/snowbros`, `juegos/xmen` y
-   `juegos/puckman`.
+   del programa inventado con el que se prueba el código recompilado sin ROM. Las que hay son `juegos/snowbros`, `juegos/xmen`,
+   `juegos/puckman` y `juegos/simpsons`.
 
-`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h` o el
-`Z80_HOST` de su `z80_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
+`run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h`, el
+`Z80_HOST` de su `z80_host.h` o el `KONAMI_HOST` de su `konami_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
 los usa.
 
 **Con un Z80**, la estructura de la placa lleva la ROM en `rom[]` tal como la ve la CPU: el byte de la dirección `a` está en `rom[a]`, y lo
 que no es ROM se queda en 0.
+
+**Con una CPU Konami,** `rom[]` es su programa con los bancos uno tras otro, y `konami_en_rom` dice qué lugar de ella ve la CPU en cada dirección. No
+hay tabla del bus: la placa define `konami_leer` y `konami_escribir`. La línea IRQ es el nivel 1 y la FIRQ, el 2. Como `cyc` avanza con cada acceso,
+lo que cambia en una línea de la pantalla puede caer a mitad de una instrucción: la placa pone `plan_placa.exacta` y su bus llama a
+`PLAN_AL_DIA`. Todavía no hay esqueleto; el modelo es `juegos/simpsons`.
+
+**Una IRQ que no sale en una línea fija** se declara con `ARCADE_DE_UN_CHIP`, y la placa la pide con `plan_alarma` y `plan_irq_pedir`.
 
 ## Dos CPU iguales
 
@@ -182,8 +190,6 @@ Con dos Z80 el camino es el mismo, por el `z80_host.h`.
 
 ## Qué queda fuera
 
-- **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí toma la
-  descripción (`arcade_descripcion` en CMake) y el volcado de MAME; los archivos de cada set siguen en `src/machine/romsets.def`.
 - **`cps1check` y `sscheck`:** comprueban también cosas de su placa. Los demás juegos usan `<id>run --comprobar`.
 
 ## Lo que cambió respecto a los programas de antes

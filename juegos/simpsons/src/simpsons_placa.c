@@ -25,7 +25,6 @@ void simpsons_conectar(Simpsons *g)
     g->k052109.rom_mask = SI_TILES_TAM - 1u;
     g->k053247.rom = g->sprites;
     g->k053247.rom_mask = SI_SPRITES_TAM - 1u;
-    g->k053247.muestreo_mame = 1;
     g->k053247.dx = -43;
     g->k053247.dy = 23;
 }

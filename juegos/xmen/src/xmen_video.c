@@ -89,7 +89,6 @@ void xmen_video_dibujar(const Xmen *g, u8 *rgb)
     for (unsigned i = 0; i < XM_SPR_TAM / 2; i++) k.objram[i] = (u16)(g->spr[2 * i] << 8 | g->spr[2 * i + 1]);
     k.dx = SPRITES_DX;
     k.dy = SPRITES_DY;
-    k.muestreo_mame = 1;
     Sprites s;
     s.base = k053251_base_de_color(p51, CI_SPRITES);
     memcpy(s.layerpri, pri_capa, sizeof s.layerpri);

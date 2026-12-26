@@ -304,7 +304,7 @@ Sunset Riders (4 Players ver UDA)
   | 0xFA00-0xFA2F | K053260 |
   | 0xFC00 | Rearme del NMI (baja la línea y la bloquea 4 T) |
 
-- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; los chips dan 55930 muestras por segundo y la mezcla sale a 48000 Hz (`placas/konami-tmnt2/src/kt2_sonido.c`). Cómo se reparten el tiempo las dos CPU, en la [ficha de TMNT2](../tmnt2/ficha.md). El juego se congelaba a las 5 h 20 min, sumando el tiempo de las partidas guardadas; se corrigió el 25 de diciembre de 2026 en la placa común (la causa está en la [ficha de TMNT2](../tmnt2/ficha.md)).
+- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; los chips dan 55930 muestras por segundo y la mezcla sale a 48000 Hz ([`nucleos/konami_sonido`](../../nucleos/konami_sonido/PROCEDENCIA.md)). Cómo se reparten el tiempo las dos CPU, en la [ficha de TMNT2](../tmnt2/ficha.md). El juego se congelaba a las 5 h 20 min, sumando el tiempo de las partidas guardadas; se corrigió el 25 de diciembre de 2026 en la placa común (la causa está en la [ficha de TMNT2](../tmnt2/ficha.md)).
 
 ## Vídeo
 
@@ -354,5 +354,5 @@ Sin pila: no aplica porque la RAM entera, con las pilas, es la de MAME en todos 
 | Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm que salió de este juego | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
 | Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME, que salió de este juego | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
-| Chips de vídeo y de E/S | Código propio (`placas/konami-tmnt2/src/kt2_io.c`, `kt2_video.c` y `kt2_sonido.c`; la protección, en `juegos/ssriders/src/ss_prot.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | MAME 0.289 como referencia |
+| Chips de vídeo y de E/S | Código propio (`placas/konami-tmnt2/src/kt2_io.c`, `kt2_video.c` y `nucleos/konami_sonido`; la protección, en `juegos/ssriders/src/ss_prot.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | MAME 0.289 como referencia |
 | Cargador de sets y EEPROM | Código propio (el común, [`placas/comun`](../../placas/comun/README.md), con `placas/konami-tmnt2/src/kt2_load.c`; las tablas de este juego, en `src/kt2_sets.c`); la EEPROM es [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) y el SHA-1, [`nucleos/sha1`](../../nucleos/sha1/PROCEDENCIA.md) | MIT | `sunsetriders-arcade-recomp` `e3d0c8d` |

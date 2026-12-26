@@ -158,25 +158,20 @@ static void t_dibujo(void)
     CHECK(n == 64 && pens[34 * ANCHO + 44] == 2, "zoom 1:2: %d píxeles", n);
 }
 
-/* Los dos muestreos de un sprite con zoom: 16 columnas del tile en 12 puntos */
+/* Los puntos de un sprite con zoom: 16 columnas del tile en 12 */
 static void t_muestreo(void)
 {
-    for (int mame = 0; mame < 2; mame++) {
-        preparar();
-        k.muestreo_mame = (uint8_t)mame;
-        columnas(0);
-        sprite(0, 1, 40, 30, 0, 0);
-        palabra(0, 4, 85);                  /* 12 puntos de alto y de ancho, con la esquina en (42, 32) */
-        palabra(0, 5, 85);
-        dibujar(0, 0);
-        const uint16_t *fila = pens + 32 * ANCHO + 42;
-        CHECK(fila[0] == 1 && fila[3] == (mame ? 4 : 5), "muestreo %d: %d %d", mame, fila[0], fila[3]);
-        palabra(0, 0, 0x8000 | 0x1000 | 1); /* volteado en horizontal */
-        dibujar(0, 0);
-        CHECK(fila[0] == (mame ? 15 : 1), "muestreo %d volteado: %d", mame, fila[0]);
-        k053247_reset(&k);
-        CHECK(k.muestreo_mame == mame, "el muestreo sobrevive al reset");
-    }
+    preparar();
+    columnas(0);
+    sprite(0, 1, 40, 30, 0, 0);
+    palabra(0, 4, 85);                      /* 12 puntos de alto y de ancho, con la esquina en (42, 32) */
+    palabra(0, 5, 85);
+    dibujar(0, 0);
+    const uint16_t *fila = pens + 32 * ANCHO + 42;
+    CHECK(fila[0] == 1 && fila[3] == 4, "muestreo: %d %d", fila[0], fila[3]);
+    palabra(0, 0, 0x8000 | 0x1000 | 1);     /* volteado en horizontal */
+    dibujar(0, 0);
+    CHECK(fila[0] == 15, "muestreo volteado: %d", fila[0]);
 }
 
 int main(void)

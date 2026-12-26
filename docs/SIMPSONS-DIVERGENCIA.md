@@ -1,5 +1,9 @@
 # Simpsons: por qué el recompilador no coincide con MAME
 
+> **Superado el 26 de diciembre de 2026.** Simpsons se rehízo sobre el chasis común, con los ciclos de su CPU medidos en MAME y la IRQ
+> atendida en la instrucción que toca, y ahora coincide con MAME, también en la pila ([ESTADO.md](../juegos/simpsons/ESTADO.md)). Lo que sigue
+> explica la versión anterior y se queda como historia.
+
 Cierre de la fase 1 para los [issues 1 a 4](https://github.com/Xalcker/simpsons-arcade-recomp/issues) de
 `simpsons-arcade-recomp`. Mediciones del 13 de diciembre de 2026, con MAME 0.289 y los emisores v1 de
 [`ORACULO.md`](ORACULO.md) (3600 cuadros, mismo recorrido sin entradas). El issue 2 se corrigió y se midió de nuevo el

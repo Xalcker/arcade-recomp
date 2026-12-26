@@ -78,7 +78,7 @@ nítidos).
 
 El juego las declara y el menú común las muestra; hoy solo Simpsons tiene. Las hay de dos clases:
 
-- Las que se aplican al momento (la pantalla ancha, los mods) se guardan en `arcade_datos/<juego>/opciones.ini`.
+- Las que se aplican al momento se guardan en `arcade_datos/<juego>/opciones.ini`. Hoy ningún juego tiene de estas.
 - Las que la placa lee al arrancar (los ajustes del juego, que viven en su EEPROM) se cambian en su página y se aplican juntas con
   **Guardar y reiniciar**, que reinicia la partida y borra la historia del rebobinado. **Volver** las descarta.
 
@@ -102,16 +102,14 @@ queda en la ranura 0) de `ssplay_datos/` a `arcade_datos/ssriders/`, y los de `t
 La ventana anterior de Simpsons guardaba junto al ejecutable. Copia a `arcade_datos/simpsons/`:
 
 - `nvram/<set>.nv`, con el mismo nombre (récords y ajustes).
-- `states/simpsons_N.sst`: la ranura 0 como `<set>.sav` y las demás como `<set>.N.sav`, con el set del que se guardó (el formato
-  del estado no cambió).
 
-`simpsons.ini` (teclas, volumen, escala, mods) no se lee: las teclas de fábrica son las mismas y lo demás se vuelve a elegir.
+Los estados (`states/*.sst`) no sirven, ni los que guardó la ventana común antes del 26 de diciembre de 2026: el juego se rehízo y
+guarda otra cosa. `simpsons.ini` tampoco se lee: las teclas de fábrica son las mismas y lo demás se vuelve a elegir.
 
 ## Cómo funciona el rebobinado
 
 Cada cuatro cuadros se guarda una instantánea en memoria (hasta 64 MB; al llenarse se olvida lo más viejo) junto con las
-entradas jugadas: el estado completo, o la versión corta que dé el driver (la de Simpsons omite la imagen, que se vuelve a
-dibujar). Para retroceder se carga la instantánea anterior y se repiten esas entradas, así se llega al mismo estado ya
+entradas jugadas: el estado completo, o una versión corta, si el driver la da (hoy, ninguno). Para retroceder se carga la instantánea anterior y se repiten esas entradas, así se llega al mismo estado ya
 con su imagen ([`src/rebobinado.h`](src/rebobinado.h)). Reiniciar o cargar un estado borra la historia.
 
 ## Probar

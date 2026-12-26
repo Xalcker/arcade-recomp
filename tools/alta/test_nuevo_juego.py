@@ -87,7 +87,8 @@ class Informe(unittest.TestCase):
                 ("capcom/cps1.cpp", (M68K, Z80), "cps1", "placa existente, placas/cps1"),
                 ("konami/tmnt2.cpp", (M68K, Z80), "konami-tmnt2", "no tiene plantilla"),
                 ("kaneko/snowbros.cpp", (M68K, Z80), "de otro juego", "la tiene snowbros en su carpeta"),
-                ("konami/vendetta.cpp", (("cpu", "maincpu", "KONAMI CPU", "12000000"),), "ninguna", "sin chasis")):
+                ("konami/vendetta.cpp", (("cpu", "maincpu", "KONAMI CPU", "12000000"),), "ninguna", "juegos/simpsons"),
+                ("sega/shinobi.cpp", (("cpu", "maincpu", "Motorola MC68010", "10000000"),), "ninguna", "sin esqueleto")):
             with self.subTest(driver=driver):
                 i = self.informe(maquina("demo", ROMS, chips=chips, driver=driver))
                 self.assertEqual(i.camino, camino)

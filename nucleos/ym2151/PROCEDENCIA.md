@@ -37,17 +37,15 @@ Desde el 25 de diciembre de 2026 los usan todos los juegos que llevan el chip. L
 | CPS1 | ciclos del chip, que son los de su Z80 (1) | las generadas |
 | X-Men | ciclos del chip, la mitad de los de su Z80 (1) | las generadas |
 | TMNT2 y Sunset Riders | 1/3 579 545 de ciclo del 68000 (16 000 000), sin redondear | las generadas |
-| Simpsons | ciclos del chip, de muestra en muestra (1) | las generadas más una: su audio no cuenta la del instante 0 |
-
-Simpsons no modela el ocupado, y MAME sí (medido en `docs/INVENTARIO.md`, «Temporizadores del YM2151 en Simpsons»). Los dos juegos de konami-tmnt2 y Simpsons los guardan en los campos de siempre, para que los estados ya guardados sigan sirviendo.
+| Simpsons | la misma unidad, con la CPU Konami en vez del 68000: los dos usan [`nucleos/konami_sonido`](../konami_sonido/PROCEDENCIA.md) | las generadas |
 
 ## Quién lo usa
 
-- **TMNT2** (`placas/konami-tmnt2/src/kt2_sonido.c`), desde G5.
+- **TMNT2** ([`nucleos/konami_sonido`](../konami_sonido/PROCEDENCIA.md)), desde G5.
 - **Street Fighter II, Champion Edition, Hyper Fighting, Street Fighter Zero del CPS Changer y Final Fight** (`placas/cps1/src/cps1_sonido.c`), desde sus G5.
 - **X-Men** (`juegos/xmen/src/xmen_sonido.c`).
-- **Sunset Riders** (el mismo `kt2_sonido.c`; antes, su `ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
-- **The Simpsons** (`juegos/simpsons/`), desde el 22 de diciembre de 2026, cuando entró al repo: su `src/sound/opm.c` (idéntico a este) se borró; el adaptador de su placa es `src/sound/ym2151.c`.
+- **Sunset Riders** (el mismo; antes, su `ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
+- **The Simpsons** (`juegos/simpsons/`), desde el 22 de diciembre de 2026, cuando entró al repo: su `src/sound/opm.c` (idéntico a este) se borró. Desde el 26, por `nucleos/konami_sonido`.
 
 ## Pruebas
 
