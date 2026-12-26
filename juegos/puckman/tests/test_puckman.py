@@ -44,7 +44,7 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
                         self.assertEqual(f.read(), g.read(), os.path.basename(a))
 
     def programa_como_en_mame(self, programa, cuadros, cada):
-        """Corre un programa inventado en MAME y aquí, con los gráficos del padre, y compara las capturas."""
+        """Corre un programa inventado en MAME y aquí, con los gráficos y las ondas del padre: las capturas y el WAV de cada uno."""
         self.con_mame()
         tmp = self.tmp()
         ruta, nuestras = os.path.join(tmp, "programa.bin"), os.path.join(tmp, "nuestras")
@@ -55,12 +55,12 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
             type(self).con_programa = self.compilador.programa(
                 "con_programa", [self.juego.en("tools", "puckmanrun.c"), compuertas.chasis.RUN, self.juego.en("tests", "programa.c")],
                 ["-Dpuckman_cargar_set=cargar_con_programa"])
-        self.mame("puckman", "programa.lua", tmp, "-norotate", MAME_PROGRAMA=ruta,
+        self.mame("puckman", "programa.lua", tmp, "-norotate", "-wavwrite", os.path.join(tmp, "mame.wav"), MAME_PROGRAMA=ruta,
                   MAME_CADA=cada, MAME_CUADROS=cuadros - 1)
         with mock.patch.dict(os.environ, MAME_PROGRAMA=ruta):
-            self.correr(self.roms(), "--sin-entrada", "--frames", cuadros, "--png", nuestras, "--cada", cada,
+            self.correr(self.roms(), "--sin-entrada", "--frames", cuadros, "--png", nuestras, "--cada", cada, "--wav", os.path.join(tmp, "nuestro.wav"),
                         exe=self.con_programa)
-        return oraculo.imagenes(os.path.join(tmp, "snap", "puckman"), nuestras, cada)
+        return oraculo.imagenes(os.path.join(tmp, "snap", "puckman"), nuestras, cada), os.path.join(tmp, "mame.wav"), os.path.join(tmp, "nuestro.wav")
 
     @compuertas.compuerta(4)
     def test_g4_un_programa_que_escribe_al_azar_se_ve_como_en_mame(self):
@@ -68,9 +68,16 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
 
         Con otra semilla puede salir algún cuadro distinto en una sola loseta: si la escritura cae en el mismo ciclo del corte, el
         redondeo de los tiempos de MAME decide si se ve (pasó en 4 de los 19 empates que se miraron). Aquí nunca se ve."""
-        r = self.programa_como_en_mame(programa_al_azar.programa(1, programa_al_azar.VIDEO), 200, 1)
+        r, _, _ = self.programa_como_en_mame(programa_al_azar.programa(1, programa_al_azar.VIDEO), 200, 1)
         self.assertEqual(len(r["capturas"]), 200)
         self.assertTrue(r["iguales"], [(c["archivo"], c["distintos"], c["caja"]) for c in r["capturas"] if c["distintos"]][:8])
+
+    @compuertas.compuerta(5)
+    def test_g5_un_programa_que_escribe_al_azar_suena_como_en_mame(self):
+        for semilla in (1, 2, 3):
+            with self.subTest(semilla=semilla):
+                _, a, b = self.programa_como_en_mame(programa_al_azar.programa(semilla, programa_al_azar.SONIDO), 1500, 500)
+                self.audios_iguales(a, b)
 
 
 if __name__ == "__main__":

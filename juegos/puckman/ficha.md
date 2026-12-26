@@ -972,7 +972,10 @@ Titan (hack of Pac-Man)
 - Namco WSG (`namco`, audio): 96000 Hz.
 - Dispositivos según MAME: `z80`, `ls259`, `namco_wsg`.
 - Mapa de memoria de la CPU de sonido y de los chips: no hay CPU de sonido. Los registros del WSG están en 0x5040-0x505F del Z80 y el bit
-  1 del latch enciende el sonido.
+  1 del latch enciende el sonido. Lo que hace cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md).
+- **La salida (G5)** es mono. MAME la mezcla a 48000 Hz en bloques, 50 veces por segundo, y aquí también (`src/puckman_sonido.c`). Cada
+  escritura del Z80 vale desde su ciclo dentro de la instrucción (`nucleos/z80_placa/z80_escritura.h`). El
+  perro guardián apaga el sonido y el chip conserva sus registros.
 
 ## Vídeo
 
@@ -1053,7 +1056,8 @@ y los sprites. La posición de los sprites y los registros del sonido solo se es
 |---|---|---|---|
 | CPU principal (Zilog Z80) | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md) de este repo | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
 | Recompilador del Z80 | [`nucleos/z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) de este repo, sobre `z80_recomp.h` y `z80_heuristicas.h` de retrorecomp, copia sin cambios en `nucleos/z80` | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
-| Namco WSG | Código propio, `nucleos/namco_wsg`, que se escribe en G5 a partir de lo que se mida y se compara muestra a muestra con MAME; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
+| Namco WSG | Código propio, [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md), a partir de lo medido en MAME; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
+| Mezcla del audio | [`nucleos/remuestreo`](../../nucleos/remuestreo/PROCEDENCIA.md) de este repo, port a C del remuestreador de MAME | BSD-3-Clause | MAME 0.289 |
 | Chips de vídeo y de E/S | Código propio de este repo, con MAME 0.289 solo como referencia de datos y comportamiento; no se copia su código | MIT (este repo) | MAME 0.289 como referencia |
 | Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)). El juego no tiene EEPROM ni NVRAM | MIT (este repo) | Este repo |
 

@@ -340,7 +340,8 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     def audios_iguales(self, ref, nuestro):
         """El WAV de MAME (mono o estéreo) y el nuestro, muestra a muestra desde el primer sonido. MAME puede perder parte de una
-        mezcla antes de él: hasta dónde lo dice DESFASE_AUDIO. Al final sobra o falta a lo más una mezcla, según dónde salió cada uno."""
+        mezcla antes de él: hasta dónde lo dice DESFASE_AUDIO. Al final sobra o falta a lo más una mezcla, según dónde salió cada uno, y
+        la última de MAME no se compara: al cerrarse la hace con lo que lleva, aunque le falte emular su final."""
         def muestras(ruta):
             with wave.open(ruta, "rb") as w:
                 self.assertEqual(w.getsampwidth(), 2, ruta)
@@ -353,7 +354,8 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.assertTrue(0 <= pb - pa <= self.DESFASE_AUDIO, "el primer sonido de MAME está en la muestra %d y el nuestro en %d" % (pa, pb))
         a, b = a[2 * pa:], b[2 * pb:]
         self.assertLessEqual(abs(len(a) - len(b)), 2 * UNA_MEZCLA)
-        n = min(len(a), len(b))
+        n = min(len(a) - 2 * UNA_MEZCLA, len(b))
+        self.assertGreater(n, 0, "la grabación es demasiado corta")
         if a[:n] != b[:n]:
             i = next(i for i in range(n) if a[i] != b[i])
             self.fail("el audio difiere desde la muestra %d de MAME (%.3f s): MAME %d, nosotros %d" % (pa + i // 2, (pa + i // 2) / 48000,
