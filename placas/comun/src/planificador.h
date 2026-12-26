@@ -8,7 +8,7 @@
  *
  * La placa:
  *   - lleva en su estructura un campo `Planificador plan`, y además cpu, cyc, cuadros (los terminados), unmapped,
- *     ult_sin_dispositivo y los que pide su CPU (cpu_68000.h, cpu_z80.h o cpu_konami.h);
+ *     ult_sin_dispositivo y los que pide su CPU (cpu_68000.h, cpu_z80.h, cpu_konami.h o cpu_m6809.h);
  *   - define plan_placa, con lo que solo ella sabe hacer (abajo);
  *   - llama a plan_encender al encender y a plan_reiniciar al reiniciar;
  *   - avisa desde su bus con plan_perro_tocar y, si alguna IRQ la suelta el juego, con plan_irq_soltar.
@@ -86,6 +86,9 @@ typedef struct {
     /* 1: la placa no tiene más CPU que la principal ni más IRQ que la del vblank, como Pac-Man. MAME la corre entonces en tramos largos,
      * y en los primeros cuadros eso cambia en qué ciclo la detiene (ver una_pizca_antes) */
     int una_cpu;
+    /* 1: el tiempo de las CPU lo reparte la placa como MAME (reparto.h). Las líneas caen entonces en el ciclo en que termina el tramo que
+     * llega hasta ellas, con las horas en attosegundos enteros */
+    int reparto;
     /* Con un volcado abierto (oraculo.h): tras cada instrucción, y al reconocer una IRQ, con el ciclo en que termina */
     void (*volcado)(struct PLACA *g);
     void (*volcado_iack)(struct PLACA *g, uint64_t fin_iack);

@@ -1,6 +1,6 @@
 /* Una placa inventada con lo mínimo que piden el planificador y el run común: 4 KB de ROM, 4 KB de RAM, un puerto y un perro
- * guardián. La usan placa.c (test_run.py) y las pruebas del planificador (test_planificador*.c). Lleva un 68000 o, con PLACA_CPU_Z80 o
- * PLACA_CPU_KONAMI, una de esas */
+ * guardián. La usan placa.c (test_run.py) y las pruebas del planificador (test_planificador*.c). Lleva un 68000 o, con PLACA_CPU_Z80,
+ * PLACA_CPU_KONAMI o PLACA_CPU_M6809, una de esas */
 #ifndef PLACA_H
 #define PLACA_H
 
@@ -16,7 +16,7 @@ typedef uint64_t u64;
 
 #include "planificador.h"
 
-#if !defined(PLACA_CPU_Z80) && !defined(PLACA_CPU_KONAMI)
+#if !defined(PLACA_CPU_Z80) && !defined(PLACA_CPU_KONAMI) && !defined(PLACA_CPU_M6809)
 #define CON_68000
 #include "m68k_vectores.h"
 #endif
@@ -24,6 +24,8 @@ typedef uint64_t u64;
 typedef struct Prueba {
 #if defined(PLACA_CPU_KONAMI)
     Konami cpu;
+#elif defined(PLACA_CPU_M6809)
+    M6809 cpu;
 #elif defined(PLACA_CPU_Z80)
     Z80  cpu;
     u8   vector;                /* el byte del bus al atender la INT */

@@ -27,7 +27,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `GAME(año, set, padre, …, fabricante, título, marcas)` | Una fila `GAME()` por set en `src/<id>_sets.c`, generada desde `ficha.md`; las funciones están en `driver.c` |
 | `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella sale también `juego.json` |
 | Configuración de la máquina (CPU, chips, pantalla, sonido) | Su `ArcadeMaquina` ([`placas/comun`](../placas/comun/README.md)): chips, relojes, imagen, audio, la pantalla línea a línea, en cuál sale cada IRQ y el perro guardián. Lo que hace cada chip está en la placa, sobre `nucleos/` |
-| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para todas, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. La CPU principal puede ser un 68000, un Z80 o una CPU Konami |
+| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para todas, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. La CPU principal puede ser un 68000, un Z80, una CPU Konami o un 6809 |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
 | Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
 | Un ejecutable y un `rompath` | [`arcade`](../arcade/README.md) y sus carpetas de ROM |

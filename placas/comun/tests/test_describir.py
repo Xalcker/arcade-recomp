@@ -83,7 +83,7 @@ class Describir(unittest.TestCase):
             exe = os.path.join(d, "describir" + (".exe" if os.name == "nt" else ""))
             cmd = [self.cc, "-std=c99", "-Wall", "-Wextra", "-D_CRT_SECURE_NO_WARNINGS", "-DTABLA=" + nombre]
             # La CPU principal es la primera que tenga su cabecera en la placa: la otra es la de sonido
-            cpu = next(c for c in ("M68K", "KONAMI", "Z80") if any(os.path.isfile(os.path.join(d, c.lower() + "_host.h")) for d in carpetas))
+            cpu = next(c for c in ("M68K", "KONAMI", "M6809", "Z80") if any(os.path.isfile(os.path.join(d, c.lower() + "_host.h")) for d in carpetas))
             cmd += [] if cpu == "M68K" else ["-DPLACA_CPU_" + cpu]
             for i in carpetas + chasis.INCLUIR + glob.glob(os.path.join(chasis.NUCLEOS, "*", "")):
                 cmd += ["-I", i.rstrip("\\/")]

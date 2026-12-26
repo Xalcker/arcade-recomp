@@ -1,6 +1,6 @@
 /*
- * El planificador con el código recompilado: lo que nucleos/m68k_placa, nucleos/z80_placa o nucleos/konami_placa piden a la placa, igual
- * para todas. Lo incluye el <prefijo>_recomp.h de cada una, que es la cabecera que piden los archivos generados (<prefijo>_gen.h,
+ * El planificador con el código recompilado: lo que nucleos/m68k_placa, nucleos/z80_placa, nucleos/konami_placa o nucleos/m6809_placa piden a la
+ * placa, igual para todas. Lo incluye el <prefijo>_recomp.h de cada una, que es la cabecera que piden los archivos generados (<prefijo>_gen.h,
  * code_NN.c, dispatch.c).
  */
 #ifndef PLANIFICADOR_RECOMP_H
@@ -26,6 +26,13 @@
 #define KONAMI_PLACA_REINICIO(g) ((g)->plan.reinicio)
 #include "konami_placa.h"
 #define PLAN_CORRER_NATIVO(g) konami_correr(g, plan_despues, konami_nativo)
+
+#elif defined PLACA_CPU_M6809
+
+#define M6809_PLACA_DESPUES(g) plan_despues(g)
+#define M6809_PLACA_REINICIO(g) ((g)->plan.reinicio)
+#include "m6809_placa.h"
+#define PLAN_CORRER_NATIVO(g) m6809_correr(g, plan_despues, m6809_nativo)
 
 #else
 

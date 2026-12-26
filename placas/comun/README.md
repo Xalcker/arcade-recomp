@@ -1,7 +1,7 @@
 # El chasis de las placas
 
 Lo que toda placa necesita alrededor de sus chips y no tiene nada de ninguna: describir el juego, cargar las ROM, llevar el tiempo
-del cuadro, escribir el volcado del oráculo, guardar el estado y correr sin ventana. La CPU principal puede ser un 68000 o un Z80.
+del cuadro, escribir el volcado del oráculo, guardar el estado y correr sin ventana. La CPU principal puede ser un 68000, un Z80, la CPU Konami o un 6809.
 Hecho el 24 y el 25 de diciembre de 2026 para sustituir las copias que tenían CPS1, `konami-tmnt2`, Snow Bros y X-Men (cuatro cargadores, cuatro bucles de cuadro, cuatro
 oráculos, cuatro estados y cinco programas `run`).
 
@@ -11,8 +11,9 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
-| `src/cpu.h`, `src/cpu_68000.h`, `src/cpu_z80.h` y `src/cpu_konami.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es | Nada |
-| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado, sea de [`m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md), de [`z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md) o de [`konami_gen`](../../nucleos/konami_gen/PROCEDENCIA.md) | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
+| `src/cpu.h`, `src/cpu_68000.h`, `src/cpu_z80.h`, `src/cpu_konami.h` y `src/cpu_m6809.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es. Las dos últimas comparten `src/cpu_familia6809.h` | Nada |
+| `src/reparto.{h,c}` | El reparto del tiempo entre varias CPU que se esperan una a otra, con los mismos tramos que MAME | Una `RepartoPlaca`: cómo corre cada una y qué pasa cuando vence un reloj o cambia una línea |
+| `src/planificador_recomp.{h,c}` | Lo mismo con el código recompilado, sea de [`m68k_gen`](../../nucleos/m68k_gen/PROCEDENCIA.md), de [`z80_gen`](../../nucleos/z80_gen/PROCEDENCIA.md), de [`konami_gen`](../../nucleos/konami_gen/PROCEDENCIA.md) o de [`m6809_gen`](../../nucleos/m6809_gen/PROCEDENCIA.md) | Un `<prefijo>_recomp.h` que incluye su placa y esta cabecera |
 | `src/oraculo.{h,c}` | El volcado por cuadro ([formato v1](../../docs/ORACULO.md)): cabecera, línea `H`, sucesos y pie | Qué regiones vuelca y qué direcciones observa |
 | `src/estado_placa.{h,c}` | El estado guardado, en memoria o en un archivo | Qué memoria lo forma y qué campos no entran |
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
@@ -22,7 +23,7 @@ oráculos, cuatro estados y cinco programas `run`).
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
 | `mame/entrada.lua` | La regla de la ficha, la partida grabada y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
 | `mame/programa.lua` | Un programa inventado en lugar del que trae el set, como `<id>run --programa` | Nada |
-| `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |
+| `comun.cmake` | `arcade_chasis`, `arcade_reparto`, `arcade_descripcion` y `arcade_run` | — |
 | `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
 | `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
 | `tests/programa_al_azar.py` | Un programa del Z80 que escribe al azar en todo lo que se ve y se oye, comparado con MAME en G4 y G5 | Sus zonas, el perro guardián y la dirección que enciende el sonido |
@@ -76,7 +77,7 @@ cuadro.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
   terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL. Si no tiene más CPU que la principal ni más IRQ que la del
   vblank, pone `una_cpu`.
-- **La CPU principal** está aparte, en `cpu_68000.h` y `cpu_z80.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
+- **La CPU principal** está aparte, en los `cpu_<nombre>.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
   planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
 - **En el Z80** la línea INT es el nivel 1. En IM 2, el byte del vector lo da la placa con `Z80_INT_BUS(g)`, en su `z80_host.h`.
 - **Los tiempos finos del 68000** ([`m68k_tiempo.h`](../../nucleos/m68k_placa/m68k_tiempo.h)) ya están puestos: cuándo ve la CPU
@@ -141,15 +142,15 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    arcade_placa_propia(mijuego bus m68k m68k_irq m68k_placa z80 ym2151)
    ```
 
-   La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, la CPU Konami si lleva `konami` y, si no, el Z80
-   (`bus_z80 z80 z80_placa`). Una placa que
-   comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80) y `arcade_run`.
+   La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, la CPU Konami si lleva `konami`, el 6809 si lleva `m6809_placa`
+   y, si no, el Z80 (`bus_z80 z80 z80_placa`). Una placa que
+   comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80, y lo mismo con `Konami` y `M6809`) y `arcade_run`.
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
    del programa inventado con el que se prueba el código recompilado sin ROM. Las que hay son `juegos/snowbros`, `juegos/xmen`,
    `juegos/puckman` y `juegos/simpsons`.
 
 `run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h`, el
-`Z80_HOST` de su `z80_host.h` o el `KONAMI_HOST` de su `konami_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
+`Z80_HOST` de su `z80_host.h`, el `KONAMI_HOST` de su `konami_host.h` o el `M6809_HOST` de su `m6809_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
 los usa.
 
 **Con un Z80**, la estructura de la placa lleva la ROM en `rom[]` tal como la ve la CPU: el byte de la dirección `a` está en `rom[a]`, y lo
@@ -160,7 +161,23 @@ hay tabla del bus: la placa define `konami_leer` y `konami_escribir`. La línea 
 lo que cambia en una línea de la pantalla puede caer a mitad de una instrucción: la placa pone `plan_placa.exacta` y su bus llama a
 `PLAN_AL_DIA`. Todavía no hay esqueleto; el modelo es `juegos/simpsons`.
 
+**Con un 6809** es igual: `m6809_en_rom`, `m6809_leer` y `m6809_escribir`. La NMI, que se atiende por flanco, no pasa por el planificador: la placa
+mueve su línea con `m6809_linea_nmi`.
+
 **Una IRQ que no sale en una línea fija** se declara con `ARCADE_DE_UN_CHIP`, y la placa la pide con `plan_alarma` y `plan_irq_pedir`.
+
+## Varias CPU que se esperan
+
+MAME no corre las CPU a la vez, sino en tramos: una hasta cierta hora, luego la otra, y así. Si comparten memoria, lo que ve cada una depende de
+dónde se corta cada tramo, y para que el volcado salga idéntico hay que cortarlos igual. Eso hace [`reparto.h`](src/reparto.h): el plazo fijo que
+pide la máquina, los relojes de los chips, los cambios de línea, que cortan el tramo donde está quien los pide, y las CPU detenidas.
+
+La placa pone `plan_placa.exacta` y `plan_placa.reparto`, agrega la pieza con `arcade_reparto`, y dice en una `RepartoPlaca` cómo se corre cada CPU
+que no es la principal. Con ese campo, las líneas del planificador caen en el ciclo en que termina el tramo que llega hasta ellas, contando los
+attosegundos que MAME pierde al redondear. `test_reparto.c` comprueba los tramos con los de Double Dragon, sacados a mano.
+
+No hace falta si la segunda CPU solo recibe órdenes, como la del sonido de casi todas: esa va detrás de la principal y la alcanza cuando alguien
+la mira.
 
 ## Dos CPU iguales
 
@@ -235,5 +252,6 @@ No usan ROM. (`tests/compuertas.py` no está en esa lista: lo corren las pruebas
 los tres modos), una vez con un 68000 y otra con un Z80. `test_comun.py` comprueba además que las tablas estén al día con las fichas y que ninguna placa vuelva a escribir por
 su cuenta lo que hace el chasis. `test_planificador.c` prueba el planificador con esa placa: en qué ciclo cae cada línea, el orden de
 lo que pasa en el cuadro, quién suelta cada IRQ, cuándo la ve el 68000, el perro guardián y que el atajo dé lo mismo que mirar tras
-cada instrucción. `test_planificador_z80.c` prueba lo que cambia con un Z80. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con su ficha:
+cada instrucción. `test_planificador_z80.c` y `test_planificador_6809.c` prueban lo que cambia con un Z80 y con las dos CPU de la familia del 6809,
+y `test_reparto.c`, el reparto del tiempo. `test_describir.py` compila la máquina y la tabla de cada juego del repo y compara lo que dicen con su ficha:
 chips, relojes, pantalla, líneas y sets.
