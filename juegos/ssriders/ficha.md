@@ -264,7 +264,7 @@ Sunset Riders (4 Players ver UDA)
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 16000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
 - Reloj efectivo del bus: 16 MHz (32 MHz / 2). Cada acceso al bus cuenta 4 ciclos del 68000, sin estados de espera (no se verificaron contra la placa real).
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF (`placas/konami-tmnt2/src/kt2_bus.c`).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0, medido en MAME (`placas/konami-tmnt2/src/kt2_bus.c`).
 
   | Direcciones | Qué es |
   |---|---|

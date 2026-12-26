@@ -18,16 +18,8 @@
 /* El área visible es de 288 columnas, desde la 16 */
 #define KT2_ANCHO 288
 #define KT2_X0    16
-/* Con volteo, el píxel de origen de un sprite se cuenta como 15 menos el del sentido normal (0; con 1, desde el otro
- * extremo del destino) */
-#define KT2_VOLTEO_EN_DESTINO 0
 
 #define KT2_AUD_K260_GANANCIA 0.70f                 /* YM2151 a 1,0 y K053260 a 0,70 por lado */
-
-/* Lo que se lee de una dirección sin dispositivo o que no se puede leer: todo unos */
-#define KT2_BUS_VACIO 0xFFFFu
-/* El vblank que ve el puerto 0x1C0102, con `t` en ciclos desde el inicio del cuadro (negativo antes del primero) */
-#define KT2_EN_VBLANK(t) ((t) >= (int64_t)KT2_CICLOS_VBLANK)
 
 #define KT2_PROT_BYTES 4u                           /* 0x1C0800-0x1C0803 (solo se lee 0x1C0800) */
 /* Al escribir el registro de la IRQ del K052109 se anotan el PC y el valor (diagnóstico de F2) */
@@ -47,7 +39,7 @@ struct Kt2 {
     KT2_CAMPOS_MEMORIA
     u8   k53251[0x20];          /* prioridad 0x5C0700 (solo bytes impares) */
     u16  k53245_buf[0x400];     /* búfer de sprites del K053245 (128 sprites de 8 palabras): lo llena el registro 6 */
-    struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h): foto del vídeo al empezar el cuadro y el vblank */
+    struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h) */
     KT2_CAMPOS_PUERTOS
     KT2_CAMPOS_REG_1C
     Z80  z80;                   /* registros del Z80 (nucleos/z80) */

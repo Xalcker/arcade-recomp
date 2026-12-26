@@ -51,9 +51,12 @@ static void prueba_puertos(void)
     CHECK(m68k_rd16(g, 0x1C0100) == 0x00FF);
 
     /* Puerto de la EEPROM en reposo: DO=1, RDY=1, bits 4-6 y 7 sin pulsar (1); bit 3 (NVBLK) a 1 fuera del
-     * vblank y 0 durante él. Con el bit 7 a 1 en reposo, el valor es 0xFB fuera del vblank y 0xF3 dentro */
+     * vblank y 0 durante él. Con el bit 7 a 1 en reposo, el valor es 0xFB fuera del vblank y 0xF3 dentro: de la línea
+     * 240 a la 16 del cuadro siguiente, como en MAME */
     g->plan.inicio = 0;
     g->cyc = 100;
+    CHECK(m68k_rd16(g, 0x1C0102) == 0x00F3);
+    g->cyc = 16u * KT2_CICLOS_LINEA;
     CHECK(m68k_rd16(g, 0x1C0102) == 0x00FB);
     g->cyc = KT2_CICLOS_VBLANK + 10;
     CHECK(m68k_rd16(g, 0x1C0102) == 0x00F3);

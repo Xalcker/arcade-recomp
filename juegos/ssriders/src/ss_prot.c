@@ -21,7 +21,7 @@ static int ram16(const Kt2 *g, u32 a)
 int kt2_prot_leer(Kt2 *g, u32 a, u16 *v)
 {
     if (a == 0x1C0800u) *v = ss_prot_rd(g);
-    else { g->unmapped++; *v = 0xFFFFu; }
+    else { g->unmapped++; *v = 0; }
     return 1;
 }
 
