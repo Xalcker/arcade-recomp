@@ -31,6 +31,23 @@ class Simpsons(compuertas.Compuertas, unittest.TestCase):
     PROGRAMA = dict(ram=0x4000, pila=0x5F00, irqs={1: [(0x1D00, 0), (0x1D00, 4)], 2: [(0x1FC2, 0), (0x1FC2, 4)]}, perro=0x1FCA,
                     antes=[(0x1D00, 4), (0x1FA5, 0x10), (0x1FC2, 4)], vacio=0x1FD0)
 
+    @compuertas.compuerta(4)
+    def test_g4_la_pantalla_volteada_es_la_de_mame(self):
+        """El ajuste de la EEPROM, con su suma. En MAME lo escribe el guion, antes de que el juego la lea."""
+        with open(os.path.join(self.roms(), "simpsons.12c.nv"), "rb") as f:
+            nv = bytearray(f.read())
+        nv[0x6F] = 1
+        nv[0x7E:] = sum(nv[:0x7E]).to_bytes(2, "big")
+        eeprom, guion = (os.path.join(self.tmp(), n) for n in ("eeprom.nv", "volteada.lua"))
+        with open(eeprom, "wb") as f:
+            f.write(nv)
+        with open(guion, "w", encoding="utf-8", newline="\n") as f:
+            f.write("local ee = emu.item(manager.machine.devices[':eeprom'].items['0/m_data'])\n"
+                    "for i, v in ipairs({ %s }) do ee:write(i - 1, v) end\ndofile([[%s]])\n"
+                    % (", ".join(map(str, nv)), os.path.join(JUEGO, "mame", "captura.lua").replace(os.sep, "/")))
+        opciones, entorno = CUATRO
+        self.capturas_como_mame(self.juego.padre, 3000, 100, ("--nvram", eeprom) + opciones, entorno, guion=guion)
+
     @compuertas.compuerta(6)
     def test_g6_el_modo_de_prueba_es_el_de_mame(self):
         """Sus menús, sin una nota."""
