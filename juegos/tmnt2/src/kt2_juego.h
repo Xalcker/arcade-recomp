@@ -8,6 +8,7 @@
 #define KT2_JUEGO_H
 
 #define KT2_ID        "tmnt2"       /* el nombre del juego y de su set padre */
+#define KT2_ESTADO_MAGIA 0x53324D54u                /* «TM2S» */
 
 /* Programa del 68000: la ventana de ROM es 0x000000-0x0FFFFF (MAME: map(0x000000, 0x0fffff).rom() y ROM_REGION de
  * 0x100000), pero los cuatro archivos de 128 KB solo llenan 0x000000-0x07FFFF; el resto se lee como 0 (medido en MAME). */
@@ -21,18 +22,8 @@
  * contra MAME, con el origen en la columna 16 la imagen salía desplazada 8 píxeles. */
 #define KT2_ANCHO 304
 #define KT2_X0    8
-/* Con volteo, el píxel de origen de un sprite se cuenta desde el otro extremo del destino (1) o como 15 menos el del
- * sentido normal (0). Con una escala que no es exacta (un sprite con zoom) los dos dan píxeles distintos en algún borde */
-#define KT2_VOLTEO_EN_DESTINO 1
 
-#define KT2_AUD_K260_GANANCIA 0.75                  /* YM2151 a 1,0 y K053260 a 0,75 por lado */
-
-/* Lo que se lee de una dirección sin dispositivo o que no se puede leer: 0 (medido en MAME) */
-#define KT2_BUS_VACIO 0x0000u
-/* El vblank que ve el puerto 0x1C0102, con `t` en ciclos desde el inicio del cuadro (negativo antes del primero): MAME lo
- * marca desde la línea 240 hasta la 16 del cuadro siguiente. Medido en MAME: las primeras lecturas del arranque dan vblank
- * hasta pasar la línea 16 */
-#define KT2_EN_VBLANK(t) ((t) < (int64_t)(16u * KT2_CICLOS_LINEA) || (t) >= (int64_t)KT2_CICLOS_VBLANK)
+#define KT2_AUD_K260_GANANCIA 0.75f                 /* YM2151 a 1,0 y K053260 a 0,75 por lado */
 
 #define KT2_PROT_BYTES 0x20u                        /* 0x1C0800-0x1C081F (053990, solo escritura) */
 /* Nada más que anotar al escribir el registro de la IRQ del K052109 */
@@ -45,7 +36,6 @@
                               (g)->est_prot_escrituras = (g)->est_prot_sprites = (g)->est_prot_ignoradas = 0)
 
 /* El recompilador (kt2recomp.c) */
-#define KT2_RECOMP_PROGRAMA  "tmnt2recomp"
 #define KT2_RECOMP_VECTORES  64                     /* los que usa la placa: del 64 en adelante no hay quien los pida */
 
 /*
@@ -66,9 +56,6 @@ struct Kt2 {
     KT2_CAMPOS_REG_1C
     Z80  z80;                   /* registros del Z80 (nucleos/z80) */
     KT2_CAMPOS_Z80_YM
-    u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
-    u8   z80_en_paso;           /* 1 mientras corre una instrucción del Z80 */
-    u8   nmi_rearme;            /* 1 si la instrucción escribió 0xFC00: se aplica al acabar, en el ciclo de la escritura */
     KT2_CAMPOS_K260
     KT2_CAMPOS_AUDIO
     KT2_CAMPOS_ENTRADAS
@@ -77,7 +64,7 @@ struct Kt2 {
     Planificador plan;          /* el cuadro, la IRQ y el watchdog (placas/comun) */
     u32  cuadros;               /* cuadros de vídeo terminados */
     u64  met_c0;                /* ciclo en que empezó la instrucción que corre el código recompilado (métrica) */
-    struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h): foto del vídeo al empezar el cuadro y el vblank */
+    struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h) */
 
     /* Estadística (tmnt2run y las pruebas) */
     KT2_CAMPOS_EST_IRQ

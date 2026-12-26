@@ -17,14 +17,12 @@ arranque pueden pasar fotogramas de vídeo sin cuadro.
 - **Punto de muestra:** la CPU ya aceptó la IRQ y apiló su contexto; todavía no ejecutó la primera instrucción del
   manejador. En MAME es el momento en que la CPU lee el vector de la IRQ. La RAM que se resume incluye, por tanto, lo
   que el apilado escribió en la pila.
-- **Memoria de otra CPU (por ejemplo, la RAM del Z80): la del instante del vblank, no la de la entrada a la IRQ.** En
-  MAME, la lectura del vector (2 a 4 µs después del vblank) ve al Z80 donde estaba cuando empezó el vblank: no lo ha
-  avanzado hasta la hora de esa lectura. La explicación que mejor ajusta es que el vblank, que levanta la IRQ, es un
-  límite de franja del planificador de MAME y que el 68000 corre antes que el Z80 en cada franja; no se comprobó leyendo
-  el planificador. Un recompilador que lleva las CPU ciclo a ciclo tiene que parar la otra CPU en el ciclo del vblank,
-  guardar su memoria y solo entonces seguir, y resumir esa copia en el cuadro de la IRQ siguiente. Medido en Sunset Riders
-  contra MAME (6000 cuadros, mismo timer del YM2151): `zram` difiere en 286 cuadros si se toma en el ciclo de la entrada a
-  la IRQ y en 138 si se toma en el del vblank. En Simpsons no se ha comprobado.
+- **Memoria de otra CPU (por ejemplo, la RAM del Z80): la del final de la última franja, no la de la entrada a la IRQ.** MAME
+  corre las CPU por franjas de tiempo, primero la principal y luego la de sonido, y una franja acaba en el vblank o cuando vence un
+  temporizador. La lectura del vector (2 a 4 µs después del vblank) ve al Z80 donde acabó la última: casi siempre en el vblank, o
+  en el primer temporizador que haya vencido después. Un recompilador que lleva las CPU ciclo a ciclo tiene que tomar esa foto ahí,
+  a media instrucción si la franja acaba ahí, y resumirla en el cuadro de esa IRQ. Medido en Sunset Riders y TMNT2 (6000 cuadros de
+  cada uno): `zram` es la de MAME en todos. Con la del vblank a secas difería en 138. En Simpsons no se ha comprobado.
 - **El instante depende del driver: hay que medirlo.** En CPS1, MAME deja al Z80 donde estaba cuando el 68000 termina su
   reconocimiento de la IRQ, no en el vblank: en `sf2` (3000 fotogramas) la RAM del Z80 difiere en 287 cuadros si se toma en
   el vblank y en ninguno si se toma al terminar el reconocimiento, sin las escrituras que la instrucción en curso haga
@@ -205,7 +203,7 @@ de niveles y la correlación del nivel por segundo y de la envolvente de 10 ms (
 |---|---|---|
 | Simpsons | `juegos/simpsons/mame/volcado_cuadros.lua` | `simpsons-cli --dump-frames ARCHIVO --dump-samples N` |
 | Los de CPS1 | `placas/cps1/mame/volcado_cuadros.lua` | `<id>run --dump-frames ARCHIVO --dump-samples N` |
-| Los demás | `juegos/<id>/mame/volcado_cuadros.lua` | Igual; en Sunset Riders el programa es `ssrun` |
+| Los demás | `juegos/<id>/mame/volcado_cuadros.lua` | Igual |
 
 Los de las placas con 68000 son un solo emisor, `placas/comun/src/oraculo.c`: cada placa declara sus regiones y lo que observa, y de esa
 tabla salen la cabecera, las líneas `H` y el filtro de los sucesos ([`placas/comun`](../placas/comun/README.md)).

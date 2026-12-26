@@ -6,8 +6,10 @@
  * atenuación).
  *
  * La imagen visible mide KT2_ANCHO x 224 (de las 384 x 264 de la placa, desde la columna KT2_X0 y las líneas 16-239). Como en
- * MAME, el dibujo usa dos fotos del estado: el scroll de las capas al empezar el cuadro (el K052109 lo actualiza al terminar
- * el vblank) y todo lo demás al empezar el vblank (cuando MAME llama a screen_update).
+ * MAME, el scroll de las capas es el que había al empezar el cuadro (el K052109 lo actualiza al terminar el vblank). Los tiles son
+ * los que hay cuando el haz termina cada línea; los sprites y las prioridades, los que hay la siguiente vez que cambia un tile (que
+ * es cuando MAME dibuja las líneas ya terminadas) o al empezar el vblank, y la paleta, la del vblank para toda la imagen. Para dibujar solo las imágenes que se piden, se guarda el estado al empezar el
+ * cuadro y los cambios que hace el juego, con la línea por la que va el haz.
  */
 #ifndef KT2_VIDEO_H
 #define KT2_VIDEO_H
@@ -31,16 +33,20 @@ int kt2_video_cargar(Kt2Video *v, const char *carpeta, const char *set, char *er
 /* Las llama la placa si g->video no es NULL: al empezar el cuadro y al empezar el vblank */
 void kt2_video_inicio_cuadro(Kt2 *g);
 void kt2_video_vblank(Kt2 *g);
+/* Y con la escritura del 68000 en curso, si cambia algo que se ve: qué, en qué posición y el valor nuevo */
+enum { KT2_VE_TILES, KT2_VE_SPRITES, KT2_VE_K053244, KT2_VE_K053251, KT2_VE_1C0200, KT2_VE_1C0300 };
+void kt2_video_cambio(Kt2 *g, int que, u32 i, u16 dato);
+#define KT2_VE(g, que, i, dato) do { if ((g)->video) kt2_video_cambio(g, que, i, dato); } while (0)
 
-/* Dibuja el último cuadro fotografiado en rgb (KT2_ANCHO x KT2_ALTO x 3 bytes, filas de arriba abajo). 0 si no hay foto
+/* Dibuja el último cuadro en rgb (KT2_ANCHO x KT2_ALTO x 3 bytes, filas de arriba abajo). 0 si no hay foto
  * todavía. Cuenta en *no_implementado los usos de funciones que aún no se dibujan (scroll por filas y columnas a la vez, imagen
  * volteada), si no es NULL. */
-int kt2_video_dibujar(const Kt2Video *v, u8 *rgb, unsigned *no_implementado);
+int kt2_video_dibujar(Kt2Video *v, u8 *rgb, unsigned *no_implementado);
 
 /* Estadística de la última imagen dibujada: píxeles en sombra, píxeles en resalte y píxeles con atenuado */
 void kt2_video_estadistica(const Kt2Video *v, unsigned *sombra, unsigned *resalte, unsigned *atenuado);
 
-/* Solo para pruebas: al fotografiar el vblank, sustituye el valor de la atenuación (0x1C0300 bits 4-6), el de 0x1C0200 bits 3-4,
+/* Solo para pruebas: al dibujar, sustituye el valor de la atenuación (0x1C0300 bits 4-6), el de 0x1C0200 bits 3-4,
  * el registro 5 del K053251 y, si sombra != 0, pone el bit de sombra (0x80 de la palabra 6) en todos los sprites. Sirve para comparar
  * con MAME escenas que el juego no produce en la corrida de prueba. */
 void kt2_video_forzar(Kt2Video *v, int activo, int dim_v, int dim_c, int enable, int sombra);

@@ -21,7 +21,7 @@ Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME: lo
 | CPS1 (`placas/cps1`) | sí | sí | sí |
 | Snow Bros (`juegos/snowbros`) | sí | sí | sí |
 | X-Men (`juegos/xmen`) | sí | sí | sí |
-| `placas/konami-tmnt2` (TMNT2 y Sunset Riders) | sí | sí | no: cumple sus compuertas sin esos tiempos, y ponérselos cambiaría su evidencia |
+| `placas/konami-tmnt2` (TMNT2 y Sunset Riders) | sí | sí | sí, desde el 25 de diciembre de 2026 |
 
 Los campos que pide (`ins_ini`, `ins_op`, `irq_hasta` y `met_c0`) se quedan en la estructura de cada placa, donde ya estaban: el
 estado guardado es esa estructura tal cual, y moverlos dejaría sin valor las partidas guardadas.

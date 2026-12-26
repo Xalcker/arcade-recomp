@@ -1,10 +1,10 @@
 /*
  * Lo que pone Sunset Riders en su programa sin ventana (placas/konami-tmnt2/tools/kt2run.h y placas/comun/src/run.h).
- * `ssrun --ayuda` dice las opciones; --recomp y --diff son los nombres que tenían --mode recomp y --mode validate.
+ * `ssridersrun --ayuda` dice las opciones.
  *
  * Las entradas dependen solo del cuadro y de la semilla, no del azar de la corrida: así, una traza y una corrida de prueba con
  * otra semilla recorren código distinto, que es lo que mide el criterio de G3. Las repite mame/entrada.lua, que usan
- * todos los guiones de MAME (MAME_ENTRADA=ficha, juego o juego2).
+ * todos los guiones de MAME (MAME_ENTRADA=ficha, juego, juego2 o pasar).
  */
 #include <stdio.h>
 #include <string.h>
@@ -22,7 +22,8 @@ static void monedas(Kt2 *g, long k, const RunOpciones *o)
 /* La de la ficha: un botón o una dirección de P1 cada 40 cuadros. Solo los seis bits que tiene el puerto P1 de MAME (cuatro
  * direcciones y dos botones; sin los bits 6 y 7) y todo suelto al empezar cada cuadro. Si no, la RAM de entradas del juego se
  * separa de la de MAME: el bit 6 u 7 llena un historial que MAME nunca ve, y un botón que cambia de máscara (el Start del cuadro
- * 800) se queda pulsado hasta que la máscara vuelve a ser la suya. Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida */
+ * 800) se queda pulsado hasta que la máscara vuelve a ser la suya. Los bits 4 y 5 de P1 gastan el crédito y arrancan la partida;
+ * los demás jugadores, con su Start si el set lo trae */
 static void ficha(Kt2 *g, long k, const RunOpciones *o)
 {
     const int empieza = k >= 800 && k < 810;
@@ -30,7 +31,7 @@ static void ficha(Kt2 *g, long k, const RunOpciones *o)
     monedas(g, k, o);
     kt2_pulsar(g, 0, 0xFF, 0);
     kt2_pulsar(g, 0, mascara, k % 40 < 8 || empieza);
-    for (int j = 1; j < o->jugadores; j++) kt2_pulsar(g, j, 0x80, empieza);
+    for (int j = 1; j < o->jugadores; j++) kt2_pulsar(g, j, 0x80, empieza && kt2_run_start);
 }
 
 /* Las que juegan: la de la ficha hasta que arranca la partida (cuadro 810) y después `p1`; los demás suben, disparan y saltan */
@@ -39,7 +40,7 @@ static void jugar(Kt2 *g, long k, const RunOpciones *o, u8 p1)
     if (k < 810) { ficha(g, k, o); return; }
     monedas(g, k, o);
     for (int j = 1; j < o->jugadores; j++) {
-        kt2_pulsar(g, j, 0x3F, 0);
+        kt2_pulsar(g, j, 0xFF, 0);
         kt2_pulsar(g, j, (u8)(0x01 | (k % 6 < 3 ? 0x10 : 0) | (k % 50 < 5 ? 0x20 : 0)), 1);
     }
     kt2_pulsar(g, 0, 0x3F, 0);
@@ -77,11 +78,26 @@ static void al_azar(Kt2 *g, long k, const RunOpciones *o)
     jugar(g, k, o, m);
 }
 
+/* La que pasa el primer nivel: cada 12 cuadros sortea hacia dónde va, casi siempre a la derecha o apuntando arriba, donde se pone el jefe.
+ * Los sets con botón de Start no arrancan ni continúan con el botón 1: P1 pulsa también el suyo, una vez por segundo */
+static void pasar(Kt2 *g, long k, const RunOpciones *o)
+{
+    static const u8 hacia[8] = { 0x02, 0x02, 0x02, 0x01, 0x04, 0x04, 0x06, 0x05 };
+    u32 r = (u32)(k / 12) * 2654435761u + o->seed;
+    r ^= r >> 15; r *= 2246822519u; r ^= r >> 13;
+    u8 m = hacia[r & 7];
+    if (k % 6 < 3) m |= 0x10;
+    if ((r >> 9) & 1 && k % 24 < 10) m |= 0x20;
+    jugar(g, k, o, m);
+    kt2_pulsar(g, 0, 0x80, k >= 800 && k % 60 < 5 && kt2_run_start);
+}
+
 static const RunEntrada ENTRADAS[] = {
     { NULL, "la de la ficha (moneda y un botón o una dirección cada 40 fotogramas)", 1, ficha },
     { "--juego", "avanza, dispara y salta", 1, avanzar },
     { "--juego2", "lo mismo, rodeando obstáculos", 1, rodear },
     { "--juego3", "direcciones y botones al azar", 1, al_azar },
+    { "--pasar", "al azar, pero hacia la derecha y disparando arriba: pasa el primer nivel", 1, pasar },
 };
 
 /* --- Lo que solo tiene Sunset: los créditos, que vigila mientras corre, y la protección --- */
@@ -113,13 +129,9 @@ static const char *comparar(const Kt2 *a, const Kt2 *b)
     return NULL;
 }
 
-static const RunOpcion OPCIONES[] = {
-    KT2_RUN_OPCIONES,
-    { "--recomp", RUN_SI, &run_modo, RUN_RECOMP, NULL, "--mode recomp" },
-    { "--diff", RUN_SI, &run_modo, RUN_VALIDATE, NULL, "--mode validate" },
-};
+static const RunOpcion OPCIONES[] = { KT2_RUN_OPCIONES };
 
 const RunPlaca run_placa = {
-    KT2_RUN, .programa = "ssrun", .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
+    KT2_RUN, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
     .resumen = resumen, .revisar = kt2_run_revisar, .antes = antes, .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

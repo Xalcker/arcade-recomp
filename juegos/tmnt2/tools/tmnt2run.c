@@ -81,37 +81,7 @@ static const RunEntrada ENTRADAS[] = {
     { "--avanzar", "camina a la derecha atacando", 1, avanzar },
 };
 
-/* --- Las escrituras de vídeo: una línea «n ciclo pc dirección dato carriles» por cada escritura del 68000 a lo que dibuja la
- * imagen (la paleta, el K053244, el K053251, el K052109, 0x1C0200 y 0x1C0300). mame/medir_escrituras.lua escribe lo mismo: con
- * eso se mide la fase de lo que se dibuja en el arranque --- */
-
-static const char *medir_escrituras;
-static FILE *f_esc;
-static long n_esc;
-
-static void al_escribir(Kt2 *g, u32 a, u16 dato, u16 lanes)
-{
-    int de_video = (a >= 0x140000u && a < 0x141000u) || (a >= 0x5A0000u && a < 0x5A0020u) || (a >= 0x5C0700u && a < 0x5C0720u) ||
-                   (a >= 0x600000u && a < 0x604000u) || a == 0x1C0200u || a == 0x1C0300u;
-    if (f_esc && de_video)
-        fprintf(f_esc, "%ld %llu %06X %06X %04X %04X\n", ++n_esc, (unsigned long long)g->cyc, (unsigned)(g->cpu.pc & 0xFFFFFFu),
-                (unsigned)a, (unsigned)dato, (unsigned)lanes);
-}
-
-static const char *revisar(const RunOpciones *o)
-{
-    if (medir_escrituras) {
-        f_esc = fopen(medir_escrituras, "wb");
-        if (!f_esc) return "no se pudo crear el archivo de --medir-escrituras";
-        kt2_gancho_escritura = al_escribir;
-    }
-    return kt2_run_revisar(o);
-}
-
-static const RunOpcion OPCIONES[] = {
-    KT2_RUN_OPCIONES,
-    { "--medir-escrituras", RUN_TEXTO, &medir_escrituras, 0, "ARCHIVO", "cada escritura del 68000 a la paleta y a los chips de vídeo" },
-};
+static const RunOpcion OPCIONES[] = { KT2_RUN_OPCIONES };
 
 /* --- Lo que solo tiene TMNT2: la protección --- */
 
@@ -134,5 +104,5 @@ static void resumen(const Kt2 *g, const char *set)
 
 const RunPlaca run_placa = {
     KT2_RUN, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS), .comparar = comparar,
-    .resumen = resumen, .revisar = revisar, .antes = kt2_run_antes, .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
+    .resumen = resumen, .revisar = kt2_run_revisar, .antes = kt2_run_antes, .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES),
 };

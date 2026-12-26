@@ -1,8 +1,7 @@
 /*
  * El 68000 como CPU principal (ver cpu.h): lo que piden el planificador y run.c, sobre nucleos/m68k.
  *
- * La placa lleva en su estructura cpu (M68k), cyc, jb, trace, exc_count, met_c0 y los tres campos de m68k_tiempo.h. Si define
- * PLAN_SIN_TIEMPOS_DE_MAME (planificador.h), no lleva esos tres: las IRQ se ven al acabar la instrucción en la que se piden.
+ * La placa lleva en su estructura cpu (M68k), cyc, jb, trace, exc_count, met_c0 y los tres campos de m68k_tiempo.h.
  */
 #ifndef CPU_68000_H
 #define CPU_68000_H
@@ -12,6 +11,7 @@
 
 #include "bus.h"
 #include "m68k.h"
+#include "m68k_tiempo.h"
 
 #define CPU_NOMBRE "68000"
 
@@ -23,36 +23,19 @@
 /* El ciclo en que empieza la lectura que está en curso: el núcleo cuenta los 4 del bus antes de hacerla */
 static inline uint64_t cpu_ciclo_lectura(const struct PLACA *g) { return g->cyc - 4u; }
 
-#ifdef PLAN_SIN_TIEMPOS_DE_MAME
-
 /* Lo más que cpu_tiempo_* suma a cyc tras una instrucción */
-#define CPU_AJUSTE_MAX 0u
+#define CPU_AJUSTE_MAX M68K_AJUSTE_MAX
 /* Tras cada instrucción: que el planificador ya sabe que no decide nada, o que hay que mirar (`entrada`: no fue una instrucción
  * sino la entrada a una IRQ) */
-static inline void cpu_tiempo_seguir(struct PLACA *g) { (void)g; }
-static inline void cpu_tiempo_anotar(struct PLACA *g, int entrada) { (void)g; (void)entrada; }
-/* ¿Ve la CPU, al terminar esta instrucción, una IRQ pedida en ese ciclo? */
-static inline int cpu_ve_irq(const struct PLACA *g, uint64_t ciclo) { (void)g; (void)ciclo; return 1; }
-/* Al atender una IRQ: deja cyc como lo tendría MAME y devuelve el ciclo en que termina el reconocimiento */
-static inline uint64_t cpu_reconocer(struct PLACA *g) { return g->cyc; }
-/* El reset, y al encender la fase de los ciclos con el vídeo */
-static inline void cpu_reiniciar(struct PLACA *g) { m68k_reset(g); }
-static inline void cpu_poner_en_fase(struct PLACA *g) { (void)g; }
-static inline int cpu_tiempo_distinto(const struct PLACA *a, const struct PLACA *b) { (void)a; (void)b; return 0; }
-
-#else
-
-#include "m68k_tiempo.h"
-
-#define CPU_AJUSTE_MAX M68K_AJUSTE_MAX
 static inline void cpu_tiempo_seguir(struct PLACA *g) { m68k_tiempo_seguir(g); }
 static inline void cpu_tiempo_anotar(struct PLACA *g, int entrada) { m68k_tiempo_anotar(g, entrada); }
 
-/* El 68000 decide si atiende una IRQ antes de terminar la instrucción (nucleos/m68k_irq): la que llega después espera a la
+/* ¿Ve la CPU, al terminar esta instrucción, una IRQ pedida en ese ciclo? El 68000 decide si atiende una IRQ antes de terminar la instrucción (nucleos/m68k_irq): la que llega después espera a la
  * siguiente. Parado en STOP la ve al momento */
 static inline int cpu_ve_irq(const struct PLACA *g, uint64_t ciclo) { return g->cpu.stopped || g->irq_hasta >= ciclo; }
 
-/* La entrada por autovector espera al reloj E */
+/* Al atender una IRQ: deja cyc como lo tendría MAME y devuelve el ciclo en que termina el reconocimiento. La entrada por autovector
+ * espera al reloj E */
 static inline uint64_t cpu_reconocer(struct PLACA *g)
 {
     const uint64_t fin_iack = m68k_reloj_e(g->cyc);
@@ -79,8 +62,6 @@ static inline int cpu_tiempo_distinto(const struct PLACA *a, const struct PLACA 
 {
     return a->ins_ini != b->ins_ini || a->ins_op != b->ins_op || a->irq_hasta != b->irq_hasta;
 }
-
-#endif
 
 /* Lo que se limpia al encender, antes del reset */
 static inline void cpu_limpiar(struct PLACA *g)

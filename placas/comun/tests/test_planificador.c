@@ -1,7 +1,7 @@
 /*
  * Pruebas del planificador (placas/comun/src/planificador.c) con la placa inventada de prueba/placa.h: en qué ciclo cae cada línea,
  * el orden de lo que pasa en el cuadro, quién suelta cada IRQ, cuándo la ve el 68000, el perro guardián, el volcado y el código
- * recompilado. test_comun.py la compila dos veces: así y con PRUEBA_CON_OPCIONES, que son las dos opciones de planificador.h.
+ * recompilado.
  *
  *   test_planificador CARPETA_TEMPORAL
  */
@@ -17,13 +17,7 @@ static Prueba g, h;
 static int hechas, fallos;
 #define OK(c) do { hechas++; if (!(c)) { fallos++; printf("FALLO línea %d: %s\n", __LINE__, #c); } } while (0)
 
-#ifdef PRUEBA_CON_OPCIONES
-#define CON_TIEMPOS 0
-#define PRIMERO 40u             /* el ciclo en que empieza la primera instrucción */
-#else
-#define CON_TIEMPOS 1
-#define PRIMERO 34u
-#endif
+#define PRIMERO 34u             /* el ciclo en que empieza la primera instrucción */
 
 /* --- La placa: anota lo que el planificador le manda hacer --- */
 
@@ -31,7 +25,7 @@ static char anotado[512];       /* C, V y F: empieza el cuadro, el vblank y el f
                                  * vblank con su IRQ ya pedida, que no debe pasar */
 static unsigned cerradas;       /* bit n: el nivel n no se pide */
 static u64 reinicio_ciclo, fin_iack_ultimo;
-static unsigned toques, volcados, tras;
+static unsigned toques, volcados;
 
 static void anotar(char c)
 {
@@ -59,10 +53,6 @@ const PlanPlaca plan_placa = {
     .reiniciar = reiniciar, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin, .volcado = volcado,
     .volcado_iack = volcado_iack,
 };
-
-#ifdef PRUEBA_CON_OPCIONES
-void prueba_tras_instruccion(Prueba *p) { (void)p; tras++; }
-#endif
 
 /* Escribir en 0x400000 + 2n suelta la IRQ de nivel n */
 static void soltar(Prueba *p, u32 a, u16 d, u16 m) { (void)d; (void)m; plan_irq_soltar(p, (int)(a >> 1 & 7u)); }
@@ -125,7 +115,7 @@ static void cargar(void)
 static void encender(const ArcadeMaquina *m)
 {
     memset(anotado, 0, sizeof anotado);
-    cerradas = toques = volcados = tras = 0;
+    cerradas = toques = volcados = 0;
     g.plan.fijo.al_atender = al_atender;
     g.plan.fijo.al_tocar_perro = al_tocar;
     plan_encender(&g, m);
@@ -257,7 +247,7 @@ static void la_entrada(void)
         g.cyc = desde;
         g.cpu.ipl = 2;
         pasos(1);
-        OK(g.cpu.pc == 0x240 && g.cyc - desde == (CON_TIEMPOS ? DURA[i] : 44u));
+        OK(g.cpu.pc == 0x240 && g.cyc - desde == DURA[i]);
         pasos(3);                               /* el manejador, y de vuelta */
         OK(g.cpu.pc == 0x104);
     }
@@ -273,20 +263,12 @@ static int vigila(Prueba *p)
 
 static void cuando_la_ve(void)
 {
-    if (CON_TIEMPOS) {
-        /* El primer NOP va de 50 a 54 y el segundo, de 54 a 58. Un NOP decide con lo que había al empezar: una IRQ que llega a
-         * mitad de él espera al siguiente */
-        OK(pc_apilado(54) == 0x108);
-        OK(pc_apilado(55) == 0x10A);
-        OK(pc_apilado(58) == 0x10A);
-        OK(pc_apilado(59) == 0x10C);
-    } else {
-        /* El primero va de 56 a 60. Se ve al acabar la instrucción en la que llega */
-        OK(pc_apilado(56) == 0x104);
-        OK(pc_apilado(57) == 0x106);
-        OK(pc_apilado(60) == 0x106);
-        OK(pc_apilado(61) == 0x108);
-    }
+    /* El primer NOP va de 50 a 54 y el segundo, de 54 a 58. Un NOP decide con lo que había al empezar: una IRQ que llega a mitad de
+     * él espera al siguiente */
+    OK(pc_apilado(54) == 0x108);
+    OK(pc_apilado(55) == 0x10A);
+    OK(pc_apilado(58) == 0x10A);
+    OK(pc_apilado(59) == 0x10C);
 
     /* Parado en STOP la ve al momento */
     cargar();
@@ -405,11 +387,6 @@ static void el_atajo(void)
         OK(distintos == 0 && !memcmp(&g, &h, sizeof h));
         OK(plan_comparar(&g, &h) == NULL);
     }
-#ifdef PRUEBA_CON_OPCIONES
-    preparar(&DESDE_LA_0);
-    pasos(7);
-    OK(tras == 7);                              /* la placa hace lo suyo tras todas, también en el atajo */
-#endif
 }
 
 static void con_un_volcado(const char *carpeta)
@@ -434,7 +411,7 @@ static void con_un_volcado(const char *carpeta)
     g.cuadros++;
     oraculo_cerrar(g.cuadros);
     OK(!memcmp(&g, &h, sizeof h));              /* y no cambia nada */
-    OK(fin_iack_ultimo > g.plan.irq_ciclo[3] && fin_iack_ultimo < g.cyc && (!CON_TIEMPOS || fin_iack_ultimo % 10 == 0));
+    OK(fin_iack_ultimo > g.plan.irq_ciclo[3] && fin_iack_ultimo < g.cyc && fin_iack_ultimo % 10 == 0);
 }
 
 /* --- El código recompilado --- */
@@ -489,11 +466,9 @@ static void comparar(void)
         const char *d_ = plan_comparar(&g, &h);                                 \
         OK(d_ != NULL && !strcmp(d_, que));                                     \
     } while (0)
-#if CON_TIEMPOS
     DISTINTO(h.ins_ini++, "tiempo o punto de la IRQ");
     DISTINTO(h.ins_op++, "tiempo o punto de la IRQ");
     DISTINTO(h.irq_hasta++, "tiempo o punto de la IRQ");
-#endif
     DISTINTO(h.plan.inicio++, "cuadro");
     DISTINTO(h.plan.fin++, "cuadro");
     DISTINTO(h.plan.evento++, "cuadro");

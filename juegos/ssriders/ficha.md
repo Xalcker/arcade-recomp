@@ -264,7 +264,7 @@ Sunset Riders (4 Players ver UDA)
 - Modelo según MAME: Motorola MC68000 (`maincpu`).
 - Reloj del dispositivo en MAME: 16000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
 - Reloj efectivo del bus: 16 MHz (32 MHz / 2). Cada acceso al bus cuenta 4 ciclos del 68000, sin estados de espera (no se verificaron contra la placa real).
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0xFF/0xFFFF (`placas/konami-tmnt2/src/kt2_bus.c`).
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones): el de `ssriders_main_map` de `tmnt2.cpp` de MAME 0.289, leído como datos (no se copia código). Lo que no tiene dispositivo se lee como 0, medido en MAME (`placas/konami-tmnt2/src/kt2_bus.c`).
 
   | Direcciones | Qué es |
   |---|---|
@@ -304,7 +304,7 @@ Sunset Riders (4 Players ver UDA)
   | 0xFA00-0xFA2F | K053260 |
   | 0xFC00 | Rearme del NMI (baja la línea y la bloquea 4 T) |
 
-- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; 55930 muestras por segundo (`placas/konami-tmnt2/src/kt2_sonido.c`). El juego se congelaba a las 5 h 20 min, sumando el tiempo de las partidas guardadas; se corrigió el 25 de diciembre de 2026 en la placa común (la causa está en la [ficha de TMNT2](../tmnt2/ficha.md)).
+- El NMI lo pide el K053260 (pin SH1) y la IRQ, el 68000 con la escritura a 0x5C0604. La IRQ del YM2151 no está conectada. Mezcla de MAME: YM2151 a 1,0 y K053260 a 0,70 por lado; los chips dan 55930 muestras por segundo y la mezcla sale a 48000 Hz (`placas/konami-tmnt2/src/kt2_sonido.c`). Cómo se reparten el tiempo las dos CPU, en la [ficha de TMNT2](../tmnt2/ficha.md). El juego se congelaba a las 5 h 20 min, sumando el tiempo de las partidas guardadas; se corrigió el 25 de diciembre de 2026 en la placa común (la causa está en la [ficha de TMNT2](../tmnt2/ficha.md)).
 
 ## Vídeo
 
@@ -313,7 +313,7 @@ Sunset Riders (4 Players ver UDA)
 - IRQ de nivel 4 en la línea 240, hasta que el juego la reconoce.
 - Perro guardián de 3 s.
 - Línea en la que se pide la IRQ de vídeo: la 240, al empezar el vblank. El cuadro dura 270 336 ciclos del 68000 (264 líneas de 1024) y el primer vblank cae a un periodo del reset.
-- Chips: K052109 (tiles), K053244/K053245 (sprites), K053251 (prioridad) y paleta de 2048 colores con sombras, resaltes y atenuación (`placas/konami-tmnt2/src/kt2_video.c`).
+- Chips: K052109 (tiles), K053244/K053245 (sprites), K053251 (prioridad) y paleta de 2048 colores con sombras, resaltes y atenuación (`placas/konami-tmnt2/src/kt2_video.c`; cómo dibuja, en la [ficha de TMNT2](../tmnt2/ficha.md)).
 
 ## Almacenamiento
 
@@ -325,13 +325,13 @@ Sunset Riders (4 Players ver UDA)
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 2 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro), la misma en `ssrun` (semilla 1, un jugador) y en `mame/`: moneda en los fotogramas 100-102 y cada 500 después; P1 pulsa 8 de cada 40 fotogramas una máscara que rota entre sus seis bits (cuatro direcciones y dos botones); del 800 al 809 pulsa el botón 1, que arranca la partida. Todo se suelta al empezar cada fotograma.
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro), la misma en `ssridersrun` (semilla 1, un jugador) y en `mame/entrada.lua`: moneda en los fotogramas 100-102 y cada 500 después; P1 pulsa 8 de cada 40 fotogramas una máscara que rota entre sus seis bits (cuatro direcciones y dos botones); del 800 al 809 pulsa el botón 1, que arranca la partida. Todo se suelta al empezar cada fotograma.
 
 ## Cuadro del oráculo
 
 - IRQ de la CPU principal que cuenta como cuadro: la de nivel 4. Un cuadro es una entrada del 68000 a ella.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del vector 0x70; en `ssrun`, justo después del paso que atiende la IRQ. La RAM del Z80 (`zram`) es la del instante del vblank (`docs/ORACULO.md`).
-- Regla para aceptar la IRQ: la misma en el intérprete y en el código recompilado, entre dos instrucciones (`ss_despues` corre tras cada una en los dos caminos).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del vector 0x70; en `ssridersrun`, justo después del paso que atiende la IRQ. La RAM del Z80 (`zram`) es la que MAME tiene en ese momento: la del final de la última franja de tiempo que corrió (`docs/ORACULO.md`).
+- Regla para aceptar la IRQ: la misma en el intérprete y en el código recompilado, entre dos instrucciones (`plan_despues`, del planificador común, corre tras cada una en los dos caminos).
 
 ## Regiones del oráculo
 
@@ -343,10 +343,8 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - spr main 180000 4000
 - pal main 140000 1000
 - zram audio f000 800
-- ram_baja_sin_pila main 104000 a00
-- ram_alta_sin_pila main 104e00 3200
 
-Las dos pilas tienen 0x200 bytes cada una: la de usuario termina en 0x104C00 y la de supervisor en 0x104E00. Se deja fuera 0x104A00-0x104DFF.
+Sin pila: no aplica porque la RAM entera, con las pilas, es la de MAME en todos los cuadros. La de usuario termina en 0x104C00 y la de supervisor en 0x104E00, con 0x200 bytes cada una.
 
 ## Procedencia
 

@@ -13,10 +13,7 @@
 /* Describe el estado de g */
 void kt2_estado(Kt2 *g, EstadoPlaca *e);
 
-/* La magia y la versión del archivo, de cada juego (juegos/<id>/src/kt2_formato.c) */
-typedef struct {
-    u32 magia, version;
-} Kt2Formato;
-extern const Kt2Formato kt2_formato;
+/* La del archivo; su magia es de cada juego (KT2_ESTADO_MAGIA, en su kt2_juego.h) */
+#define KT2_ESTADO_VERSION 3u
 
 #endif

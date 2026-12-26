@@ -8,8 +8,8 @@
 void kt2_estado(Kt2 *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
-    e->magia = kt2_formato.magia;
-    e->version = kt2_formato.version;
+    e->magia = KT2_ESTADO_MAGIA;
+    e->version = KT2_ESTADO_VERSION;
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
     estado_tramo(e, g, sizeof *g);
@@ -18,6 +18,7 @@ void kt2_estado(Kt2 *g, EstadoPlaca *e)
     ESTADO_APARTE(e, g->zrom);
     ESTADO_APARTE(e, g->kmuestras);
     ESTADO_APARTE(e, g->jb);
+    ESTADO_APARTE(e, g->al_leer_vector);
     ESTADO_APARTE(e, g->trace);
     ESTADO_APARTE(e, g->video);
     ESTADO_APARTE(e, g->plan.fijo);

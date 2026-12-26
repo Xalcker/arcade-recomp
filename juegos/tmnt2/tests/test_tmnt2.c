@@ -3,9 +3,9 @@
  * cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S (entradas,
  * monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que arma
  * sprites, el búfer de sprites del K053245, el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el NMI
- * del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en test_driver.c. Las pruebas con tus ROM (los
- * 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py, que también compila y
- * corre este programa, y en test_tmnt2_sonido.py.
+ * del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en placas/comun/tests/test_driver.c. Las
+ * pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py, que
+ * también compila y corre este programa.
  */
 #include <stdio.h>
 #include <string.h>
@@ -142,19 +142,20 @@ static void t_cpu(void)
 
     kt2_encender(&g, NULL);
     CHECK(g.cpu.a[7] == 0x104B00 && g.cpu.pc == 0x1000 && g.cpu.s == 1 && g.cpu.ipm == 7, "reset: SSP y PC de los vectores 0 y 1");
-    CHECK(g.cyc == 40 && g.unmapped == 0, "reset: 40 ciclos y sin accesos fuera de ROM y RAM");
+    CHECK(g.cyc == 34 && g.unmapped == 0, "reset: la primera instrucción empieza en el ciclo 34, como en MAME, sin accesos fuera de ROM y RAM");
 
     g.cyc = 0;
     int c = m68k_step(&g);
     CHECK(c == 20 && ram16(0x104000) == 0x1234 && g.cpu.pc == 0x1008, "MOVE.W #imm,(xxx).L: 20 ciclos y escribe la RAM (%d, PC %X)", c, g.cpu.pc);
     CHECK(m68k_step(&g) == 10 && g.cpu.pc == 0x1008, "BRA.S *: 10 ciclos y se queda");
 
-    /* La IRQ de nivel 4 (la del K052109): 44 ciclos, autovector 28 en 0x70, y apila SR y PC en la RAM */
+    /* La IRQ de nivel 4 (la del K052109): autovector 28 en 0x70, y apila SR y PC en la RAM. Tarda de 49 a 58 ciclos, según lo que haya
+     * que esperar al reloj E: desde el ciclo 0, el reconocimiento termina en el 20 y el manejador empieza 35 después */
     m68k_set_sr(&g.cpu, 0x2000);
     g.cpu.ipl = 4;
     g.cyc = 0;
     c = m68k_step(&g);
-    CHECK(c == 44 && g.cpu.pc == 0x2000 && g.cpu.ipm == 4 && g.exc_count[VEC_AUTO1 + 3] == 1, "IRQ 4: 44 ciclos y salta a 0x2000 (%d, PC %X)", c, g.cpu.pc);
+    CHECK(c == 55 && g.cpu.pc == 0x2000 && g.cpu.ipm == 4 && g.exc_count[VEC_AUTO1 + 3] == 1, "IRQ 4: 55 ciclos y salta a 0x2000 (%d, PC %X)", c, g.cpu.pc);
     CHECK(g.cpu.a[7] == 0x104AFA && ram16(0x104AFA) == 0x2000 && ram16(0x104AFC) == 0 && ram16(0x104AFE) == 0x1008,
           "apila el SR (2000) y el PC (001008) en la RAM: SP %X", g.cpu.a[7]);
     g.cpu.ipl = 0;
@@ -526,17 +527,17 @@ static void t_sonido(void)
     CHECK(g.k53260[0] == 0x5A, "el Z80 no escribe los latches del 68000");
 
     /* YM2151: 0xF800 elige el registro (se lee 0xFF) y 0xF801 da el dato (escritura) o el estado (lectura); tras cada escritura el
-     * chip queda ocupado 64 ciclos de su reloj (286 del 68000) y el bit 7 del estado lo dice */
+     * chip queda ocupado 64 ciclos de su reloj (286,07 del 68000) y el bit 7 del estado lo dice */
     kt2_encender(&g, NULL);
     CHECK(z80_read(&g, 0xF800) == 0xFF && z80_read(&g, 0xF801) == 0x00, "YM2151: el estado en reposo es 0 y 0xF800 no se lee");
     g.zreloj = 1000;
     z80_write(&g, 0xF800, 0x20);
     z80_write(&g, 0xF801, 0xC7);
     CHECK(g.opm.reg[0x20] == 0xC7 && g.ym_dir == 0x20, "YM2151: el dato va al registro elegido");
-    CHECK(g.ym_ocupado_fin == 1000 + 286, "ocupado 64 ciclos del YM = 286 del 68000 (%llu)", (unsigned long long)g.ym_ocupado_fin);
-    g.zreloj = 1000 + 285;
-    CHECK((z80_read(&g, 0xF801) & 0x80) == 0x80, "ocupado hasta el ciclo 286");
+    CHECK(g.ym_ocupado_fin == 1000 + 287, "ocupado 64 ciclos del YM = 286,07 del 68000 (%llu)", (unsigned long long)g.ym_ocupado_fin);
     g.zreloj = 1000 + 286;
+    CHECK((z80_read(&g, 0xF801) & 0x80) == 0x80, "ocupado en el ciclo 286");
+    g.zreloj = 1000 + 287;
     CHECK((z80_read(&g, 0xF801) & 0x80) == 0, "y libre desde ahí");
 
     /* Los timers: A cuenta (1024 - NA) x 64 ciclos del YM y B (256 - NB) x 1024; su bandera sube solo con el enable del registro 0x14 */
@@ -576,13 +577,13 @@ static void t_sonido(void)
         z80_write(&g, 0xF800, 0x10); z80_write(&g, 0xF801, 0xFF);
         z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, csm ? 0x81 : 0x01);
         kt2_sonido_hasta(&g, 1200);
-        CHECK(g.aud_n == (csm ? 3u : 0u), "CSM %d: el audio de antes de las teclas se genera al desbordar (%llu muestras)", csm,
-              (unsigned long long)g.aud_n);
+        CHECK(g.ym_n == (csm ? 4u : 1u), "CSM %d: el audio de antes de las teclas se genera al desbordar (%llu muestras)", csm,
+              (unsigned long long)g.ym_n);
     }
     kt2_encender(&g, NULL);
     z80_write(&g, 0xF800, 0x12); z80_write(&g, 0xF801, 0xFF);     /* NB = 255: un periodo de 1024 ciclos del YM (4577 del 68000) */
     z80_write(&g, 0xF800, 0x14); z80_write(&g, 0xF801, 0x0A);     /* carga B y enable de la bandera B */
-    /* El primer periodo es más corto: 16 - ((muestras + 1) & 15) = 15 muestras de 64 ciclos del YM = 4291 ciclos del 68000 (el ajuste
+    /* El primer periodo es más corto: 16 - (muestras & 15) = 15 muestras de 64 ciclos del YM = 4291 ciclos del 68000 (el ajuste
      * de MAME, medido en Sunset); el segundo ya es de 4577 y llega a 4291 + 4577 = 8868 */
     kt2_sonido_hasta(&g, 4288);
     CHECK((g.ym_estado & 2) == 0, "timer B: todavía no (el primer periodo es de 4291 ciclos)");
@@ -623,7 +624,7 @@ static void t_sonido(void)
     g.zram[0] = 0;
     g.z80.nmi = 1;
     g.z80.irq = 1;
-    kt2_sonido_hasta(&g, g.zreloj + 1);
+    kt2_sonido_hasta(&g, g.zreloj + 2);
     CHECK(g.est_z80_irq_acep == 1 && g.z80.irq == 1 && g.z80.nmi == 0 && g.zram[0] == 0, "NMI e IRQ a la vez: entra el NMI y la IRQ espera (aceptadas %u)", (unsigned)g.est_z80_irq_acep);
     kt2_sonido_hasta(&g, g.zreloj + 400);
     CHECK(g.est_z80_irq_acep == 2 && g.z80.irq == 0 && g.zram[0] == 0x77, "y la IRQ entra después del RETN");
@@ -637,7 +638,7 @@ static void t_sonido(void)
     z80_write(&g, 0xFC00, 0x00);
     CHECK(g.nmi_linea == 0 && g.nmi_fin == g.zreloj + 8, "0xFC00 baja la línea y la bloquea 4 T (8 ciclos)");
     u64 fin_bloqueo = g.nmi_fin;
-    while (!g.est_z80_nmi && g.zreloj < 30000) kt2_sonido_hasta(&g, g.zreloj + 1);
+    while (!g.est_z80_nmi && g.zreloj < 30000) kt2_sonido_hasta(&g, g.zreloj + 2);
     CHECK(g.est_z80_nmi == 1 && g.nmi_linea == 1, "la subida siguiente de SH1 pide un NMI");
     /* SH1 sube en los disparos 0, 4, 8... del temporizador: el disparo n cae en 16 (n + 1) ticks de 3,579545 MHz, en ciclos del 68000 */
     u64 esperado = 0;
@@ -645,7 +646,7 @@ static void t_sonido(void)
         u64 t = 16ull * (4u * m + 1u) * 16000000u / 3579545u;
         if (t >= fin_bloqueo) { esperado = t; break; }
     }
-    CHECK(g.zreloj >= esperado && g.zreloj < esperado + 16, "el NMI llega en la primera subida de SH1 tras el bloqueo (ciclo %llu, esperado %llu)",
+    CHECK(g.zreloj >= esperado && g.zreloj < esperado + 8 + 22, "el NMI entra (11 T) en la primera subida de SH1 tras el bloqueo (ciclo %llu, esperado %llu)",
           (unsigned long long)g.zreloj, (unsigned long long)esperado);
     kt2_sonido_hasta(&g, g.zreloj + 5000);
     CHECK(g.est_z80_nmi == 1, "y no hay otro hasta que el Z80 vuelva a escribir 0xFC00");
@@ -684,14 +685,17 @@ static void t_sonido(void)
     CHECK(g.est_z80_nmi == 1 && g.zram[0] == 1, "con la línea libre, una subida de SH1 antes de la escritura da el NMI (NMI %u, RAM %02X)",
           (unsigned)g.est_z80_nmi, g.zram[0]);
 
-    /* Audio: una muestra cada 64 ciclos del reloj de los chips (3,579545 MHz): 55930 por segundo. Tonos del YM2151 y del K053260
-     * contra una copia de cada chip con las mismas escrituras y la mezcla de MAME (YM2151 a 1,0 y K053260 a 0,75 por lado, hecha con
-     * enteros: 4 ym + 3 k, redondeado) */
+    /* Audio: una muestra cada 64 ciclos del reloj de los chips (3,579545 MHz), 55930 por segundo, que se juntan a 48000. Tonos del YM2151
+     * y del K053260 contra una copia de cada chip con las mismas escrituras y la mezcla de MAME (K053260 a 0,75 e YM2151 a 1,0 por
+     * lado) */
+    static const u8 quieto[] = { 0x18, 0xFE };                    /* JR $ */
     sonido_preparar();
+    memcpy(g.zrom, quieto, sizeof quieto);
     kt2_encender(&g, NULL);
-    CHECK(g.aud_n == 0, "sin ciclos no hay muestras");
-    kt2_audio_hasta(&g, 16000000u);
-    CHECK(g.aud_n == 55930u, "un segundo del 68000 son 55930 muestras (%llu)", (unsigned long long)g.aud_n);
+    CHECK(g.aud_n == 0 && g.ym_n == 0 && g.k_n == 0, "sin ciclos no hay muestras");
+    kt2_sonido_hasta(&g, 16000000u);
+    CHECK(g.ym_n == 55931u && g.k_n == 55931u && g.aud_n == 48001u, "un segundo son 55930 muestras de cada chip y 48000 de salida, y la "
+          "del instante 0 (%llu, %llu y %llu)", (unsigned long long)g.ym_n, (unsigned long long)g.k_n, (unsigned long long)g.aud_n);
     static int16_t buf[2 * 9000];
     size_t n = leer_audio(buf, 9000);
     int callado = 1;
@@ -701,11 +705,17 @@ static void t_sonido(void)
 
     sonido_preparar();
     for (u32 i = 0; i < 0x80; i++) g.kmuestras[0x1000 + i] = (u8)(i < 0x40 ? 0x30 + i : 0x100 - 0x30 - (i - 0x40));
+    memcpy(g.zrom, quieto, sizeof quieto);
     kt2_encender(&g, NULL);
     static Opm yespejo;
     static K260 kespejo;
+    static float flujo[2][2][2048], suma[2][1024];                /* [chip][lado]: 0, el YM2151; 1, el K053260 */
+    int32_t cero[2];
     opm_iniciar(&yespejo);
     k260_reiniciar(&kespejo);
+    /* la muestra del instante 0 sale antes de la primera escritura, que cae en él */
+    opm_muestra(&yespejo, cero);
+    k260_muestra(&kespejo, g.kmuestras, KT2_KMUESTRAS_TAM, cero);
     static const u8 ym_reg[][2] = { { 0x20, 0xC7 }, { 0x28, 0x4A }, { 0x30, 0x00 }, { 0x38, 0x00 }, { 0x40, 0x01 }, { 0x48, 0x01 },
                                     { 0x50, 0x01 }, { 0x58, 0x01 }, { 0x60, 0x00 }, { 0x68, 0x00 }, { 0x70, 0x00 }, { 0x78, 0x00 },
                                     { 0x80, 0x1F }, { 0x88, 0x1F }, { 0x90, 0x1F }, { 0x98, 0x1F }, { 0xA0, 0x00 }, { 0xA8, 0x00 },
@@ -722,22 +732,29 @@ static void t_sonido(void)
         z80_write(&g, 0xFA00 + k_reg[i][0], k_reg[i][1]);
         k260_escribir(&kespejo, k_reg[i][0], k_reg[i][1]);
     }
-    kt2_audio_hasta(&g, 60000u);          /* 209 muestras */
+    kt2_sonido_hasta(&g, 320000u);        /* el primer bloque de 1/50 s */
     n = leer_audio(buf, 9000);
-    CHECK(n == 209 && g.aud_n == 209, "60000 ciclos son 209 muestras (%llu)", (unsigned long long)g.aud_n);
+    CHECK(n == 961 && g.aud_n == 961, "un bloque son 960 muestras, y la primera (%llu)", (unsigned long long)g.aud_n);
     long iguales = 0, con_ym = 0, con_k = 0;
-    for (size_t s = 0; s < n; s++) {
+    for (size_t s = 1; s < 1119; s++) {
         int32_t ym[2], k[2];
         opm_muestra(&yespejo, ym);
         k260_muestra(&kespejo, g.kmuestras, KT2_KMUESTRAS_TAM, k);
         for (int c = 0; c < 2; c++) {
-            long t = 4L * ym[c] + 3L * k[c];                      /* 4 x (ym + 0,75 k) */
-            long esperado = t >= 0 ? (t + 2) / 4 : -((-t + 2) / 4);
-            if (esperado < -32768) esperado = -32768;
-            if (esperado > 32767) esperado = 32767;
-            if (buf[2 * s + (size_t)c] == esperado) iguales++;
+            flujo[0][c][s] = (float)ym[c] / 32768.0f;
+            flujo[1][c][s] = (float)k[c] / 32768.0f;
             if (ym[c]) con_ym++;
             if (k[c]) con_k++;
+        }
+    }
+    Lofi rs;
+    lofi_iniciar(&rs, 55930, 48000);
+    for (int c = 0; c < 2; c++) {
+        lofi_mezclar(&rs, flujo[1][c], 2047, suma[c], 0, 0.75f, (u32)n);
+        lofi_mezclar(&rs, flujo[0][c], 2047, suma[c], 0, 1.0f, (u32)n);
+        for (size_t s = 0; s < n; s++) {
+            const float v = suma[c][s] * 32768.0f;
+            if (buf[2 * s + (size_t)c] == (v >= 32767.0f ? 32767 : v <= -32768.0f ? -32768 : (int)v)) iguales++;
         }
     }
     CHECK(iguales == 2 * (long)n, "la mezcla es YM2151 + 0,75 K053260 en cada lado: %ld de %ld muestras", iguales, 2 * (long)n);
@@ -749,9 +766,10 @@ static void t_sonido(void)
     CHECK(z80_read(&g, 0xFA2E) == 0, "0xFA2E no lee la ROM de muestras con el bit 0 del modo en 0");
 
     /* El audio se genera de forma perezosa, pero hasta el instante de cada acceso del Z80 que mira o cambia las voces: una voz que se
-     * enciende en el ciclo 0 y se apaga en el 40000 suena en las ~139 primeras muestras y no en las siguientes, y una voz corta ya
+     * enciende en el ciclo 0 y se apaga en el 40000 suena en las 140 primeras muestras y no en las siguientes, y una voz corta ya
      * terminó cuando el Z80 lee el estado mucho después */
     sonido_preparar();
+    memcpy(g.zrom, quieto, sizeof quieto);
     for (u32 i = 0; i < 0x80; i++) g.kmuestras[0x1000 + i] = (u8)(0x30 + i);
     kt2_encender(&g, NULL);
     static const u8 voz_larga[][2] = { { 0x08, 0x00 }, { 0x09, 0x01 }, { 0x0A, 0x40 }, { 0x0B, 0x00 }, { 0x0C, 0x00 }, { 0x0D, 0x10 },
@@ -759,13 +777,12 @@ static void t_sonido(void)
     for (size_t i = 0; i < sizeof voz_larga / sizeof voz_larga[0]; i++) z80_write(&g, 0xFA00 + voz_larga[i][0], voz_larga[i][1]);
     g.zreloj = 40000;
     z80_write(&g, 0xFA28, 0x00);                                  /* apaga la voz 0 en el ciclo 40000 */
-    kt2_audio_hasta(&g, 60000u);
-    n = leer_audio(buf, 9000);
+    kt2_sonido_hasta(&g, 320000u);
     long antes = 0, despues = 0;
-    for (size_t s = 0; s < n; s++) {
-        if (buf[2 * s] || buf[2 * s + 1]) { if (s < 139) antes++; else despues++; }
+    for (size_t s = 0; s < 1119; s++) {
+        if (g.k_flujo[0][s] != 0 || g.k_flujo[1][s] != 0) { if (s < 140) antes++; else despues++; }
     }
-    CHECK(n == 209 && antes > 100 && despues == 0, "una voz encendida en el ciclo 0 y apagada en el 40000 suena hasta ahí: %ld muestras antes, %ld después", antes, despues);
+    CHECK(g.k_n == 1119 && antes > 100 && despues == 0, "una voz encendida en el ciclo 0 y apagada en el 40000 suena hasta ahí: %ld muestras antes, %ld después", antes, despues);
     kt2_encender(&g, NULL);
     z80_write(&g, 0xFA00 + 0x08, 0xFF); z80_write(&g, 0xFA00 + 0x09, 0x0F);      /* tono máximo */
     z80_write(&g, 0xFA00 + 0x0A, 0x02); z80_write(&g, 0xFA00 + 0x0B, 0x00);      /* 2 muestras */
@@ -795,8 +812,8 @@ static void t_sonido(void)
 }
 
 /* El sonido no depende de cuánto lleve encendida la placa: el mismo rato, corrido al principio o muchas horas después, sale igual.
- * En 64 s caben justos los disparos del K053260 (de 4 en 4, las subidas de SH1) y las muestras, así que se corre el reloj en
- * vueltas de 64 s. El programa lee el estado del YM2151 en un bucle, con los dos timers en marcha, CSM y un NMI tras otro */
+ * En 64 s caben justos los disparos del K053260 (de 4 en 4, las subidas de SH1), las muestras y las mezclas, y en 32 vueltas de esas
+ * las muestras vuelven al mismo sitio del anillo de cada chip, así que se corre el reloj de 32 en 32 vueltas de 64 s. El programa lee el estado del YM2151 en un bucle, con los dos timers en marcha, CSM y un NMI tras otro */
 static void t_tiempo_largo(void)
 {
     static const u8 programa[] = { 0x31, 0x00, 0xF8,             /* 0000 LD SP,0xF800 */
@@ -816,12 +833,12 @@ static void t_tiempo_largo(void)
                                     { 0xE0, 0x0F }, { 0xE8, 0x0F }, { 0xF0, 0x0F }, { 0xF8, 0x0F } };
     static const struct { const char *caso; u64 vueltas; int disparos; } CASOS[] = {
         { "al principio", 0, 0 },
-        { "a las 5 h 20 min", 300, 0 },
-        { "a las 89 h 30 min, donde ciclos x reloj del chip pasa de 64 bits", 5034, 0 },
-        { "a las 1800 h", 101250, 0 },
-        { "justo cuando la cuenta de disparos del K053260 da la vuelta", 299, 1 },
+        { "a las 5 h 41 min", 320, 0 },
+        { "a las 89 h 53 min, donde ciclos x reloj del chip pasa de 64 bits", 5056, 0 },
+        { "a las 1800 h", 101248, 0 },
+        { "justo cuando la cuenta de disparos del K053260 da la vuelta", 288, 1 },
     };
-    enum { CICLOS = 1500000 };                                    /* 0,09 s: 5242 muestras y 20972 disparos */
+    enum { CICLOS = 2000000 };                                    /* 0,125 s: 6 bloques de audio y 27965 disparos */
     static Kt2 inicio, fin;
     static int16_t audio[2 * 9000], otro[2 * 9000];
     sonido_preparar();
@@ -837,11 +854,14 @@ static void t_tiempo_largo(void)
         const u64 v = CASOS[i].vueltas, mas = v * 64u * KT2_RELOJ_68000;
         memcpy(&g, &inicio, sizeof g);
         g.zreloj += mas; g.nmi_fin += mas; g.k_proximo += mas; g.ym_a_proximo += mas; g.ym_b_proximo += mas; g.ym_ocupado_fin += mas;
-        g.aud_n += v * KT2_CLK_YM;
+        g.paso.limite += mas;
+        g.ym_n += v * 64u * KT2_CHIPS_HZ;
+        g.k_n += v * 64u * KT2_CHIPS_HZ;
+        g.mezclas += v * 64u * 50u;
+        g.aud_n += v * 64u * KT2_AUD_FRECUENCIA;
         g.aud_leidas = g.aud_n;
         g.k_disparo = CASOS[i].disparos ? 0xFFFFF000u | (inicio.k_disparo & 3u) : (u32)(inicio.k_disparo + v * 4u * KT2_CLK_K053260);
         kt2_sonido_hasta(&g, inicio.zreloj + mas + CICLOS);
-        kt2_audio_hasta(&g, inicio.zreloj + mas + CICLOS);
         size_t m = leer_audio(otro, 9000);
         if (i == 0) {
             long suena = 0;

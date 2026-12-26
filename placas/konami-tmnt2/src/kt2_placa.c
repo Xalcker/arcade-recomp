@@ -35,7 +35,6 @@ static void reiniciar_chips(Kt2 *g, u64 ciclo)
 {
     er5911_reset(&g->eeprom);
     g->irq_k52109 = 0;
-    kt2_sonido_reiniciar(g);        /* MAME: el reinicio de la placa también reinicia el Z80 */
     /* El watchdog cuenta desde el reinicio. En MAME no cuenta hasta el primer toque */
     g->plan.perro_ciclo = ciclo;
     g->plan.perro_armado = 1;
@@ -53,34 +52,27 @@ void kt2_encender(Kt2 *g, const u8 *eeprom)
 void kt2_reset(Kt2 *g)
 {
     const u64 ciclo = g->cyc;
+    kt2_sonido_reiniciar(g, ciclo); /* MAME: el reinicio de la placa también reinicia el Z80 */
     plan_reiniciar(g);
     reiniciar_chips(g, ciclo);
-}
-
-void kt2_tras_instruccion(Kt2 *g)
-{
-    if (oraculo_activo && !g->plan.evento && g->cyc >= g->plan.evento_ciclo) {
-        /* La RAM del Z80 del volcado es la del instante del vblank, el primer suceso del cuadro (ver kt2_oraculo.h): el Z80 llega
-         * hasta ahí antes de seguir con el resto de la instrucción del 68000. No cambia el resultado: es el mismo avance en dos
-         * tramos */
-        kt2_sonido_hasta(g, g->plan.evento_ciclo);
-        kt2_oraculo_vblank(g);
-    }
-    kt2_sonido_al_dia(g);
 }
 
 /* La foto del vídeo para el dibujo: el scroll se toma al terminar el vblank y lo demás, al empezar el siguiente, que es cuando
  * dibuja MAME */
 static void cuadro(Kt2 *g) { if (g->video) kt2_video_inicio_cuadro(g); }
-static void vblank(Kt2 *g) { if (g->video) kt2_video_vblank(g); }
+static void vblank(Kt2 *g)
+{
+    if (g->video) kt2_video_vblank(g);
+    kt2_sonido_hasta(g, g->plan.evento_ciclo);      /* en MAME ahí también acaba una franja */
+}
 
 /* La IRQ de vblank, solo si el juego la tiene habilitada en el bit 2 de 0x1D00 */
 static int irq_abierta(const Kt2 *g, int nivel) { (void)nivel; return g->irq_k52109 >> 2 & 1; }
 
-/* El audio llega hasta el final del cuadro aunque el Z80 no escriba */
-static void fin(Kt2 *g) { kt2_audio_hasta(g, g->cyc); }
+/* El Z80 y el audio llegan hasta el final del cuadro aunque el 68000 no los mire */
+static void fin(Kt2 *g) { kt2_sonido_franjas(g, g->cyc); }
 
 const PlanPlaca plan_placa = {
     .reiniciar = kt2_reset, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin,
-    .volcado = kt2_oraculo_despues,
+    .volcado = kt2_oraculo_despues, .volcado_iack = kt2_oraculo_iack,
 };

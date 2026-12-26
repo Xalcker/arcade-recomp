@@ -33,20 +33,25 @@ class SinRepetir(unittest.TestCase):
         rutas = glob.glob(os.path.join(RAIZ, "juegos", "*", "mame", nombre)) + glob.glob(os.path.join(RAIZ, "placas", "*", "mame", nombre))
         return [r for r in rutas if os.path.dirname(os.path.abspath(r)) != os.path.abspath(GUIONES)]
 
-    def test_cada_volcado_es_una_tabla_sobre_el_comun(self):
-        rutas = self.guiones("volcado_cuadros.lua")
-        self.assertGreaterEqual(len(rutas), 6)
+    def sobre_el_comun(self, nombre, menos):
+        """Cada guion con ese nombre es una tabla que recibe el común, o el de un juego que llama al de su placa, que lo es."""
+        rutas = self.guiones(nombre)
+        self.assertGreaterEqual(len(rutas), menos)
         for r in rutas:
             with self.subTest(guion=os.path.relpath(r, RAIZ)):
-                self.assertTrue(re.search(r'^dofile\(aqui \.\. "(\.\./)+(placas/)?comun/mame/volcado_cuadros\.lua"\) \{', leer(r), re.M))
+                texto = leer(r)
+                if re.search(r'(?m)^ *dofile\(aqui \.\. "(\.\./)+(placas/)?comun/mame/%s"\) \{' % re.escape(nombre), texto):
+                    continue
+                m = re.search(r'(?m)^dofile\(aqui \.\. "\.\./\.\./\.\./(placas/[\w-]+/mame/%s)"\)\(' % re.escape(nombre), texto)
+                self.assertTrue(m, "no va sobre el guion común ni sobre el de su placa")
+                self.assertIn(os.path.normpath(os.path.join(RAIZ, m.group(1))), [os.path.normpath(x) for x in rutas])
+
+    def test_cada_volcado_es_una_tabla_sobre_el_comun(self):
+        self.sobre_el_comun("volcado_cuadros.lua", 6)
 
     def test_las_medidas_son_tablas_sobre_los_comunes(self):
-        for nombre, menos in (("volcar_programa.lua", 3), ("medir_tiempos.lua", 2)):
-            rutas = self.guiones(nombre)
-            self.assertGreaterEqual(len(rutas), menos)
-            for r in rutas:
-                with self.subTest(guion=os.path.relpath(r, RAIZ)):
-                    self.assertRegex(leer(r), r'(?m)^dofile\(aqui \.\. "(\.\./)+(placas/)?comun/mame/%s"\) \{' % re.escape(nombre))
+        self.sobre_el_comun("volcar_programa.lua", 3)
+        self.sobre_el_comun("medir_tiempos.lua", 2)
 
     def test_nadie_mas_escribe_el_formato_ni_la_regla_de_la_ficha(self):
         for r in self.guiones():

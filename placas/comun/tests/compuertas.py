@@ -6,8 +6,9 @@ El tests/test_<id>.py de cada juego hereda de Compuertas, pone sus datos y agreg
         JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         LECTURAS = "080000,400002"
 
-Lo demás sale de la carpeta del juego: sus sets, de juego.json; los núcleos que usa, de su CMakeLists.txt (arcade_placa_propia); y qué
-compuertas se prueban, de su ESTADO.md: las que están en `pendiente` se saltan. Hace falta un compilador de C (clang, gcc o cc).
+Lo demás sale de la carpeta del juego: sus sets, de juego.json; los núcleos que usa, de su CMakeLists.txt o del .cmake de la placa que
+comparte con otros (arcade_placa_propia); y qué compuertas se prueban, de su ESTADO.md: las que están en `pendiente` se saltan. Hace
+falta un compilador de C (clang, gcc o cc).
 
 Sin ROM se prueban la carpeta (validar_juego.py), la tabla de sets, el uso de los programas, el código recompilado de un programa
 inventado y el driver. Con variables de entorno, además:
@@ -88,7 +89,8 @@ def programa(ram, pila, desde, irqs, perro=None, manejadores=None, antes=(), vac
 
       ram, pila     la RAM de trabajo y el SSP del reset
       desde         dónde empieza el código
-      irqs          {nivel: la dirección que la reconoce al escribirla, o None si la suelta la CPU}; la primera es la que se cuenta
+      irqs          {nivel: la dirección que la reconoce al escribirla, [(dirección, byte)] si hay que escribir algo en concreto, o None
+                    si la suelta la CPU}; la primera es la que se cuenta
       perro         la dirección del perro guardián
       manejadores   {nivel: dónde va su manejador}, si no puede ir detrás del código
       antes         [(dirección, byte)]: lo que hay que escribir para que haya IRQ
@@ -110,7 +112,10 @@ def programa(ram, pila, desde, irqs, perro=None, manejadores=None, antes=(), vac
         manejador = (manejadores or {}).get(nivel, desde + 0x100 + 0x20 * i)
         w((24 + nivel) * 4, manejador >> 16, manejador)
         pc = con(manejador, 0x5279, ram + 2 * i)                        # addq.w #1,cuenta
-        if reconoce is not None:
+        if isinstance(reconoce, list):
+            for direccion, byte in reconoce:
+                pc = con(pc, 0x13FC, direccion, byte)                   # move.b #byte,direccion
+        elif reconoce is not None:
             pc = con(pc, 0x33C0, reconoce)                              # move.w d0,reconoce
         w(pc, 0x4E73)                                                   # rte
 
@@ -183,17 +188,35 @@ class Juego:
     def __init__(self, carpeta):
         self.carpeta = os.path.abspath(carpeta)
         self.id = os.path.basename(self.carpeta)
-        cmake = re.search(r"^arcade_placa_propia\(%s ([^)]*)\)" % re.escape(self.id), leer(self.en("CMakeLists.txt")), re.MULTILINE)
-        if not cmake:
+        cmake = leer(self.en("CMakeLists.txt"))
+        compartida = re.search(r'^include\("\$\{CMAKE_CURRENT_SOURCE_DIR\}/\.\./\.\./(placas/(?!comun/)[^"]+)"\)', cmake, re.MULTILINE)
+        if compartida:
+            cmake = leer(os.path.join(chasis.RAIZ, compartida.group(1)))
+        llamada = re.search(r"^ *arcade_placa_propia\((?:%s|\$\{id\}) (?:PLACA (\S+) )?([^)]*)\)" % re.escape(self.id), cmake, re.MULTILINE)
+        if not llamada:
             raise AssertionError("el CMakeLists.txt de %s no llama arcade_placa_propia(%s ...)" % (self.id, self.id))
-        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in cmake.group(1).split()]
-        self.z80 = "m68k" not in cmake.group(1).split()                 # su CPU principal, con la misma regla que placa_propia.cmake
-        self.fuentes = sorted(glob.glob(self.en("src", "*.c"))) + chasis.FUENTES
+        # Las mismas reglas que placa_propia.cmake
+        self.placa = llamada.group(1) and os.path.join(chasis.RAIZ, "placas", llamada.group(1))
+
+        def de_la_placa(*partes):
+            return sorted(glob.glob(os.path.join(self.placa, *partes))) if self.placa else []
+
+        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in llamada.group(2).split()]
+        self.z80 = "m68k" not in llamada.group(2).split()
+        self.driver = [self.en("driver.c")] + de_la_placa("src", "*_driver.c")
+        self.run = [self.en("tools", self.id + "run.c")] + de_la_placa("tools", "*run.c")
+        self.recomp = (de_la_placa("tools", "*recomp.c") or [self.en("tools", self.id + "recomp.c")])[0]
+        self.regiones = (de_la_placa("tools", "regiones.py") or [self.en("tools", "regiones.py")])[0]
+        self.tabla = os.path.basename(glob.glob(self.en("src", "*_sets.c"))[0])
+        self.pruebas = glob.glob(self.en("tests", "test_%s.c" % self.id)) + de_la_placa("tests", "test_*.c")
+        self.fuentes = [f for f in sorted(glob.glob(self.en("src", "*.c"))) + de_la_placa("src", "*.c") if f not in self.driver] + chasis.FUENTES
         self.fuentes += [f for n in nucleos for f in sorted(glob.glob(os.path.join(n, "*.c"))) if not os.path.basename(f).startswith("test_")]
-        self.incluir = [self.en("src")] + chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.z80 else [])
+        self.incluir = [self.en("src")] + ([os.path.join(self.placa, d) for d in ("src", "tools")] if self.placa else [])
+        self.incluir += chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.z80 else [])
         self.definir = ["-DPLACA_CPU_Z80"] if self.z80 else []
         self.generador = os.path.join(chasis.NUCLEOS, "z80_gen" if self.z80 else "m68k_gen")
         self.macro = self.id.upper()
+        self.macro_recomp = os.path.basename(self.recomp)[:-len("recomp.c")].upper()
         self.sets = {s["set"]: s for s in json.loads(leer(self.en("juego.json")))["sets"]}
         self.padre = next(iter(self.sets))
         self.estado = chasis.compuertas_de(self.carpeta)
@@ -241,12 +264,13 @@ class Compilador:
 
     def run(self, gen=None, set_=None):
         """<id>run; con `gen`, la carpeta del código recompilado de `set_`, también con él."""
-        fuentes = [self.juego.en("tools", self.juego.id + "run.c"), chasis.RUN]
+        fuentes = self.juego.run + [chasis.RUN]
         if not gen:
             return self.programa(self.juego.id + "run", fuentes)
         generadas = [os.path.join(gen, n) for n in sorted(os.listdir(gen)) if n == "dispatch.c" or re.fullmatch(r"code_\d\d\.c", n)]
         return self.programa("run-%s" % os.path.basename(gen), fuentes,
-                             ["-D%s_CON_RECOMP" % self.juego.macro, '-D%s_SET_RECOMP="%s"' % (self.juego.macro, set_ or self.juego.padre)],
+                             ["-D%s_CON_RECOMP" % self.juego.macro_recomp,
+                              '-D%s_SET_RECOMP="%s"' % (self.juego.macro_recomp, set_ or self.juego.padre)],
                              [gen], self.objetos(generadas + [chasis.RECOMP], incluir=[gen], generado=True))
 
 
@@ -275,8 +299,8 @@ class Compuertas(chasis.TablaDeLaFicha):
     def setUpClass(cls):
         super().setUpClass()
         cls.juego = Juego(cls.JUEGO)
-        cls.TABLA, cls.N_SETS = cls.juego.id + "_sets.c", len(cls.juego.sets)
-        cls.LEIDAS = set(sets_desde_ficha.modulo_de(cls.juego.en("tools", "regiones.py")).REGIONES)
+        cls.TABLA, cls.N_SETS = cls.juego.tabla, len(cls.juego.sets)
+        cls.LEIDAS = set(sets_desde_ficha.modulo_de(cls.juego.regiones).REGIONES)
         cls.dir = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.dir.cleanup)
         cls.compilador = Compilador(cls.juego, cls.dir.name)
@@ -395,16 +419,16 @@ class Compuertas(chasis.TablaDeLaFicha):
         if sonido:
             self.audios_iguales(ref + ".wav", nuestro + ".wav")
 
-    def capturas_como_mame(self, s, frames, cada, opciones=(), entorno=None, guion="captura.lua"):
-        """Las capturas de MAME y las de `<id>run --png`, píxel a píxel."""
+    def capturas_como_mame(self, s, frames, cada, opciones=(), entorno=None, guion="captura.lua", desde=0):
+        """Las capturas de MAME y las de `<id>run --png`, píxel a píxel. Con `desde`, las de un guion que empieza después de ese fotograma."""
         tmp, roms = self.tmp(), self.roms()
         nuestras = os.path.join(tmp, "nuestras")
         os.mkdir(nuestras)
         # -norotate: la imagen, como la dibuja el circuito, también si el monitor va girado
         self.mame(s, guion, tmp, "-norotate", **dict(entorno or {}, MAME_CADA=cada, MAME_CUADROS=frames - 1))
         self.correr(roms, "--set", s, "--frames", frames, "--png", nuestras, "--cada", cada, *opciones)
-        r = oraculo.imagenes(os.path.join(tmp, "snap", s), nuestras, cada)
-        self.assertEqual(len(r["capturas"]), frames // cada)
+        r = oraculo.imagenes(os.path.join(tmp, "snap", s), nuestras, cada, primero=desde + cada)
+        self.assertEqual(len(r["capturas"]), (frames - desde) // cada)
         self.assertTrue(r["iguales"], [(c["archivo"], c["distintos"]) for c in r["capturas"] if c["distintos"]][:8] or r["errores"])
 
     def recompilar(self, nombre, *opciones):
@@ -412,8 +436,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         if not hasattr(type(self), "recomp"):
             gen = self.juego.generador
             fuente = os.path.join(gen, os.path.basename(gen) + ".c")
-            type(self).recomp = self.compilador.programa(self.juego.id + "recomp", [self.juego.en("tools", self.juego.id + "recomp.c"), fuente],
-                                                         incluir=[gen])
+            type(self).recomp = self.compilador.programa(self.juego.id + "recomp", [self.juego.recomp, fuente], incluir=[gen])
         carpeta = os.path.join(self.dir.name, "gen-" + nombre)
         self.correr(*opciones, "-o", carpeta, exe=self.recomp)
         return carpeta
@@ -431,11 +454,13 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     @compuerta(1)
     def test_g1_las_pruebas_en_c_de_la_placa(self):
-        fuente = self.juego.en("tests", "test_%s.c" % self.juego.id)
-        if not os.path.isfile(fuente):
+        if not self.juego.pruebas:
             self.skipTest("%s no tiene pruebas propias en C" % self.juego.id)
-        self.assertRegex(self.correr(self.tmp(), exe=self.compilador.programa("test_" + self.juego.id, [fuente])),
-                         r"\d+ comprobaciones, 0 fallos")
+        for fuente in self.juego.pruebas:
+            nombre = os.path.basename(fuente)[:-2]
+            with self.subTest(prueba=nombre):
+                exe = self.compilador.programa(nombre, [fuente], incluir=[os.path.join(chasis.RAIZ, "frontal"), self.juego.carpeta])
+                self.assertRegex(self.correr(self.tmp(), exe=exe), r"\d+ comprobaciones, 0 fallos")
 
     @compuerta(1)
     def test_g1_las_rom_de_cada_set_y_la_cpu_desde_el_reset(self):
@@ -475,10 +500,10 @@ class Compuertas(chasis.TablaDeLaFicha):
             self.skipTest("define SST_M68K con la carpeta testroms/680x0/68000/v1 de las SingleStepTests")
         tmp = self.tmp()
         cuentas = os.path.join(tmp, "cuentas.json")
-        cabeceras = [x for d in self.juego.incluir[1:] for x in ("--incluir", d)]
-        r = ejecutar(sys.executable, "-I", SST, "--sst", carpeta, "--nucleo", os.path.join(chasis.NUCLEOS, "m68k"), "--host",
-                     self.juego.en("src"), *cabeceras, "--modo", "interprete", "--trabajo", tmp, "--json", cuentas, "--cc",
-                     os.path.basename(self.compilador.cc))
+        host = next(d for d in self.juego.incluir if os.path.isfile(os.path.join(d, "m68k_host.h")))
+        cabeceras = [x for d in self.juego.incluir if d != host for x in ("--incluir", d)]
+        r = ejecutar(sys.executable, "-I", SST, "--sst", carpeta, "--nucleo", os.path.join(chasis.NUCLEOS, "m68k"), "--host", host,
+                     *cabeceras, "--modo", "interprete", "--trabajo", tmp, "--json", cuentas, "--cc", os.path.basename(self.compilador.cc))
         self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
         c = json.loads(leer(cuentas)).values()
         self.assertEqual((sum(x["pasan"] for x in c), sum(x["pruebas"] for x in c), len(c)), (SST_PRUEBAS[0],) + SST_PRUEBAS)
@@ -513,7 +538,9 @@ class Compuertas(chasis.TablaDeLaFicha):
         for ext, desfases in ((".irq", self.CICLOS_IRQ), (".wd", self.CICLOS_PERRO))[:1 + con_perro]:
             de_mame, nuestras = ([x.split() for x in leer(r + ext).splitlines()] for r in (a, b))
             self.assertGreater(len(de_mame), n // 2, ext)
-            self.assertEqual(len(de_mame), len(nuestras), ext)
+            # MAME sale en el vblank que cierra el último fotograma: si la IRQ es la de ese vblank, solo la nuestra llega a anotarse
+            self.assertIn(len(nuestras) - len(de_mame), (0, 1), ext)
+            nuestras = nuestras[:len(de_mame)]
             # El ciclo es el penúltimo dato. Nada más puede cambiar: ni el nivel ni el PC apilado de una IRQ (el PC de un toque sí,
             # porque MAME da el de la instrucción siguiente)
             if ext == ".irq":
@@ -619,7 +646,7 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     # -- G7: el juego -----------------------------------------------------------------------------------------------------------------
     def driver(self):
-        return self.compilador.programa("test_driver", [os.path.join(AQUI, "test_driver.c"), self.juego.en("driver.c")],
+        return self.compilador.programa("test_driver", [os.path.join(AQUI, "test_driver.c")] + self.juego.driver,
                                         incluir=[os.path.join(chasis.RAIZ, "frontal")])
 
     @compuerta(7)

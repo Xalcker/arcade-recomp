@@ -48,9 +48,9 @@ int main(void)
     CHECK(m68k_rd8(g, KT2_RAM_BASE) == 0xBE);
     CHECK(m68k_rd8(g, KT2_RAM_BASE + 1) == 0xEF);
     unsigned antes = g->unmapped;
-    CHECK(m68k_rd8(g, 0x200000) == 0xFF);
+    CHECK(m68k_rd8(g, 0x200000) == 0);
     CHECK(g->unmapped == antes + 1);
-    CHECK(m68k_peek16(g, 0x200000) == 0xFFFF);
+    CHECK(m68k_peek16(g, 0x200000) == 0);
     CHECK(g->unmapped == antes + 1);   /* peek no cuenta */
 
     /* Imagen de fábrica de la EEPROM: tabla de 0x019A52, firma de 0x001DC6 y checksum que pide el juego.

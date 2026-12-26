@@ -1,6 +1,6 @@
 /*
  * Recompilador de un juego de la placa konami-tmnt2: el generador común del 68000 (nucleos/m68k_gen) con lo de esta placa. Cada
- * juego lo compila con su kt2_juego.h y su tabla de sets (tmnt2recomp, ssrecomp). Un código generado vale para un solo set.
+ * juego lo compila con su kt2_juego.h y su tabla de sets (tmnt2recomp, ssridersrecomp). Un código generado vale para un solo set.
  *
  *   <programa> CARPETA -o SALIDA [--set NOMBRE] [--trace ARCHIVO]... [--no-tables] [--no-spec] [-v]
  *   <programa> --imagen ARCHIVO -o SALIDA ...
@@ -26,7 +26,7 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
 int main(int argc, char **argv)
 {
     const M68kGenPlaca placa = {
-        .programa = KT2_RECOMP_PROGRAMA, .tipo = "Kt2", .prefijo = "kt2", .set_padre = KT2_ID,
+        .programa = KT2_ID "recomp", .tipo = "Kt2", .prefijo = "kt2", .set_padre = KT2_ID,
         .vectores = KT2_RECOMP_VECTORES,
         .codigo_desde = 0x200,
         .mapa = &m68k_mapa, .cargar = cargar,

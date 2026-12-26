@@ -175,9 +175,6 @@ static int decidir(Placa *g)
 
 int plan_despues(Placa *g)
 {
-#ifdef PLAN_TRAS_INSTRUCCION
-    PLAN_TRAS_INSTRUCCION(g);
-#endif
     if (g->cyc + CPU_AJUSTE_MAX < g->plan.proximo) {
         cpu_tiempo_seguir(g);
         return 0;

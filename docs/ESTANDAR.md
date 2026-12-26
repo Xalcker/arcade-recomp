@@ -136,7 +136,7 @@ después.
    - *Hecho (25 de diciembre de 2026):* prepara y abre los diez juegos; con las mismas entradas guardan el mismo estado que
      compilados a mano. Quedan «Volver al launcher» con «Continuar», leer `.zip` y probarlo en macOS.
 
-Los programas sin ventana (`simpsons-cli`, `ssrun`, `tmnt2run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
+Los programas sin ventana (`simpsons-cli`, `<id>run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
 volcados.
 
 ## Dependencia: SDL3

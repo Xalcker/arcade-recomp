@@ -1,5 +1,5 @@
 /*
- * Lo que comparten los programas sin ventana de la placa konami-tmnt2 (tmnt2run y ssrun; placas/comun/src/run.h). Cada juego
+ * Lo que comparten los programas sin ventana de la placa konami-tmnt2 (tmnt2run y ssridersrun; placas/comun/src/run.h). Cada juego
  * escribe su run_placa con KT2_RUN más lo suyo: sus entradas de prueba, su protección y sus opciones.
  *
  *   static const RunOpcion OPCIONES[] = { KT2_RUN_OPCIONES };
@@ -58,11 +58,15 @@ const char *kt2_run_revisar(const RunOpciones *o);
 void kt2_run_antes(Kt2 *g, long k);
 
 uint8_t *kt2_run_nvram(Kt2 *g);
+void kt2_run_medir_irq(Kt2 *g);
+
+/* Los tiles y los sprites no están aquí: los tiene el vídeo, ya decodificados, y las capturas los comprueban */
+extern const RunRegion kt2_run_regiones[2];
 
 #define KT2_RUN                                                                                                                 \
     .sets = &kt2_roms, KT2_RUN_RECOMP, .frames = 1800, .ram_base = KT2_RAM_BASE, .cargar = kt2_run_cargar,                      \
     .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = kt2_audio_leer,                                                \
-    .dibujar = kt2_run_dibujar, .video = kt2_run_video,                                                                         \
-    .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM
+    .dibujar = kt2_run_dibujar, .video = kt2_run_video, .medir_irq = kt2_run_medir_irq,                                         \
+    .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM, .regiones = kt2_run_regiones, .n_regiones = ROM_N(kt2_run_regiones)
 
 #endif

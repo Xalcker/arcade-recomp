@@ -97,8 +97,7 @@ static void prueba_irq(void)
     CHECK(g.est_z80_irq == 1);
     CHECK(g.z80.irq == 1);
 
-    g.cyc = 20000;                           /* 10000 T del Z80 */
-    kt2_sonido_al_dia(&g);
+    kt2_sonido_hasta(&g, 20000);             /* 10000 T del Z80 */
 
     CHECK(g.est_z80_irq_acep == 1);          /* la IRQ se aceptó una vez y la línea bajó */
     CHECK(g.z80.irq == 0);
@@ -113,8 +112,7 @@ static void prueba_nmi_con_acuse(void)
     programa_nmi();
     encender();
 
-    g.cyc = KT2_CICLOS_CUADRO;                /* un cuadro entero */
-    kt2_sonido_al_dia(&g);
+    kt2_sonido_hasta(&g, KT2_CICLOS_CUADRO);  /* un cuadro entero */
 
     /* 56 kHz de SH1 (64 ticks de 3,579545 MHz): unos 945 NMI por cuadro, desde el primer acuse del programa */
     CHECK(g.est_z80_nmi >= 880 && g.est_z80_nmi <= 950);
@@ -122,7 +120,7 @@ static void prueba_nmi_con_acuse(void)
     CHECK((u8)(g.est_z80_nmi - g.zram[0]) <= 1);
 }
 
-/* La carrera del NMI: la escritura a 0xFC00 es el último ciclo de la instrucción, no su principio. Un programa que libera
+/* La carrera del NMI: la escritura a 0xFC00 es el último ciclo de máquina de la instrucción, no su principio. Un programa que libera
  * la línea con LD (0xFC00),A y espera el NMI siguiente con HALT y las interrupciones apagadas se quedaba dormido para
  * siempre si una subida de SH1 caía a media instrucción y se tomaba por posterior a la escritura: el NMI entraba antes del
  * HALT y nadie volvía a liberar la línea. Las subidas de SH1 que llegan al Z80 caen en los ciclos 71, 357, 643... */
@@ -160,6 +158,63 @@ static void prueba_nmi_carrera(void)
     CHECK(g.zram[0] == 1);
 }
 
+/* Las franjas: el 68000 solo ve lo que el Z80 hizo hasta el último disparo del K053260 (caen en los ciclos 71, 143, 214, 286...), y la
+ * instrucción del Z80 que tocaría un chip después de ese límite espera a la franja siguiente */
+static void prueba_franjas(void)
+{
+    /* LD A,0x5A (ciclos 0-14) y LD (0xFA02),A (14-40, escribe en el 34); 3 NOP (40-64); LD A,0x66 (64-78) y LD (0xFA02),A (78-104,
+     * escribe en el 98); 4 NOP (104-136); y otro LD (0xFA02),A (136-162, escribe en el 156: a caballo del disparo del 143) */
+    static const u8 p[] = { 0x3E, 0x5A, 0x32, 0x02, 0xFA, 0x00, 0x00, 0x00, 0x3E, 0x66, 0x32, 0x02, 0xFA, 0x00, 0x00, 0x00, 0x00,
+                            0x32, 0x02, 0xFA, 0x18, 0xFE };
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, p, sizeof p);
+    encender();
+    g.cyc = 60 + 4;
+    CHECK(kt2_sonido_leer(&g, 0) == 0x00);   /* el Z80 ya escribió, pero en la franja que todavía corre */
+    g.cyc = 71 + 4;
+    CHECK(kt2_sonido_leer(&g, 0) == 0x5A);
+    g.cyc = 142 + 4;
+    CHECK(kt2_sonido_leer(&g, 0) == 0x5A);
+    g.cyc = 143 + 4;
+    CHECK(kt2_sonido_leer(&g, 0) == 0x66);
+    CHECK(g.zreloj == 136 && g.z80.pc == 0x11 && g.paso.debe);     /* la que cruza no ha pasado, ni a medias */
+    CHECK(g.est_z80_estado == 2);
+    g.z80.nmi = 1;                           /* ni la adelanta lo que se pida entretanto: para el Z80 ya había empezado */
+    g.cyc = 214 + 4;
+    CHECK(kt2_sonido_leer(&g, 1) == 0x00 && g.est_z80_estado == 3 && !g.paso.debe && !g.z80.nmi);
+
+    /* Lo que deja el 68000 lo ve el Z80 en la franja en que cae: LD A,(0xFA00) (lee en el ciclo 20) y LD (0xF000),A */
+    static const u8 lee[] = { 0x3A, 0x00, 0xFA, 0x32, 0x00, 0xF0, 0x18, 0xFE };
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, lee, sizeof lee);
+    encender();
+    g.cyc = 50 + 4;
+    kt2_sonido_escribir(&g, 0, 0x77);        /* después de esa lectura, pero antes de que el Z80 corra */
+    kt2_sonido_hasta(&g, 200);
+    CHECK(g.zram[0] == 0x77);
+}
+
+/* La foto de la RAM del Z80: con la franja acabando a media instrucción, lleva lo que ya se escribió y nada más */
+static void prueba_foto(void)
+{
+    /* LD SP,0xF102 (0-20), LD HL,0x1234 (20-40), 3 NOP (40-64) y PUSH HL (64-86): escribe en los ciclos 74 y 80. Sin nada que toque un
+     * chip, la franja que acaba en el 71 corre la instrucción entera */
+    static const u8 p[] = { 0x31, 0x02, 0xF1, 0x21, 0x34, 0x12, 0x00, 0x00, 0x00, 0xE5, 0x18, 0xFE };
+    static u8 foto[0x800];
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, p, sizeof p);
+    encender();
+    kt2_sonido_foto(&g, 75, foto);
+    CHECK(g.zreloj == 86 && g.zram[0x101] == 0x12 && g.zram[0x100] == 0x34);
+    CHECK(foto[0x101] == 0 && foto[0x100] == 0);
+    memset(&g, 0, sizeof g);
+    z_poner(0x0000, p, sizeof p);
+    encender();
+    kt2_sonido_hasta(&g, 78);                /* como si ahí acabara una franja */
+    kt2_sonido_foto(&g, 78, foto);
+    CHECK(g.zreloj == 86 && foto[0x101] == 0x12 && foto[0x100] == 0);
+}
+
 static void prueba_reinicio(void)
 {
     memset(&g, 0, sizeof g);
@@ -186,8 +241,7 @@ static void prueba_ym_timer_b(void)
     z80_write(&g, 0xF801, 0x0A);             /* cargar y habilitar B */
     CHECK((z80_read(&g, 0xF801) & 0x02) == 0);
 
-    g.cyc = 10000;                           /* muy por encima de un periodo */
-    kt2_sonido_al_dia(&g);
+    kt2_sonido_hasta(&g, 10000);             /* muy por encima de un periodo */
     CHECK((z80_read(&g, 0xF801) & 0x02) != 0);   /* el flag de B se activó */
     CHECK((z80_read(&g, 0xF801) & 0x01) == 0);   /* A no está cargado */
 
@@ -196,7 +250,7 @@ static void prueba_ym_timer_b(void)
     CHECK((z80_read(&g, 0xF801) & 0x02) == 0);
 }
 
-/* El YM2151 queda ocupado 64 ciclos de su reloj (unos 286 ciclos del 68000) tras cada escritura: bit 7 del estado */
+/* El YM2151 queda ocupado 64 ciclos de su reloj (286,07 ciclos del 68000) tras cada escritura: bit 7 del estado */
 static void prueba_ym_ocupado(void)
 {
     memset(&g, 0, sizeof g);
@@ -212,15 +266,21 @@ static void prueba_ym_ocupado(void)
     CHECK((z80_read(&g, 0xF801) & 0x80) == 0);
 }
 
-/* Audio: una muestra cada 64 ciclos del reloj de 3,579545 MHz, o sea unas 945 por cuadro */
-static void prueba_audio_cuadro(void)
+static const u8 QUIETO[] = { 0x18, 0xFE };   /* JR $ */
+
+/* Audio: los chips dan 55930 muestras por segundo y la salida, 48000, en 50 bloques */
+static void prueba_audio_bloques(void)
 {
     memset(&g, 0, sizeof g);
+    z_poner(0x0000, QUIETO, sizeof QUIETO);
     encender();
 
-    g.cyc = KT2_CICLOS_CUADRO;
-    kt2_audio_hasta(&g, g.cyc);
-    CHECK(g.aud_n >= 944 && g.aud_n <= 946);
+    kt2_sonido_hasta(&g, KT2_RELOJ_68000 / 50 - 1);
+    CHECK(g.aud_n == 0);
+    kt2_sonido_hasta(&g, KT2_RELOJ_68000 / 50);
+    CHECK(g.aud_n == 961 && g.ym_n == 1119 && g.k_n == 1119);     /* 960 y 1118, y la del instante 0 */
+    kt2_sonido_hasta(&g, 2 * KT2_RELOJ_68000 / 50);
+    CHECK(g.aud_n == 1921);
     static int16_t buf[2 * 2048];
     size_t n = kt2_audio_leer(&g, buf, 2048);
     CHECK(n == g.aud_n);
@@ -232,6 +292,7 @@ static void prueba_audio_cuadro(void)
 static void prueba_voces(void)
 {
     memset(&g, 0, sizeof g);
+    z_poner(0x0000, QUIETO, sizeof QUIETO);
     encender();
 
     static const u8 ym[][2] = {
@@ -249,8 +310,7 @@ static void prueba_voces(void)
         z80_write(&g, 0xF801, ym[i][1]);
         g.zreloj += 400;
     }
-    g.cyc = 100000;
-    kt2_audio_hasta(&g, g.cyc);
+    kt2_sonido_hasta(&g, 640000);
     static int16_t buf[2 * 4096];
     size_t n = kt2_audio_leer(&g, buf, 4096);
     int ym_suena = 0;
@@ -271,9 +331,7 @@ static void prueba_voces(void)
     z80_write(&g, 0xFA2C, 0x04);             /* pan 4 (45 grados) en la voz 0 */
     z80_write(&g, 0xFA28, 0x01);             /* tecla de la voz 0 */
     CHECK((z80_read(&g, 0xFA29) & 1) == 1);
-    g.cyc = 400000;
-    g.zreloj = 0;
-    kt2_audio_hasta(&g, g.cyc);
+    kt2_sonido_hasta(&g, 1280000);
     CHECK((z80_read(&g, 0xFA29) & 1) == 0);  /* la voz acabó sola (sin bucle) */
 }
 
@@ -284,10 +342,12 @@ int main(void)
     prueba_irq();
     prueba_nmi_con_acuse();
     prueba_nmi_carrera();
+    prueba_franjas();
+    prueba_foto();
     prueba_reinicio();
     prueba_ym_timer_b();
     prueba_ym_ocupado();
-    prueba_audio_cuadro();
+    prueba_audio_bloques();
     prueba_voces();
 
     if (fallos) {

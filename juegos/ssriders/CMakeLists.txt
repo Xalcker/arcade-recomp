@@ -1,66 +1,29 @@
-# Sunset Riders: los programas del juego sobre la placa konami-tmnt2 (placas/konami-tmnt2) y los núcleos comunes del repo.
+# Sunset Riders (Konami 1991), sobre la placa konami-tmnt2 (placas/konami-tmnt2/kt2.cmake).
 #
 #   cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=RUTA/roms/ssriders
 #   cmake --build build/ssriders
-#   ctest --test-dir build/ssriders
+#   build/ssriders/ssriders RUTA/roms/ssriders                             (la ventana común; hace falta SDL 3)
+#   build/ssriders/ssridersrun RUTA/roms/ssriders --comprobar --todos      (comprueba tus ROM)
 #
-# Sin ARCADE_ROMS se compilan sscheck, ssrecomp, ssrun, las pruebas sin ROM y ssriders (el juego con la ventana común, si se
-# encuentra SDL3; SDL3_DIR dice dónde) con el intérprete. Con ARCADE_ROMS (la carpeta del set ssriders), ssrecomp genera el C del
-# 68000 de ARCADE_SET durante el build, ssrun y ssriders lo usan y se agregan las pruebas que usan las ROM. El código generado no se
-# versiona y queda en la carpeta del build.
+# Sin ARCADE_ROMS corre el intérprete.
 cmake_minimum_required(VERSION 3.20)
-project(sunsetriders C)
+project(ssriders C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/konami-tmnt2/kt2.cmake")
+kt2_juego(ssriders)
 
-# ss_core, ssrecomp, ssrun, la prueba del driver y el juego con la ventana común
-kt2_juego(ssriders ss)
-target_sources(ss_core PRIVATE src/ss_eeprom.c)
-
-# Comprueba el programa de tus ROM (CRC-32 y SHA-1 de MAME), corre unos cuadros y dice lo que midió
+# Corre unos cuadros y dice lo que midió de la IRQ, el perro guardián y la protección
 add_executable(sscheck tools/sscheck.c)
-target_link_libraries(sscheck PRIVATE ss_core)
+target_link_libraries(sscheck PRIVATE ssriders_core)
 
-# Pruebas sin ROMs: bus, entrelazado y CRC-32
-add_executable(test_load tests/test_load.c)
-target_link_libraries(test_load PRIVATE ss_core)
-
-# Pruebas sin ROMs de F2: EEPROM ER5911, E/S, protección, IRQ y watchdog
-add_executable(test_eeprom tests/test_eeprom.c)
-target_link_libraries(test_eeprom PRIVATE ss_core)
-add_executable(test_io tests/test_io.c)
-target_link_libraries(test_io PRIVATE ss_core)
-add_executable(test_video tests/test_video.c)
-target_link_libraries(test_video PRIVATE ss_core)
-add_executable(test_sonido tests/test_sonido.c)
-target_link_libraries(test_sonido PRIVATE ss_core)
-add_executable(test_sets tests/test_sets.c)
-target_link_libraries(test_sets PRIVATE ss_core)
-add_executable(test_estado tests/test_estado.c)
-target_link_libraries(test_estado PRIVATE ss_core)
-
-# La conformidad del 68000 (SingleStepTests) y la del YM2151 se prueban en los núcleos comunes (nucleos/m68k y
-# nucleos/ym2151) y, con la cabecera de esta placa, con
-# tools/inventario/m68k_sst.py --host placas/konami-tmnt2/src --incluir juegos/ssriders/src
-
-add_test(NAME load COMMAND test_load)
-add_test(NAME eeprom COMMAND test_eeprom)
-add_test(NAME io COMMAND test_io)
-add_test(NAME sonido COMMAND test_sonido)
-add_test(NAME estado COMMAND test_estado)
-add_test(NAME sets COMMAND test_sets)
-add_test(NAME video COMMAND test_video)
-
+# Las pruebas en C. Con las ROM, las que las usan se corren otra vez: la EEPROM de los 13 sets, el dibujo y el estado guardado
+foreach(prueba eeprom estado io load sets sonido video)
+  add_executable(test_${prueba} tests/test_${prueba}.c)
+  target_link_libraries(test_${prueba} PRIVATE ssriders_core)
+  add_test(NAME ${prueba} COMMAND test_${prueba})
+endforeach()
 if(ARCADE_ROMS)
-  kt2_recompilado(ssriders ss ss_recomp_rt "${CMAKE_BINARY_DIR}/ssrecomp/gen")
-
-  # Los dos caminos, cuadro a cuadro: el código generado tiene que dar lo mismo que el intérprete
-  add_test(NAME recomp_diff COMMAND ssrun "${ARCADE_ROMS}" --set "${ARCADE_SET}" --mode validate --frames 300)
-  # El dibujo con tus gráficos: la pantalla de Konami con PRESS START tiene que dar siempre la misma imagen
-  add_test(NAME video_roms COMMAND test_video "${ARCADE_ROMS}")
-  # Los 13 sets de MAME, cada uno con su EEPROM; los que no estén en la carpeta hacen fallar la prueba
-  add_test(NAME sets_roms COMMAND test_sets "${ARCADE_ROMS}")
-  add_test(NAME estado_roms COMMAND test_estado "${ARCADE_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
-else()
-  message(STATUS "Sin ARCADE_ROMS: no se genera el código recompilado ni se agregan las pruebas con ROM")
+  foreach(prueba estado sets video)
+    add_test(NAME ${prueba}_roms COMMAND test_${prueba} "${ARCADE_ROMS}" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
+  endforeach()
 endif()

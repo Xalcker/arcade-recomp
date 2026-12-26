@@ -320,7 +320,8 @@ def comprobar_estructura(carpeta, textos, estado, inf):
             inf.error("CMakeLists.txt no usa el chasis ni una placa común (placas/)")
     if cerrada(2) and placa:
         volcado = textos.get("mame/volcado_cuadros.lua")
-        if volcado is None and placa.group(1) != "comun":
+        # El de una placa que comparten varios juegos está en ella: el del juego falta o solo lo llama
+        if placa.group(1) != "comun" and (volcado is None or "placas/%s/mame/volcado_cuadros.lua" % placa.group(1) in volcado):
             de_placa = os.path.join(RAIZ, "placas", placa.group(1), "mame", "volcado_cuadros.lua")
             volcado = _leer(de_placa) if os.path.isfile(de_placa) else None
         if volcado is None or "comun/mame/volcado_cuadros.lua" not in volcado:
