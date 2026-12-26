@@ -71,6 +71,8 @@ typedef struct Puckman {
     u8   monedas;               /* bits 0-1 = las dos ranuras; 2 = crédito de servicio (activos altos) */
     u8   start;                 /* bits 0-1 = Start 1 y 2 */
     u8   servicio;              /* 1: el interruptor de prueba */
+    u8   mesa;                  /* 1: el mueble de mesa: el jugador 2 tiene su palanca, y la pantalla se voltea en su turno */
+    u8   tableros;              /* 1: la prueba de tableros, que da por pasado cada nivel (el «Rack Test» de MAME) */
 
     /* La escritura en curso, y lo que la imagen de este cuadro todavía no ve (puckman_bus.c y puckman_video.c) */
     u64  escribe_cyc;           /* cuándo empezó la última instrucción que escribió en el vídeo o en el sonido */
