@@ -20,6 +20,9 @@
 /* La función de planificador.c que la CPU llama al atender una IRQ */
 #define CPU_AL_ATENDER m68k_int_ack
 
+/* El ciclo en que empieza la lectura que está en curso: el núcleo cuenta los 4 del bus antes de hacerla */
+static inline uint64_t cpu_ciclo_lectura(const struct PLACA *g) { return g->cyc - 4u; }
+
 #ifdef PLAN_SIN_TIEMPOS_DE_MAME
 
 /* Lo más que cpu_tiempo_* suma a cyc tras una instrucción */

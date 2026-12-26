@@ -110,10 +110,6 @@ typedef struct Cps1 {
     u16  ins_op;                /* y su código */
     u64  irq_hasta;             /* la última instrucción atiende una IRQ puesta en este ciclo o antes (nucleos/m68k_irq) */
     u64  met_c0;                /* ciclo en que empezó lo que el código recompilado aún no ha anotado en la métrica */
-
-    /* NULL; el 68000 va a leer la E/S en un ciclo de bus que empieza pasado el fin del cuadro: quien pone las entradas pone ya
-     * las del siguiente, que es lo que se ve en MAME */
-    void (*al_cruzar_cuadro)(struct Cps1 *g);
 } Cps1;
 
 static inline void m68k_idle(Cps1 *g, uint32_t n) { g->cyc += n; }

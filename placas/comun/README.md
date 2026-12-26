@@ -71,8 +71,11 @@ cuadro.
   entonces el bus de la placa llama a `plan_irq_soltar`. Si el juego puede apagarla en un chip, la placa pone `irq_abierta`.
 - **El perro guardián** es `perro_ms`, un tiempo desde su primer toque, o `perro_cuadros`, unos vblanks desde el reset: son los dos que
   hay en MAME. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
+- **Los mandos** cambian justo al terminar el cuadro. El bus avisa con `plan_mandos` cada vez que el juego los lee: si a la instrucción que
+  cruza el fin le tocaba leerlos después, ve ya los del cuadro siguiente, como en MAME. `run.c` los pone solo.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
-  terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
+  terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL. Si no tiene más CPU que la principal ni más IRQ que la del
+  vblank, pone `una_cpu`.
 - **La CPU principal** está aparte, en `cpu_68000.h` y `cpu_z80.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
   planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
 - **En el Z80** la línea INT es el nivel 1. En IM 2, el byte del vector lo da la placa con `Z80_INT_BUS(g)`, en su `z80_host.h`.

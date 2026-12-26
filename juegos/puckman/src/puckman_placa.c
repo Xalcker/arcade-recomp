@@ -44,5 +44,5 @@ static void terminar_cuadro(Puckman *g) { wsg_salida_hasta(&g->sonido, g->ondas,
 
 const PlanPlaca plan_placa = {
     .reiniciar = puckman_reiniciar, .cuadro = empezar_cuadro, .irq_abierta = irq_abierta, .fin = terminar_cuadro,
-    .volcado = puckman_oraculo_despues,
+    .volcado = puckman_oraculo_despues, .una_cpu = 1,
 };

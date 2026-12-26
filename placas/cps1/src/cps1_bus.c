@@ -25,9 +25,7 @@ static void rom_escribir(Cps1 *g, u32 a, u16 dato, u16 mascara)
  */
 static void cruzar_cuadro(Cps1 *g)
 {
-    if (!g->al_cruzar_cuadro || g->cyc - 4u < g->plan.fin) return;
-    g->al_cruzar_cuadro(g);
-    cps1_es_vblank(g);
+    if (plan_mandos(g)) cps1_es_vblank(g);
 }
 
 /* La E/S es de cada set (cps1_es.h): sin perfil no hay nada */

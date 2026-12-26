@@ -8,7 +8,7 @@ diciembre de 2026.
 |---|---|---|
 | `z80_correr.h` | El bucle que corre la CPU, con el intérprete y con el código recompilado, y la atención de la IRQ | Escrito aquí. Hace lo que `m68k_run` y `m68k_run_hybrid` para el 68000 |
 | `z80_placa.h` | Lo que necesita el código de [`nucleos/z80_gen`](../z80_gen/PROCEDENCIA.md): las macros `Z80RC_*` y el despachador | Escrito aquí, con el papel de [`m68k_placa.h`](../m68k_placa/PROCEDENCIA.md) |
-| `z80_escritura.h` | En qué ciclo de la instrucción cae cada escritura en memoria | Escrito aquí |
+| `z80_escritura.h` | En qué ciclo de la instrucción cae cada escritura en memoria y su primera lectura de un dato | Escrito aquí |
 
 Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.
 
@@ -26,7 +26,7 @@ placa llama a `z80_step`.
 
 ## Pruebas
 
-`test_z80_escritura.py` compara el ciclo de cada escritura con la actividad del bus de las SingleStepTests, en sus 1604 códigos (`SST_Z80`):
+`test_z80_escritura.py` compara el ciclo de cada acceso con la actividad del bus de las SingleStepTests, en sus 1604 códigos (`SST_Z80`):
 
 ```powershell
 python -m unittest discover -s nucleos/z80_placa -p "test_*.py"

@@ -176,7 +176,7 @@ static int leer_opcion(const RunOpcion *t, int n, int argc, char **argv, int *i)
 }
 
 /* Lee la línea de comandos y la comprueba. 0 si va bien; si no, el código de salida */
-static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
+static int leer_argumentos(int argc, char **argv, const RunEntrada **cual)
 {
     for (int i = 1; i < argc; i++) {
         int r = 0;
@@ -191,8 +191,8 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         for (int j = 1; j < run_placa.n_entradas; j++)
             if (!strcmp(argv[i], run_placa.entradas[j].opcion)) e = &run_placa.entradas[j];
         if (e) {
-            if (*entrada != run_placa.entradas) return uso("%s y %s son dos entradas distintas", (*entrada)->opcion, e->opcion);
-            *entrada = e;
+            if (*cual != run_placa.entradas) return uso("%s y %s son dos entradas distintas", (*cual)->opcion, e->opcion);
+            *cual = e;
         } else if (argv[i][0] == '-') return uso("opción desconocida: %s", argv[i]);
         else if (op.carpeta) return uso("argumento de más: %s", argv[i]);
         else op.carpeta = argv[i];
@@ -225,8 +225,8 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         if (muestras && 4 * muestras + 1000 > frames) frames = 4 * muestras + 1000;     /* al arrancar hay fotogramas sin IRQ */
     }
     if (jugadores < 1 || jugadores > fila->jugadores) return uso("--jugadores va de 1 a %d en %s", fila->jugadores, op.set);
-    if (jugadores > 1 && !(*entrada)->varios) return uso("la entrada de la ficha es de un jugador: --jugadores necesita otra");
-    if (sin_entrada && *entrada != run_placa.entradas) return uso("--sin-entrada y %s se contradicen", (*entrada)->opcion);
+    if (jugadores > 1 && !(*cual)->varios) return uso("la entrada de la ficha es de un jugador: --jugadores necesita otra");
+    if (sin_entrada && *cual != run_placa.entradas) return uso("--sin-entrada y %s se contradicen", (*cual)->opcion);
     op.seed = (unsigned)seed;
     op.jugadores = (int)jugadores;
 
@@ -462,9 +462,18 @@ static unsigned long resumen(long k)
     return raras;
 }
 
-static void preparar(Placa *p, long k, const RunEntrada *entrada)
+/* Las entradas del fotograma k, si no las adelantó ya una lectura que cruzó el fin del anterior (plan_mandos) */
+static const RunEntrada *entrada;
+static long siguiente;
+static void adelantar(Placa *p) { entrada->poner(p, siguiente, &op); }
+
+static void preparar(Placa *p, long k)
 {
-    if (!sin_entrada) entrada->poner(p, k, &op);
+    if (!sin_entrada) {
+        if (!p->plan.cruzado) entrada->poner(p, k, &op);
+        siguiente = k + 1;
+        p->plan.fijo.al_cruzar = adelantar;
+    }
     if (run_placa.antes) run_placa.antes(p, k);
 }
 
@@ -554,7 +563,7 @@ static int comprobar_roms(void)
 
 int main(int argc, char **argv)
 {
-    const RunEntrada *entrada = run_placa.entradas;
+    entrada = run_placa.entradas;
     const int mal = leer_argumentos(argc, argv, &entrada);
     if (mal) return mal;
     if (ayuda) return imprimir_ayuda();
@@ -595,7 +604,7 @@ int main(int argc, char **argv)
     long k;
     for (int i = 0; i < CPU_PILAS; i++) pila_min[i] = 0xFFFFFFFFu;
     for (k = desde; k < frames && !cpu_detenida(&g) && !(volcado && oraculo_hecho()); k++) {
-        preparar(&g, k, entrada);
+        preparar(&g, k);
         if (run_modo == RUN_RECOMP) run_placa.cuadro_nativo(&g);
         else if (pila) {
             plan_cuadro_inicio(&g);
@@ -603,7 +612,7 @@ int main(int argc, char **argv)
             g.cuadros++;
         } else plan_cuadro(&g);
         if (run_modo == RUN_VALIDATE) {
-            preparar(&g2, k, entrada);
+            preparar(&g2, k);
             run_placa.cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
             if (d) {

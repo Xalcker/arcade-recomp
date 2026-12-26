@@ -54,6 +54,13 @@ SEMILLA = 7                             # otra que la de MAME, que es la 1
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 
 
+CFG = """<?xml version="1.0"?>
+<mameconfig version="10"><system name="%s"><input>
+<port tag="%s" type="DIPSWITCH" mask="%d" defvalue="%d" value="%d" />
+</input></system></mameconfig>
+"""
+
+
 def leer(ruta):
     with open(ruta, encoding="utf-8") as f:
         return f.read()
@@ -314,8 +321,16 @@ class Compuertas(chasis.TablaDeLaFicha):
         return mame, rompath
 
     def mame(self, s, guion, carpeta, *opciones, **entorno):
-        """Corre MAME con un guion de mame/ (o el de esa ruta) en `carpeta`, donde deja lo suyo."""
+        """Corre MAME con un guion de mame/ (o el de esa ruta) en `carpeta`, donde deja lo suyo. MAME_DIP no es del guion: pone un
+        interruptor antes de encender («puerto máscara de_fábrica valor», en hexadecimal). Lo que pone un guion se ve desde el cuadro 1, y
+        hay juegos que los leen antes."""
         mame, rompath = self.con_mame()
+        dip = entorno.pop("MAME_DIP", None)
+        if dip:
+            puerto, *numeros = dip.split()
+            os.makedirs(os.path.join(carpeta, "cfg"), exist_ok=True)
+            with open(os.path.join(carpeta, "cfg", s + ".cfg"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(CFG % (s, puerto, *(int(x, 16) for x in numeros)))
         limpio = {c: v for c, v in os.environ.items() if not c.startswith("MAME_")}
         r = ejecutar(mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                      "-autoboot_delay", "0", "-seconds_to_run", "900", "-autoboot_script", self.juego.en("mame", guion), *opciones,

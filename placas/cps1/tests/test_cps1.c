@@ -218,24 +218,25 @@ static void al_cruzar_con_moneda(Cps1 *p) { cps1_pulsar_monedas(p, 1, 1); }
 static void entradas_al_cruzar_el_cuadro(void)
 {
     placa_de("sf2");
-    g.al_cruzar_cuadro = al_cruzar;
+    g.plan.fijo.al_cruzar = al_cruzar;
+    g.plan.cruzado = 0;
     g.plan.fin = 167680;
     g.cyc = 167676;                   /* el ciclo de bus empieza 4 antes del fin */
     OK(m68k_rd8(&g, 0x800001) == 0xFF && cruces == 0);
     g.cyc = 167680;                             /* empieza justo en el fin */
     OK(m68k_rd8(&g, 0x800001) == 0xEF && cruces == 1);
+    OK(m68k_rd16(&g, 0x800000) == 0xFFEF && cruces == 1);           /* se ponen una vez */
     cps1_pulsar(&g, 0, CPS1_B1, 0);
-    OK(m68k_rd16(&g, 0x800000) == 0xFFEF && cruces == 2);
-    cps1_pulsar(&g, 0, CPS1_B1, 0);
+    g.plan.cruzado = 0;
 
     /* la moneda que entra justo ahí se ve según cómo esté abierta su entrada en el vblank */
-    g.al_cruzar_cuadro = al_cruzar_con_moneda;
+    g.plan.fijo.al_cruzar = al_cruzar_con_moneda;
     g.ctl_monedas = 0x04;
     g.monedas_abiertas = 0;
     OK(es(0x18) == 0xFEFF);
     g.ctl_monedas = 0;
     OK(es(0x18) == 0xFFFF);
-    g.al_cruzar_cuadro = NULL;
+    g.plan.fijo.al_cruzar = NULL;
 }
 
 static void entradas_y_registros(void)
@@ -789,11 +790,11 @@ static void estado(void)
     OK(n2 == n1 && !memcmp(otra, despues, n1));
 
     /* los ganchos son de quien usa la placa: no van en el estado y cargar no los toca */
-    g.al_cruzar_cuadro = al_cruzar;
+    g.plan.fijo.al_cruzar = al_cruzar;
     u8 *con_gancho = foto_estado(programa, &n2);
     OK(n2 == n1 && !memcmp(con_gancho, despues, n1));
-    OK(leer_estado(programa, despues, n1, err, sizeof err) == 0 && g.al_cruzar_cuadro == al_cruzar);
-    g.al_cruzar_cuadro = NULL;
+    OK(leer_estado(programa, despues, n1, err, sizeof err) == 0 && g.plan.fijo.al_cruzar == al_cruzar);
+    g.plan.fijo.al_cruzar = NULL;
     free(con_gancho);
 
     /* una carga que falla no toca la placa */
