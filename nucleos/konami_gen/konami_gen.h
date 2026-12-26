@@ -12,25 +12,10 @@
 #ifndef KONAMI_GEN_H
 #define KONAMI_GEN_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "../familia6809/familia6809_placa.h"
 
-/* Dónde ve la CPU la ROM: una ventana con un banco, que eligen las líneas de SETLN, y una parte fija hasta FFFF */
-typedef struct {
-    uint16_t banco_dir, banco_tam;
-    uint8_t  banco_mascara;     /* qué líneas eligen el banco; el banco n está en n * banco_tam de la ROM */
-    uint16_t fija_dir;          /* desde ahí hasta FFFF, el final de la ROM */
-} KonamiGenMapa;
-
-typedef struct {
-    const char *programa;       /* nombre del ejecutable, para los mensajes ("simpsonsrecomp") */
-    const char *prefijo;        /* el código escribe <prefijo>_gen.h e incluye <prefijo>_recomp.h */
-    const char *set_padre;      /* el set por omisión */
-    KonamiGenMapa mapa;
-    /* Carga el programa de un set, o una imagen cruda si `imagen` no es NULL. 0 si va bien, y deja la ROM y su tamaño. El puntero vale
-     * hasta que el programa termina */
-    int (*cargar)(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err, size_t errn);
-} KonamiGenPlaca;
+/* La ventana del banco la eligen las líneas de SETLN */
+typedef F6809GenPlaca KonamiGenPlaca;
 
 /* El main del recompilador de una placa */
 int konami_gen(int argc, char **argv, const KonamiGenPlaca *placa);

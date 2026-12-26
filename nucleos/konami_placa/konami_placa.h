@@ -7,8 +7,7 @@
  *                               cuadro. El PC ya es el de la instrucción que sigue;
  *   KONAMI_PLACA_REINICIO(g)    solo si la placa puede reiniciar la CPU ahí (su perro guardián): el campo que lo dice.
  *
- * El código generado sale en cuanto hay una IRQ que atender: eso lo hace konami_correr, instrucción por instrucción y no por bloque, así
- * que las IRQ caen en la misma que con el intérprete.
+ * El despachador, konami_nativo, es el de toda la familia del 6809 (nucleos/familia6809/familia6809_recomp.h).
  */
 #ifndef KONAMI_PLACA_H
 #define KONAMI_PLACA_H
@@ -20,42 +19,20 @@
 #error "define KONAMI_PLACA_DESPUES(g) antes de incluir konami_placa.h"
 #endif
 
-/* Una función generada: corre desde cpu.pc. 1 si hay que volver al despachador, 2 si terminó el cuadro */
-typedef int (*KonamiRecompFn)(struct KONAMI_HOST *g);
-
-/* Tras una instrucción que empezó en el ciclo `antes`: la métrica, la placa al día y si hay que volver al despachador. 0: seguir */
-static inline int konami_tras_instruccion(struct KONAMI_HOST *g, uint64_t antes)
-{
-    if ((const void *)g == metrica_de) {
-        metrica.ins_nat += (unsigned)!g->cpu.bloque;
-        metrica.nat += g->cyc - antes;
-    }
+#define F6809_R(n) konami_##n
+#define F6809_R_FN KonamiRecompFn
+#define F6809_R_HOST struct KONAMI_HOST
+#define F6809_R_SIN_ROM KON_SIN_ROM
+#define F6809_R_EMPIEZA(k) (!(k)->bloque)
+#define F6809_R_SALE(k) 0
+#define F6809_R_DESPUES(g) KONAMI_PLACA_DESPUES(g)
 #ifdef KONAMI_PLACA_REINICIO
-    KONAMI_PLACA_REINICIO(g) = 0;
+#define F6809_R_REINICIO(g) KONAMI_PLACA_REINICIO(g)
 #endif
-    if (KON_RARO(KONAMI_PLACA_DESPUES(g))) return 2;
-#ifdef KONAMI_PLACA_REINICIO
-    if (KON_RARO(KONAMI_PLACA_REINICIO(g))) return 1;
-#endif
-    return KON_RARO(konami_por_atender(&g->cpu));
-}
+#include "../familia6809/familia6809_recomp.h"
 
 /* Una instrucción generada: KONAMI_INI(largo, la que sigue), lo que hace y KONAMI_FIN */
 #define KONAMI_INI(largo, sig) antes = g->cyc; k->pc = (sig); g->cyc += k->bloque ? 0u : (largo)
-#define KONAMI_FIN do { const int r_ = konami_tras_instruccion(g, antes); if (KON_RARO(r_)) return r_; } while (0)
-
-/* Generado (dispatch.c): la función que tiene ese lugar de la ROM, o 0 */
-KonamiRecompFn recomp_lookup(uint32_t donde);
-
-/* El despachador, para konami_correr: busca la función del PC y la corre. Devuelve 0 si no ejecutó nada: entonces el intérprete hace una
- * instrucción, y la métrica anota por qué */
-static inline int konami_nativo(struct KONAMI_HOST *g)
-{
-    const uint32_t donde = konami_en_rom(g, g->cpu.pc);
-    const KonamiRecompFn f = donde != KON_SIN_ROM ? recomp_lookup(donde) : 0;
-    if (f) return f(g);
-    metrica_motivo(g, donde != KON_SIN_ROM ? MOTIVO_FALTA : MOTIVO_RAM, donde != KON_SIN_ROM ? donde : g->cpu.pc);
-    return 0;
-}
+#define KONAMI_FIN do { const int r_ = konami_tras_instruccion(g, antes); if (__builtin_expect(r_, 0)) return r_; } while (0)
 
 #endif

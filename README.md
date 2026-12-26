@@ -253,6 +253,16 @@ python -m unittest discover -s nucleos/konami -p "test_*.py"
 python -m unittest discover -s nucleos/konami_gen -p "test_*.py"
 ```
 
+[`nucleos/m6809/`](nucleos/m6809/PROCEDENCIA.md), [`nucleos/m6809_placa/`](nucleos/m6809_placa/PROCEDENCIA.md) y [`nucleos/m6809_gen/`](nucleos/m6809_gen/PROCEDENCIA.md): lo mismo para el 6809 (MC6809 y HD6309 en modo emulación). Lo que comparten las dos CPU está en [`nucleos/familia6809/`](nucleos/familia6809/PROCEDENCIA.md). Pruebas:
+
+```powershell
+python -m unittest discover -s nucleos/m6809 -p "test_*.py"
+```
+
+```powershell
+python -m unittest discover -s nucleos/m6809_gen -p "test_*.py"
+```
+
 [`nucleos/konami_sonido/`](nucleos/konami_sonido/PROCEDENCIA.md): la placa de sonido de TMNT2, Sunset Riders y The Simpsons (Z80, YM2151 y K053260), con su mezcla.
 
 [`placas/comun/`](placas/comun/README.md): el chasis de las placas con un 68000, un Z80 o una CPU Konami. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos. Pruebas:

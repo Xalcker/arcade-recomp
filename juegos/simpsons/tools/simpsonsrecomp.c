@@ -19,7 +19,7 @@ int main(int argc, char **argv)
 {
     static const KonamiGenPlaca placa = {
         .programa = "simpsonsrecomp", .prefijo = "simpsons", .set_padre = "simpsons",
-        .mapa = { SI_BANCO_DIR, SI_BANCO_TAM, SI_BANCOS, SI_FIJA_DIR }, .cargar = cargar,
+        .mapa = { .banco_dir = SI_BANCO_DIR, .banco_tam = SI_BANCO_TAM, .banco_mascara = SI_BANCOS, .fija_dir = SI_FIJA_DIR }, .cargar = cargar,
     };
     return konami_gen(argc, argv, &placa);
 }

@@ -21,7 +21,8 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
 int main(int argc, char **argv)
 {
     static const KonamiGenPlaca placa = {
-        .programa = "pruebagen", .prefijo = "prueba", .set_padre = "prueba", .mapa = { 0x6000, 0x2000, 0x3F, 0x8000 }, .cargar = cargar,
+        .programa = "pruebagen", .prefijo = "prueba", .set_padre = "prueba", .cargar = cargar,
+        .mapa = { .banco_dir = 0x6000, .banco_tam = 0x2000, .banco_mascara = 0x3F, .fija_dir = 0x8000 },
     };
     return konami_gen(argc, argv, &placa);
 }

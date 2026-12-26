@@ -8,7 +8,8 @@ compila con su propio tipo (`KONAMI_HOST`). Hecho el 25 de diciembre de 2026.
 | `konami_correr.h` | El bucle que corre la CPU, con el intérprete y con el código recompilado, y la atención de la IRQ y la FIRQ | Escrito aquí, con el papel de [`z80_correr.h`](../z80_placa/PROCEDENCIA.md) |
 | `konami_placa.h` | Lo que necesita el código de [`nucleos/konami_gen`](../konami_gen/PROCEDENCIA.md) | Escrito aquí, con el papel de `z80_placa.h` |
 
-Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.
+El cuerpo de los dos es el de [`nucleos/familia6809`](../familia6809/PROCEDENCIA.md), que comparten con el 6809. Todo es del mismo titular, con
+licencia **MIT**. No contiene código de MAME.
 
 Lo usa el chasis (`placas/comun/src/cpu_konami.h`), y una placa no tiene que incluirlo por su cuenta. Lo que sí pone la placa es
 `konami_en_rom`, que dice en qué lugar de la ROM está lo que la CPU ve en cada dirección.
