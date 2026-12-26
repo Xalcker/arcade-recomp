@@ -219,6 +219,15 @@ static void t_sonido(void)
     g.rep.ahora = g.audio.origen + 1523332848271810u;
     ddragon_sonido_escribir(&g, 0x2800, 0x08);
     CHECK(g.audio.ym_n == 27129492, "la muestra de una hora se cuenta con todos sus dígitos: %llu", (unsigned long long)g.audio.ym_n);
+
+    /* Un ciclo del sonido puede caer un pelo antes de la mezcla y hacerse después. Salió en el segundo 48 de Double Dragon II, en la primera mezcla de
+     * un segundo: sin mirarlo, la resta daba la vuelta y el chip sacaba un millón de muestras de más */
+    g.audio.mezclas = 48 * 50;
+    g.audio.ym_n = 48 * 55930 + 1;
+    g.rep.ahora = g.audio.origen - 2505600u;
+    ddragon_sonido_escribir(&g, 0x2801, 0x00);
+    CHECK(g.audio.ym_n == 48 * 55930 + 1, "antes de la última mezcla no falta ninguna: %llu", (unsigned long long)g.audio.ym_n);
+    CHECK(ddragon_sonido_leer(&g, 0x2801) & 0x80, "y el chip queda ocupado tras la escritura");
 }
 
 /* --- El estado guardado --- */

@@ -11,10 +11,12 @@
 #define ENTRE_MEZCLAS (REPARTO_SEGUNDO / MEZCLAS_HZ)
 
 /* --- Las muestras de cada chip, hasta la hora de cada acceso, contando la que cae en ella, como MAME ---
- * Una hora en attosegundos da la vuelta a los 18 segundos: se cuenta desde la última mezcla */
+ * Una hora en attosegundos da la vuelta a los 18 segundos: se cuenta desde la última mezcla. Una CPU puede ir hasta un ciclo detrás de ella: lo que
+ * haga ahí no pide más muestras, porque la mezcla ya las sacó */
 
 static u64 muestras_en(const DdAudio *s, u64 hora, u32 hz)
 {
+    if (reparto_antes(hora, s->origen)) return 0;
     const u64 x = s->mezclas % MEZCLAS_HZ * ENTRE_MEZCLAS + (hora - s->origen);
     return s->mezclas / MEZCLAS_HZ * hz + (x / 1000000000u * hz + x % 1000000000u * hz / 1000000000u) / 1000000000u + 1u;
 }
@@ -77,7 +79,7 @@ u8 dd_ym_leer(Dd *g, int dir)
     DdAudio *s = &g->audio;
     if (!dir) return 0xFF;                      /* con A0 = 0 no contesta */
     ym_hasta(s, g->rep.ahora);
-    return opm_temp_estado(&s->temp, g->rep.ahora - s->origen);
+    return opm_temp_estado(&s->temp, reparto_antes(g->rep.ahora, s->origen) ? 0 : g->rep.ahora - s->origen);
 }
 
 void dd_ym_escribir(Dd *g, int dir, u8 v)
