@@ -20,7 +20,12 @@ cada instrucción. Lo que cambia:
 - **El banco lo elige una escritura,** no una instrucción. La placa dice en su `M6809GenPlaca` en qué dirección (`banco_puerto`) y desde qué bit del dato
   (`banco_bit`). Con `LDA #n` y `STA puerto` se sabe cuál queda; si el dato se calculó, no, y se prueba en todos.
 - **Al correr, el cambio lo avisa la placa** con `cpu.cambio`, y el código generado vuelve al despachador después de esa instrucción.
-- **Tablas de saltos:** `LDX #tabla ... JMP [A,X]` y `LDX #tabla ... LDX A,X ... JSR ,X`.
+- **Una rutina corta que cambia el banco** (`JSR rutina` y después `JSR` a la ventana) se mira hasta su retorno, para saber cuál deja. Si el código de
+  un banco toca el registro y no se sabe qué puso, sigue en ese mismo.
+- **Tablas de saltos:** `LDX #tabla ... JMP [A,X]`, `LDX #tabla ... LDX A,X ... JSR ,X` y una tabla de tablas (`LDY #tablas`, `LDY A,Y`, `JMP [A,Y]`).
+  Puede haber ceros entre sus entradas, y una llamada entre el `LDX` y el salto.
+- **Lo que se sabe de los registros sigue por las ramas** (hasta 64 instrucciones): así salen la rutina que se elige entre varias (`LDX #una`,
+  `BEQ`, `LDX #otra`, `JMP ,X`) y la lista que se recorre (`LEAX 5,X` hasta dar con la suya y `JSR [1,X]`).
 - **La traza de una partida** (`--trace`) agrega lo que no se ve en el código.
 
 Lo que no está en el código generado lo hace el intérprete, instrucción por instrucción. Un error del análisis cuesta velocidad, no exactitud.
