@@ -7,10 +7,11 @@
 static int fallos;
 #define OK(c) do { if (!(c)) { fallos++; printf("FALLO línea %d: %s\n", __LINE__, #c); } } while (0)
 
-static uint8_t losetas[0x400], paletas[0x400], formas[16], lugares[16], gfx[2 * PACV_GFX_BANCO], proms[0x120];
+static uint8_t losetas[0x400], paletas[0x400], formas[16], lugares[16], proms[0x120];
+static uint8_t de_losetas[2 * PACV_GFX_BANCO], de_sprites[2 * PACV_GFX_BANCO];
 static uint8_t rgb[PACV_ANCHO * PACV_ALTO * 3];
 static PacmanCorte corte;
-static PacmanVideo v = { losetas, paletas, formas, lugares, 0, gfx, proms, 0 };
+static PacmanVideo v = { losetas, paletas, formas, lugares, 0, de_losetas, de_sprites, proms, 0 };
 
 static void dibujar(uint8_t control, int corridos)
 {
@@ -23,10 +24,10 @@ static uint8_t rojo(int x, int y) { return rgb[3 * (y * PACV_ANCHO + x)]; }
 int main(void)
 {
     /* La loseta 1 y el sprite 1 son todos del número 3 en el banco 0 y del 1 en el banco 1 */
-    memset(gfx + 16, 0xFF, 16);
-    memset(gfx + 0x1000 + 64, 0xFF, 64);
-    memset(gfx + PACV_GFX_BANCO + 16, 0x0F, 16);
-    memset(gfx + PACV_GFX_BANCO + 0x1000 + 64, 0x0F, 64);
+    memset(de_losetas + 16, 0xFF, 16);
+    memset(de_sprites + 64, 0xFF, 64);
+    memset(de_losetas + PACV_GFX_BANCO + 16, 0x0F, 16);
+    memset(de_sprites + PACV_GFX_BANCO + 64, 0x0F, 64);
     /* El color n tiene de rojo 0x21, 0x47 o 0x97, según el bit; los del segundo banco, además, todo el azul */
     proms[1] = 1; proms[2] = 2; proms[3] = 4;
     proms[16 + 1] = 0xC0 | 1;

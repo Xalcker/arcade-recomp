@@ -9,7 +9,7 @@ typedef uint8_t Imagen[PACV_ALTO][PACV_ANCHO];
 
 /* Lo que se ve de la placa, en el instante del corte */
 typedef struct {
-    const uint8_t *gfx, *tabla;
+    const uint8_t *losetas, *sprites, *tabla;
     unsigned paleta, color;     /* los que suman sus bancos */
     uint8_t mem[PACV_VISTA];
 } Vista;
@@ -23,7 +23,9 @@ static void mirar(const PacmanVideo *p, const PacmanCorte *corte, Vista *v)
     v->mem[PACV_CONTROL] = p->control;
     for (int i = corte->tardes - 1; i >= 0; i--) v->mem[corte->tarde[i].donde] = corte->tarde[i].antes;
     const uint8_t control = v->mem[PACV_CONTROL];
-    v->gfx = p->gfx + (control & PACV_GRAFICOS ? PACV_GFX_BANCO : 0);
+    const unsigned banco = control & PACV_GRAFICOS ? PACV_GFX_BANCO : 0;
+    v->losetas = p->gfx_losetas + banco;
+    v->sprites = p->gfx_sprites + banco;
     v->tabla = p->proms + 0x20;
     v->paleta = control & PACV_TABLA ? 0x20u : 0;
     v->color = control & PACV_COLORES ? 0x10u : 0;
@@ -64,7 +66,7 @@ static void losetas(const Vista *v, Imagen img)
     for (int fila = 0; fila < PACV_ALTO / 8; fila++)
         for (int col = 0; col < PACV_ANCHO / 8; col++) {
             const unsigned d = sitio(col, fila), paleta = v->mem[PACV_PALETAS + d] & 0x1Fu;
-            const uint8_t *b = v->gfx + 16 * v->mem[PACV_LOSETAS + d];
+            const uint8_t *b = v->losetas + 16 * v->mem[PACV_LOSETAS + d];
             for (int y = 0; y < 8; y++)
                 for (int x = 0; x < 8; x++) {
                     const int px = col * 8 + x, py = fila * 8 + y;
@@ -79,7 +81,7 @@ static void losetas(const Vista *v, Imagen img)
 static void sprite(const Vista *v, Imagen img, const uint8_t *forma, int sx, int sy)
 {
     static const uint8_t CUARTO[4] = { 8, 16, 24, 0 };          /* dónde está cada grupo de cuatro píxeles de una fila */
-    const uint8_t *b = v->gfx + 0x1000 + 64 * (forma[0] >> 2);
+    const uint8_t *b = v->sprites + 64 * (forma[0] >> 2);
     const unsigned paleta = forma[1] & 0x1Fu;
     for (int y = 0; y < 16; y++)
         for (int x = 0; x < 16; x++) {

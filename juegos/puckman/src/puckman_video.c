@@ -9,7 +9,7 @@ void puckman_video_dibujar(const Puckman *g, u8 *rgb)
 {
     const PacmanVideo p = {
         .losetas = g->ram + PM_VIDEO, .paletas = g->ram + PM_COLOR, .formas = g->ram + PM_SPRITES, .lugares = g->sprites_xy,
-        .control = puckman_video_control(g), .gfx = g->gfx, .proms = g->proms, .corridos = 3,
+        .control = puckman_video_control(g), .gfx_losetas = g->gfx, .gfx_sprites = g->gfx + PACV_GFX_BANCO, .proms = g->proms, .corridos = 3,
     };
     pacv_dibujar(&p, &g->corte, rgb);
 }

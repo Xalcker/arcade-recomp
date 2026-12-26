@@ -13,8 +13,8 @@
 #define PACV_ANCHO 288
 #define PACV_ALTO  224
 
-/* Los bancos: los gráficos de un banco son 4 KB de losetas y 4 KB de sprites. Pac-Man solo tiene el 0 de todo */
-#define PACV_GFX_BANCO 0x2000u
+/* Los bancos: cada uno tiene 256 losetas y 64 sprites, 4 KB de cada cosa. Pac-Man solo tiene el 0 de todo */
+#define PACV_GFX_BANCO 0x1000u
 enum {
     PACV_VOLTEO   = 1,          /* las losetas, de cabeza. Los sprites los mueve el juego */
     PACV_GRAFICOS = 2,          /* el segundo banco de losetas y de sprites */
@@ -50,7 +50,7 @@ static inline void pacv_escribir(PacmanCorte *c, unsigned donde, uint8_t antes, 
 typedef struct {
     const uint8_t *losetas, *paletas, *formas, *lugares;        /* las memorias de la placa */
     uint8_t control;
-    const uint8_t *gfx;         /* PACV_GFX_BANCO por banco */
+    const uint8_t *gfx_losetas, *gfx_sprites;   /* sus dibujos: PACV_GFX_BANCO de cada uno por banco, seguidos */
     const uint8_t *proms;       /* 32 bytes de colores y los de la tabla de paletas: 4 por paleta */
     int corridos;               /* cuántos de los primeros sprites salen un píxel más allá: 3 en Pac-Man */
 } PacmanVideo;
