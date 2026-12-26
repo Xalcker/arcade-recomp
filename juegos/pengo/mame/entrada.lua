@@ -1,35 +1,43 @@
--- La entrada de prueba en MAME, con las mismas reglas que `pengorun` (ficha y avanzar en tools/pengorun.c). Lo que tienen todas
--- (MAME_JUGADORES, MAME_SEMILLA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
+-- La entrada de prueba de Pengo en MAME, con las mismas reglas que `pengorun` (ficha y jugar en tools/pengorun.c). Lo que tienen
+-- todas (MAME_JUGADORES, MAME_SEMILLA, MAME_PARTIDA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
 --
---   MAME_ENTRADA   ficha (la de la ficha, P1 sola) o avanzar (la de `pengorun --avanzar`)
+--   MAME_ENTRADA    ficha (la de la ficha) o jugar (la de `pengorun --jugar`)
+--
+-- El mueble de mesa (--mesa) y la prueba de tableros (--tableros) no van aquí: el juego lee sus interruptores en el cuadro 0, antes de que
+-- MAME haga caso a un guion. Se ponen en su menú (Tab, DIP Switches), que los guarda para la siguiente vez.
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
 local E = dofile(aqui .. "../../../placas/comun/mame/entrada.lua")
 
--- POR COMPLETAR (G2): dónde está cada control en MAME. E.mando(puerto, primero, cuántos): arriba, abajo, izquierda, derecha, B1, B2...
--- son `cuántos` bits seguidos desde `primero`; E.campo(puerto, máscara): uno solo
+-- Arriba, abajo, izquierda, derecha y el botón
 local jugadores = {}
-for j = 0, 2 - 1 do
-  jugadores[j] = { mando = E.mando(":P" .. j + 1, 0x01, 4 + 1), moneda = E.campo(":SYSTEM", 0x01 << j),
-                   start = E.campo(":SYSTEM", 0x10 << j) }
+for j = 0, 1 do
+  local puerto = j == 0 and ":IN0" or ":IN1"
+  local mando = E.mando(puerto, 0x01, 4)
+  mando[4] = E.campo(puerto, 0x80)
+  jugadores[j] = { mando = mando, moneda = E.campo(":IN0", 0x10 << j), start = E.campo(":IN1", 0x20 << j) }
 end
 
--- `pengorun` cuenta los fotogramas desde 1: su fotograma k es el que ve lo que se pone al terminar el k - 1
-local function avanzar(k)
+-- Al jugar, cada uno sigue la regla de la ficha, con su moneda 12 fotogramas después de la del anterior. La partida grabada, mientras
+-- dura, manda en los mandos, y el Start es el de tantos jugadores como sean
+local partida, fichas = E.partida("abidABID."), {}
+for j = 0, E.jugadores - 1 do
+  fichas[j] = E.ficha({ mando = jugadores[j].mando, moneda = jugadores[j].moneda }, { moneda_en = 300 + 12 * j, controles = 5 })
+end
+
+-- El fotograma k de `pengorun` es el que ve lo que se pone al terminar el k - 1
+local function jugar(k)
   k = k + 1
+  local letra = partida(k)
   for j = 0, E.jugadores - 1 do
-    local jug, h = jugadores[j], k + E.semilla * 17 + j * 53
-    local m = (h // 90) % 2 == 1 and 0x04 or 0x08
-    if h % 8 < 4 then m = m | 0x10 end
-    if h % 48 < 6 then m = m | 0x20 end
-    E.pon(jug.moneda, E.cae(k, 500, 300 + 12 * j, 3))
-    E.pon(jug.start, E.cae(k, 500, 330 + 12 * j, 3))
-    E.pulsar(jug.mando, m)
+    fichas[j](k)
+    if letra then E.pulsar(jugadores[j].mando, letra == 8 and 0 or 1 << (letra & 3) | (letra & 4) << 2) end
   end
+  E.pon(jugadores[E.jugadores - 1].start, E.cae(k, 500, 330, 3))
 end
 
-local ficha = E.ficha(jugadores[0], { moneda_en = 300, controles = 8 })
+local ficha = E.ficha(jugadores[0], { moneda_en = 300, controles = 5 })
 return E.elegir({
   ficha = { poner = function(k) ficha(k + 1) end,
             texto = "moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha" },
-  avanzar = { poner = avanzar, texto = "avanzar, " .. E.jugadores .. " jugadores" },
+  jugar = { poner = jugar, texto = "jugar, " .. E.jugadores .. " jugadores" },
 }, 2)

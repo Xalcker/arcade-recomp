@@ -33,15 +33,19 @@ con otro set (`--set`), corre el intérprete, a la misma velocidad de juego. Par
 Usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/pengo/`.
 
-POR COMPLETAR (G7): cuántos juegan y qué hace cada botón, qué guarda la placa al apagarse y qué hace F2 (el interruptor de prueba).
+Juegan dos por turnos, como en el mueble vertical: cualquiera de los dos mandos mueve al que le toca. La palanca mueve a Pengo y el
+primer botón empuja el bloque que tiene delante o, si no se puede mover, lo rompe. F2 pone o quita el interruptor de prueba, que comprueba la
+RAM y las ROM. Los interruptores DIP quedan como de fábrica: todavía no están en el menú (en `pengorun`, `--dsw1` y `--dsw2`).
+
+La placa no guarda nada al apagar: el récord se pierde, como en el arcade. El estado guardado sirve para la misma versión del
+programa y el mismo set; si cambia cualquiera de los dos, se rechaza.
 
 ## Sin ventana: `pengorun`
 
 Corre el juego sin ventana y es lo que usan las comprobaciones contra MAME. Entre otras opciones: `--mode interp|recomp|validate`,
-`--frames N`, `--avanzar`, `--jugadores N`, `--png CARPETA --cada N` y `--wav ARCHIVO`. La lista completa la da
-`pengorun --ayuda`.
+`--frames N`, `--jugar`, `--partida ARCHIVO`, `--jugadores 2 --mesa` (el mueble de mesa, con la pantalla volteada para el jugador 2),
+`--tableros` (pasa de nivel en nivel), `--png CARPETA --cada N` y `--wav ARCHIVO`. La lista completa la da `pengorun --ayuda`.
 
 ## Cómo se comprobó
 
-La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta, con lo que quedó acotado, en
-[`ESTADO.md`](ESTADO.md). Lo que falta: POR COMPLETAR (G7).
+La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta en [`ESTADO.md`](ESTADO.md).

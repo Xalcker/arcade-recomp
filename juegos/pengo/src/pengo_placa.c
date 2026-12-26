@@ -10,33 +10,48 @@
 void pengo_encender(Pengo *g)
 {
     memset(g->ram, 0, sizeof g->ram);
-    memset(g->mando, 0, sizeof g->mando);
-    g->monedas = g->start = 0;
+    memset(g->sprites_xy, 0, sizeof g->sprites_xy);
+    g->latch = 0;
+    memset(&g->escritura, 0, sizeof g->escritura);
+    memset(&g->corte, 0, sizeof g->corte);
+    wsg_salida_iniciar(&g->sonido, PENGO_RELOJ);
+    g->ranuras = 0;
+    memset(g->pulso, 0, sizeof g->pulso);
+    pengo_entradas(g, 0, 0, 0, 0);
     plan_encender(g, &pengo_maquina);
 }
 
+static int irq_abierta(const Pengo *g, int nivel) { (void)nivel; return g->latch >> PENGO_L_IRQ & 1; }
+
 void pengo_reiniciar(Pengo *g)
 {
+    g->latch = 0;
+    wsg_salida_encender(&g->sonido, g->ondas, 0, g->cyc);
     plan_reiniciar(g);
 }
 
-void pengo_entradas(Pengo *g, const u8 mando[4], u8 monedas, u8 start)
+void pengo_entradas(Pengo *g, u8 p1, u8 p2, u8 monedas, u8 start)
 {
-    memcpy(g->mando, mando, sizeof g->mando);
-    g->monedas = monedas;
+    g->p1 = p1;
+    g->p2 = p2;
     g->start = start;
+    g->monedas = 0;
+    for (int j = 0; j < 3; j++) {
+        if ((monedas & ~g->ranuras) >> j & 1 && !g->pulso[j]) g->pulso[j] = 2;
+        if (!g->pulso[j]) continue;
+        g->pulso[j]--;
+        g->monedas |= (u8)(1u << j);
+    }
+    g->ranuras = monedas;
 }
 
-/* POR COMPLETAR (G5): la CPU de sonido y sus chips van en pengo_sonido.c (juegos/snowbros/src/snowbros_sonido.c es el ejemplo con
- * un chip y juegos/xmen/src/xmen_sonido.c, con dos), y esta función pasa ahí */
-size_t pengo_audio(Pengo *g, int16_t *muestras, size_t max)
-{
-    (void)g; (void)muestras; (void)max;
-    return 0;
-}
+size_t pengo_audio(Pengo *g, int16_t *muestras, size_t max) { return wsg_salida_leer(&g->sonido, muestras, max); }
 
-/* Lo que la placa hace al empezar el vblank (.vblank: copiar los sprites, por ejemplo) y al terminar el cuadro (.fin: poner al día la
- * CPU de sonido) se agrega aquí; planificador.h dice todo lo que se puede poner */
+/* La imagen del cuadro anterior ya se dibujó: lo que le llegó tarde se ve en este */
+static void empezar_cuadro(Pengo *g) { g->corte.tardes = 0; }
+static void terminar_cuadro(Pengo *g) { wsg_salida_hasta(&g->sonido, g->ondas, g->cyc); }
+
 const PlanPlaca plan_placa = {
-    .reiniciar = pengo_reiniciar, .volcado = pengo_oraculo_despues,
+    .reiniciar = pengo_reiniciar, .cuadro = empezar_cuadro, .irq_abierta = irq_abierta, .fin = terminar_cuadro,
+    .volcado = pengo_oraculo_despues, .una_cpu = 1,
 };

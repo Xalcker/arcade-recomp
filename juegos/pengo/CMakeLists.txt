@@ -10,5 +10,4 @@ cmake_minimum_required(VERSION 3.20)
 project(pengo C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")
-# Los chips que ya están en nucleos/ se agregan aquí cuando la placa los use: namco_wsg
-arcade_placa_propia(pengo bus_z80 z80 z80_placa)
+arcade_placa_propia(pengo bus_z80 namco_wsg pacman_video remuestreo z80 z80_placa)
