@@ -13,6 +13,7 @@ void puckman_encender(Puckman *g)
     memset(g->sprites_xy, 0, sizeof g->sprites_xy);
     memset(g->wsg, 0, sizeof g->wsg);
     g->latch = g->vector = 0;
+    g->escribe_cyc = g->escribe_n = g->tardes = 0;
     g->p1 = g->p2 = g->monedas = g->start = g->servicio = 0;
     plan_encender(g, &puckman_maquina);
 }
@@ -33,6 +34,9 @@ void puckman_entradas(Puckman *g, u8 p1, u8 p2, u8 monedas, u8 start)
     g->start = start;
 }
 
+/* La imagen del cuadro anterior ya se dibujó: lo que le llegó tarde se ve en este */
+static void empezar_cuadro(Puckman *g) { g->tardes = 0; }
+
 /* POR COMPLETAR (G5): el sonido de Namco va en puckman_sonido.c, y esta función pasa ahí */
 size_t puckman_audio(Puckman *g, int16_t *muestras, size_t max)
 {
@@ -43,5 +47,5 @@ size_t puckman_audio(Puckman *g, int16_t *muestras, size_t max)
 }
 
 const PlanPlaca plan_placa = {
-    .reiniciar = puckman_reiniciar, .irq_abierta = irq_abierta, .volcado = puckman_oraculo_despues,
+    .reiniciar = puckman_reiniciar, .cuadro = empezar_cuadro, .irq_abierta = irq_abierta, .volcado = puckman_oraculo_despues,
 };

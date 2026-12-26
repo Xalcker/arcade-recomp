@@ -46,6 +46,7 @@ static const char *comparar(const Puckman *a, const Puckman *b)
 {
     if (memcmp(a->sprites_xy, b->sprites_xy, sizeof a->sprites_xy)) return "posición de los sprites";
     if (memcmp(a->wsg, b->wsg, sizeof a->wsg)) return "registros del sonido";
+    if (a->tardes != b->tardes || memcmp(a->tarde, b->tarde, sizeof a->tarde)) return "lo que no llegó a la imagen";
     if (a->latch != b->latch || a->vector != b->vector) return "latch o vector";
     if (a->p1 != b->p1 || a->p2 != b->p2 || a->monedas != b->monedas || a->start != b->start) return "entradas";
     return NULL;

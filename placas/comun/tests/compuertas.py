@@ -377,7 +377,8 @@ class Compuertas(chasis.TablaDeLaFicha):
         tmp, roms = self.tmp(), self.roms()
         nuestras = os.path.join(tmp, "nuestras")
         os.mkdir(nuestras)
-        self.mame(s, guion, tmp, **dict(entorno or {}, MAME_CADA=cada, MAME_CUADROS=frames - 1))
+        # -norotate: la imagen, como la dibuja el circuito, también si el monitor va girado
+        self.mame(s, guion, tmp, "-norotate", **dict(entorno or {}, MAME_CADA=cada, MAME_CUADROS=frames - 1))
         self.correr(roms, "--set", s, "--frames", frames, "--png", nuestras, "--cada", cada, *opciones)
         r = oraculo.imagenes(os.path.join(tmp, "snap", s), nuestras, cada)
         self.assertEqual(len(r["capturas"]), frames // cada)

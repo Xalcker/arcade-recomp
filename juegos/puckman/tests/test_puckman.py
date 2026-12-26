@@ -7,10 +7,13 @@ import glob
 import os
 import sys
 import unittest
+from unittest import mock
 
 JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(JUEGO)), "placas", "comun", "tests"))
 import compuertas  # noqa: E402
+import oraculo  # noqa: E402
+import programa_al_azar  # noqa: E402
 
 
 class PuckMan(compuertas.Compuertas, unittest.TestCase):
@@ -39,6 +42,35 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
                 for a in archivos:
                     with open(a, "rb") as f, open(de_mame + a[len(nuestro):], "rb") as g:
                         self.assertEqual(f.read(), g.read(), os.path.basename(a))
+
+    def programa_como_en_mame(self, programa, cuadros, cada):
+        """Corre un programa inventado en MAME y aquí, con los gráficos del padre, y compara las capturas."""
+        self.con_mame()
+        tmp = self.tmp()
+        ruta, nuestras = os.path.join(tmp, "programa.bin"), os.path.join(tmp, "nuestras")
+        with open(ruta, "wb") as f:
+            f.write(programa)
+        os.mkdir(nuestras)
+        if not hasattr(type(self), "con_programa"):
+            type(self).con_programa = self.compilador.programa(
+                "con_programa", [self.juego.en("tools", "puckmanrun.c"), compuertas.chasis.RUN, self.juego.en("tests", "programa.c")],
+                ["-Dpuckman_cargar_set=cargar_con_programa"])
+        self.mame("puckman", "programa.lua", tmp, "-norotate", MAME_PROGRAMA=ruta,
+                  MAME_CADA=cada, MAME_CUADROS=cuadros - 1)
+        with mock.patch.dict(os.environ, MAME_PROGRAMA=ruta):
+            self.correr(self.roms(), "--sin-entrada", "--frames", cuadros, "--png", nuestras, "--cada", cada,
+                        exe=self.con_programa)
+        return oraculo.imagenes(os.path.join(tmp, "snap", "puckman"), nuestras, cada)
+
+    @compuertas.compuerta(4)
+    def test_g4_un_programa_que_escribe_al_azar_se_ve_como_en_mame(self):
+        """Sprites en cualquier sitio, el volteo, y escrituras a uno y otro lado del corte del cuadro.
+
+        Con otra semilla puede salir algún cuadro distinto en una sola loseta: si la escritura cae en el mismo ciclo del corte, el
+        redondeo de los tiempos de MAME decide si se ve (pasó en 4 de los 19 empates que se miraron). Aquí nunca se ve."""
+        r = self.programa_como_en_mame(programa_al_azar.programa(1, programa_al_azar.VIDEO), 200, 1)
+        self.assertEqual(len(r["capturas"]), 200)
+        self.assertTrue(r["iguales"], [(c["archivo"], c["distintos"], c["caja"]) for c in r["capturas"] if c["distintos"]][:8])
 
 
 if __name__ == "__main__":

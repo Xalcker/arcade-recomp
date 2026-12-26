@@ -67,10 +67,9 @@ static void escribir(struct Z80_HOST *g, const BusZ80Mapa *m, uint16_t a, uint8_
         bus_z80_sin_dispositivo(g, a);
         return;
     }
-    if (r->tipo == BUS_Z80_TIPO_RAM) ((uint8_t *)g + r->mem)[b - r->ini] = v;
-    if (!r->escribir) return;
     if (r->tipo == BUS_Z80_TIPO_ES && m->al_escribir) m->al_escribir(g, (uint16_t)(a & m->mascara), v);
-    r->escribir(g, b, v);
+    if (r->escribir) r->escribir(g, b, v);
+    if (r->tipo == BUS_Z80_TIPO_RAM) ((uint8_t *)g + r->mem)[b - r->ini] = v;
 }
 
 uint8_t z80_read(struct Z80_HOST *g, uint16_t a)

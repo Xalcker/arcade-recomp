@@ -936,7 +936,7 @@ Titan (hack of Pac-Man)
   | 0x4C00-0x4FEF | 0xA000 | RAM de trabajo | la misma |
   | 0x4FF0-0x4FFF | 0xA000 | RAM de los 8 sprites (forma y paleta) | la misma |
   | 0x5000-0x5007 | 0xAF38 | `IN0` | latch LS259, un bit por dirección: 0 IRQ, 1 sonido, 3 volteo, 4 y 5 luces de Start, 6 monedero, 7 contador de monedas |
-  | 0x5040-0x505F | 0xAF00 | `IN1` | registros del WSG (4 bits) |
+  | 0x5040-0x505F | 0xAF00 | `IN1` | registros del WSG (4 bits), uno por dirección |
   | 0x5060-0x506F | 0xAF00 | `IN1` | posición X e Y de los 8 sprites |
   | 0x5070-0x507F | 0xAF00 | `IN1` | nada |
   | 0x5080 | 0xAF3F | `DSW1` | nada |
@@ -980,6 +980,15 @@ Titan (hack of Pac-Man)
 - Reloj de píxel 6144000 Hz; total 384x264; horizontal visible 0 a 288, vertical visible 0 a 224.
 - IRQ de nivel 1 en la línea 224, hasta que el juego la reconoce.
 - Perro guardián de 16 cuadros.
+- **La imagen (G4),** medida en MAME 0.289 y comparada píxel a píxel:
+  - Son 36x28 losetas de 8x8. Las 32 columnas de en medio van por filas en la memoria (la fila f y la columna c, en 32 × (f + 2) + c − 2);
+    las dos de cada orilla, que en el mueble son las filas de arriba y de abajo, ocupan a lo largo las cuatro filas que sobran.
+  - Los 8 sprites son de 16x16, con volteo en X y en Y. El 0 va encima de todos, y los tres primeros salen un píxel más allá que los
+    demás. El color 0 de su paleta es transparente, y en las dos columnas de cada orilla no se ven.
+  - El bit 3 del latch voltea las losetas. A los sprites no los cambia.
+  - Cada paleta tiene 4 de los 16 colores. Los pesos de las resistencias son 0x21, 0x47 y 0x97 para rojo y verde, y 0x51 y 0xAE para azul.
+  - MAME corta el cuadro a media instrucción: lo que se escribe después no sale en su imagen. Aquí la instrucción termina y la imagen lo
+    deja fuera (`puckman_video_escribir`). Si la escritura cae en el mismo ciclo del corte, en MAME decide el redondeo de sus tiempos.
 - Línea en la que se pide la IRQ de vídeo: la 224, al empezar el vblank (la primera, un cuadro después de encender). Medido en MAME 0.289 con
   programas propios en lugar de la ROM:
   - Se pide solo si el bit 0 del latch está en 1 en ese momento, y sigue pedida hasta que el juego lo pone en 0. Escribir el vector no la
