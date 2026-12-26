@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zlib
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -87,6 +88,7 @@ class Informe(unittest.TestCase):
                 ("capcom/cps1.cpp", (M68K, Z80), "cps1", "placa existente, placas/cps1"),
                 ("konami/tmnt2.cpp", (M68K, Z80), "konami-tmnt2", "no tiene plantilla"),
                 ("kaneko/snowbros.cpp", (M68K, Z80), "de otro juego", "la tiene snowbros en su carpeta"),
+                ("technos/ddragon.cpp", (("cpu", "maincpu", "Hitachi HD6309E", "3000000"), Z80), "technos-ddragon", "placas/technos-ddragon"),
                 ("konami/vendetta.cpp", (("cpu", "maincpu", "KONAMI CPU", "12000000"),), "ninguna", "juegos/simpsons"),
                 ("demo/demo.cpp", (("cpu", "maincpu", "Motorola MC6809E", "1500000"),), "ninguna", "juegos/ddragon"),
                 ("sega/shinobi.cpp", (("cpu", "maincpu", "Motorola MC68010", "10000000"),), "ninguna", "sin esqueleto")):
@@ -98,6 +100,21 @@ class Informe(unittest.TestCase):
         self.assertEqual(self.informe(maquina("demo", ROMS, driver="kaneko/snowbros.cpp"), placa="propia").camino, "propia")
         with self.assertRaisesRegex(comun.ErrorHerramienta, "no hay ninguna placa cps3"):
             self.informe(maquina("demo", ROMS), placa="cps3")
+
+    def test_una_placa_que_ya_esta_no_pide_esqueleto(self):
+        """Con la CPU que sea: es el caso de Double Dragon II."""
+        i = self.informe(maquina("demo", ROMS, chips=(("cpu", "maincpu", "Hitachi HD6309E", "3000000"), Z80, ("cpu", "sub", "Zilog Z80", "4000000")),
+                                 dispositivos=("hd6309e", "z80", "okim6295"), driver="technos/ddragon.cpp"))
+        self.assertEqual([n for _, n, _ in i.chips], ["m6809", "okim6295", "z80"])
+        self.assertEqual(i.nuevos, ["okim6295", "z80"])
+        self.assertEqual(len(i.avisos), 1)
+        self.assertIn("2 Z80", i.avisos[0])
+
+    def test_los_otros_juegos_del_driver(self):
+        salidas = {"-listclones": "Name:            Clone of:\nuno2             uno\n",
+                   "-listsource": "uno              technos/a.cpp\nuno2             technos/a.cpp\ndos              technos/a.cpp\notro             b.cpp\n"}
+        with unittest.mock.patch.object(comun, "_ejecutar_mame", lambda mame, args: salidas[args[0]]):
+            self.assertEqual(comun.mame_del_driver("mame", "technos/a.cpp"), ["uno", "dos"])
 
     def test_los_chips_y_lo_que_falta(self):
         i = self.informe(maquina("demo", ROMS, dispositivos=("m68000", "er5911_8", "kaneko_pandora", "k053246", "ym9999"),

@@ -31,8 +31,11 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
    - la CPU principal no es un 68000 ni un Z80 (camino D), o hay algo que «no cabe todavía»: explica qué habría que agregar a lo común y
      acuerda con él cómo antes de escribirlo.
 5. Crea la carpeta: `python tools/alta/nuevo_juego.py SET --clones todos`. No escribas a mano lo que la herramienta escribe.
-6. Abre el modelo del camino y mantenlo a la vista: `juegos/ffight` si la placa ya existe; si es propia, `juegos/snowbros` con un
-   68000 (`juegos/xmen` si trae chips de Konami) y `juegos/puckman` con un Z80. Simpsons no es modelo de ninguno.
+6. Abre el modelo del camino y mantenlo a la vista: el juego que ya usa la placa, si existe (`juegos/ffight` en CPS1); si es propia,
+   `juegos/snowbros` con un 68000 (`juegos/xmen` si trae chips de Konami), `juegos/puckman` con un Z80 y `juegos/ddragon` con un 6809 o
+   con varias CPU que comparten memoria. Simpsons solo es modelo para una CPU Konami.
+7. **Si la placa es nueva, mira quién más la lleva.** El informe lista los otros juegos del mismo driver de MAME: si alguno comparte la
+   placa, escríbela en `placas/` desde el principio y díselo al usuario.
 
 ## Cada compuerta
 
@@ -45,6 +48,10 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
 - **Las pruebas comunes no se copian ni se aflojan.** En `tests/test_<id>.py` van los números del juego y lo que solo tiene
   él. Si la común no sirve para el caso, cámbiala para todos.
 - **Congruencia:** antes de inventar una opción, un nombre o una región, mira cómo se llama en el modelo.
+- **Si el usuario pide las pruebas solo al final,** escribe G1 a G7 seguidas con la medida corta (el padre contra MAME) y corre todo una vez, con
+  G7 escrita y antes de la primera fusión («Las pruebas, solo al final» en `docs/ALTA-JUEGO.md`). Si no lo pide, cada compuerta corre las suyas.
+- **Mientras trabajas,** `python tools/pruebas.py --cambios origin/main` corre solo los juegos que usan lo que cambiaste. No cierra ninguna.
+- **G6 termina con la partida de 30 000 fotogramas** contra MAME en todos los sets (`CUADROS_PARTIDA=30000`).
 - **Cierra con** las pruebas del juego, `validar_juego.py` sin errores y `python tools/pruebas.py`, todo con las ROM y MAME.
   Guarda en la fila el comando exacto y su resultado.
 - **Rama y PR pequeño.** Nunca directo en `main`. Cuando la compuerta pasa, haz commit, push y fusión sin preguntar y sigue

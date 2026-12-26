@@ -422,6 +422,11 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Snow Bros.* **Compuertas apiladas.** Mientras corre `tools/pruebas.py` se puede seguir en la compuerta siguiente sobre una rama
   encima de la anterior. Se cierran en orden: traer `main` a la rama, escribir su fila en `ESTADO.md`, PR y fusión. La fila se
   escribe al cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
+- *Double Dragon.* **En qué se va la batería** (26 de diciembre de 2026, 66 carpetas, 14 600 s de trabajo; con tres a la vez, hora y media): el
+  95 % son las comparaciones con MAME de los 13 juegos, y el juego nuevo es el 7 %. En una de 6000 cuadros, MAME tarda 13 s, el nuestro 8 y
+  compararlos 6. Para ver un cambio mientras se trabaja está `tools/pruebas.py --cambios`.
+- *Double Dragon.* **Unas ramas apiladas que ya llevan `main` dentro chocan en GitHub** aunque en local se fusionen solas: quedan dos ancestros
+  comunes y GitHub no los junta. Antes del PR se trae `main` a la rama y se comprueba que `git rev-parse HEAD^{tree}` no cambió.
 - *Snow Bros.* **No juntes la matriz de partidas con `tools/pruebas.py`** en un equipo de 16 GB: MAME terminó con `std::bad_alloc` y
   clang con `out of memory`, que parecen fallos del código y no lo son.
 - *Snow Bros.* **Qué no dice «De corrido» y salió aquí:** (1) otra sesión fusionó en `main` (PR 68) mientras corrían las pruebas de

@@ -48,12 +48,16 @@ CPU principal y del driver de MAME:
 
 | Camino | Cuándo | Qué se escribe | Modelo |
 |---|---|---|---|
-| **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2` |
+| **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2`; `juegos/ddragon` en `technos-ddragon` |
 | **B. Placa propia** | Un 68000 o un Z80 de un driver que el repo no tiene | La placa: su mapa, sus chips, su vídeo y su mezcla. Lo demás es el chasis | Con un 68000, `juegos/snowbros`; `juegos/xmen` si trae chips de Konami. Con un Z80, `juegos/puckman` |
 | **C. La placa está en otro juego** | Un juego la tiene en su propia carpeta | Nada todavía: antes se lleva a `placas/`, en su propio PR ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)), y luego es el camino A | `placas/konami-tmnt2`, que se juntó así |
 | **D. Sin esqueleto** | La CPU principal es otra | Con una CPU Konami o un 6809, la placa entera sobre el chasis, que ya los admite. Con cualquier otra, antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, con una CPU Konami; `juegos/ddragon`, con un 6809 |
 
 Si el informe se equivoca (dos placas distintas que comparten archivo en MAME), el camino se elige con `--placa`.
+
+**Una placa nueva se escribe donde la va a usar el siguiente.** Si el repo todavía no la tiene, el informe dice qué otros juegos salen del mismo
+archivo de MAME. Cuando alguno lleva la misma, va en `placas/<fabricante>-<juego>/` desde el principio, con lo que cambia de un juego a otro en
+un solo archivo del juego (en `technos-ddragon`, su `dd_juego.h`). Así el segundo es un camino A y no hay que mudar nada.
 
 **«No cabe todavía».** Hoy el repo no admite dos CPU iguales (dos 68000 o dos Z80; ya está medido cómo hacerlo, en
 [`placas/comun/README.md`](../placas/comun/README.md#dos-cpu-iguales)), un Z80 con bancos de ROM, más de una pantalla, más de cuatro
@@ -109,17 +113,34 @@ El orden es fijo. G4 y G5 son independientes entre sí; el resto va en secuencia
 | **G3 Recompilación** | El `M68kGenPlaca` o el `Z80GenPlaca` | Intérprete y recompilado dan el mismo volcado, el mismo audio y las IRQ en los mismos ciclos, con 0 instrucciones interpretadas, en todos los sets |
 | **G4 Vídeo** | Chips de vídeo, paleta, sombras | Las capturas de cada set son idénticas píxel a píxel, también un fotograma tras otro en el arranque, o la diferencia está acotada |
 | **G5 Sonido** | CPU de sonido, chips y mezcla | Las mismas escrituras a los chips, en orden y valor, y el WAV igual muestra a muestra. Si no se puede, dentro de lo medido en Sunset: correlación mediana de 0,96 y nivel de 1,01 |
-| **G6 Partida** | La entrada que juega de verdad, con todos los sets y jugadores; los récords | El primer nivel se pasa, la partida es la de MAME y una larga no tiene reinicios del perro guardián; el recompilado la juega sin el intérprete |
+| **G6 Partida** | La entrada que juega de verdad, con todos los sets y jugadores; los récords | El primer nivel se pasa y la partida es la de MAME, también una de 30 000 fotogramas en todos los sets (abajo); no hay reinicios del perro guardián; el recompilado la juega sin el intérprete |
 | **G7 Cierre** | Estado guardado, `driver.c`, README | Cargar un estado da lo mismo que seguir; el juego aparece en [`arcade`](../arcade/README.md), se prepara y se abre desde ahí (`arcade --preparar <id>` y `arcade <id>`) |
 
 **G2 empieza por el estado inicial:** EEPROM o NVRAM idénticas, interruptores DIP iguales y las mismas lecturas de arranque. Si eso
 difiere, el resto de la comparación no significa nada. **Después, los ciclos:** en cuál cae cada IRQ y cada toque del perro guardián
 (`mame/medir_tiempos.lua` contra `<id>run --medir-irq` y `--medir-wd`). El modelo de ciclos no se acepta sin esa medida.
 
+**G6 termina con una partida larga contra MAME,** de casi nueve minutos, con el volcado y el audio de todos los sets. En Snow Bros y en Double
+Dragon encontró errores que 12 000 fotogramas no enseñaban (una escritura al chip de sonido en la muestra de al lado, en el segundo 485). La
+batería no la repite: se corre una vez y su resultado va en la fila.
+
+```powershell
+$env:CUADROS_PARTIDA = '30000'
+```
+
+```powershell
+python -m unittest discover -s juegos/mijuego/tests -k las_partidas_son -v
+```
+
 ### Cómo se trabaja cada una
 
 Cada compuerta corre todas sus pruebas y la batería antes de cerrarse. (Con Pengo se probó correrlas una sola vez, después de G7, y el 26 de
 diciembre de 2026 decidiste volver a esto.)
+
+**Las pruebas, solo al final, si lo pides al dar el alta** (como con Double Dragon II). Entonces G1 a G7 se escriben seguidas en una rama, con la
+medida corta de cada una: el set padre contra MAME. Las pruebas completas, la partida larga, el validador y la batería corren una sola vez, con
+todo escrito, y nada entra a `main` hasta que pasan. Conviene cuando la placa ya está y el juego cambia poco: con una placa nueva, un error de G2
+se arrastra hasta G7.
 
 1. En `ESTADO.md`, la compuerta pasa a `en curso`. **Eso activa sus pruebas:** las de una compuerta `pendiente` se saltan.
 2. Se lee su parte de [`LECCIONES.md`](LECCIONES.md) y se rellenan sus `POR COMPLETAR (Gn)`, con datos medidos, nunca inventados.
@@ -149,7 +170,8 @@ diciembre de 2026 decidiste volver a esto.)
    python tools/alta/validar_juego.py juegos/mijuego --roms C:\ruta\a\roms\mijuego --mame C:\ruta\a\mame.exe
    ```
 
-5. La batería entera, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
+5. La batería entera, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego. Mientras
+   trabajas, `--cambios origin/main` corre solo los juegos que usan algo de lo que cambiaste.
 6. La fila en `ESTADO.md`, el PR y la siguiente.
 
 **Se comparan todos los sets, no solo el padre.** Ahí han salido los puertos cambiados de los piratas, los sets sin botón Start y el
@@ -169,7 +191,8 @@ se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
 - `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y no se ve si
   un cambio común alteró otro juego).
 
-**Qué corrida sirve.** Con las ROM y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas. Una corrida vale para una
+**Qué corrida sirve.** Con las ROM y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas, porque compara con MAME todos los sets de
+todos los juegos: es el 95 % del tiempo. Una corrida vale para una
 compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo muestra `ESTADO.md` o la ficha sin
 cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.
 Para seguir trabajando mientras corre, se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a la vez.

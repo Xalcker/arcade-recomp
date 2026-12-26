@@ -18,6 +18,8 @@ inventado y el driver. Con variables de entorno, además:
   MAME_EXE       (con <ID>_ROMS) MAME 0.289: las regiones, el volcado del oráculo, el audio, los ciclos y las capturas de MAME contra las
                  del juego. La carpeta tiene que llamarse como el padre, o MAME_ROMPATH decirle a MAME dónde están
   SOLO_PADRE     con 1, lo que recorre todos los sets corre solo con el padre. Es para trabajar en una compuerta; no la cierra
+  CUADROS_PARTIDA    cuántos cuadros de cada partida de G6 se comparan con MAME, en todos los sets y sin las capturas. Es la medida larga con
+                 la que se cierra G6 (30000); la batería no la pone
   SST_M68K       la carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp). Las del Z80 no
                  dependen de la placa: las corre nucleos/z80
 
@@ -741,6 +743,16 @@ class Compuertas(chasis.TablaDeLaFicha):
     @compuerta(6)
     def test_g6_las_partidas_son_las_de_mame(self):
         self.con_mame()
+        larga = int(os.environ.get("CUADROS_PARTIDA", 0))
+        if larga:                       # la medida larga con la que se cierra G6: solo el volcado y el audio, y en todos los sets
+            for s in self.sets():
+                for p, (_, entorno) in self.PARTIDAS.items():
+                    with self.subTest(set=s, partida=p):
+                        entorno = dict(entorno)
+                        if "MAME_JUGADORES" in entorno:         # los mismos que partida()
+                            entorno["MAME_JUGADORES"] = min(int(entorno["MAME_JUGADORES"]), self.juego.sets[s]["jugadores"])
+                        self.como_mame(s, larga, self.partida(s, p), entorno)
+            return
         for p, (opciones, entorno) in self.PARTIDAS.items():
             with self.subTest(partida=p):
                 self.como_mame(self.juego.padre, self.CUADROS_PARTIDA, opciones, entorno)
