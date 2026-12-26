@@ -18,8 +18,7 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 2. **MAME 0.289 es referencia de datos y comportamiento.** No se copia su código. Cada componente (CPU, chip, cargador) anota su
    procedencia y licencia en la ficha. Código de otro proyecto solo entra con su aviso de licencia.
 3. **Finales de línea LF** (CRLF solo en `.bat`, `.cmd` y `.ps1`). Commits con el correo noreply de la cuenta.
-4. **Dos PR por juego:** el de G0 y el de G1 a G7, con un commit por compuerta (o por las que comparten archivos, si por separado no
-   compilan). En ramas aparte, nunca en `main`. Lo que haya que agregar
+4. **Un PR pequeño por compuerta** (o por un grupo corto de compuertas), en una rama aparte. Nunca en `main`. Lo que haya que agregar
    a lo común (`nucleos/`, `placas/`, `frontal/`) va antes, en el suyo.
 5. **Cada compuerta se cierra con evidencia:** un comando y su resultado, guardados en `ESTADO.md`. «Se ve bien» no cuenta.
 6. **Si una compuerta no se cumple, se acota y se explica** (qué difiere, desde cuándo, por qué) y se anota. Se sigue solo con una
@@ -119,16 +118,13 @@ difiere, el resto de la comparación no significa nada. **Después, los ciclos:*
 
 ### Cómo se trabaja cada una
 
-De G1 a G7 se escribe de corrido y las pruebas se corren una sola vez, al final. (A prueba desde el 25 de diciembre de 2026, con el
-primer juego que se agregue después de esa fecha. Antes cada compuerta corría todas sus pruebas y la batería, y se iban horas en repetir
-lo mismo.)
+Cada compuerta corre todas sus pruebas y la batería antes de cerrarse. (Con Pengo se probó correrlas una sola vez, después de G7, y el 26 de
+diciembre de 2026 decidiste volver a esto.)
 
 1. En `ESTADO.md`, la compuerta pasa a `en curso`. **Eso activa sus pruebas:** las de una compuerta `pendiente` se saltan.
 2. Se lee su parte de [`LECCIONES.md`](LECCIONES.md) y se rellenan sus `POR COMPLETAR (Gn)`, con datos medidos, nunca inventados.
-3. **La medida corta,** que no es la prueba pero no se salta: solo esa compuerta y solo el set padre, contra MAME. Tarda uno o dos
-   minutos, y sin ella la siguiente se escribe sobre un error: un vídeo no puede salir bien si el arranque de G2 está mal. En el camino B,
-   las pruebas de todas las compuertas ya vienen hechas ([`compuertas.py`](../placas/comun/tests/compuertas.py)); `-k g2` corre las de una
-   y `SOLO_PADRE=1` deja fuera los clones:
+3. Se corren las pruebas del juego con las ROM y MAME, con todos los sets. En el camino B, las de todas las compuertas ya vienen hechas
+   ([`compuertas.py`](../placas/comun/tests/compuertas.py)), y `-k g2` corre solo las de una:
 
    ```powershell
    $env:MIJUEGO_ROMS = 'C:\ruta\a\roms\mijuego'
@@ -139,36 +135,22 @@ lo mismo.)
    ```
 
    ```powershell
-   $env:SOLO_PADRE = '1'
-   ```
-
-   ```powershell
    python -m unittest discover -s juegos/mijuego/tests -k g2 -v
    ```
 
    `SST_M68K` es la carpeta de las SingleStepTests. En CPS1, las comparaciones con MAME están en `placas/cps1/tests/` y toman el juego
    solas, con `CPS1_ROMS` (la carpeta que contiene la de cada juego); en `juegos/<id>/tests/` queda su partida (G6), como en `ffight`.
-4. Un commit con esa compuerta. Su fila sigue `en curso`, y se empieza la siguiente. Si algo de una anterior no cuadra con MAME, se arregla
-   antes de seguir: en Pengo, lo que faltaba en G2 (tres ciclos en una IRQ) dejaba mal todo lo demás.
-
-### Las pruebas, después de G7
-
-Con todo escrito, y sin `SOLO_PADRE`:
-
-1. Las del juego, con todos los sets: `python -m unittest discover -s juegos/mijuego/tests -v`. Son la evidencia de las siete filas.
-2. El validador, sin errores:
+   Mientras se escribe la compuerta, `SOLO_PADRE=1` deja fuera los clones y tarda uno o dos minutos. Con ella puesta no se cierra ninguna,
+   y `tools/pruebas.py` no corre. Si algo de una compuerta anterior no cuadra con MAME, se arregla antes de seguir: en Pengo, lo que faltaba
+   en G2 (tres ciclos en una IRQ) dejaba mal todo lo demás.
+4. El validador, sin errores:
 
    ```powershell
    python tools/alta/validar_juego.py juegos/mijuego --roms C:\ruta\a\roms\mijuego --mame C:\ruta\a\mame.exe
    ```
 
-3. La batería entera, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
-4. Lo que falle se arregla en su propio commit y se repiten esa prueba y las del juego. La batería, solo si el arreglo toca `nucleos/`,
-   `placas/`, `frontal/` o `tools/`.
-5. Las siete filas se cierran juntas, con sus resultados y el mismo PR.
-
-**Lo que se pierde a cambio:** lo que solo falla en un clon se ve tarde, y puede obligar a volver a una compuerta que ya se daba por
-buena. Si un juego tiene clones con otro mapa u otra protección, esos se miden en su compuerta aunque los demás esperen.
+5. La batería entera, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
+6. La fila en `ESTADO.md`, el PR y la siguiente.
 
 **Se comparan todos los sets, no solo el padre.** Ahí han salido los puertos cambiados de los piratas, los sets sin botón Start y el
 código que solo ejecuta un clon.
@@ -179,17 +161,18 @@ anota en `CON_TRAZA`, en su prueba, y se valida con otra semilla.
 
 ### De corrido: cuándo se fusiona y cuándo se para
 
-Las compuertas se corren una tras otra sin pedir confirmación (lo decidiste el 22 de diciembre de 2026). El PR se fusiona a `main` cuando:
+Las compuertas se corren una tras otra sin pedir confirmación (lo decidiste el 22 de diciembre de 2026). Cada una lleva su rama y su PR;
+se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
 
-- cada compuerta que trae cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
+- cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
 - `validar_juego.py` no da errores;
 - `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y no se ve si
   un cambio común alteró otro juego).
 
-**Qué corrida sirve.** Con las ROM y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas. Una corrida vale para un PR si el
-árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo muestra `ESTADO.md` o la ficha sin cambios en la tabla de
-ROM; la fila dice sobre qué árbol fue. Así, un PR que solo escribe evidencia no pide otra corrida. Para seguir trabajando mientras corre,
-se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a la vez.
+**Qué corrida sirve.** Con las ROM y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas. Una corrida vale para una
+compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo muestra `ESTADO.md` o la ficha sin
+cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.
+Para seguir trabajando mientras corre, se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a la vez.
 
 **Solo se para a preguntarte si:**
 
@@ -262,4 +245,4 @@ Un archivo por juego, `juegos/<id>/ESTADO.md`. Una fila por compuerta.
 ```
 
 Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada por ti o «por aceptar» hasta la
-revisión final). La evidencia se escribe al cerrar la compuerta, no antes.
+revisión final). La evidencia se escribe al cerrar la compuerta, no antes: así dos ramas seguidas no chocan en este archivo.
