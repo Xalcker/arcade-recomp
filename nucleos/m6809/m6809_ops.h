@@ -117,7 +117,7 @@ static inline void m9_llamar(M9Host *g, uint16_t a)
 /* El MC6809 lee de golpe el código y el byte que le sigue en las de un inmediato de 8 bits, EXG y TFR. El HD6309, no */
 #ifdef M6809_ES_6309
 #define M9_JUNTOS_IMM() JUNTOS(1)
-#define M9_JUNTOS_REG(n) JUNTOS(n)
+#define M9_JUNTOS_REG(n) JUNTOS((n) + 1)        /* van con el byte que dice los registros */
 #else
 #define M9_JUNTOS_IMM() JUNTOS(2)
 #define M9_JUNTOS_REG(n) JUNTOS_TRAS(n, 2)
