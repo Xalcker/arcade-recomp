@@ -31,11 +31,13 @@ static int sin_entrada, pila, describir, ayuda;
 static int comprobar, todos;
 static long instrucciones;
 static const char *volcar, *lecturas;
-static const char *partida;
+static const char *partida, *ajeno;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
     { "--imagen", RUN_TEXTO, &op.imagen, 0, "ARCHIVO", "una imagen cruda del programa del " CPU_NOMBRE " en vez de CARPETA" },
+    { "--programa", RUN_TEXTO, &ajeno, 0, "ARCHIVO", "ese programa del " CPU_NOMBRE " en lugar del que trae el set, con sus gráficos y su sonido, "
+                                                     "como placas/comun/mame/programa.lua" },
     { "--mode", RUN_TEXTO, &modo, 0, "MODO", "interp (el intérprete, por omisión), recomp (el código recompilado, con su métrica) o "
                                              "validate (los dos, comparados fotograma a fotograma)" },
     { "--frames", RUN_NUM, &frames, 0, "N", "hasta qué fotograma corre" },
@@ -229,6 +231,7 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
     op.jugadores = (int)jugadores;
 
     if (binarios && !volcado) return uso("--binarios va con --dump-frames");
+    if (ajeno && (op.imagen || run_modo != RUN_INTERP)) return uso("--programa es del intérprete (--mode interp) y no va con --imagen");
     if (run_modo != RUN_INTERP && (traza || pila)) return uso("--trace y --pila son del intérprete (--mode interp)");
     if (run_modo == RUN_VALIDATE && (volcado || medida_irq || medida_wd || op.wav || op.png))
         return uso("--mode validate corre dos placas: el volcado, las medidas, --wav y --png van con interp y recomp por separado");
@@ -470,6 +473,11 @@ static int cargar(Placa *p, const uint8_t *nvram)
 {
     char err[1200] = "";
     if (run_placa.cargar(p, &op, nvram, err, sizeof err)) return falla("%s", err);
+    if (ajeno) {
+        const RomRegion rom = { p->rom, sizeof p->rom };
+        if (roms_imagen(ajeno, rom.tam, &rom, 1, err, sizeof err)) return falla("%s", err);
+        plan_encender(p, maquina);      /* otra vez: el 68000 saca del programa su primer PC */
+    }
     if (!estado_cargar) return 0;
     EstadoPlaca e;
     run_placa.estado(p, &e);

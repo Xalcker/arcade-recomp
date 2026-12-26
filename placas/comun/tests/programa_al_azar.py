@@ -1,18 +1,20 @@
-"""Un programa del Z80 que escribe al azar en todo lo que se ve y se oye en Pac-Man: las losetas, los sprites, el volteo y el sonido.
+"""Un programa del Z80 que escribe al azar en todo lo que se ve o se oye de una placa (las losetas, los sprites, los registros del
+sonido), y las pruebas de G4 y G5 que lo corren en MAME y aquí. Encuentra lo que el juego tarda horas en hacer, o no hace nunca.
 
 Usa cada instrucción que escribe en memoria, con esperas al azar entre una y otra, así que las escrituras caen en cualquier ciclo: también
 a la mitad de una instrucción que cruza el fin del cuadro. Falta EX (SP),HL, que nucleos/z80 escribe en el otro orden (su PROCEDENCIA.md).
 """
+import os
 import random
 
+import compuertas
+import oraculo
+
 ROM = 0x4000
-# (primera dirección, cuántas, cuánto pesa)
-VIDEO = ((0x4000, 0x800, 6), (0x4FF0, 0x10, 2), (0x5060, 0x10, 2), (0x5003, 1, 1))
-SONIDO = ((0x5040, 0x20, 16), (0x5001, 1, 1))
-PERRO = 200000                  # ciclos entre un toque y otro: aguanta 16 cuadros de 50688
+CADA_TOQUE = 200000             # ciclos entre un toque y otro del perro guardián
 
 
-def programa(semilla, zonas):
+def programa(semilla, zonas, perro, sonido):
     """Los 16 KB. Toca al perro guardián a tiempo: MAME reinicia la placa a media instrucción, y aquí la instrucción termina."""
     r = random.Random(semilla)
     m = bytearray()
@@ -40,7 +42,7 @@ def programa(semilla, zonas):
     def una():
         a, fin = donde()
         v, vv, que = r.randrange(256), r.randrange(0x10000), r.randrange(17)
-        if a == 0x5001 and r.random() < 0.7:        # que casi siempre suene
+        if a == sonido and r.random() < 0.7:        # que casi siempre suene
             v |= 1
             que = 0
         dos = a + 1 < fin                           # caben dos bytes
@@ -106,7 +108,7 @@ def programa(semilla, zonas):
 
     ins(4, "F3")
     ld_a(1)
-    ins(13, "32", 0x5001)
+    ins(13, "32", sonido)
     tocado = 0
     while len(m) < ROM - 64:
         una()
@@ -117,9 +119,49 @@ def programa(semilla, zonas):
             ins(13 * n - 5, "10 FE")
         for _ in range(r.randrange(4)):
             ins(4, "00")
-        if ciclos - tocado > PERRO:
+        if ciclos - tocado > CADA_TOQUE:
             tocado = ciclos
-            ins(13, "32", 0x50C0)
-    ins(13, "32", 0x50C0)
+            ins(13, "32", perro)
+    ins(13, "32", perro)
     ins(10, "C3", 0x0000)
     return bytes(m).ljust(ROM, b"\0")
+
+
+class AlAzar:
+    """Las dos pruebas, para un juego con un Z80. Va delante de compuertas.Compuertas. Lo que pone el juego:"""
+
+    # Las zonas en las que se escribe: (primera dirección, cuántas, cuánto pesa)
+    SE_VE = SE_OYE = None
+    PERRO = None                    # la dirección del perro guardián
+    SONIDO = None                   # la que enciende el sonido con su bit 0
+
+    def programa_como_en_mame(self, semilla, zonas, cuadros, cada):
+        """Lo corre en MAME y aquí, con los gráficos y el sonido del padre: las capturas comparadas y el WAV de cada uno."""
+        self.con_mame()
+        tmp = self.tmp()
+        ruta, nuestras = os.path.join(tmp, "programa.bin"), os.path.join(tmp, "nuestras")
+        with open(ruta, "wb") as f:
+            f.write(programa(semilla, zonas, self.PERRO, self.SONIDO))
+        os.mkdir(nuestras)
+        de_mame, nuestro = os.path.join(tmp, "mame.wav"), os.path.join(tmp, "nuestro.wav")
+        self.mame(self.juego.padre, os.path.join(compuertas.chasis.COMUN, "mame", "programa.lua"), tmp, "-norotate", "-wavwrite", de_mame,
+                  MAME_PROGRAMA=ruta, MAME_CADA=cada, MAME_CUADROS=cuadros - 1)
+        self.correr(self.roms(), "--programa", ruta, "--sin-entrada", "--frames", cuadros, "--png", nuestras, "--cada", cada, "--wav", nuestro)
+        return oraculo.imagenes(os.path.join(tmp, "snap", self.juego.padre), nuestras, cada), de_mame, nuestro
+
+    @compuertas.compuerta(4)
+    def test_g4_un_programa_que_escribe_al_azar_se_ve_como_en_mame(self):
+        """Sprites en cualquier sitio, el volteo y los bancos, y escrituras a uno y otro lado del corte del cuadro.
+
+        Con otra semilla puede salir algún cuadro distinto en una sola loseta: si la escritura cae en el mismo ciclo del corte, el
+        redondeo de los tiempos de MAME decide si se ve (en Pac-Man pasó en 4 de los 19 empates que se miraron). Aquí nunca se ve."""
+        r, _, _ = self.programa_como_en_mame(1, self.SE_VE, 200, 1)
+        self.assertEqual(len(r["capturas"]), 200)
+        self.assertTrue(r["iguales"], [(c["archivo"], c["distintos"], c["caja"]) for c in r["capturas"] if c["distintos"]][:8])
+
+    @compuertas.compuerta(5)
+    def test_g5_un_programa_que_escribe_al_azar_suena_como_en_mame(self):
+        for semilla in (1, 2, 3):
+            with self.subTest(semilla=semilla):
+                _, a, b = self.programa_como_en_mame(semilla, self.SE_OYE, 1500, 500)
+                self.audios_iguales(a, b)

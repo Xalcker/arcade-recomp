@@ -212,7 +212,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   noticiero de April hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 - *Pac-Man.* **MAME corta el cuadro a media instrucción,** y lo que esa instrucción escribe después no sale en su imagen. Se vio en 4
   píxeles de un cuadro de 600. Para encontrar el resto de los casos sin esperarlos en el juego, un programa inventado escribe al azar
-  en todo lo que se ve, con todas las instrucciones que escriben, y corre en los dos lados (`tests/programa_al_azar.py`).
+  en todo lo que se ve, con todas las instrucciones que escriben, y corre en los dos lados. Ya es parte del chasis: la clase `AlAzar` de
+  `placas/comun/tests/programa_al_azar.py`, para cualquier juego con un Z80.
 
 ## Sonido (G5)
 

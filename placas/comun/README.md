@@ -20,10 +20,12 @@ oráculos, cuatro estados y cinco programas `run`).
 | `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles de sus IRQ (o la rutina, en un Z80) y la dirección del perro |
 | `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan todos los juegos, también Simpsons | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
-| `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
+| `mame/entrada.lua` | La regla de la ficha, la partida grabada y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
+| `mame/programa.lua` | Un programa inventado en lugar del que trae el set, como `<id>run --programa` | Nada |
 | `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |
 | `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
 | `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
+| `tests/programa_al_azar.py` | Un programa del Z80 que escribe al azar en todo lo que se ve y se oye, comparado con MAME en G4 y G5 | Sus zonas, el perro guardián y la dirección que enciende el sonido |
 | `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana | Nada |
 | `plantilla/`, `plantilla_68000/`, `plantilla_z80/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py`: lo común y lo que cambia con su CPU principal | Lo que diga `POR COMPLETAR (Gn)` |
 

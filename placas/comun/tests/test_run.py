@@ -61,6 +61,7 @@ def programa_z80():
 class Run(unittest.TestCase):
     OPCIONES, NUCLEOS, INCLUIR = (), ("bus/bus.c", "m68k/m68k.c", "m68k_irq/m68k_irq.c"), ("bus", "m68k", "m68k_irq", "m68k_placa")
     PROGRAMA = staticmethod(programa)
+    NADA = struct.pack(">II", 0x101000, 0x100).ljust(0x100, b"\0") + bytes.fromhex("46FC2700 60FE")       # move #$2700,sr / bra.s *
     CPU, CHIP, NIVEL = "68000", "Motorola MC68000", 4
     ORDEN = "big"                       # el de los bytes de una palabra en la RAM
     RAM, UNO = 0x100000, 0x100001       # dónde empieza, y el byte bajo de la cuenta de IRQ
@@ -175,6 +176,7 @@ class Run(unittest.TestCase):
                 (("--jugar", "--jugadores", "3"), "--jugadores va de 1 a 2 en prueba"),
                 (("--jugar", "--jugadores", "5", "--set", "pruebaj"), "--jugadores va de 1 a 4 en pruebaj"),
                 (("--binarios", self.t.name), "--binarios va con --dump-frames"),
+                (("--programa", "x", "--mode", "recomp"), "--programa es del intérprete"),
                 (("--mode", "recomp", "--trace", "x"), "son del intérprete"),
                 (("--mode", "validate", "--pila"), "son del intérprete"),
                 (("--mode", "validate", "--wav", "x"), "corre dos placas"),
@@ -269,6 +271,16 @@ class Run(unittest.TestCase):
             with self.subTest(args=args):
                 self.correr(*args, "--ram-final", self.en("ram"), roms="--imagen" not in args)
                 self.assertEqual(self.palabra(self.leer("ram"), 0x12), mando)
+
+    def test_otro_programa_con_lo_demas_del_set(self):
+        self.correr("--ram-final", self.en("suyo"))
+        self.correr("--programa", self.imagen, "--ram-final", self.en("ajeno"))
+        self.assertEqual(self.leer("suyo"), self.leer("ajeno"))         # el mismo programa, desde un archivo
+        with open(self.en("nada"), "wb") as f:
+            f.write(self.NADA)
+        self.correr("--programa", self.en("nada"), "--ram-final", self.en("ajeno"))
+        self.assertEqual(self.leer("ajeno"), bytes(0x1000))
+        self.assertIn("no se pudo abrir", self.correr("--programa", self.en("no"), codigo=1).stderr)
 
     def test_una_partida_grabada(self):
         """Una letra cada 8 fotogramas, y al acabarse, lo que haga la entrada sin ella."""
@@ -394,6 +406,7 @@ class RunZ80(Run):
     OPCIONES = ("-DPLACA_CPU_Z80",)
     NUCLEOS, INCLUIR = ("bus_z80/bus_z80.c", "z80/z80.c"), ("bus_z80", "z80", "z80_placa", "m68k")      # m68k, por metrica.h
     PROGRAMA = staticmethod(programa_z80)
+    NADA = bytes.fromhex("F3 18FE").ljust(8, b"\0")     # di / jr *
     CPU, CHIP, NIVEL = "Z80", "Zilog Z80", 1
     ORDEN = "little"
     RAM, UNO = 0x4000, 0x4000
