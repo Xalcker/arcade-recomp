@@ -68,6 +68,8 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *Sunset Riders.* **Una prueba que nunca corrió de verdad:** las SingleStepTests con la cabecera de la placa daban por buena la de la
   placa mínima, porque en Windows un `#include` entre comillas mira antes en las carpetas de quien lo incluye que en los `-I`. Pasaban
   mientras las dos estructuras se parecían, y al cambiar una se caían todas.
+- *Double Dragon.* **Un programa inventado puede llegar tarde al arranque:** la familia del 6800 lee su vector al reiniciarse, antes de que
+  corra el guion de Lua. El guion pone el programa y además el PC (`nucleos/hd6301/pruebas/programa_hd6301.lua`).
 
 ## Arranque y tiempos (G2)
 
@@ -123,6 +125,12 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Final Fight.* **Los scripts de MAME y el perfil de E/S de la placa pueden suponer los controles de los juegos que ya están.** En
   CPS1 daban por hechos seis botones y un interruptor de prueba que no es de palanca; `ffight` tiene tres botones y el interruptor
   de palanca.
+- *Double Dragon.* **Si dos CPU comparten memoria, se corren en los mismos tramos que MAME** (`placas/comun/src/reparto.h`). Para saber dónde los
+  corta hacen falta todos los relojes de la máquina, también los de los chips que en G2 todavía no suenan: el YM2151 y los MSM5205 cortan tramos
+  aunque nadie los oiga, y sin ellos las otras CPU ven la memoria común en otro momento.
+- *Double Dragon.* **Al acabarse un tramo, la CPU de MAME no para en cualquier ciclo:** mira si le queda tiempo antes de cada acceso, pero no entre
+  dos ciclos internos seguidos. Si se le acaba a la mitad de esos, los termina y se pasa. La que se pasa no alarga el tramo de las demás; la que se
+  queda corta sí lo acorta. En 6000 cuadros solo cambiaba 2 interrupciones y 4 escrituras.
 
 ## Recompilación (G3)
 
@@ -175,6 +183,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Pac-Man.* **Los datos que van detrás de una llamada** engañan al análisis de un Z80: la rutina los lee por la dirección de vuelta y
   regresa más allá. El generador corre un momento cada rutina llamada con el intérprete y mira a dónde vuelve
   (`nucleos/z80_gen`). Para saber si falta código no basta la partida del padre: se corrieron los 41 sets y se listó lo interpretado.
+- *Double Dragon.* **Con bancos, seguir el código es saber qué hay en los registros.** Las formas que faltaban eran todas de esas: tablas con ceros
+  entre sus entradas, tablas de tablas, una rutina corta que cambia el banco y vuelve, una rutina elegida entre varias ramas y una lista que se
+  recorre hasta dar con la suya. El recorrido lleva ahora las constantes por las ramas y las llamadas (`nucleos/familia6809/familia6809_gen.h`), y no
+  hizo falta ninguna traza. Las dos últimas solo salieron con la partida de G6: 3000 cuadros de la entrada al azar no pasaban por ahí.
 
 ## Vídeo (G4)
 
@@ -317,6 +329,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   por medio, cada muestra del WAV es una del chip, y se ve en qué ciclo vale cada escritura.
 - *Pac-Man.* **La última mezcla de la grabación no se compara:** al cerrarse, MAME la hace con lo que lleva, aunque le falte emular su
   final. Se nota solo si el último cuadro del volcado acaba justo después de empezar una (4 de 41 sets).
+- *Double Dragon.* **Un clon puede tardar más en sonar:** los sets japoneses no tocan nada hasta el cuadro 786, y con los 600 cuadros de costumbre la
+  prueba comparaba silencio con silencio. Por eso falla si MAME no grabó nada; se alarga la corrida de los clones (`CUADROS_CLON`).
 
 ## Partida (G6)
 
@@ -361,6 +375,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   con el mueble de mesa, la pantalla volteada del jugador 2.
 - *Pengo.* **Un interruptor puesto desde un guion de MAME llega tarde:** se ve desde el cuadro 1, y este juego los lee en el 0. Las pruebas
   lo ponen en el `cfg` de MAME antes de encender (`MAME_DIP`, en `placas/comun/tests/compuertas.py`).
+- *Double Dragon.* **La regla de la entrada se busca barriendo.** Caminar y pegar no bastaba: un programa de un solo uso probó 200 combinaciones de
+  golpes, ritmos y subidas y bajadas, y se quedó con la que llega antes al segundo nivel. Lo que se versiona es solo la regla, igual en los dos lados.
 
 ## Cierre (G7)
 

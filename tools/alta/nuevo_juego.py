@@ -12,7 +12,7 @@ El camino sale de la CPU principal y del driver de MAME, comparado con el de las
   placa existente    una de placas/ que ya usan juegos de ese driver: el juego pone su tabla de sets y lo que sea suyo
   placa de un juego  la tiene un juego en su carpeta: antes de copiarla se lleva a placas/ (docs/MUDAR-JUEGO.md). Solo escribe la ficha
   placa propia       un 68000 o un Z80 de un driver que el repo no tiene: el esqueleto compila y corre desde el primer día, sobre el chasis
-  sin esqueleto      otra CPU: solo escribe la ficha. Con una CPU Konami, el modelo es juegos/simpsons
+  sin esqueleto      otra CPU: solo escribe la ficha. Con una CPU Konami, el modelo es juegos/simpsons; con un 6809, juegos/ddragon
 
 El esqueleto sale de placas/<placa>/plantilla. El de una placa propia, de placas/comun/plantilla y de lo que cambia con su CPU
 (plantilla_68000 o plantilla_z80). Lo que falta lleva `POR COMPLETAR (Gn)`, con la compuerta que lo pide: validar_juego.py lo exige al
@@ -40,7 +40,10 @@ SIN_NUCLEO = re.compile(r"^(screen|palette|speaker|gfxdecode|watchdog|timer|nvra
                         r"input_merger_\w+|ls\d+|ticket_dispenser)$")
 # Los que en nucleos/ se llaman de otra forma
 NUCLEO = {"m68000": "m68k", "k053246": "k053247"}
-CPU_68000, CPU_Z80, CPU_KONAMI = "Motorola MC68000", "Zilog Z80", "KONAMI CPU"
+CPU_68000, CPU_Z80 = "Motorola MC68000", "Zilog Z80"
+# Las que el chasis corre pero no tienen esqueleto: cómo se llaman, y el juego que sirve de modelo. El 6309, solo si no sale del modo emulación
+SIN_ESQUELETO = {"KONAMI CPU": ("una CPU Konami", "simpsons"), "Motorola MC6809": ("un 6809", "ddragon"),
+                 "Motorola MC6809E": ("un 6809", "ddragon"), "Hitachi HD6309E": ("un HD6309, que en modo emulación es un 6809", "ddragon")}
 # Las que corre el chasis (placas/comun/src/cpu.h), y los huecos de placas/comun/plantilla que dependen de la CPU
 CHASIS = {
     CPU_68000: {
@@ -139,11 +142,11 @@ class Informe:
 
     def lo_que_no_cabe(self, maquinas):
         p = self.p
-        if self.cpu and self.cpu.nombre == CPU_KONAMI:
-            yield "la CPU principal es una CPU Konami: el chasis la admite, pero no hay esqueleto. El modelo es juegos/simpsons"
+        if self.cpu and self.cpu.nombre in SIN_ESQUELETO:
+            yield "la CPU principal es %s: el chasis la admite, pero no hay esqueleto. El modelo es juegos/%s" % SIN_ESQUELETO[self.cpu.nombre]
         elif self.cpu and self.cpu.nombre not in CHASIS:
-            yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000, el Z80 y la "
-                   "CPU Konami" % self.cpu.nombre)
+            yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000, el Z80, la "
+                   "CPU Konami y el 6809" % self.cpu.nombre)
         for nombre in CHASIS:
             n = sum(1 for c in p.chips if c.nombre == nombre)
             if n > 1:           # el núcleo de cada CPU se compila para una sola estructura
@@ -203,7 +206,8 @@ class Informe:
                 "68000 sobre el chasis. El modelo es juegos/snowbros; juegos/xmen, si trae chips de Konami."))
         else:
             out.append("CAMINO: sin esqueleto. Se escribe la ficha. %s" % (
-                "La placa se escribe entera sobre el chasis; el modelo es juegos/simpsons." if self.cpu and self.cpu.nombre == CPU_KONAMI else
+                "La placa se escribe entera sobre el chasis; el modelo es juegos/%s." % SIN_ESQUELETO[self.cpu.nombre][1]
+                if self.cpu and self.cpu.nombre in SIN_ESQUELETO else
                 "Antes de seguir hay que decidir cómo se corre su CPU."))
         out += ["", "CHIPS"]
         for d, nucleo, quien in self.chips:
