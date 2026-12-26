@@ -1,6 +1,6 @@
 # El chasis que comparten las placas (placas/comun): el cargador de ROM por regiones, el volcado del oráculo, el estado guardado, el
-# planificador y el programa que corre el juego sin ventana. La CPU principal es un 68000, un Z80 o la CPU Konami. Lo incluye el .cmake
-# de cada placa o el CMakeLists.txt de un juego con placa propia, después de nucleos/nucleos.cmake:
+# planificador y el programa que corre el juego sin ventana. La CPU principal es un 68000, un Z80, la CPU Konami o un 6809. Lo incluye el
+# .cmake de cada placa o el CMakeLists.txt de un juego con placa propia, después de nucleos/nucleos.cmake:
 #
 #   include("${RAIZ}/placas/comun/comun.cmake")
 #   arcade_chasis(mijuego_core)
@@ -34,7 +34,7 @@ function(arcade_descripcion objetivo)
 endfunction()
 
 # Agrega el chasis a la biblioteca de una placa, con los núcleos que usa: no hay que repetirlos en su arcade_nucleos. La CPU
-# principal es el 68000; arcade_chasis(mijuego_core Z80), o Konami, la cambia (src/cpu.h)
+# principal es el 68000; arcade_chasis(mijuego_core Z80), o Konami, o M6809, la cambia (src/cpu.h)
 function(arcade_chasis objetivo)
   set(carpeta "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src")
   arcade_descripcion(${objetivo})
@@ -47,6 +47,11 @@ function(arcade_chasis objetivo)
   target_sources(${objetivo} PRIVATE "${carpeta}/roms.c" "${carpeta}/oraculo.c" "${carpeta}/estado_placa.c"
     "${carpeta}/planificador.c")
   arcade_nucleos(${objetivo} crc32 estado png sha1)
+endfunction()
+
+# Para una placa con varias CPU que comparten memoria o se esperan una a otra: el reparto del tiempo entre ellas (src/reparto.h)
+function(arcade_reparto objetivo)
+  target_sources(${objetivo} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/reparto.c")
 endfunction()
 
 # El programa que corre el juego sin ventana: el main común (src/run.c), las fuentes donde la placa define su run_placa

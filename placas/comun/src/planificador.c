@@ -57,6 +57,16 @@ static int una_pizca_antes(const Planificador *p, uint64_t n, uint64_t c)
     return ((tramo * p->fijo.as_ciclo - pizca) >> s) / (p->fijo.as_ciclo >> s) < tramo;
 }
 
+/* Los ciclos enteros que caben en MAME antes de la hora de la línea n, contando los attosegundos que pierde al truncar el ciclo y el píxel */
+static uint64_t ciclos_antes_de(const Planificador *p, uint64_t n)
+{
+    uint64_t c = n * p->fijo.ciclos / p->fijo.entre;
+    int64_t sobra = (int64_t)(n * p->fijo.as_linea - c * p->fijo.as_ciclo);         /* módulo 2^64: la diferencia es pequeña */
+    for (; sobra < 0; sobra += (int64_t)p->fijo.as_ciclo) c--;
+    for (; sobra >= (int64_t)p->fijo.as_ciclo; sobra -= (int64_t)p->fijo.as_ciclo) c++;
+    return c;
+}
+
 /* El ciclo de la CPU en que empieza la línea n, contada desde el encendido. Hacia abajo: MAME corre la CPU hasta el ciclo entero
  * anterior a la hora de la línea, y ahí lo que pasa en ella ya pasó (medido: hacia arriba, algunas IRQ se atienden una
  * instrucción más tarde que en MAME). `pizca`: MAME cuenta el tiempo en attosegundos enteros; si el periodo del reloj de los
@@ -66,6 +76,7 @@ static int una_pizca_antes(const Planificador *p, uint64_t n, uint64_t c)
 static uint64_t ciclo_de_la_linea(const Planificador *p, uint64_t n)
 {
     const uint64_t x = n * p->fijo.ciclos;
+    if (plan_placa.reparto) return ciclos_antes_de(p, n);
     if (CPU_HORA_AL_TERMINAR) return (x + p->fijo.entre - 1u) / p->fijo.entre;
     const uint64_t c = x / p->fijo.entre;
     return c - (p->fijo.pizca && c && x % p->fijo.entre == 0 && una_pizca_antes(p, n, c));

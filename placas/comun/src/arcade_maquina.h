@@ -52,7 +52,7 @@ enum {
 };
 typedef struct {
     uint16_t linea;
-    uint8_t nivel;                  /* el del 68000, de 1 a 7. En un Z80, 1; en la CPU Konami, 1 es su IRQ y 2, su FIRQ */
+    uint8_t nivel;                  /* el del 68000, de 1 a 7. En un Z80, 1; en la CPU Konami y el 6809, 1 es su IRQ y 2, su FIRQ */
     uint8_t modo;
 } ArcadeIrq;
 

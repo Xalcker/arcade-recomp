@@ -55,6 +55,9 @@ class EnC(unittest.TestCase):
     def test_el_estado_guardado(self):
         self.correr("test_estado_placa")
 
+    def test_el_reparto_del_tiempo(self):
+        self.correr("test_reparto", [os.path.join(chasis.COMUN, "src", "reparto.c")])
+
     def test_el_planificador(self):
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]
         fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:3]]
@@ -65,10 +68,12 @@ class EnC(unittest.TestCase):
         fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:2]]
         self.correr("test_planificador_z80", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, ("-DPLACA_CPU_Z80",))
 
-    def test_el_planificador_con_la_cpu_konami(self):
-        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("konami", "konami_placa", "m68k")]
-        self.correr("test_planificador_konami", chasis.FUENTES + [os.path.join(nucleos[0], "konami.c")], [os.path.join(AQUI, "prueba")] + nucleos,
-                    ("-DPLACA_CPU_KONAMI",))
+    def test_el_planificador_con_las_cpu_de_la_familia_del_6809(self):
+        for cpu, opciones in (("konami", ()), ("m6809", ()), ("m6809", ("-DREPARTO=1",))):
+            with self.subTest(cpu=cpu, opciones=opciones):
+                nucleos = [os.path.join(chasis.NUCLEOS, n) for n in (cpu, cpu + "_placa", "m68k")]
+                self.correr("test_planificador_6809", chasis.FUENTES + [os.path.join(nucleos[0], cpu + ".c")], [os.path.join(AQUI, "prueba")] + nucleos,
+                            ("-DPLACA_CPU_" + cpu.upper(),) + opciones)
 
 
 class Tablas(unittest.TestCase):
