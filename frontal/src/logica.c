@@ -38,7 +38,7 @@ void arcade_entradas_de(const uint8_t pulsada[AC_TOTAL], ArcadeEntradas *e)
 
 int arcade_botones(int declarados)
 {
-    return declarados <= 0 ? 2 : declarados > ARCADE_BOTONES ? ARCADE_BOTONES : declarados;
+    return declarados < 0 ? 0 : declarados > ARCADE_BOTONES ? ARCADE_BOTONES : declarados;
 }
 
 unsigned arcade_mando_botones(int botones, unsigned mando)

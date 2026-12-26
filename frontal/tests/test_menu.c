@@ -86,7 +86,7 @@ int main(void)
               "el panel crece: su borde está en la fila 4");
     }
     menu_botones(&m, 0);
-    CHECK(menu_controles(&m) == 8, "0 son dos");
+    CHECK(menu_controles(&m) == 6 && menu_control(&m, 4) == AC_DE(0, AC_START), "sin botones, start va tras las direcciones");
     menu_botones(&m, 9);
     CHECK(menu_controles(&m) == 12, "nunca más de seis");
 

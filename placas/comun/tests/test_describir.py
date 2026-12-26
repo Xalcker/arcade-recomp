@@ -23,7 +23,7 @@ JUGADORES = {"simpsons2p2": ("4", "2")}     # ver juegos/simpsons/tools/regiones
 
 
 def de_la_ficha(ruta):
-    """(chips, imagen, líneas, tiempo, sets) como los dice la ficha: [(etiqueta, Hz, nombre)], (ancho, alto, Hz), (las de un cuadro, la
+    """(chips, imagen, líneas, tiempo, sets) como los dice la ficha: [(etiqueta, Hz, nombre)], (ancho, alto, giro, Hz), (las de un cuadro, la
     del vblank), las IRQ y el perro guardián (comun.tiempo_de_ficha) y [FilaSet]. Las líneas y el tiempo son None mientras «Vídeo» esté
     por completar: se miden en G2."""
     with open(ruta, encoding="utf-8") as f:
@@ -34,7 +34,7 @@ def de_la_ficha(ruta):
     reloj = re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz\.", cpu, re.M)
     chips = [(modelo.group(2), reloj.group(1), modelo.group(1))]
     chips += [(e, hz, n) for n, e, hz in re.findall(r"^- (.+) \(`(\w+)`, (?:cpu|audio)\): (\d+) Hz\.", sonido, re.M)]
-    imagen = re.search(r"^- Pantalla `\w+`: \w+, (\d+)x(\d+) visibles, rotación \d+, ([\d.]+) Hz\.", secciones["Vídeo"], re.M).groups()
+    imagen = re.search(r"^- Pantalla `\w+`: \w+, (\d+)x(\d+) visibles, rotación (\d+), ([\d.]+) Hz\.", secciones["Vídeo"], re.M).groups()
     lineas = re.search(r"^- Reloj de píxel \d+ Hz; total \d+x(\d+); .* vertical visible \d+ a (\d+)\.", secciones["Vídeo"], re.M)
     if not lineas:          # la pantalla que MAME describe por su frecuencia, escrita a mano (Snow Bros)
         lineas = re.search(r"^- Reloj de píxel: .* (\d+) líneas por cuadro .*el vblank empieza en la (\d+)", secciones["Vídeo"], re.M)
@@ -48,7 +48,8 @@ def de_la_ficha(ruta):
 def del_programa(texto):
     """Lo mismo de lo que escribe arcade_describir, y el id del juego."""
     lineas = texto.splitlines()
-    juego, *imagen = re.fullmatch(r"(\w+): imagen de (\d+)x(\d+), ([\d.]+) cuadros por segundo, audio a \d+ Hz", lineas[0]).groups()
+    juego, *imagen = re.fullmatch(r"(\w+): imagen de (\d+)x(\d+), (?:girada (\d+) grados, )?([\d.]+) cuadros por segundo, audio a \d+ Hz",
+                                  lineas[0]).groups("0")
     corte = next(i for i, li in enumerate(lineas) if re.fullmatch(r"\d+ sets:", li))
     chips = [m.groups() for m in (re.fullmatch(r"  (\S+) +(\d+) Hz  (.+)", li) for li in lineas[1:corte]) if m]
     pantalla = re.fullmatch(r"  (\d+) líneas por cuadro, vblank en la (\d+)", lineas[1 + len(chips)]).groups()
@@ -95,7 +96,7 @@ class Describir(unittest.TestCase):
         self.assertGreater(len(placas), 9)
         for juego, placa in sorted(placas.items()):
             with self.subTest(juego=juego):
-                chips, (ancho, alto, hz), lineas, tiempo, sets = de_la_ficha(os.path.join(chasis.RAIZ, "juegos", juego, "ficha.md"))
+                chips, (ancho, alto, giro, hz), lineas, tiempo, sets = de_la_ficha(os.path.join(chasis.RAIZ, "juegos", juego, "ficha.md"))
                 de_mame, nuestro = ANCHO.get(juego, (ancho, ancho))
                 self.assertEqual(ancho, de_mame)
                 filas = []
@@ -106,7 +107,7 @@ class Describir(unittest.TestCase):
                 id_, chips_c, imagen_c, lineas_c, tiempo_c, sets_c = del_programa(self.describir(juego, placa))
                 self.assertEqual(id_, juego)
                 self.assertEqual(chips_c, chips)
-                self.assertEqual(imagen_c, (nuestro, alto, hz))
+                self.assertEqual(imagen_c, (nuestro, alto, giro, hz))
                 if tiempo is not None:
                     self.assertEqual((lineas_c, tiempo_c), (lineas, tiempo))
                 self.assertEqual([re.sub(r" \(incompleto: MAME no tiene todas sus ROM\)$", "", x) if isinstance(x, str) else x

@@ -59,7 +59,8 @@ typedef struct {
 
 typedef struct {
     ArcadeChip chip[ARCADE_CHIPS];  /* las CPU y los chips de sonido; la CPU principal es el 0 y tras el último va uno vacío */
-    int ancho, alto;                /* píxeles de la imagen; se muestra en 4:3 */
+    int ancho, alto;                /* píxeles de la imagen, como la dibuja el circuito; se muestra en 4:3 */
+    int rotacion;                   /* los grados que hay que girarla a la derecha para verla, como en MAME: 0, 90, 180 o 270 */
     int audio_hz;                   /* muestras estéreo por segundo */
     ArcadePantalla pantalla;
     ArcadeIrq irq[ARCADE_IRQS];     /* en cualquier orden; tras la última, una con el nivel 0. Ninguna si la CPU no tiene niveles,
@@ -81,7 +82,7 @@ typedef struct {
     const char *set;
     const char *padre;              /* NULL en el padre */
     const ArcadeMaquina *maquina;
-    int jugadores, botones;         /* cuántos caben y los botones de juego de cada uno */
+    int jugadores, botones;         /* cuántos caben y los botones de juego de cada uno: puede no haber ninguno */
     unsigned opciones;              /* lo que el set tiene distinto en la placa: los bits son de cada placa */
     const char *fabricante, *titulo;
     int sin_volcado;                /* ROM del programa o de los chips que MAME no tiene volcadas: el set está incompleto */

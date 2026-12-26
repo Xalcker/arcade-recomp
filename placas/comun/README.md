@@ -7,7 +7,7 @@ oráculos, cuatro estados y cinco programas `run`).
 
 | Archivo | Qué hace | Qué pone la placa |
 |---|---|---|
-| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan los diez juegos, también Simpsons | Un `const ArcadeMaquina` |
+| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. La usan todos los juegos, también Simpsons | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
@@ -18,7 +18,7 @@ oráculos, cuatro estados y cinco programas `run`).
 | `src/run.{h,c}` | El programa sin ventana: el `main`, las opciones, las medidas y los modos `interp`, `recomp` y `validate` | Un `const RunPlaca run_placa` |
 | `mame/volcar_programa.lua` | Lo que la CPU principal y las demás tienen en su espacio, para compararlo con lo que carga el juego | Sus regiones, en una tabla |
 | `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles de sus IRQ (o la rutina, en un Z80) y la dirección del perro |
-| `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan los diez juegos, también Simpsons | La misma tabla, en Lua |
+| `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan todos los juegos, también Simpsons | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
 | `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
 | `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |

@@ -50,13 +50,12 @@ CPU principal y del driver de MAME:
 | **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2` |
 | **B. Placa propia** | Un 68000 de un driver que el repo no tiene | La placa: su mapa, sus chips, su vídeo y su mezcla. Lo demás es el chasis | `juegos/snowbros`; `juegos/xmen` si trae chips de Konami |
 | **C. La placa está en otro juego** | Un juego la tiene en su propia carpeta | Nada todavía: antes se lleva a `placas/`, en su propio PR ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)), y luego es el camino A | `placas/konami-tmnt2`, que se juntó así |
-| **D. Sin esqueleto** | La CPU principal no es un 68000 | Con un Z80, lo mismo que en B, sobre el chasis pero sin plantilla todavía. Con otra CPU, todo lo que el chasis no cubre: antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, el único |
+| **D. Sin esqueleto** | La CPU principal no es un 68000 | Con un Z80, lo mismo que en B, sobre el chasis pero sin plantilla todavía. Con otra CPU, todo lo que el chasis no cubre: antes de escribir se decide contigo cómo se corre | `juegos/puckman`, con un Z80; `juegos/simpsons`, con un 6809 |
 
 Si el informe se equivoca (dos placas distintas que comparten archivo en MAME), el camino se elige con `--placa`.
 
-**«No cabe todavía».** Hoy el repo no admite dos 68000, pantallas giradas, más de una pantalla, más de cuatro jugadores o seis botones,
-controles que no sean palanca y botones, discos (CHD) ni más de seis CPU y chips de sonido por máquina. Uno de estos avisos no impide
-el alta: lo que falta se agrega a lo común antes de la compuerta que lo necesita, en su propio PR. Un clon que no cabe se deja fuera y
+**«No cabe todavía».** Hoy el repo no admite dos 68000, más de una pantalla, más de cuatro jugadores o seis botones, controles
+que no sean palanca y botones, discos (CHD) ni más de seis CPU y chips de sonido por máquina. Uno de estos avisos no impide el alta: lo que falta se agrega a lo común antes de la compuerta que lo necesita, en su propio PR. Un clon que no cabe se deja fuera y
 se dice en la ficha (en X-Men, los de seis jugadores).
 
 ## Crear la carpeta

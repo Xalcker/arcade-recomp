@@ -2,7 +2,7 @@
  * Un juego de mentira para probar `frontal` sin ROM: la «placa» es un contador de cuadros y unos acumuladores de lo pulsado, la
  * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó. Tiene una
  * opción al momento (imagen ancha, con un margen verde a cada lado), otra que se aplica al reiniciar (el nivel, guardado en la
- * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Tiene dos sets, cada uno con su
+ * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Tiene tres sets, cada uno con su
  * máquina y sus botones.
  */
 #include <stdio.h>
@@ -174,11 +174,17 @@ static const ArcadeMaquina otra_maquina = {
     .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO / 2, .audio_hz = 24000,
     .pantalla = { 30, 1, 1, 0, 0 },
 };
+/* Y el que no tiene botones lleva la pantalla de pie */
+static const ArcadeMaquina maquina_de_pie = {
+    .chip = { { "maincpu", "Contador", 60 } }, .ancho = ANCHO, .alto = ALTO, .rotacion = 90, .audio_hz = 48000,
+    .pantalla = { 60, 1, 1, 0, 0 },
+};
 static const ArcadeSet filas[] = {
     GAME_SIN_ROMS("2026", prueba,  NULL,     maquina,      4, 6, 0, "Nadie", "Juego de prueba"),
+    GAME_SIN_ROMS("2026", prueba3, "prueba", maquina_de_pie, 2, 0, 0, "Nadie", "Juego de prueba (de pie, sin botones)"),
     GAME_SIN_ROMS("2026", prueba2, "prueba", otra_maquina, 4, 2, 0, "Nadie", "Juego de prueba (2 botones)"),
 };
-static const ArcadeSets tabla = { "juego_prueba", filas, 2, NULL, 0 };
+static const ArcadeSets tabla = { "juego_prueba", filas, 3, NULL, 0 };
 
 const ArcadeJuego arcade_juego = {
     &tabla, "prueba", abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,

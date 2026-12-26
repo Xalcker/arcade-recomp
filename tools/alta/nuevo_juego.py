@@ -121,8 +121,6 @@ class Informe:
         for d in p.displays:
             if d.tipo != "raster":
                 yield "la pantalla es %s y la ventana solo dibuja imágenes" % d.tipo
-            if d.rotate not in ("", "0"):
-                yield "la pantalla va girada %s grados y la ventana todavía no la gira" % d.rotate
         if len(p.displays) != 1:
             yield "tiene %d pantallas y la ventana muestra una" % len(p.displays)
         if p.input:

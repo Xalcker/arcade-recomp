@@ -484,26 +484,43 @@ static void esperar(void)
     }
 }
 
+/* 1 si la pantalla del juego va de pie */
+static int de_pie(void) { return p.maquina->rotacion % 180 != 0; }
+
 static void dibujar(void)
 {
     int w = 0, h = 0, x, y, dw, dh;
     SDL_GetCurrentRenderOutputSize(p.render, &w, &h);
-    arcade_encajar_en(w, h, 4 * p.ancho, 3 * p.maquina->ancho, &x, &y, &dw, &dh);
-    SDL_FRect imagen = { (float)x, (float)y, (float)dw, (float)dh };
+    const int largo = 4 * p.ancho, corto = 3 * p.maquina->ancho;
+    arcade_encajar_en(w, h, de_pie() ? corto : largo, de_pie() ? largo : corto, &x, &y, &dw, &dh);
+    SDL_FRect imagen = { (float)x, (float)y, (float)dw, (float)dh }, sin_girar = imagen;
+    if (de_pie()) {                                   /* SDL la gira alrededor del centro del rectángulo, que se da sin girar */
+        sin_girar.x += (imagen.w - imagen.h) / 2;
+        sin_girar.y += (imagen.h - imagen.w) / 2;
+        sin_girar.w = imagen.h;
+        sin_girar.h = imagen.w;
+    }
     SDL_SetRenderDrawColor(p.render, 0, 0, 0, 255);
     SDL_RenderClear(p.render);
-    SDL_RenderTexture(p.render, p.textura, NULL, &imagen);
+    if (p.maquina->rotacion) SDL_RenderTextureRotated(p.render, p.textura, NULL, &sin_girar, p.maquina->rotacion, NULL, SDL_FLIP_NONE);
+    else SDL_RenderTexture(p.render, p.textura, NULL, &imagen);
 
     arcade_encajar(w, h, &x, &y, &dw, &dh);           /* el menú y los avisos van siempre en 4:3 */
     SDL_FRect destino = { (float)x, (float)y, (float)dw, (float)dh };
-    if (p.en_menu && imagen.w > destino.w) {          /* con la imagen ancha, atenúa también lo que sobra a los lados */
-        SDL_FRect lados[2] = {
-            { imagen.x, imagen.y, destino.x - imagen.x, imagen.h },
-            { destino.x + destino.w, imagen.y, imagen.x + imagen.w - destino.x - destino.w, imagen.h },
-        };
+    if (p.en_menu && (imagen.w > destino.w || imagen.h > destino.h)) {      /* atenúa también lo que la imagen se sale del menú */
+        SDL_FRect fuera[2] = { imagen, imagen };
+        if (imagen.w > destino.w) {                   /* a los lados, con la imagen ancha */
+            fuera[0].w = destino.x - imagen.x;
+            fuera[1].x = destino.x + destino.w;
+            fuera[1].w = imagen.x + imagen.w - fuera[1].x;
+        } else {                                      /* arriba y abajo, con la pantalla de pie */
+            fuera[0].h = destino.y - imagen.y;
+            fuera[1].y = destino.y + destino.h;
+            fuera[1].h = imagen.y + imagen.h - fuera[1].y;
+        }
         SDL_SetRenderDrawBlendMode(p.render, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(p.render, 0, 0, 0, 0x99);
-        SDL_RenderFillRects(p.render, lados, 2);
+        SDL_RenderFillRects(p.render, fuera, 2);
     }
 
     if (p.en_menu) {
@@ -527,6 +544,14 @@ static void presentar(void)
 
 static int ancho_de_imagen(void) { return p.j->ancho_actual ? p.j->ancho_actual(p.m) : p.maquina->ancho; }
 
+/* El tamaño de la ventana para que el lado corto de la imagen mida `corto`: el alto o, con la pantalla de pie, el ancho */
+static void medir_ventana(int corto, int *w, int *h)
+{
+    const int largo = corto * 4 * ancho_de_imagen() / (3 * p.maquina->ancho);
+    *w = de_pie() ? corto : largo;
+    *h = de_pie() ? largo : corto;
+}
+
 /* La textura con el ancho que tiene ahora la imagen. 0 si va bien */
 static int crear_textura(void)
 {
@@ -545,8 +570,10 @@ static void refrescar_imagen(void)
         if (crear_textura()) { fprintf(stderr, "%s\n", SDL_GetError()); return; }
         int w = 0, h = 0;
         if (!(SDL_GetWindowFlags(p.ventana) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) &&
-            SDL_GetWindowSize(p.ventana, &w, &h))
-            SDL_SetWindowSize(p.ventana, h * 4 * p.ancho / (3 * p.maquina->ancho), h);
+            SDL_GetWindowSize(p.ventana, &w, &h)) {
+            medir_ventana(de_pie() ? w : h, &w, &h);
+            SDL_SetWindowSize(p.ventana, w, h);
+        }
     }
     SDL_UpdateTexture(p.textura, NULL, p.j->imagen(p.m), p.ancho * 4);
 }
@@ -675,11 +702,11 @@ int main(int argc, char **argv)
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) { fallo(SDL_GetError()); p.j->cerrar(p.m); return 1; }
     config_fabrica(&p.cfg);
     config_leer(&p.cfg, p.ruta_config);
-    int alto = p.maquina->alto * escala;
+    int ancho, alto;
+    medir_ventana(p.maquina->alto * escala, &ancho, &alto);
     completa = completa || p.cfg.completa;
     SDL_WindowFlags marcas = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (completa ? SDL_WINDOW_FULLSCREEN : 0);
-    if (!SDL_CreateWindowAndRenderer(p.j->sets->id, alto * 4 * ancho_de_imagen() / (3 * p.maquina->ancho), alto, marcas,
-                                     &p.ventana, &p.render) ||
+    if (!SDL_CreateWindowAndRenderer(p.j->sets->id, ancho, alto, marcas, &p.ventana, &p.render) ||
         crear_textura() ||
         !(p.capa = SDL_CreateTexture(p.render, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MENU_ANCHO, MENU_ALTO))) {
         fallo(SDL_GetError());
