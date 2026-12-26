@@ -362,6 +362,8 @@ Double Dragon (US set 3)
   9373. El nivel está en 0x0E3A (0, el primero).
 - **Accesos donde no hay nada,** en esa partida: 18 de la CPU principal en `ddragon` y `ddragonu`, y 562 de la segunda en `ddragonja` (el último, en
   0x2622). Son del programa: en MAME la partida sale igual.
+- **Partida larga** (2026-12-26): con esa misma entrada, 30 000 fotogramas de cada uno de los 8 sets, casi 9 minutos, son los de MAME en memoria, sucesos
+  y audio. La primera vez una escritura al YM2151 cayó en la muestra vecina en el segundo 485; está corregido y tiene su prueba.
 
 ## Cuadro del oráculo
 
