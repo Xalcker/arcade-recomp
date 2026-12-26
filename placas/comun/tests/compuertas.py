@@ -16,6 +16,7 @@ inventado y el driver. Con variables de entorno, además:
                  todos y una partida larga
   MAME_EXE       (con <ID>_ROMS) MAME 0.289: las regiones, el volcado del oráculo, el audio, los ciclos y las capturas de MAME contra las
                  del juego. La carpeta tiene que llamarse como el padre, o MAME_ROMPATH decirle a MAME dónde están
+  SOLO_PADRE     con 1, lo que recorre todos los sets corre solo con el padre. Es para trabajar en una compuerta; no la cierra
   SST_M68K       la carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp). Las del Z80 no
                  dependen de la placa: las corre nucleos/z80
 
@@ -156,7 +157,8 @@ def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=(), perro=None, a
     pc = w(w(desde, "2A", ram + 0x10), "23 22", ram + 0x10)             # ld hl,(vueltas) / inc hl / ld (vueltas),hl
     pc = w(pc, "CD", desde + 0x100)                                     # call subrutina
     if perro is not None:
-        pc = w(w(pc, "3A", ram), "FE 96 30 03 32", perro)               # ld a,(cuenta) / cp 150 / jr nc,+3 / ld (perro),a
+        # ld hl,(cuenta) / ld de,-150 / add hl,de / jr c,+3 / ld (perro),a: con 16 bits, para que al dar la vuelta no vuelva a tocarlo
+        pc = w(w(pc, "2A", ram), "11 6A FF 19 38 03 32", perro)
     if vacio is not None:
         pc = w(pc, "3A", vacio)                                         # ld a,(vacio)
     w(pc, "C3", desde)                                                  # jp desde
@@ -291,6 +293,10 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.assertEqual(r.returncode, codigo, (r.stdout + r.stderr)[-6000:])
         return r.stdout
 
+    def sets(self):
+        """Los sets que se prueban: todos o, con SOLO_PADRE=1, el padre."""
+        return [self.juego.padre] if os.environ.get("SOLO_PADRE") == "1" else list(self.juego.sets)
+
     def sin_reinicios(self, salida):
         """El resumen de <id>run dice los del perro guardián."""
         self.assertRegex(salida, r"reinicios\D*0\b")
@@ -418,16 +424,17 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     @compuerta(1)
     def test_g1_las_rom_de_cada_set_y_la_cpu_desde_el_reset(self):
-        n = len(self.juego.sets)
-        salida = self.correr(self.roms(), "--comprobar", "--todos", "--instrucciones", self.INSTRUCCIONES)
-        self.assertIn("%d de %d sets correctos" % (n, n), salida)
+        n, todos = len(self.sets()), len(self.juego.sets)
+        salida = self.correr(self.roms(), "--comprobar", *(["--todos"] if n == todos else []), "--instrucciones", self.INSTRUCCIONES)
+        if n == todos:
+            self.assertIn("%d de %d sets correctos" % (n, n), salida)
         self.assertEqual(salida.count(" %d instrucciones: " % self.INSTRUCCIONES), n)
 
     @compuerta(1)
     def test_g1_las_rom_y_las_lecturas_son_las_de_mame(self):
         self.con_mame()
         roms = self.roms()
-        for s in self.juego.sets:
+        for s in self.sets():
             with self.subTest(set=s):
                 tmp = self.tmp()
                 de_mame, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
@@ -465,7 +472,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     @compuerta(2)
     def test_g2_cada_set_arranca_y_dos_corridas_dan_lo_mismo(self):
         roms = self.roms()
-        for s in self.juego.sets:
+        for s in self.sets():
             with self.subTest(set=s):
                 volcados = [os.path.join(self.tmp(), "v.txt") for _ in range(2)]
                 for v in volcados:
@@ -477,7 +484,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     @compuerta(2)
     def test_g2_y_g5_cada_set_corre_como_en_mame(self):
         self.con_mame()
-        for s in self.juego.sets:
+        for s in self.sets():
             with self.subTest(set=s):
                 self.como_mame(s, self.CUADROS if s == self.juego.padre else self.CUADROS_CLON)
 
@@ -530,7 +537,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     def test_g3_cada_set_recompilado_corre_como_el_interprete(self):
         roms = self.roms()
         partida = next(iter(self.PARTIDAS), None) if self.juego.estado.get(6) != "pendiente" else None
-        for s in self.juego.sets:
+        for s in self.sets():
             with self.subTest(set=s):
                 traza = []
                 if s in self.CON_TRAZA:                         # con otra semilla: lo que vale es que cubra una partida que no vio
@@ -561,7 +568,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     @compuerta(4)
     def test_g4_las_capturas_de_cada_set_son_las_de_mame(self):
         self.con_mame()
-        for s in self.juego.sets:
+        for s in self.sets():
             with self.subTest(set=s):
                 self.capturas_como_mame(s, *self.CAPTURAS)
 
@@ -582,7 +589,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     def test_g6_cada_set_juega_una_partida_larga_sin_reinicios(self):
         roms = self.roms()
         self.assertTrue(self.PARTIDAS, "G6 no tiene ninguna partida")
-        for s in self.juego.sets:
+        for s in self.sets():
             for p in self.PARTIDAS:
                 with self.subTest(set=s, partida=p):
                     self.sin_reinicios(self.correr(roms, "--set", s, "--frames", self.CUADROS_LARGA, *self.partida(s, p)))

@@ -24,7 +24,7 @@ class Mijuego(compuertas.Compuertas, unittest.TestCase):
         "un jugador": (("--avanzar",), {"MAME_ENTRADA": "avanzar"}),
     }
     # POR COMPLETAR (G3): el mapa de verdad. Es el del programa inventado con el que se prueba el código recompilado sin ROM
-    PROGRAMA = dict(ram=@RAM_BASE@, pila=@RAM_BASE@ + 0x4000, desde=0x400, irqs={4: None}, perro=@PERRO@)
+    PROGRAMA = dict(ram=@RAM_BASE@, pila=@RAM_BASE@ + @RAM_TAM@, @PROGRAMA_PY@perro=@PERRO@)
 
 
 if __name__ == "__main__":

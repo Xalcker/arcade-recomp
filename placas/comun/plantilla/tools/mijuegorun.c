@@ -54,7 +54,7 @@ static int cargar(Mijuego *g, const RunOpciones *o, const uint8_t *nvram, char *
     return 0;
 }
 
-/* POR COMPLETAR (G3): además del 68000 y la RAM de trabajo, que ya se comparan, cada memoria y cada chip de la placa */
+/* POR COMPLETAR (G3): además del @CPU@ y la RAM de trabajo, que ya se comparan, cada memoria y cada chip de la placa */
 static const char *comparar(const Mijuego *a, const Mijuego *b)
 {
     if (memcmp(a->mando, b->mando, sizeof a->mando) || a->monedas != b->monedas || a->start != b->start) return "entradas";
@@ -69,7 +69,7 @@ static const uint8_t *dibujar(Mijuego *g, long k)
     return rgb;
 }
 
-static void medir_irq(Mijuego *g) { g->al_leer_vector = run_vector; }
+static void medir_irq(Mijuego *g) { g->@MEDIR_IRQ@ = run_vector; }
 
 static void resumen(const Mijuego *g, const char *set)
 {

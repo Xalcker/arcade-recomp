@@ -11,10 +11,7 @@ static const OraculoObserva OBSERVA[] = {
 
 int mijuego_oraculo_abrir(Mijuego *g, const char *ruta, const char *set, u64 maximo)
 {
-    const u8 *v = &g->rom[(24 + MIJUEGO_IRQ_CUADRO) * 4];
-    OraculoForma f = {
-        .juego = "mijuego", .set = set, .nivel = MIJUEGO_IRQ_CUADRO,
-        .vector = (u32)v[0] << 24 | (u32)v[1] << 16 | (u32)v[2] << 8 | v[3],
+@ORACULO_FORMA@
         .entrada = "moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha",
         .observa = OBSERVA, .n_observa = sizeof OBSERVA / sizeof OBSERVA[0],
     };

@@ -7,7 +7,7 @@
 
 #include "mijuego.h"
 
-/* Enciende la placa: memorias a cero, entradas sueltas y el reset del 68000. No toca las ROM */
+/* Enciende la placa: memorias a cero, entradas sueltas y el reset del @CPU@. No toca las ROM */
 void mijuego_encender(Mijuego *g);
 
 /* El reinicio de la placa (el del perro guardián y el del menú de la ventana): la CPU y los chips vuelven a empezar; las memorias
