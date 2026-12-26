@@ -299,11 +299,11 @@ def tabla_de_sets(cuerpo):
 
 # Las IRQ y el perro guardián, en «Vídeo»: una línea por cada uno, con las mismas palabras que escribe <id>run --describir
 _RE_IRQ = re.compile(r"^- IRQ de nivel ([1-7]) en la línea (\d+), hasta que (la CPU la atiende|el juego la reconoce)\.", re.MULTILINE)
-_RE_PERRO = re.compile(r"^- Perro guardián de ([\d.]+) s\.", re.MULTILINE)
+_RE_PERRO = re.compile(r"^- Perro guardián de ([\d.]+ (?:s|cuadros))\.", re.MULTILINE)
 
 
 def tiempo_de_ficha(cuerpo):
-    """({nivel: (línea, quién suelta la IRQ)}, los segundos del perro guardián o None) del campo «Vídeo»."""
+    """({nivel: (línea, quién suelta la IRQ)}, el plazo del perro guardián («3 s» o «16 cuadros») o None) del campo «Vídeo»."""
     perro = _RE_PERRO.search(cuerpo)
     return {int(n): (int(li), quien) for n, li, quien in _RE_IRQ.findall(cuerpo)}, perro.group(1) if perro else None
 

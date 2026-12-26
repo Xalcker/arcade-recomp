@@ -17,6 +17,8 @@ void puckman_encender(Puckman *g)
     plan_encender(g, &puckman_maquina);
 }
 
+static int irq_abierta(const Puckman *g, int nivel) { (void)nivel; return g->latch >> PM_L_IRQ & 1; }
+
 void puckman_reiniciar(Puckman *g)
 {
     g->latch = 0;
@@ -41,5 +43,5 @@ size_t puckman_audio(Puckman *g, int16_t *muestras, size_t max)
 }
 
 const PlanPlaca plan_placa = {
-    .reiniciar = puckman_reiniciar, .volcado = puckman_oraculo_despues,
+    .reiniciar = puckman_reiniciar, .irq_abierta = irq_abierta, .volcado = puckman_oraculo_despues,
 };

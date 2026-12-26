@@ -41,7 +41,7 @@ typedef struct Planificador {
                                                                                 * Nivel 0: el vblank */
         int eventos;
         uint8_t sueltas;            /* bit n = la línea de nivel n la suelta la CPU al atenderla */
-        uint64_t perro;             /* los ciclos que aguanta el perro guardián */
+        uint64_t perro;             /* los ciclos que aguanta el perro guardián (con perro_ms) */
 
         /* Para medir (NULL si no se usan) */
         void (*al_tocar_perro)(struct PLACA *g);
@@ -59,6 +59,7 @@ typedef struct Planificador {
     uint8_t entrada;                /* 1 si el paso que acaba de terminar fue la entrada a una IRQ */
     uint8_t reinicio;               /* 1 si el último plan_despues reinició la placa: el código recompilado salta al PC nuevo */
     uint8_t perro_armado;
+    uint32_t perro_vblanks;         /* los que van desde el último toque o el reset: con perro_cuadros */
     uint64_t perro_ciclo;           /* el del último toque */
 
     /* Estadística */
@@ -68,7 +69,7 @@ typedef struct Planificador {
 
 /* Lo que cada placa hace a su manera. NULL en lo que no necesite */
 typedef struct {
-    /* El perro guardián: reinicia la placa entera (con plan_reiniciar para la CPU). Obligatoria con perro_ms */
+    /* El perro guardián: reinicia la placa entera (con plan_reiniciar para la CPU). Obligatoria si la máquina lo tiene */
     void (*reiniciar)(struct PLACA *g);
     void (*cuadro)(struct PLACA *g);            /* al empezar cada cuadro, también el primero */
     void (*vblank)(struct PLACA *g);            /* al empezar el vblank, antes de pedir su IRQ */
@@ -86,7 +87,8 @@ extern const PlanPlaca plan_placa;
  * ya los tiene puestos (el reset lee sus vectores) */
 void plan_encender(struct PLACA *g, const ArcadeMaquina *maquina);
 
-/* El reset de la CPU: ni IRQ pedidas ni perro guardián, que se arma con el primer toque, como en MAME. El cuadro sigue */
+/* El reset de la CPU: ni IRQ pedidas ni nada contado del perro guardián, que con perro_ms espera a su primer toque, como en MAME. El
+ * cuadro sigue */
 void plan_reiniciar(struct PLACA *g);
 
 /* Corre un cuadro con el intérprete. Con el código recompilado, plan_cuadro_nativo (planificador_recomp.h) */

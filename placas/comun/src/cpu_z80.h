@@ -29,11 +29,33 @@ static inline void cpu_tiempo_seguir(struct PLACA *g) { (void)g; }
 static inline void cpu_tiempo_anotar(struct PLACA *g, int entrada) { (void)g; (void)entrada; }
 static inline int cpu_ve_irq(const struct PLACA *g, uint64_t ciclo) { (void)g; (void)ciclo; return 1; }
 static inline uint64_t cpu_reconocer(struct PLACA *g) { return g->cyc; }
-static inline void cpu_reiniciar(struct PLACA *g) { z80_reset(&g->cpu); }
+
+/* El reset del chip pone en 0 el PC, I, R y lo de las IRQ. Los demás registros siguen como estaban, también en MAME (medido) */
+static inline void cpu_reiniciar(struct PLACA *g)
+{
+    Z80 *z = &g->cpu;
+    const Z80 antes = *z;
+    z80_reset(z);
+    memcpy(&z->a, &antes.a, 8);
+    z->af_ = antes.af_;
+    z->bc_ = antes.bc_;
+    z->de_ = antes.de_;
+    z->hl_ = antes.hl_;
+    z->ix = antes.ix;
+    z->iy = antes.iy;
+    z->sp = antes.sp;
+}
 static inline void cpu_poner_en_fase(struct PLACA *g) { (void)g; }
 static inline int cpu_tiempo_distinto(const struct PLACA *a, const struct PLACA *b) { (void)a; (void)b; return 0; }
 
-static inline void cpu_limpiar(struct PLACA *g) { (void)g; }
+/* Al encender, lo que el chip deja sin definir va como en MAME 0.289: solo la bandera Z, e IX = IY = 0xFFFF. Se ve: hay programas que
+ * apilan esos registros antes de escribirlos */
+static inline void cpu_limpiar(struct PLACA *g)
+{
+    memset(&g->cpu, 0, sizeof g->cpu);
+    g->cpu.f = 0x40;
+    g->cpu.ix = g->cpu.iy = 0xFFFF;
+}
 static inline void cpu_poner_irq(struct PLACA *g, int nivel) { g->cpu.irq = nivel != 0; }
 static inline void cpu_correr(struct PLACA *g, int (*despues)(struct PLACA *g)) { z80_correr(g, despues, NULL); }
 

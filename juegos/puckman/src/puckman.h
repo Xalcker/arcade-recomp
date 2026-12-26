@@ -3,7 +3,7 @@
  * mapa está en la ficha (juegos/puckman/ficha.md) y se midió en MAME 0.289 (pacman/pacman.cpp).
  *
  * Los 41 sets usan la misma placa. Lo que cambia es la ROM: en la placa pirata de 6 sets hay otros 16 KB en 0x8000, donde los otros
- * 35 repiten la de 0x0000, y sus ROM tienen líneas cruzadas. Las dos cosas las resuelve el cargador (puckman_load.c).
+ * 35 repiten la de 0x0000, y sus ROM tienen líneas cruzadas (lo resuelve el cargador, puckman_load.c).
  */
 #ifndef PUCKMAN_H
 #define PUCKMAN_H
@@ -37,6 +37,7 @@ typedef uint64_t u64;
 #define PM_COLOR     0x400u
 #define PM_TRABAJO   0xC00u
 #define PM_SPRITES   0xFF0u
+#define PM_PILA_DESDE 0xF00u    /* la pila baja desde 0x4FC0: el volcado deja fuera lo que hay de aquí en adelante */
 
 #define PM_CRISTAL   18432000u
 #define PM_RELOJ     (PM_CRISTAL / 6u)
@@ -62,6 +63,7 @@ typedef struct Puckman {
     u8   vector;                /* lo que el juego dejó en el puerto 0 */
     u8   wsg[32];               /* 0x5040: los registros del sonido, de 4 bits */
     u8   dsw1;                  /* los interruptores, tal como se leen */
+    u8   pirata;                /* 1: la placa pirata (PM_PLACA_PIRATA) */
     u8   p1, p2;                /* palancas, activas altas: bits 0-3 = arriba, abajo, izquierda, derecha */
     u8   monedas;               /* bits 0-1 = las dos ranuras; 2 = crédito de servicio (activos altos) */
     u8   start;                 /* bits 0-1 = Start 1 y 2 */

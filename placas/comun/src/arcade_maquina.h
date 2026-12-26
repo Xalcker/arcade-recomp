@@ -64,7 +64,9 @@ typedef struct {
     ArcadePantalla pantalla;
     ArcadeIrq irq[ARCADE_IRQS];     /* en cualquier orden; tras la última, una con el nivel 0. Ninguna si la CPU no tiene niveles,
                                      * como la de Simpsons */
-    uint32_t perro_ms;              /* el perro guardián reinicia la placa si el juego no lo toca en este tiempo. 0: no tiene */
+    /* El perro guardián reinicia la placa si el juego no lo toca en este tiempo, contado desde su primer toque... */
+    uint32_t perro_ms;
+    uint32_t perro_cuadros;         /* ...o en estos vblanks, contados desde el reset. Los dos en 0: no tiene */
 } ArcadeMaquina;
 
 double arcade_cuadros_por_segundo(const ArcadeMaquina *m);

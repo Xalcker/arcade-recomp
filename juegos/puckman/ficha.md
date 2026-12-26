@@ -946,8 +946,13 @@ Titan (hack of Pac-Man)
 
   Con eso quedan ocupados los 64 KB. En los 41 sets, los 32 KB de ROM que ve el Z80, las demás regiones y 13 lecturas de prueba
   (con sus espejos) son, byte a byte, las de MAME (G1).
-- Vector y nivel de la IRQ de vídeo: la única línea INT del Z80. En IM 1, la rutina está en 0x0038; en IM 2, en la tabla de 0x3FFA y
-  0x3FFC (el juego escribe 0xFA en el puerto 0 al arrancar y 0xFC al jugar), que en `puckman` llevan a 0x3000 y 0x008D.
+- Vector y nivel de la IRQ de vídeo: la única línea INT del Z80. En IM 1, la rutina está en 0x0038. En IM 2, el juego deja en el puerto 0
+  el byte bajo de la entrada de la tabla (I = 0x3F): 0xFA al arrancar, que lleva a la rutina que revisa la memoria (0x3000), y 0xFC al
+  jugar (0x008D). La placa pirata cambia ese 0xFA por 0x78 (0x3F78 lleva a 0x30B0); medido en `abscam`, `piranha`, `piranhao` y
+  `titanpac`, los cuatro que usan IM 2.
+- **Al encender y al reiniciar** (medido en MAME 0.289): el Z80 empieza con todo en 0 salvo F = 0x40 e IX = IY = 0xFFFF, y el juego apila
+  IX e IY antes de escribirlos. Un reinicio conserva los registros, menos el PC, I, R y lo de las IRQ. Las memorias no cambian y el latch
+  queda en 0.
 - **La placa pirata** (`abscam`, `mspacmab3`, `mspacmab5`, `piranha`, `piranhao` y `titanpac`): el Z80 ve otra ROM en 0x8000 y los chips
   tienen líneas cruzadas. En el programa, los bits de datos 3 y 5; en los gráficos, los de datos 4 y 6 y los de dirección 0 y 2. Se
   midió comparando los archivos con lo que ve MAME, y lo deshace el cargador (`puckman_load.c`).
@@ -973,8 +978,18 @@ Titan (hack of Pac-Man)
 
 - Pantalla `screen`: raster, 288x224 visibles, rotación 90, 60.606061 Hz.
 - Reloj de píxel 6144000 Hz; total 384x264; horizontal visible 0 a 288, vertical visible 0 a 224.
-- Línea en la que se pide la IRQ de vídeo: POR COMPLETAR.
-- Las IRQ y el perro guardián, una línea por cada uno, como los escribe `puckmanrun --describir`: POR COMPLETAR. «- IRQ de nivel 4 en la línea 240, hasta que la CPU la atiende.» (o «hasta que el juego la reconoce.») y «- Perro guardián de 3 s.» (o «- Sin perro guardián.»).
+- IRQ de nivel 1 en la línea 224, hasta que el juego la reconoce.
+- Perro guardián de 16 cuadros.
+- Línea en la que se pide la IRQ de vídeo: la 224, al empezar el vblank (la primera, un cuadro después de encender). Medido en MAME 0.289 con
+  programas propios en lugar de la ROM:
+  - Se pide solo si el bit 0 del latch está en 1 en ese momento, y sigue pedida hasta que el juego lo pone en 0. Escribir el vector no la
+    suelta.
+  - La atiende al terminar la instrucción en curso: la entrada dura 13 ciclos en IM 1 y 19 en IM 2.
+  - El perro guardián cuenta vblanks: reinicia en el 16.º sin tocarlo, contados desde el último toque o desde el reset, aunque el juego no
+    lo haya tocado nunca. MAME corta ahí la instrucción en curso y aquí se termina: el reinicio cae unos ciclos después. Ningún set llega a
+    eso.
+- **Tiempos (G2):** en 1500 fotogramas del padre, cada IRQ se atiende en el mismo ciclo que en MAME, con el mismo PC apilado. Los toques al
+  perro caen siempre 10 ciclos antes (o 7), porque aquí el reloj avanza al terminar la instrucción y MAME da la hora del acceso.
 
 ## Almacenamiento
 
@@ -998,12 +1013,16 @@ Titan (hack of Pac-Man)
   de tableros (un interruptor de MAME), 5 y 6 las monedas 1 y 2, y 7 el crédito de servicio. `IN1` (0x5040): bits 0-3 la palanca 2,
   que solo se usa en la mesa, 4 el interruptor de prueba, 5 y 6 Start 1 y 2, y 7 el tipo de mueble (1: vertical). En `pacmanpe`, MAME
   llama «Coin 2» al bit 5 y «Coin 1» al 6.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): POR COMPLETAR.
+- Entrada de prueba del oráculo: la misma en `mame/entrada.lua` y en `puckmanrun`, por fotograma. Moneda 1 en los fotogramas 300-302 de cada
+  500, Start 1 en los 330-332, y la palanca 1 en una dirección distinta cada 40 fotogramas, los 8 primeros: `((k / 40) * 7 + semilla) mod
+  4` (arriba, abajo, izquierda y derecha). Con la semilla 1 la partida arranca.
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: POR COMPLETAR.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): POR COMPLETAR.
+- IRQ de la CPU principal que cuenta como cuadro: la de vídeo, cuando entra en su rutina: 0x0038 en IM 1 y 0x008D en IM 2. En los sets
+  con IM 2, la primera que se atiende al arrancar no cuenta: va a la rutina que revisa la memoria (vector 0xFA o 0x78).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del primer código de la
+  rutina con el PC en él (`mame/irq.lua` dice cuál es en cada set); en `puckmanrun`, justo después de atender la IRQ.
 
 ## Regiones del oráculo
 
@@ -1011,7 +1030,13 @@ Una línea por región, con el formato de `# region` del volcado: `- nombre fuen
 Debe haber una región sin la cima de la pila (nombre terminado en `_sin_pila`) o una línea `Sin pila: no aplica porque …`.
 Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_baja_sin_pila` y `ram_alta_sin_pila`); anota aquí el rango de cada pila.
 
-- POR COMPLETAR
+- video main 4000 400
+- color main 4400 400
+- ram main 4c00 400
+- ram_sin_pila main 4c00 300
+
+La pila nace en 0x4FC0 y en 3000 fotogramas bajó hasta 0x4FA2 (`puckmanrun --pila`). `ram_sin_pila` deja fuera 0x4F00-0x4FFF, que son la pila
+y los sprites. La posición de los sprites y los registros del sonido solo se escriben: van como eventos.
 
 ## Procedencia
 
