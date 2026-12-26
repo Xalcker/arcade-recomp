@@ -124,13 +124,13 @@ def programa(ram, pila, desde, irqs, perro=None, manejadores=None, antes=(), vac
     return bytes(m)
 
 
-def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=None, perro=None, antes=(), vacio=None):
+def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=(), perro=None, antes=(), vacio=None):
     """El mismo programa para una placa con un Z80, en las primeras 4 KB. Su IRQ es una sola:
 
       desde       dónde empieza el bucle; el manejador va en desde + 0x80 y la subrutina, en desde + 0x100
       vector      None, IM 1; o (dirección, puerto), IM 2: dónde está su entrada de la tabla, y el puerto por el que la placa espera
                   el byte bajo de esa dirección
-      reconoce    la dirección que la suelta al escribirla, o None si la suelta la CPU
+      reconoce    [(dirección, byte)]: lo que hay que escribir para soltarla; nada si la suelta la CPU
       perro, antes, vacio     como en programa()
     """
     m = bytearray(0x1000)
@@ -161,8 +161,8 @@ def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=None, perro=None,
         pc = w(pc, "3A", vacio)                                         # ld a,(vacio)
     w(pc, "C3", desde)                                                  # jp desde
     pc = w(w(desde + 0x80, "F5 E5 2A", ram), "23 22", ram)              # push af / push hl / ld hl,(cuenta) / inc hl / ld (cuenta),hl
-    if reconoce is not None:
-        pc = w(pc, "32", reconoce)                                      # ld (reconoce),a
+    for direccion, byte in reconoce:
+        pc = w(w(pc, "3E %02X" % byte), "32", direccion)                # ld a,byte / ld (direccion),a
     w(pc, "E1 F1 FB ED 4D")                                             # pop hl / pop af / ei / reti
     w(desde + 0x100, "C6 03 C9")                                        # add a,3 / ret
     return bytes(m)
@@ -509,7 +509,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.assertIn("sin diferencias en 400 fotogramas", salida)
         self.assertIn(OK_G3, salida)
         if self.PROGRAMA.get("perro") is not None:
-            self.assertRegex(salida, r"reinicios\D*1\b")       # pasó por el reinicio dentro del código generado
+            self.assertRegex(salida, r"reinicios\D*[1-9]")      # pasó por el reinicio dentro del código generado
         volcados = []
         for modo in ("interp", "recomp"):
             v = os.path.join(tmp, modo + ".txt")

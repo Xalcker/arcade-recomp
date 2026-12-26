@@ -111,7 +111,7 @@ int main(int argc, char **argv)
     printf("ciclos %llu irq %u nativas %llu interpretadas %llu falta %llu ram %llu espera %llu entrada %llu\nmarcas", (unsigned long long)b.cyc,
            atendidas[1], metrica.ins_nat, metrica.ins_int, metrica.motivo[MOTIVO_FALTA], metrica.motivo[MOTIVO_RAM], metrica.espera,
            metrica.irq);
-    for (int i = 0; i < 8; i++) printf(" %02X", b.ram[i]);
+    for (int i = 0; i < 14; i++) printf(" %02X", b.ram[i]);
     printf("\ntraza");
     for (u32 i = 0; i < sizeof a.rom; i++) if (traza[i]) printf(" %04X", (unsigned)(traza[i] & 0xFFFF));
     puts("");

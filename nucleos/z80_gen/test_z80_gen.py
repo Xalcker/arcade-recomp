@@ -81,6 +81,8 @@ class Generador(unittest.TestCase):
         self.assertIn("programa de 8 KB en 2 tramos, imagen sin verificar", salida)
         self.assertIn("vector $0300\n", salida)
         self.assertIn("vector $0FF0: no parece código\n", salida)
+        self.assertIn("tabla tras la llamada a $0010\n", salida)
+        self.assertIn("1 bytes tras la llamada a $0018\n", salida)
         self.assertIn("en_0000[4096]", textos["dispatch.c"])
         self.assertIn("en_8000[4096]", textos["dispatch.c"])
 
@@ -152,7 +154,7 @@ class Generador(unittest.TestCase):
                 self.assertGreater(int(cuentas["irq"]), 2900)
                 self.assertEqual(int(cuentas["entrada"]), int(cuentas["irq"]) * (19 if im == 2 else 13))
                 marcas = r.stdout.splitlines()[1].split()[1:]
-                self.assertEqual(marcas[3:], ["01", "02", "03", "04", "77"])
+                self.assertEqual(marcas[3:], ["01", "02", "03", "04", "77", "C3", "05", "06", "07", "08", "09"])
                 # la última puede haber entrado sin que su manejador la haya contado todavía
                 self.assertIn((int(cuentas["irq"]) - int(marcas[2], 16)) % 256, (0, 1))
                 traza = {int(x, 16) for x in r.stdout.splitlines()[2].split()[1:]}

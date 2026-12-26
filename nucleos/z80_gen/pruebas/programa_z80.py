@@ -8,13 +8,19 @@ VUELTAS = 0x4000        # cuántas veces pasó por el bucle (16 bits)
 IRQS = 0x4002           # cuántas IRQ atendió
 TABLA_1, TABLA_2 = 0x4003, 0x4004       # las entradas de la tabla de saltos
 CRUCE, APILADA, EN_RAM = 0x4005, 0x4006, 0x4007
+EN_LINEA, LINEA_1, LINEA_2 = 0x4008, 0x4009, 0x400A     # el dato que va detrás de una llamada, y las entradas de una tabla así
+VUELTA_1, VUELTA_2 = 0x400B, 0x400C                     # las dos direcciones a las que puede llevar un RET
+MITADES = 0x400D
 VECTOR = 0x00F0         # la entrada de la tabla de IM 2
 
 DESTINOS = {
     "reset": 0x0000, "RST 08": 0x0008, "bucle": 0x0120, "subrutina": 0x0200, "otro tramo": 0x8100, "de vuelta": 0x0260,
     "manejador de IM 2": 0x0300, "rama que casi no se toma": 0x0310,
 }
-CON_TABLAS = {"tabla, entrada 0": 0x0240, "tabla, entrada 1": 0x0250, "dirección apilada": 0x0280}      # las heurísticas
+CON_TABLAS = {"tabla, entrada 0": 0x0240, "tabla, entrada 1": 0x0250, "dirección apilada": 0x0280,      # las heurísticas
+              "tras el dato de una llamada": 0x0382, "tabla tras una llamada, entrada 0": 0x0390,
+              "tabla tras una llamada, entrada 1": 0x03A0, "RET a una dirección apilada": 0x03D0, "la otra": 0x03E0,
+              "JP (IY) cargado por mitades": 0x03F0}
 SOLO_EN_LA_TRAZA = 0x0340       # ningún salto lleva ahí
 EN_LA_RAM = 0x4100              # donde el programa copia una rutina
 
@@ -32,6 +38,8 @@ def programa(im=2):
 
     b(0x0000, "F3 31", (0x4800,), "C3", (0x0100,))          # di / ld sp,$4800 / jp $0100
     b(0x0008, "3C C9")                                      # rst 08: inc a / ret
+    b(0x0010, "C3", (0x0360,))                              # rst 10: salta por la tabla que va detrás
+    b(0x0018, "C3", (0x0370,))                              # rst 18: toma el byte que va detrás
     b(0x0038, "C3", (0x0300,))                              # im 1: el mismo manejador
     b(0x00E0, "3E 77 32", (EN_RAM,), "C9")                  # lo que se copia a la RAM: ld a,$77 / ld (EN_RAM),a / ret
     b(VECTOR, (0x0300,), (0x0FF0,))                         # la segunda entrada apunta a ceros: no parece código
@@ -55,5 +63,15 @@ def programa(im=2):
     b(0x0300, "F5 3A", (IRQS,), "3C 32", (IRQS,), "28 06 F1 FB ED 4D")  # push af / inc (irqs) / jr z,$0310 / pop af / ei / reti
     b(0x0310, "F1 FB ED 4D")
     b(SOLO_EN_LA_TRAZA, "3C C9")
-    b(0x8100, "3E 03 32", (CRUCE,), "C3", (0x0260,))
+    b(0x0360, "E1 87 5F 16 00 19 5E 23 56 EB E9")           # pop hl / add a,a / ld e,a / ld d,0 / add hl,de / ld de,(hl) / jp (de)
+    b(0x0370, "E1 7E 23 32", (EN_LINEA,), "E9")             # pop hl / ld a,(hl) / inc hl / ld (EN_LINEA),a / jp (hl)
+    b(0x0380, "DF C3 3A", (VUELTAS,), "E6 01 D7", (0x0390,), (0x03A0,))     # rst 18, y el $C3 no es un JP / ld a,(vueltas) / and 1 / rst 10
+    b(0x0390, "3E 05 32", (LINEA_1,), "C9")
+    b(0x03A0, "3E 06 32", (LINEA_2,), "C9")
+    # and 1 / ld hl,una / jr z / ld hl,otra / push hl / call $0008 / ret, que salta a la que quedó
+    b(0x03B0, "3A", (VUELTAS,), "E6 01 28 05 21", (0x03D0,), "18 03 21", (0x03E0,), "E5 CD", (0x0008,), "C9")
+    b(0x03D0, "3E 07 32", (VUELTA_1,), "C9")
+    b(0x03E0, "3E 08 32", (VUELTA_2,), "FD 2E F0 FD 26 03 FD E9")           # ... / ld iyl,$F0 / ld iyh,$03 / jp (iy)
+    b(0x03F0, "3E 09 32", (MITADES,), "C9")
+    b(0x8100, "3E 03 32", (CRUCE,), "CD", (0x0380,), "CD", (0x03B0,), "C3", (0x0260,))
     return bytes(m)
