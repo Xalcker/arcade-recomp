@@ -3,8 +3,13 @@
  */
 #include "dd_oraculo.h"
 
+/* El control, los scrolls y lo que pide. Un juego puede poner otra cosa en su dd_juego.h */
+#ifndef DD_OBSERVA_CONTROL
+#define DD_OBSERVA_CONTROL { 'W', "main", 0x3808, 0x380F, 0 },
+#endif
+
 static const OraculoObserva OBSERVA[] = {
-    { 'W', "main", 0x3808, 0x380F, 0 },         /* el control, los scrolls y lo que pide */
+    DD_OBSERVA_CONTROL
     { 'R', "main", 0x380B, 0x380F, 0 },         /* que también se pide leyendo */
     { 'R', "main", 0x3800, 0x3804, 64 },        /* las primeras lecturas de los puertos: el estado inicial */
     DD_OBSERVA

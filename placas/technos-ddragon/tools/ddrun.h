@@ -1,6 +1,6 @@
 /*
  * Lo que comparten los programas sin ventana de la placa technos-ddragon (ddragonrun y ddragon2run; placas/comun/src/run.h). Cada juego escribe su
- * run_placa con DD_RUN más lo suyo: sus golpes, qué decir de sus otras dos CPU, y sus regiones.
+ * run_placa con DD_RUN más lo suyo: su paseo, qué decir de sus otras dos CPU, y sus regiones.
  */
 #ifndef DDRUN_H
 #define DDRUN_H
@@ -29,9 +29,15 @@ const char *dd_run_comparar(const Dd *a, const Dd *b);
  * Start 1 en los 330-332 y P1 con un control distinto cada 40 fotogramas, pulsado los 8 primeros */
 void dd_run_ficha(Dd *g, long k, const RunOpciones *o);
 /* Con la que se juega (G6): el jugador j va 12·j fotogramas después, mete su moneda y pulsa Start cada 600 (300 y 330), que también sirve para
- * continuar, y camina a la derecha, con ratos hacia arriba y hacia abajo. Ataca cada 10 fotogramas, y cada 120 cambia al siguiente de los `n`
- * golpes del juego */
-void dd_run_avanzar(Dd *g, long k, const RunOpciones *o, const u8 *golpes, int n);
+ * continuar, y camina a la derecha, con ratos hacia arriba, hacia abajo y, si el juego los pide, hacia atrás. Los golpes y los ratos los pone cada
+ * juego: con ellos tiene que pasar el primer nivel */
+typedef struct {
+    u8 golpes[8], n;            /* cada 120 fotogramas cambia al siguiente... */
+    u8 cada;                    /* ...y lo pulsa 4 de cada tantos */
+    u8 sube, baja, llano;       /* de cada 240 fotogramas, sube desde el `sube`, baja desde el `baja` y desde el `llano` ya no... */
+    u8 atras;                   /* ...y desde el `atras` va a la izquierda */
+} DdPaseo;
+void dd_run_avanzar(Dd *g, long k, const RunOpciones *o, const DdPaseo *p);
 
 const uint8_t *dd_run_dibujar(Dd *g, long k);
 

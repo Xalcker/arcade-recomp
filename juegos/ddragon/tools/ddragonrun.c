@@ -1,6 +1,6 @@
 /*
  * Lo que pone Double Dragon en su programa sin ventana (placas/technos-ddragon/tools/ddrun.h y placas/comun/src/run.h). `ddragonrun --ayuda` dice
- * las opciones. Los golpes están repetidos en mame/entrada.lua.
+ * las opciones. El paseo está repetido en mame/entrada.lua.
  */
 #include <stdio.h>
 
@@ -8,8 +8,10 @@
 
 static void avanzar(Dd *g, long k, const RunOpciones *o)
 {
-    static const u8 golpes[] = { DD_B1, DD_B3, DD_B2 | DD_B3, DD_B1, DD_B2 | DD_B3 };
-    dd_run_avanzar(g, k, o, golpes, ROM_N(golpes));
+    static const DdPaseo paseo = {
+        .golpes = { DD_B1, DD_B3, DD_B2 | DD_B3, DD_B1, DD_B2 | DD_B3 }, .n = 5, .cada = 10, .sube = 150, .baja = 180, .llano = 210, .atras = 240,
+    };
+    dd_run_avanzar(g, k, o, &paseo);
 }
 
 static const RunEntrada ENTRADAS[] = {
