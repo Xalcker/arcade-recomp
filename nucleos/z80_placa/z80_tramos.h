@@ -6,7 +6,7 @@
  *
  * Una placa puede llevar varios. El z80_host.h pone en Z80_HOST una estructura con un Z80Tramos dentro, no la placa entera: así el núcleo se
  * compila una sola vez para todos, y su bus dice de cuál se trata. El bus de memoria (z80_read y z80_write) pasa cada acceso por
- * z80_tramos_turno. Los de E/S (z80_in y z80_out) no están previstos.
+ * z80_tramos_turno, y las escrituras, además, por z80_tramos_orden. Los de E/S (z80_in y z80_out) no están previstos.
  */
 #ifndef Z80_TRAMOS_H
 #define Z80_TRAMOS_H
@@ -107,6 +107,19 @@ static inline int z80_tramos_turno(Z80Tramos *t, int *nuevo)
         *nuevo = 1;
     }
     return n % Z80_ACCESOS;
+}
+
+/* Lo que de verdad toca escribir ahora. nucleos/z80 hace al revés las dos escrituras de EX (SP),HL, y el chip empieza por el byte alto: si el tramo
+ * se acaba entre las dos, se nota */
+static inline void z80_tramos_orden(const Z80Tramos *t, uint16_t *a, uint8_t *v)
+{
+    const Z80Paso *p = &t->paso;
+    const Z80 *z = &p->antes;
+    const int prefijo = p->leido[0] == 0xDD || p->leido[0] == 0xFD, alto = p->van == prefijo + 4;
+    if (p->tipo != Z80_ES_INSTRUCCION || p->leido[prefijo] != 0xE3) return;
+    const uint16_t hl = !prefijo ? (uint16_t)(z->h << 8 | z->l) : p->leido[0] == 0xDD ? z->ix : z->iy;
+    *a = (uint16_t)(z->sp + alto);
+    *v = (uint8_t)(alto ? hl >> 8 : hl);
 }
 
 /* Lo que hizo en este acceso le cambia algo a otra CPU: MAME corta el tramo ahí */

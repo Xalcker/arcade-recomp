@@ -29,7 +29,7 @@ Double Dragon II.
 ## Pruebas
 
 `test_z80_escritura.py` y `test_z80_tramos.py` comparan el ciclo de cada acceso con la actividad del bus de las SingleStepTests, en sus 1604
-códigos (`SST_Z80`). La segunda corre además un programa inventado de una vez y en tramos al azar, y los accesos caen en los mismos ciclos:
+códigos (`SST_Z80`). La segunda compara también la dirección y el valor, y corre además un programa inventado de una vez y en tramos al azar, y los accesos caen en los mismos ciclos:
 
 ```powershell
 python -m unittest discover -s nucleos/z80_placa -p "test_*.py"

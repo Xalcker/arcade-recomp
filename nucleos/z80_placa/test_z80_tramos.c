@@ -1,7 +1,7 @@
 /*
  * Pruebas de z80_tramos.h, sin MAME. Sin argumentos: un programa inventado corre de una vez y en tramos al azar, y tiene que hacer los mismos accesos
- * en los mismos ciclos; dónde se para, el corte de un tramo y las líneas. Con «--ciclos», escribe el ciclo de cada acceso de cada instrucción que
- * recibe, para compararlo con las SingleStepTests (test_z80_tramos.py).
+ * en los mismos ciclos; dónde se para, el corte de un tramo y las líneas. Con «--accesos», corre los casos que recibe, de una instrucción, y escribe
+ * sus accesos, para compararlos con las SingleStepTests (test_z80_tramos.py).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +16,8 @@ typedef struct Placa {
     uint32_t accesos;
     int      corta;             /* escribir en esa dirección corta el tramo; -1, ninguna */
     uint64_t ult;
+    uint8_t  puerto;            /* lo que se lee en todos los puertos */
+    struct { uint64_t ciclo; unsigned que; uint16_t a; uint8_t v; } lista[8];   /* los últimos accesos */
 } Placa;
 
 static Placa g, otra;
@@ -30,6 +32,10 @@ static void anotar(Placa *p, unsigned que, uint16_t a, uint8_t v)
 {
     const uint64_t c = p->t.acceso;
     p->suma = (p->suma ^ (uint32_t)(c * 2654435761u) ^ (que << 24 | (uint32_t)a << 8 | v)) * 16777619u;
+    p->lista[p->accesos % 8].ciclo = c;
+    p->lista[p->accesos % 8].que = que;
+    p->lista[p->accesos % 8].a = a;
+    p->lista[p->accesos % 8].v = v;
     p->accesos++;
     p->ult = c;
 }
@@ -50,12 +56,13 @@ void z80_write(struct Placa *p, uint16_t a, uint8_t v)
 {
     int nuevo;
     if (z80_tramos_turno(&p->t, &nuevo) < 0 || !nuevo) return;
+    z80_tramos_orden(&p->t, &a, &v);
     p->mem[a] = v;
     anotar(p, 2, a, v);
     if (a == p->corta) z80_tramos_cortar(&p->t);
 }
 
-uint8_t z80_in(struct Placa *p, uint16_t a) { (void)p; (void)a; return 0xFF; }
+uint8_t z80_in(struct Placa *p, uint16_t a) { (void)a; return p->puerto; }
 void z80_out(struct Placa *p, uint16_t a, uint8_t v) { (void)p; (void)a; (void)v; }
 
 static void programa(Placa *p, const char *hex)
@@ -193,25 +200,41 @@ static void t_lineas(void)
 }
 
 /* Cada línea: cuántos accesos y lo que dio cada uno. Escribe el ciclo de cada uno */
-static int ciclos(void)
+/* Cada línea: los registros, el valor del puerto, los ciclos que dura y la memoria (cuántos bytes y, de cada uno, dirección y valor). La corre de una
+ * vez, y otra en tramos de un ciclo */
+static int accesos(void)
 {
-    int n;
-    while (scanf("%d", &n) == 1) {
-        uint8_t b[Z80_ACCESOS] = { 0 };
-        if (n > Z80_ACCESOS) return 1;
-        for (int i = 0; i < n; i++) {
-            unsigned v;
-            if (scanf("%u", &v) != 1) return 1;
-            printf("%d%c", z80_ciclo_acceso(b, i), i + 1 < n ? ' ' : '\n');
-            b[i] = (uint8_t)v;
+    unsigned r[27], m[2 * 16], n;
+    for (;;) {
+        for (int i = 0; i < 27; i++)
+            if (scanf("%u", &r[i]) != 1) return i != 0;
+        n = r[26];
+        if (n > 16) return 1;
+        for (unsigned i = 0; i < 2 * n; i++)
+            if (scanf("%u", &m[i]) != 1) return 1;
+        for (int de_uno = 0; de_uno < 2; de_uno++) {
+            Placa *p = de_uno ? &otra : &g;
+            programa(p, "");
+            p->t.cpu = (Z80){
+                .a = (uint8_t)r[0], .b = (uint8_t)r[1], .c = (uint8_t)r[2], .d = (uint8_t)r[3], .e = (uint8_t)r[4], .f = (uint8_t)r[5],
+                .h = (uint8_t)r[6], .l = (uint8_t)r[7], .i = (uint8_t)r[8], .r = (uint8_t)r[9], .wz = (uint16_t)r[10], .ix = (uint16_t)r[11],
+                .iy = (uint16_t)r[12], .af_ = (uint16_t)r[13], .bc_ = (uint16_t)r[14], .de_ = (uint16_t)r[15], .hl_ = (uint16_t)r[16],
+                .im = (uint8_t)r[17], .p = (uint8_t)r[18], .q = (uint8_t)r[19], .iff1 = (uint8_t)r[20], .iff2 = (uint8_t)r[21],
+                .pc = (uint16_t)r[22], .sp = (uint16_t)r[23],
+            };
+            p->puerto = (uint8_t)r[24];
+            for (unsigned i = 0; i < n; i++) p->mem[m[2 * i]] = (uint8_t)m[2 * i + 1];
+            for (uint64_t c = 0; c < r[25]; ) c += z80_tramos_correr(p, &p->t, c, de_uno ? 1 : r[25]);
         }
+        for (uint32_t i = 0; i < g.accesos && i < 8; i++)
+            printf("%u%c%u=%u ", (unsigned)g.lista[i].ciclo, g.lista[i].que == 2 ? 'w' : 'r', g.lista[i].a, g.lista[i].v);
+        printf(g.suma == otra.suma && g.accesos == otra.accesos ? "\n" : "en tramos de uno, no\n");
     }
-    return 0;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && !strcmp(argv[1], "--ciclos")) return ciclos();
+    if (argc > 1 && !strcmp(argv[1], "--accesos")) return accesos();
     t_tramos();
     t_para();
     t_media_lectura();
