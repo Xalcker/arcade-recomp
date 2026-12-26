@@ -325,12 +325,12 @@ Sunset Riders (4 Players ver UDA)
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 2 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro), la misma en `ssrun` (semilla 1, un jugador) y en `mame/`: moneda en los fotogramas 100-102 y cada 500 después; P1 pulsa 8 de cada 40 fotogramas una máscara que rota entre sus seis bits (cuatro direcciones y dos botones); del 800 al 809 pulsa el botón 1, que arranca la partida. Todo se suelta al empezar cada fotograma.
+- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro), la misma en `ssridersrun` (semilla 1, un jugador) y en `mame/`: moneda en los fotogramas 100-102 y cada 500 después; P1 pulsa 8 de cada 40 fotogramas una máscara que rota entre sus seis bits (cuatro direcciones y dos botones); del 800 al 809 pulsa el botón 1, que arranca la partida. Todo se suelta al empezar cada fotograma.
 
 ## Cuadro del oráculo
 
 - IRQ de la CPU principal que cuenta como cuadro: la de nivel 4. Un cuadro es una entrada del 68000 a ella.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del vector 0x70; en `ssrun`, justo después del paso que atiende la IRQ. La RAM del Z80 (`zram`) es la del instante del vblank (`docs/ORACULO.md`).
+- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del vector 0x70; en `ssridersrun`, justo después del paso que atiende la IRQ. La RAM del Z80 (`zram`) es la del instante del vblank (`docs/ORACULO.md`).
 - Regla para aceptar la IRQ: la misma en el intérprete y en el código recompilado, entre dos instrucciones (`ss_despues` corre tras cada una en los dos caminos).
 
 ## Regiones del oráculo
@@ -343,10 +343,8 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - spr main 180000 4000
 - pal main 140000 1000
 - zram audio f000 800
-- ram_baja_sin_pila main 104000 a00
-- ram_alta_sin_pila main 104e00 3200
 
-Las dos pilas tienen 0x200 bytes cada una: la de usuario termina en 0x104C00 y la de supervisor en 0x104E00. Se deja fuera 0x104A00-0x104DFF.
+Sin pila: no aplica porque la RAM entera, con las pilas, es la de MAME en todos los cuadros. La de usuario termina en 0x104C00 y la de supervisor en 0x104E00, con 0x200 bytes cada una.
 
 ## Procedencia
 

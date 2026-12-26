@@ -64,6 +64,9 @@ void kt2_run_antes(Kt2 *g, long k)
 }
 
 uint8_t *kt2_run_nvram(Kt2 *g) { return g->eeprom.datos; }
+void kt2_run_medir_irq(Kt2 *g) { g->al_leer_vector = run_vector; }
+
+const RunRegion kt2_run_regiones[2] = { RUN_REGION("audiocpu", zrom), RUN_REGION("k053260", kmuestras) };
 
 const char *kt2_run_comparar(const Kt2 *a, const Kt2 *b)
 {

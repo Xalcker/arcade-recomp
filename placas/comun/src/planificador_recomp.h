@@ -23,11 +23,7 @@
 #else
 
 /* m68k_tiempo.h lee el código de la que sigue: hay que dejarle puesto el PC, que el código generado no lleva al día */
-#ifdef PLAN_SIN_TIEMPOS_DE_MAME
-#define M68K_PLACA_DESPUES(g, npc) ((void)(npc), plan_despues(g))
-#else
 #define M68K_PLACA_DESPUES(g, npc) ((g)->cpu.pc = (npc), plan_despues(g))
-#endif
 #define M68K_PLACA_REINICIO(g) ((g)->plan.reinicio)
 #include "m68k_placa.h"
 #define PLAN_CORRER_NATIVO(g) m68k_run_hybrid(g, plan_despues, m68k_nativo)

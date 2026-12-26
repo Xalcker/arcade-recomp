@@ -24,6 +24,7 @@ import gzip
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -53,10 +54,14 @@ def compilar_nucleo(cc, trabajo, nucleo, host=None, extra=()):
     # cabeceras que comparten las placas con 68000 (m68k_vectores.h y las del chasis)
     incluir = ([host] if host else []) + list(extra) + [pruebas, nucleo, os.path.join(nucleos, "m68k_placa"),
                                                         os.path.join(os.path.dirname(nucleos), "placas", "comun", "src")]
+    # El arnés se compila desde otra carpeta: en Windows, un #include entre comillas busca antes que en los -I junto a todos los archivos
+    # que llevaron hasta él, y en pruebas/ está el m68k_host.h de la placa mínima. Con él, el arnés y el núcleo no verían la misma
+    # estructura
+    arnes = shutil.copy(os.path.join(pruebas, "m68ktest.c"), trabajo) if host else os.path.join(pruebas, "m68ktest.c")
     cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS"]
     for d in incluir:
         cmd += ["-I", d]
-    cmd += ["-o", exe, os.path.join(pruebas, "m68ktest.c"), os.path.join(nucleo, "m68k.c")]
+    cmd += ["-o", exe, arnes, os.path.join(nucleo, "m68k.c")]
     subprocess.run(cmd, check=True)
     return exe
 

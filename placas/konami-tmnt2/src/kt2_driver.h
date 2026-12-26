@@ -9,7 +9,7 @@
 #include "kt2_load.h"
 #include "kt2_video.h"
 
-/* El set del código recompilado (lo define placas/konami-tmnt2/kt2.cmake), o el padre si no lo hay */
+/* El set del código recompilado (lo define la compilación), o el padre si no lo hay */
 #ifndef KT2_SET_RECOMP
 #define KT2_SET_RECOMP KT2_ID
 #endif

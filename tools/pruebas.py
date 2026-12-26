@@ -4,7 +4,7 @@
     python tools/pruebas.py
 
 Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
-TMNT2_ROMS, SIMPSONS_ROMS y SS_ROMS, la de Sunset Riders), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
+TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
 (ver placas/comun/tests/compuertas.py y placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
@@ -23,7 +23,7 @@ def roms_de(juego, cmake, entorno):
     """La carpeta del set padre, para ARCADE_ROMS de CMake, o "" si no se dio: la de <ID>_ROMS o, en los juegos de CPS1, la que lleva
     su nombre dentro de CPS1_ROMS. `cmake` es el texto de su CMakeLists.txt."""
     de_cps1 = "/placas/cps1/" in cmake
-    roms = entorno.get("CPS1_ROMS" if de_cps1 else "SS_ROMS" if juego == "ssriders" else juego.upper() + "_ROMS", "")
+    roms = entorno.get("CPS1_ROMS" if de_cps1 else juego.upper() + "_ROMS", "")
     if roms and de_cps1:
         roms = os.path.join(roms, juego)
     return os.path.abspath(roms).replace(os.sep, "/") if roms else ""

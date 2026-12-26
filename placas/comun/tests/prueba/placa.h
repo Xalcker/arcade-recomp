@@ -14,12 +14,6 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 
-/* test_planificador.c se compila también con las dos opciones de planificador.h */
-#ifdef PRUEBA_CON_OPCIONES
-#define PLAN_SIN_TIEMPOS_DE_MAME
-#define PLAN_TRAS_INSTRUCCION(g) prueba_tras_instruccion(g)
-void prueba_tras_instruccion(struct Prueba *g);
-#endif
 #include "planificador.h"
 
 #ifndef PLACA_CPU_Z80
@@ -34,11 +28,9 @@ typedef struct Prueba {
     M68k cpu;
     void *jb;
     u32  exc_count[VEC_COUNT];
-#ifndef PRUEBA_CON_OPCIONES
     u64  ins_ini;               /* m68k_tiempo.h */
     u16  ins_op;
     u64  irq_hasta;
-#endif
     u64  met_c0;                /* m68k_placa.h */
 #endif
     u64  cyc, cuadros;

@@ -8,21 +8,28 @@
 
 static u8 zram[sizeof ((Kt2 *)0)->zram];     /* la RAM del Z80 cuando el 68000 leyó el vector de la última IRQ */
 
+/* Lo mismo que mira placas/konami-tmnt2/mame/volcado_cuadros.lua */
+static const OraculoObserva OBSERVA[] = {
+    { 'W', "main",  0x5C0600, 0x5C0605, 0 },    /* el K053260 y el disparo de la IRQ del Z80 */
+    { 'W', "main",  0x1C0200, 0x1C0201, 0 },    /* la EEPROM */
+    { 'W', "main",  0x1C0300, 0x1C0301, 0 },    /* el control */
+    { 'W', "audio", 0xF800,   0xF801,   0 },
+    { 'W', "audio", 0xFA00,   0xFA2F,   0 },
+    { 'W', "audio", 0xFC00,   0xFC00,   0 },
+    { 'R', "main",  0x1C0100, 0x1C0103, 64 },   /* las primeras lecturas de las monedas y la EEPROM */
+};
+
 int kt2_oraculo_abrir(Kt2 *g, const char *ruta, const char *set, uint64_t max_cuadros)
 {
-    const Kt2Volcado *v = &kt2_volcado;
     OraculoForma f = {
-        .juego = KT2_ID, .set = set, .programa = v->programa, .nivel = 4, .sin_vector = v->sin_vector,
+        .juego = KT2_ID, .set = set, .nivel = 4,
         .vector = (u32)g->rom[0x70] << 24 | (u32)g->rom[0x71] << 16 | (u32)g->rom[0x72] << 8 | g->rom[0x73],
-        .nota = v->nota, .entrada = v->entrada, .observa = v->observa, .n_observa = v->n_observa,
+        .observa = OBSERVA, .n_observa = sizeof OBSERVA / sizeof OBSERVA[0],
     };
     oraculo_region(&f, "ram", "main", 0x104000, sizeof g->ram, g->ram, 1);
     oraculo_region(&f, "spr", "main", 0x180000, sizeof g->spr, g->spr, 1);
     oraculo_region(&f, "pal", "main", 0x140000, sizeof g->pal, g->pal, 1);
     oraculo_region(&f, "zram", "audio", 0xF000, sizeof zram, zram, 1);
-    for (int i = 0; i < v->n_tramos; i++)
-        oraculo_region(&f, v->tramos[i].nombre, "main", 0x104000u + v->tramos[i].desde, v->tramos[i].tam,
-                       g->ram + v->tramos[i].desde, 0);
     return oraculo_abrir(ruta, &f, g, max_cuadros);
 }
 

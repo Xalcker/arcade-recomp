@@ -205,7 +205,7 @@ de niveles y la correlación del nivel por segundo y de la envolvente de 10 ms (
 |---|---|---|
 | Simpsons | `juegos/simpsons/mame/volcado_cuadros.lua` | `simpsons-cli --dump-frames ARCHIVO --dump-samples N` |
 | Los de CPS1 | `placas/cps1/mame/volcado_cuadros.lua` | `<id>run --dump-frames ARCHIVO --dump-samples N` |
-| Los demás | `juegos/<id>/mame/volcado_cuadros.lua` | Igual; en Sunset Riders el programa es `ssrun` |
+| Los demás | `juegos/<id>/mame/volcado_cuadros.lua` | Igual |
 
 Los de las placas con 68000 son un solo emisor, `placas/comun/src/oraculo.c`: cada placa declara sus regiones y lo que observa, y de esa
 tabla salen la cabecera, las líneas `H` y el filtro de los sucesos ([`placas/comun`](../placas/comun/README.md)).

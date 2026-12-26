@@ -39,7 +39,7 @@ Los datos derivan del 68000 de MAME, **BSD-3-Clause**, `copyright-holders: Olivi
 ## Cómo se usa
 
 La placa llama a `m68k_irq_punto(op, ciclos)` después de cada instrucción y atiende la IRQ pendiente solo si llegó a tiempo
-(`placas/cps1/src/cps1_placa.c`). Las otras dos diferencias de tiempo con MAME que se midieron en CPS1 (la espera del reloj E al
-atender la IRQ y los 8 ciclos de `ADDQ.L #q,An`) las pone la placa, no este complemento.
+([`m68k_tiempo.h`](../m68k_placa/m68k_tiempo.h), por el planificador común). Las otras dos diferencias de tiempo con MAME que se
+midieron en CPS1 (la espera del reloj E al atender la IRQ y los 8 ciclos de `ADDQ.L #q,An`) van ahí, no en este complemento.
 
-TMNT2 y Sunset Riders no lo usan todavía.
+Lo usan todas las placas con 68000; TMNT2 y Sunset Riders, desde el 25 de diciembre de 2026.

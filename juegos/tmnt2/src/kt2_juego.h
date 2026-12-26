@@ -8,6 +8,7 @@
 #define KT2_JUEGO_H
 
 #define KT2_ID        "tmnt2"       /* el nombre del juego y de su set padre */
+#define KT2_ESTADO_MAGIA 0x53324D54u                /* «TM2S» */
 
 /* Programa del 68000: la ventana de ROM es 0x000000-0x0FFFFF (MAME: map(0x000000, 0x0fffff).rom() y ROM_REGION de
  * 0x100000), pero los cuatro archivos de 128 KB solo llenan 0x000000-0x07FFFF; el resto se lee como 0 (medido en MAME). */
@@ -35,7 +36,6 @@
                               (g)->est_prot_escrituras = (g)->est_prot_sprites = (g)->est_prot_ignoradas = 0)
 
 /* El recompilador (kt2recomp.c) */
-#define KT2_RECOMP_PROGRAMA  "tmnt2recomp"
 #define KT2_RECOMP_VECTORES  64                     /* los que usa la placa: del 64 en adelante no hay quien los pida */
 
 /*

@@ -80,8 +80,7 @@ cuadro.
   planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
 - **En el Z80** la línea INT es el nivel 1. En IM 2, el byte del vector lo da la placa con `Z80_INT_BUS(g)`, en su `z80_host.h`.
 - **Los tiempos finos del 68000** ([`m68k_tiempo.h`](../../nucleos/m68k_placa/m68k_tiempo.h)) ya están puestos: cuándo ve la CPU
-  una IRQ, la espera del reloj E y las instrucciones que duran distinto. `konami-tmnt2` no los usa
-  (`PLAN_SIN_TIEMPOS_DE_MAME`): se midió contra MAME sin ellos, y ponérselos cambiaría sus salidas.
+  una IRQ, la espera del reloj E y las instrucciones que duran distinto.
 - **Es barato:** en casi todas las instrucciones hace una sola comparación, con el ciclo en que toca decidir algo.
 
 El intérprete y el código recompilado pasan por la misma función, `plan_despues`, tras cada instrucción. Por eso las IRQ caen en el
@@ -185,7 +184,7 @@ Con dos Z80 el camino es el mismo, por el `z80_host.h`.
 
 - **Simpsons:** su CPU es otra (052001) y conserva su cargador, su bucle de cuadro, su volcado y su `simpsons-cli`. De aquí toma la
   descripción (`arcade_descripcion` en CMake) y el volcado de MAME; los archivos de cada set siguen en `src/machine/romsets.def`.
-- **`cps1check` y `sscheck`:** comprueban también cosas de su placa. Los demás juegos con 68000 usan `<id>run --comprobar`.
+- **`cps1check` y `sscheck`:** comprueban también cosas de su placa. Los demás juegos usan `<id>run --comprobar`.
 
 ## Lo que cambió respecto a los programas de antes
 
@@ -193,7 +192,7 @@ Volcados, audio, capturas, RAM y estados salieron idénticos byte a byte en los 
 `<id>run`:
 
 - Todos tienen las mismas opciones comunes, y `--ayuda` las dice junto con las de su placa. Una opción que la placa no tiene se
-  rechaza. `ssrun` acepta también sus nombres de antes: `--recomp` y `--diff`.
+  rechaza.
 - Los errores van a la salida de errores. Si la corrida falla, el mensaje empieza con «FALLA: » y el código de salida es 1; si la
   línea de comandos está mal, el código es 2.
 - `--mode recomp` con un set distinto del recompilado se rechaza en todos los juegos. `--mode validate` lo corre y dice en qué se separa
@@ -202,7 +201,7 @@ Volcados, audio, capturas, RAM y estados salieron idénticos byte a byte en los 
 - `--trace` usa LF también en Windows (en CPS1, TMNT2 y Sunset Riders salía con CRLF).
 - En CPS1, `--medir-irq` escribe el PC en mayúsculas, como los demás, y `--estado-cargar` sin `--wav` conserva el audio pendiente.
   Antes lo descartaba.
-- `ssrun` se compila también sin las ROM, con el intérprete.
+- El de Sunset Riders (`ssridersrun`; antes, `ssrun`) se compila también sin las ROM, con el intérprete.
 
 Con la tabla de juegos (25 de diciembre de 2026) también salen idénticos, ahora en los 140 sets, y cambia esto:
 

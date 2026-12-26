@@ -225,10 +225,10 @@ static void dibujar_sprites(Kt2Video *v, int y0, int y1, int base_color, const i
     int flipx_pant = reg44(f, 5) & 1, flipy_pant = reg44(f, 5) & 2;
     int offx = (reg44(f, 0) << 8) | reg44(f, 1), offy = (reg44(f, 2) << 8) | reg44(f, 3);
     if ((flipx_pant || flipy_pant) && nimp) (*nimp)++;
-    int modo_resalte = !((f->c200 >> 4) & 1);                       /* BIT(~dim_c, 4): 1 = resaltado, 0 = sombra */
+    const u16 marca = (f->c200 >> 4) & 1 ? SOMBRA : RESALTE;        /* BIT(~dim_c, 4): 1 = resaltado, 0 = sombra */
 
     /* De adelante hacia atrás, como MAME: cada píxel de un sprite deja el lugar ocupado para los que siguen, también si lo tapa una
-     * capa. La sombra no lo ocupa: si detrás viene otro sprite, su color la borra. */
+     * capa. La sombra no lo ocupa: si detrás viene otro sprite, su color la borra, salvo que también sea de los que dan sombra. */
     for (int pc = 127; pc >= 0; pc--) {
         int o = lista[pc];
         if (o < 0) continue;
@@ -308,10 +308,10 @@ static void dibujar_sprites(Kt2Video *v, int y0, int y1, int base_color, const i
                         size_t i = (size_t)py * TOTAL_ANCHO + (size_t)px;
                         const int libre = !((1u << (v->pri[i] & 0x1F)) & pmask);
                         if (!sombra || p != 15) {
-                            if (libre) v->pen[i] = (u16)(color * 16 + p);
+                            if (libre) v->pen[i] = (u16)((color * 16 + p) | (sombra && v->pri[i] & EN_SOMBRA ? marca : 0));
                             v->pri[i] = OCUPADO;
                         } else if (libre && !(v->pri[i] & EN_SOMBRA)) {
-                            v->pen[i] |= modo_resalte ? RESALTE : SOMBRA;
+                            v->pen[i] |= marca;
                             v->pri[i] |= EN_SOMBRA;
                         }
                     }

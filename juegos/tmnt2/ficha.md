@@ -268,18 +268,11 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - spr main 180000 4000
 - pal main 140000 1000
 - zram audio f000 800
-- ram_baja_sin_pila main 104000 440
-- ram_media_sin_pila main 10447c 284
-- ram_alta_sin_pila main 104b00 3500
 
-La RAM entera (`ram`) difiere de MAME en la mayoría de los cuadros por una sola razón: el contexto de la CPU interrumpida depende del punto exacto donde llega la IRQ. Se ubicó volcando la RAM completa en cada entrada a la IRQ en MAME y en `tmnt2run` (`MAME_BINARIOS=1` y `--binarios`) y viendo qué bytes difieren, en 1500 cuadros:
+Sin pila: no aplica porque la RAM entera, con las pilas, es la de MAME en todos los cuadros. La de usuario termina en 0x104900 y la de supervisor en 0x104B00, con 0x200 bytes cada una; el manejador de la IRQ guarda además los registros en 0x104440-0x10447B.
 
-- **Pila de supervisor:** SSP en **0x104B00** (vector 0). El marco de la IRQ queda siempre en 0x104AFA-0x104AFF; solo difieren 0x104AFB-0x104AFF (el SR y el PC apilados).
-- **Pila de usuario:** USP en **0x104900** al entrar en la IRQ; solo difieren 0x1048F3-0x1048FF (el fondo, datos de llamadas anteriores).
-- **Registros guardados por el manejador:** su primera instrucción es `MOVEM.L d0-d7/a0-a6,($104440).l`, que guarda en **0x104440-0x10447B** los registros de la CPU interrumpida. Difieren 0x104443 y 0x10447B (el byte bajo de D0 y de A6) en 1 a 4 de cada 600 cuadros, en ±1.
-- Se dejan fuera 0x200 bytes por pila (0x104700-0x104AFF, como en Sunset) y esa área de 0x3C bytes. Lo que queda son tres tramos, por debajo, en medio y por encima, que son **idénticos a MAME en todos los cuadros** (300 en la prueba, 600 en la medida) de los 7 sets, igual que la paleta.
-- **`spr` (G4):** la RAM de sprites, que arma la protección 053990, es **idéntica a la de MAME en todos los cuadros** (1500 en `tmnt2`).
-- **`zram` (G5):** la RAM del Z80 (0xF000-0xF7FF, 2 KB), de la fuente `audio`. Es la del **instante del vblank**, no la de la lectura del vector (ver «Cuadro del oráculo»): `kt2_tras_instruccion` lleva el Z80 hasta el ciclo del vblank y guarda su RAM (`tmnt2_oraculo_vblank`). Es idéntica a la de MAME en todos los cuadros de los 7 sets (600 cuadros cada uno) y difiere en 16 de 1500 cuadros de `tmnt2` (110 de 6000), en un solo byte cada vez: ver «Diferencia anotada, el sonido» arriba. En el volcado va después de `pal` (el orden de la línea `H`: `ram spr pal zram` y las tres `_sin_pila`).
+- **`spr`:** la RAM de sprites, que arma la protección 053990.
+- **`zram`:** la RAM del Z80 (0xF000-0xF7FF, 2 KB), de la fuente `audio`, hasta donde MAME lo tiene cuando el 68000 lee el vector (`kt2_sonido_foto`).
 
 ## Procedencia
 

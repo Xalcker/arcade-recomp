@@ -1,19 +1,27 @@
--- La entrada de prueba de Sunset Riders en MAME, con las mismas reglas que `ssrun` (ficha, avanzar y rodear en tools/ssrun.c), con un
--- jugador. Lo que tienen todas (MAME_SEMILLA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
+-- La entrada de prueba de Sunset Riders en MAME, con las mismas reglas que `ssridersrun` (ficha, avanzar y rodear en
+-- tools/ssridersrun.c). Lo que tienen todas (MAME_JUGADORES, MAME_SEMILLA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
 --
---   MAME_ENTRADA   ficha (la de la ficha), juego (la de `ssrun --juego`) o juego2 (la de --juego2)
+--   MAME_ENTRADA   ficha (la de la ficha, P1 sola), juego (la de `ssridersrun --juego`) o juego2 (la de --juego2)
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
 local E = dofile(aqui .. "../../../placas/comun/mame/entrada.lua")
 
 -- Los seis controles que tiene el puerto P1 en todos los sets: direcciones y botones 1 y 2
 local p1 = { mando = E.mando(":P1", 1, 6), moneda = E.campo(":COINS", 1) }
 local ficha = E.ficha(p1, { moneda_en = 100, controles = 8, boton_en = 800 })
+-- Los demás: su moneda y su puerto, con el Start en el bit 7 si el set lo trae
+local otros = {}
+for j = 1, 3 do otros[j] = { moneda = E.campo(":COINS", 1 << j), mando = E.mando(":P" .. j + 1, 1, 8) } end
+local maximo = otros[2].mando[0] and 4 or 2
 
--- Las que juegan: la de la ficha hasta que arranca la partida (fotograma 810) y después `regla`
+-- Las que juegan: la de la ficha hasta que arranca la partida (fotograma 810) y después `regla`; los demás suben, disparan y saltan
 local function jugar(regla, nombre)
-  return { texto = nombre, poner = function(k)
+  return { texto = string.format("%s, %d jugadores", nombre, E.jugadores), poner = function(k)
     ficha(k)
     if k >= 810 then E.pulsar(p1.mando, regla(k)) end
+    for j = 1, E.jugadores - 1 do
+      E.pon(otros[j].moneda, E.cae(k, 500, 100, 3))
+      E.pulsar(otros[j].mando, k < 800 and 0 or k < 810 and 0x80 or 0x01 | (k % 6 < 3 and 0x10 or 0) | (k % 50 < 5 and 0x20 or 0))
+    end
   end }
 end
 
@@ -35,4 +43,4 @@ local function rodear(k)
   return m
 end
 
-return E.elegir({ ficha = { poner = ficha }, juego = jugar(avanzar, "juego"), juego2 = jugar(rodear, "juego2") }, 1)
+return E.elegir({ ficha = { poner = ficha }, juego = jugar(avanzar, "juego"), juego2 = jugar(rodear, "juego2") }, maximo)

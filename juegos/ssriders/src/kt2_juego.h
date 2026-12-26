@@ -8,6 +8,7 @@
 #define KT2_JUEGO_H
 
 #define KT2_ID        "ssriders"    /* el nombre del juego y de su set padre */
+#define KT2_ESTADO_MAGIA 0x53525353u                /* «SSRS» */
 
 /* Programa del 68000: 0x000000-0x0BFFFF (768 KB, cuatro archivos entrelazados por byte) */
 #define KT2_ROM_TAM      0xC0000u
@@ -31,7 +32,6 @@
 #define KT2_BORRAR_PROPIO(g) ((void)(g))
 
 /* El recompilador (kt2recomp.c) */
-#define KT2_RECOMP_PROGRAMA  "ssrecomp"
 #define KT2_RECOMP_VECTORES  256
 
 struct Kt2 {

@@ -73,7 +73,7 @@ typedef struct {
 } Kt2Paso;
 
 /* --- Los tramos de struct Kt2 que las dos placas tienen iguales ---
- * El estado guardado es la estructura tal cual: al cambiar los campos hay que subir la versión de los dos kt2_formato.c. Cada
+ * El estado guardado es la estructura tal cual: al cambiar los campos hay que subir KT2_ESTADO_VERSION. Cada
  * kt2_juego.h arma la suya con estos tramos y con sus campos propios. */
 
 #define KT2_CAMPOS_CPU                                                                                              \
@@ -83,6 +83,7 @@ typedef struct {
     u16  ins_op;                /* su código */                                                                    \
     u64  irq_hasta;             /* la última instrucción atiende una IRQ puesta en este ciclo o antes */           \
     void *jb;                   /* jmp_buf del paso actual (el error de dirección vuelve ahí) */                   \
+    void (*al_leer_vector)(struct Kt2 *g, int nivel);       /* para medir; NULL si no se usa */                    \
     u32  exc_count[VEC_COUNT];  /* excepciones atendidas por vector (estadística) */                               \
     u32 *trace;                 /* NULL, o por palabra de ROM: 0 = no ejecutada; si no, $80000000 | dirección */   \
     u8   rom[KT2_ROM_TAM];      /* programa, en el orden del bus (big-endian) */                                   \

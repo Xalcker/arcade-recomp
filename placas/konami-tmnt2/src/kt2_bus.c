@@ -10,20 +10,25 @@
 
 #define PROT_FIN (0x1C0800u + KT2_PROT_BYTES - 1u)
 
-void (*kt2_gancho_escritura)(Kt2 *g, u32 a, u16 dato, u16 lanes);
-
-/* Lo que el volcado y la medida ven de una escritura: solo anotan lo que les toca */
+/* Lo que el volcado ve de una escritura */
 static void escritura(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
+    if (oraculo_activo) oraculo_escritura(g, a & ~1u, dato, mascara);
+}
+
+/* Los vectores. Para medir la IRQ: la lectura de su vector */
+static u16 vector_leer(Kt2 *g, u32 a, u16 mascara)
+{
+    if (g->al_leer_vector && mascara == BUS_PALABRA && a == 0x70u) g->al_leer_vector(g, 4);
     a &= ~1u;
-    if (oraculo_activo) oraculo_escritura(g, a, dato, mascara);
-    if (kt2_gancho_escritura) kt2_gancho_escritura(g, a, dato, mascara);
+    return (u16)(g->rom[a] << 8 | g->rom[a + 1]);
 }
 
 static const BusRango RANGOS[] = {
-    BUS_ROM(0x000000, KT2_ROM_TAM - 1u, rom, NULL,             NULL),
+    BUS_ROM(0x000000, 0x0000BF, rom,         vector_leer,      NULL),
+    BUS_ROM(0x0000C0, KT2_ROM_TAM - 1u, rom[0xC0], NULL,       NULL),
     BUS_RAM(0x104000, 0x107FFF, ram,         NULL,             NULL),                    /* RAM principal */
-    BUS_RAM(0x140000, 0x140FFF, pal,         NULL,             escritura),
+    BUS_RAM(0x140000, 0x140FFF, pal,         NULL,             NULL),
     BUS_RAM(0x180000, 0x183FFF, spr,         NULL,             NULL),                    /* sprites */
     BUS_ES (0x1C0000, 0x1C0007,              kt2_mandos_leer,  kt2_nada_escribir),       /* P1-P4 */
     BUS_ES (0x1C0100, 0x1C0101,              kt2_monedas_leer, kt2_nada_escribir),

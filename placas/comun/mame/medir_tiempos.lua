@@ -7,6 +7,7 @@
 --     rutina = 0x38,                     -- la de la IRQ en IM 1; en IM 2, vector = la dirección de su entrada de la tabla
 --     perro = 0x200000,                  -- la dirección del perro guardián, o { varias } si el juego lo toca también en sus espejos;
 --                                        -- sin ella no se mide
+--     perro_lee = true,                  -- si leerla también lo toca
 --     entrada = dofile(aqui .. "entrada.lua"),
 --   }
 --
@@ -60,10 +61,13 @@ return function(t)
   if fwd then
     local pc = cpu_dev.state[cpu_dev.state["IM"] and "CURPC" or "PC"]       -- el Z80 ya va por la instrucción siguiente
     for _, perro in ipairs(type(t.perro) == "table" and t.perro or { t.perro }) do
-      TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_write_tap(perro, perro + cpu.data_width // 8 - 1, "perro" .. perro, function()
+      local hasta_ahi = perro + cpu.data_width // 8 - 1
+      local function toque()
         toques = toques + 1
         fwd:write(string.format("%d %d %06X\n", toques, ciclo(), pc.value & 0xFFFFFF))
-      end)
+      end
+      TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_write_tap(perro, hasta_ahi, "perro" .. perro, toque)
+      if t.perro_lee then TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_read_tap(perro, hasta_ahi, "perro_lee" .. perro, toque) end
     end
   end
 

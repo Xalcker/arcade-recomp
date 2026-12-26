@@ -56,12 +56,9 @@ class EnC(unittest.TestCase):
         self.correr("test_estado_placa")
 
     def test_el_planificador(self):
-        """Con los tiempos del 68000 de MAME y sin ellos, que es como lo lleva konami-tmnt2."""
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]
         fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:3]]
-        for opciones in ((), ("-DPRUEBA_CON_OPCIONES",)):
-            with self.subTest(opciones=opciones):
-                self.correr("test_planificador", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, opciones)
+        self.correr("test_planificador", fuentes, [os.path.join(AQUI, "prueba")] + nucleos)
 
     def test_el_planificador_con_un_z80(self):
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus_z80", "z80", "z80_placa", "m68k")]        # m68k, por metrica.h

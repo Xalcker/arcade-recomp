@@ -3,9 +3,9 @@
  * cargador, el bus de la placa (ROM, RAM y lo que no tiene dispositivo), el 68000 corriendo sobre ese bus, y la E/S (entradas,
  * monedas, EEPROM, watchdog, IRQ de nivel 4, el control de cuadro y el volcado del oráculo), la protección 053990 que arma
  * sprites, el búfer de sprites del K053245, el sonido (G5: el mapa del Z80, los latches, los timers del YM2151, la IRQ y el NMI
- * del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en test_driver.c. Las pruebas con tus ROM (los
- * 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py, que también compila y
- * corre este programa, y en test_tmnt2_sonido.py.
+ * del Z80 y la mezcla del audio) y el guardado de estado (G7). El driver se prueba en placas/comun/tests/test_driver.c. Las
+ * pruebas con tus ROM (los 7 sets, la ROM del 68000 contra MAME, los volcados, las imágenes y el audio) están en test_tmnt2.py, que
+ * también compila y corre este programa.
  */
 #include <stdio.h>
 #include <string.h>

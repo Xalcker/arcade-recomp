@@ -1,9 +1,9 @@
-"""Compara las capturas de MAME con las de ssrun: píxeles distintos y diferencia máxima por canal.
+"""Compara las capturas de MAME con las de ssridersrun: píxeles distintos y diferencia máxima por canal.
 
 Uso: comparar.py CARPETA_MAME CARPETA_SSRUN CARPETA_SALIDA [CADA [PRIMERO [N]]]
-  La captura j de MAME (0000.png, 0001.png...) se compara con cuadro_<PRIMERO + j * CADA>.png de ssrun.
+  La captura j de MAME (0000.png, 0001.png...) se compara con cuadro_<PRIMERO + j * CADA>.png de ssridersrun.
   Por omisión CADA = 250, PRIMERO = CADA y N = 12 (captura.lua); para variantes.lua: 10 1510 36.
-En CARPETA_SALIDA deja una imagen por captura con MAME | ssrun | diferencia (x4).
+En CARPETA_SALIDA deja una imagen por captura con MAME | ssridersrun | diferencia (x4).
 """
 import sys
 from pathlib import Path

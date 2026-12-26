@@ -94,7 +94,7 @@ static APARTE void mezclar(Kt2 *g)
     k_hasta(g, ciclo);
     memset(suma, 0, sizeof suma);
     for (int c = 0; c < 2; c++) {
-        /* el orden importa: la suma es en float, y con el otro cambia en 1 una muestra de cada 16 000 */
+        /* la suma es en float, como en MAME: compilada con FMA (-march=native) cambia en 1 alguna muestra */
         lofi_mezclar(&g->rs, g->k_flujo[c], KT2_FLUJO - 1u, suma[c], g->aud_n, KT2_AUD_K260_GANANCIA, n);
         lofi_mezclar(&g->rs, g->ym_flujo[c], KT2_FLUJO - 1u, suma[c], g->aud_n, 1.0f, n);
         for (u32 i = 0; i < n; i++) g->aud_anillo[2u * (u32)((g->aud_n + i) % KT2_AUD_ANILLO) + (u32)c] = a_16_bits(suma[c][i]);
