@@ -14,6 +14,6 @@
 void kt2_estado(Kt2 *g, EstadoPlaca *e);
 
 /* La del archivo; su magia es de cada juego (KT2_ESTADO_MAGIA, en su kt2_juego.h) */
-#define KT2_ESTADO_VERSION 3u
+#define KT2_ESTADO_VERSION 4u
 
 #endif

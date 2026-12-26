@@ -10,7 +10,7 @@
  *
  * La RAM del Z80 no es la de la entrada a la IRQ: MAME avanza el Z80 solo hasta el límite de cada franja de tiempo, así que cuando
  * el 68000 lee el vector, el Z80 sigue donde acabó la última: en el vblank o en el primer disparo del K053260 que haya caído
- * después (docs/ORACULO.md). kt2_sonido_foto la da así, a media instrucción si la franja acaba ahí.
+ * después (docs/ORACULO.md). ks_foto la da así, a media instrucción si la franja acaba ahí.
  */
 #ifndef KT2_ORACULO_H
 #define KT2_ORACULO_H

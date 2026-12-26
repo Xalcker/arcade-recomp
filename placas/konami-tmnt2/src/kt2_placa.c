@@ -27,7 +27,7 @@ static void borrar(Kt2 *g)
     g->est_irq_ack = g->est_irq_reg_w = 0;
     g->est_wd_toques = 0;
     g->est_sonido = g->est_sin_logica = 0;
-    KT2_BORRAR_PROPIO(g);           /* lo que solo tiene el juego; lo del sonido lo borra kt2_sonido_encender */
+    KT2_BORRAR_PROPIO(g);           /* lo que solo tiene el juego; lo del sonido lo borra ks_encender */
 }
 
 /* Lo que se reinicia además del 68000, que ya hizo su reset. `ciclo`: el que era antes de él */
@@ -45,14 +45,14 @@ void kt2_encender(Kt2 *g, const u8 *eeprom)
     if (KT2_ENCENDIDO_BORRA) borrar(g);
     er5911_init(&g->eeprom, eeprom);
     plan_encender(g, &kt2_maquina);
-    kt2_sonido_encender(g);         /* el Z80, el YM2151 y el K053260 (y los latches del K053260) */
+    ks_encender(g);         /* el Z80, el YM2151 y el K053260 (y los latches del K053260) */
     reiniciar_chips(g, 0);
 }
 
 void kt2_reset(Kt2 *g)
 {
     const u64 ciclo = g->cyc;
-    kt2_sonido_reiniciar(g, ciclo); /* MAME: el reinicio de la placa también reinicia el Z80 */
+    ks_reiniciar(g, ciclo); /* MAME: el reinicio de la placa también reinicia el Z80 */
     plan_reiniciar(g);
     reiniciar_chips(g, ciclo);
 }
@@ -63,14 +63,14 @@ static void cuadro(Kt2 *g) { if (g->video) kt2_video_inicio_cuadro(g); }
 static void vblank(Kt2 *g)
 {
     if (g->video) kt2_video_vblank(g);
-    kt2_sonido_hasta(g, g->plan.evento_ciclo);      /* en MAME ahí también acaba una franja */
+    ks_hasta(g, g->plan.evento_ciclo);      /* en MAME ahí también acaba una franja */
 }
 
 /* La IRQ de vblank, solo si el juego la tiene habilitada en el bit 2 de 0x1D00 */
 static int irq_abierta(const Kt2 *g, int nivel) { (void)nivel; return g->irq_k52109 >> 2 & 1; }
 
 /* El Z80 y el audio llegan hasta el final del cuadro aunque el 68000 no los mire */
-static void fin(Kt2 *g) { kt2_sonido_franjas(g, g->cyc); }
+static void fin(Kt2 *g) { ks_franjas(g, g->cyc); }
 
 const PlanPlaca plan_placa = {
     .reiniciar = kt2_reset, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin,

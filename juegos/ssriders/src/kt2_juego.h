@@ -42,12 +42,9 @@ struct Kt2 {
     struct Kt2Video *video;     /* NULL, o el renderizador (kt2_video.h) */
     KT2_CAMPOS_PUERTOS
     KT2_CAMPOS_REG_1C
-    Z80  z80;                   /* registros del Z80 (nucleos/z80) */
+    KS_CAMPOS                   /* el sonido (nucleos/konami_sonido) */
     u8   zrom[KT2_ZROM_TAM];    /* programa del Z80 (064e01.2f): se leen 0x0000-0xEFFF */
-    KT2_CAMPOS_Z80_YM
-    KT2_CAMPOS_K260
     u8   kmuestras[KT2_KMUESTRAS_TAM];  /* 064e06.1d: muestras del K053260 */
-    KT2_CAMPOS_AUDIO
     KT2_CAMPOS_ENTRADAS
 
     /* Tiempo y cuadros */

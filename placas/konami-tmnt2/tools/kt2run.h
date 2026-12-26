@@ -65,7 +65,7 @@ extern const RunRegion kt2_run_regiones[2];
 
 #define KT2_RUN                                                                                                                 \
     .sets = &kt2_roms, KT2_RUN_RECOMP, .frames = 1800, .ram_base = KT2_RAM_BASE, .cargar = kt2_run_cargar,                      \
-    .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = kt2_audio_leer,                                                \
+    .oraculo = kt2_oraculo_abrir, .estado = kt2_estado, .audio = ks_audio,                                                \
     .dibujar = kt2_run_dibujar, .video = kt2_run_video, .medir_irq = kt2_run_medir_irq,                                         \
     .nvram = kt2_run_nvram, .nvram_tam = KT2_EEPROM_TAM, .regiones = kt2_run_regiones, .n_regiones = ROM_N(kt2_run_regiones)
 
