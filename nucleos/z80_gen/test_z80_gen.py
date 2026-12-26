@@ -67,7 +67,13 @@ class Generador(unittest.TestCase):
 
     @staticmethod
     def etiquetas(textos):
-        return {int(x, 16) for t in textos.values() for x in re.findall(r"^L_([0-9A-F]{4}):", t, re.MULTILINE)}
+        """Las direcciones de la ROM que tienen código generado"""
+        return {int(x, 16) for t in textos.values() for f in re.split(r"^(?=int )", t, flags=re.MULTILINE) if f.startswith("int f_")
+                for x in re.findall(r"^L_([0-9A-F]{4}):", f, re.MULTILINE)}
+
+    @staticmethod
+    def funciones_en_ram(textos):
+        return {x for t in textos.values() for x in re.findall(r"^int (c\d\d_[0-9A-F]{4})\(.*\)$", t, re.MULTILINE)}
 
     def test_encuentra_el_codigo_de_cada_caso(self):
         salida, textos = self.generar("a", "-v")
@@ -83,6 +89,9 @@ class Generador(unittest.TestCase):
         self.assertIn("vector $0FF0: no parece código\n", salida)
         self.assertIn("tabla tras la llamada a $0010\n", salida)
         self.assertIn("1 bytes tras la llamada a $0018\n", salida)
+        self.assertIn("tabla en $0440 para la llamada a $0430\n", salida)
+        self.assertIn("código que el programa arma en RAM: 2 rutinas\n", salida)
+        self.assertEqual(self.funciones_en_ram(textos), {"c00_4120", "c01_4120"})
         self.assertIn("en_0000[4096]", textos["dispatch.c"])
         self.assertIn("en_8000[4096]", textos["dispatch.c"])
 
@@ -150,11 +159,14 @@ class Generador(unittest.TestCase):
                 self.assertEqual(cuentas["falta"], "0", r.stdout)
                 for nombre in ("nativas", "ram", "espera", "entrada"):
                     self.assertGreater(int(cuentas[nombre]), 0, nombre)
-                self.assertEqual(cuentas["interpretadas"], cuentas["ram"])      # solo la rutina que el programa copia a la RAM
+                self.assertEqual(cuentas["interpretadas"], cuentas["ram"])
                 self.assertGreater(int(cuentas["irq"]), 2900)
                 self.assertEqual(int(cuentas["entrada"]), int(cuentas["irq"]) * (19 if im == 2 else 13))
                 marcas = r.stdout.splitlines()[1].split()[1:]
-                self.assertEqual(marcas[3:], ["01", "02", "03", "04", "77", "C3", "05", "06", "07", "08", "09"])
+                self.assertEqual(marcas[3:-1], ["01", "02", "03", "04", "77", "C3", "05", "06", "07", "08", "09", "0A", "0B"])
+                self.assertIn(marcas[-1], ("10", "11"))
+                # Al intérprete solo le queda la rutina de la RAM que no se le dijo al generador: tres instrucciones por vuelta
+                self.assertLessEqual(abs(int(cuentas["ram"]) - 3 * int(marcas[1] + marcas[0], 16)), 3)
                 # la última puede haber entrado sin que su manejador la haya contado todavía
                 self.assertIn((int(cuentas["irq"]) - int(marcas[2], 16)) % 256, (0, 1))
                 traza = {int(x, 16) for x in r.stdout.splitlines()[2].split()[1:]}

@@ -85,7 +85,7 @@ En el camino B, esto es lo que se escribe a mano y cuándo:
 | `src/<id>_bus.c`, `src/<id>.h` | El mapa de la CPU principal, una fila por zona, y las funciones de sus chips; las memorias de la placa | G1, G2 |
 | `src/<id>_maquina.c`, `src/<id>_placa.c` | Relojes, chips, líneas de la pantalla, IRQ y perro guardián; qué pasa en el vblank | G2 |
 | `src/<id>_oraculo.c`, `mame/*.lua` | Las regiones que se comparan, iguales en los dos lados; los controles | G2 |
-| `tools/<id>recomp.c` | Con un 68000, nada, salvo que el juego copie código a la RAM. Con un Z80, la tabla de IM 2 y la NMI | G3 |
+| `tools/<id>recomp.c` | Nada, salvo que el juego arme código en la RAM (`copias`). Con un Z80, además, la tabla de IM 2 y la NMI | G3 |
 | `src/<id>_video.c` | El dibujo de la imagen, sobre los chips de `nucleos/` | G4 |
 | `src/<id>_sonido.c` (nuevo) | La CPU de sonido, sus chips y la mezcla | G5 |
 | `tools/<id>run.c` | La entrada que juega una partida | G6 |

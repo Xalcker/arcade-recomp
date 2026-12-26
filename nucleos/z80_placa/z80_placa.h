@@ -43,15 +43,20 @@ static inline int z80_tras_instruccion(struct Z80_HOST *g, int t)
 #define Z80RC_BEFORE(pc_) do { if (Z80_RARO(z80_por_atender(z))) return r; } while (0)
 #define Z80RC_AFTER(pc0_, t_) do { const int r_ = z80_tras_instruccion(g, (t_)); if (Z80_RARO(r_)) return r_; } while (0)
 
-/* Generado (dispatch.c): la función que tiene el PC, o 0 */
+/* Solo en las rutinas que el programa arma en RAM: el byte que hay hoy en esa dirección */
+#define Z80RC_BYTE(a_) bus_z80_ver(g, (uint16_t)(a_))
+
+/* Generado (dispatch.c): la función que tiene el PC, o 0. La segunda, si está en la RAM */
 Z80RecompFn recomp_lookup(uint16_t pc);
+Z80RecompFn recomp_copia(const struct Z80_HOST *g, uint16_t pc);
 
 /* El despachador, para z80_correr: busca la función del PC y la corre. Devuelve 0 si no ejecutó nada: entonces el intérprete hace
  * una instrucción, y la métrica anota por qué */
 static inline int z80_nativo(struct Z80_HOST *g)
 {
     const uint16_t pc = g->cpu.pc;
-    const Z80RecompFn f = recomp_lookup(pc);
+    Z80RecompFn f = recomp_lookup(pc);
+    if (!f) f = recomp_copia(g, pc);
     const int r = f ? f(g, 0) : 0;
     if (!r) metrica_motivo(g, z80_en_rom(pc) ? MOTIVO_FALTA : MOTIVO_RAM, pc);
     return r;

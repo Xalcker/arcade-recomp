@@ -11,6 +11,8 @@ CRUCE, APILADA, EN_RAM = 0x4005, 0x4006, 0x4007
 EN_LINEA, LINEA_1, LINEA_2 = 0x4008, 0x4009, 0x400A     # el dato que va detrás de una llamada, y las entradas de una tabla así
 VUELTA_1, VUELTA_2 = 0x400B, 0x400C                     # las dos direcciones a las que puede llevar un RET
 MITADES = 0x400D
+REGISTRO_1, REGISTRO_2 = 0x400E, 0x400F                 # las entradas de una tabla que se pasa en DE
+VARIA = 0x4010                                          # lo que dejó la rutina de la RAM que cambia cada vez
 VECTOR = 0x00F0         # la entrada de la tabla de IM 2
 
 DESTINOS = {
@@ -20,9 +22,10 @@ DESTINOS = {
 CON_TABLAS = {"tabla, entrada 0": 0x0240, "tabla, entrada 1": 0x0250, "dirección apilada": 0x0280,      # las heurísticas
               "tras el dato de una llamada": 0x0382, "tabla tras una llamada, entrada 0": 0x0390,
               "tabla tras una llamada, entrada 1": 0x03A0, "RET a una dirección apilada": 0x03D0, "la otra": 0x03E0,
-              "JP (IY) cargado por mitades": 0x03F0}
+              "JP (IY) cargado por mitades": 0x03F0, "tabla en un registro, entrada 0": 0x0450, "tabla en un registro, entrada 1": 0x0460}
 SOLO_EN_LA_TRAZA = 0x0340       # ningún salto lleva ahí
 EN_LA_RAM = 0x4100              # donde el programa copia una rutina
+MODIFICADA = 0x4120             # y donde arma otra, distinta cada vez
 
 
 def programa(im=2):
@@ -73,5 +76,12 @@ def programa(im=2):
     b(0x03D0, "3E 07 32", (VUELTA_1,), "C9")
     b(0x03E0, "3E 08 32", (VUELTA_2,), "FD 2E F0 FD 26 03 FD E9")           # ... / ld iyl,$F0 / ld iyh,$03 / jp (iy)
     b(0x03F0, "3E 09 32", (MITADES,), "C9")
-    b(0x8100, "3E 03 32", (CRUCE,), "CD", (0x0380,), "CD", (0x03B0,), "C3", (0x0260,))
+    pc = b(0x0400, "3A", (VUELTAS,), "E6 01 11", (0x0440,), "CD", (0x0430,))            # ld a,(vueltas) / and 1 / ld de,tabla / call
+    pc = b(pc, "3E C6 32", (MODIFICADA,), "3A", (VUELTAS,), "E6 01 32", (MODIFICADA + 1,), "3E C9 32", (MODIFICADA + 2,))
+    b(pc, "3E 10 CD", (MODIFICADA,), "32", (VARIA,), "C9")                              # ld a,$10 / call a la RAM / ld (varia),a / ret
+    b(0x0430, "26 00 6F 29 19 5E 23 56 EB E9")              # ld h,0 / ld l,a / add hl,hl / add hl,de / ld de,(hl) / jp (de)
+    b(0x0440, (0x0450,), (0x0460,))
+    b(0x0450, "3E 0A 32", (REGISTRO_1,), "C9")
+    b(0x0460, "3E 0B 32", (REGISTRO_2,), "C9")
+    b(0x8100, "3E 03 32", (CRUCE,), "CD", (0x0380,), "CD", (0x03B0,), "CD", (0x0400,), "C3", (0x0260,))
     return bytes(m)

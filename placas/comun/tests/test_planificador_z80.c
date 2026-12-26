@@ -169,6 +169,7 @@ L_0007: /* 18 FD */
     goto top;
 }
 Z80RecompFn recomp_lookup(uint16_t pc) { return pc == 6 || pc == 7 ? f_0006 : 0; }
+Z80RecompFn recomp_copia(const Prueba *p, uint16_t pc) { (void)p; (void)pc; return 0; }
 
 /* Da lo mismo cuadro por cuadro que el intérprete, también cuando el perro guardián reinicia en medio del código recompilado */
 static void el_codigo_recompilado(void)
