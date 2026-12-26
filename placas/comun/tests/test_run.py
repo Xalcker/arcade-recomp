@@ -133,7 +133,7 @@ class Run(unittest.TestCase):
     def test_la_ayuda_dice_todas_las_opciones(self):
         r = self.correr("--ayuda", roms=False)
         for o in ("--set NOMBRE", "--mode MODO", "--estado-cargar ARCHIVO", "--medir-watchdog ARCHIVO", "--pila", "--nvram ARCHIVO",
-                  "--romper K", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA",
+                  "--romper K", "--partida ARCHIVO", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA",
                   "el ciclo y el PC de cada IRQ que atiende el " + self.CPU):
             self.assertIn(o, r.stdout)
         self.assertEqual(r.stderr, "")
@@ -269,6 +269,21 @@ class Run(unittest.TestCase):
             with self.subTest(args=args):
                 self.correr(*args, "--ram-final", self.en("ram"), roms="--imagen" not in args)
                 self.assertEqual(self.palabra(self.leer("ram"), 0x12), mando)
+
+    def test_una_partida_grabada(self):
+        """Una letra cada 8 fotogramas, y al acabarse, lo que haga la entrada sin ella."""
+        def grabar(letras):
+            with open(self.en("partida.txt"), "w", encoding="utf-8", newline="") as f:
+                f.write(letras)
+            return "--jugar", "--partida", self.en("partida.txt")
+
+        for letras, mando in (("a.\r\nb\n", 0x4113), ("ab .", 0x4213), ("ab", 0x8113)):       # la del fotograma 19 es la tercera
+            with self.subTest(letras=letras):
+                self.correr(*grabar(letras), "--ram-final", self.en("ram"))
+                self.assertEqual(self.palabra(self.leer("ram"), 0x12), mando)
+        self.assertIn("la letra 3 no es una de «ab.»", self.correr(*grabar("abc"), codigo=1).stderr)
+        self.assertIn("tiene más de 16384 letras", self.correr(*grabar("a" * 16385), codigo=1).stderr)
+        self.assertIn("no se pudo abrir", self.correr("--jugar", "--partida", self.en("no"), codigo=1).stderr)
 
     def test_el_volcado_y_sus_binarios(self):
         os.mkdir(self.en("bin"))

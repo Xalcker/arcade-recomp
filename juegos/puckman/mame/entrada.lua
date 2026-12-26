@@ -1,8 +1,7 @@
 -- La entrada de prueba de Pac-Man en MAME, con las mismas reglas que `puckmanrun` (ficha y jugar en tools/puckmanrun.c). Lo que
--- tienen todas (MAME_JUGADORES, MAME_SEMILLA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
+-- tienen todas (MAME_JUGADORES, MAME_SEMILLA, MAME_PARTIDA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
 --
 --   MAME_ENTRADA    ficha (la de la ficha) o jugar (la de `puckmanrun --jugar`)
---   MAME_PARTIDA    el archivo de la partida, como --partida
 --   MAME_MESA       1 = el mueble de mesa, como --mesa
 --   MAME_TABLEROS   1 = la prueba de tableros, como --tableros
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
@@ -26,16 +25,9 @@ end
 interruptor("MAME_MESA", ":IN1", 0x80)
 interruptor("MAME_TABLEROS", ":IN0", 0x10)
 
-local letras = ""
-if os.getenv("MAME_PARTIDA") then
-  local f = assert(io.open(os.getenv("MAME_PARTIDA")))
-  letras = f:read("a"):gsub("[^abid]", "")
-  f:close()
-end
-
 -- Al jugar, cada uno sigue la regla de la ficha, con su moneda 12 fotogramas después de la del anterior. La partida grabada, mientras
 -- dura, manda en las palancas, y el Start es el de tantos jugadores como sean
-local fichas = {}
+local partida, fichas = E.partida("abid"), {}
 for j = 0, E.jugadores - 1 do
   fichas[j] = E.ficha({ mando = jugadores[j].mando, moneda = jugadores[j].moneda }, { moneda_en = 300 + 12 * j, controles = 4 })
 end
@@ -43,10 +35,10 @@ end
 -- El fotograma k de `puckmanrun` es el que ve lo que se pone al terminar el k - 1
 local function jugar(k)
   k = k + 1
-  local letra = letras:sub(k // 8 + 1, k // 8 + 1)
+  local letra = partida(k)
   for j = 0, E.jugadores - 1 do
     fichas[j](k)
-    if letra ~= "" then E.pulsar(jugadores[j].mando, 1 << (("abid"):find(letra, 1, true) - 1)) end
+    if letra then E.pulsar(jugadores[j].mando, 1 << letra) end
   end
   E.pon(jugadores[E.jugadores - 1].start, E.cae(k, 500, 330, 3))
 end

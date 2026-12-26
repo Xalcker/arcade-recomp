@@ -326,7 +326,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
   puntajes se pierde al apagar, como en la placa. No hay nada que persistir.
 - *Pac-Man.* **Una partida grabada, sin escribir una IA a los dos lados:** si el juego es determinista, basta un archivo con lo que hace
-  la palanca (`tests/partida.txt`, una letra cada 8 fotogramas), que leen igual `<id>run --partida` y el Lua de MAME. La encontró un
+  la palanca (`tests/partida.txt`, una letra cada 8 fotogramas). Lo lee el chasis de los dos lados: `RunPlaca.letras` y `run_letra` en
+  `<id>run --partida`, y `E.partida` en el Lua de MAME; el juego solo dice qué pulsa cada letra. La encontró un
   programa de un solo uso que corre la placa: prueba cada dirección desde una copia de la máquina, se queda con la que come más sin
   morir y, si con todas muere, vuelve unos segundos atrás. Pasó el primer nivel en 20 segundos de búsqueda.
 - *Pac-Man.* **Los interruptores del operador también prueban:** con la prueba de tableros se recorren los 256 niveles sin jugarlos, y

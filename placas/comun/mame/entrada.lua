@@ -9,6 +9,7 @@
 --   MAME_JUGADORES    cuántos juegan; con la de la ficha, solo uno (1)
 --   MAME_SEMILLA      la semilla (1)
 --   MAME_SIN_ENTRADA  1 = no tocar las entradas (0)
+--   MAME_PARTIDA      el archivo de una partida grabada, como `<id>run --partida`, para la entrada que la usa
 local E = {
   jugadores = tonumber(os.getenv("MAME_JUGADORES") or "1"),
   semilla = tonumber(os.getenv("MAME_SEMILLA") or "1"),
@@ -49,6 +50,22 @@ function E.ficha(jugador, regla)
     E.pon(jugador.moneda, E.cae(k, 500, regla.moneda_en, 3))
     if jugador.start then E.pon(jugador.start, E.cae(k, 500, regla.moneda_en + 30, 3)) end
     E.pulsar(jugador.mando, m)
+  end
+end
+
+-- La partida grabada, escrita con esas letras (las de RunPlaca.letras): una función que dice cuál le toca al fotograma k, como su
+-- posición desde 0, o nil si ya se acabó o no hay. Cada una dura 8 fotogramas
+function E.partida(letras)
+  local ruta, escrita = os.getenv("MAME_PARTIDA"), ""
+  if ruta then
+    local f = assert(io.open(ruta))
+    escrita = f:read("a"):gsub("%s", "")
+    f:close()
+  end
+  return function(k)
+    local letra = escrita:sub(k // 8 + 1, k // 8 + 1)
+    if letra == "" then return nil end
+    return assert(letras:find(letra, 1, true), "MAME_PARTIDA: una letra que no es de «" .. letras .. "»") - 1
   end
 end
 

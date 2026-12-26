@@ -31,6 +31,7 @@ static int sin_entrada, pila, describir, ayuda;
 static int comprobar, todos;
 static long instrucciones;
 static const char *volcar, *lecturas;
+static const char *partida;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
@@ -70,7 +71,10 @@ static const RunOpcion DE_NVRAM[] = {
     { "--nvram", RUN_TEXTO, &nvram_entra, 0, "ARCHIVO", "enciende con esta EEPROM en vez de la de fábrica" },
     { "--nvram-salida", RUN_TEXTO, &nvram_sale, 0, "ARCHIVO", "la EEPROM al terminar" },
 };
-enum { GRUPOS = 4 };
+static const RunOpcion DE_PARTIDA[] = {
+    { "--partida", RUN_TEXTO, &partida, 0, "ARCHIVO", "una partida grabada: una letra cada 8 fotogramas, para la entrada que la usa" },
+};
+enum { GRUPOS = 5 };
 
 /* Las opciones que tiene este programa, por grupos: cuántas hay en el grupo i */
 static int grupo(int i, const RunOpcion **t)
@@ -83,6 +87,7 @@ static int grupo(int i, const RunOpcion **t)
         return m->perro_ms || m->perro_cuadros ? ROM_N(DE_WATCHDOG) : 0;
     }
     case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
+    case 3: *t = DE_PARTIDA; return run_placa.letras ? ROM_N(DE_PARTIDA) : 0;
     default: *t = run_placa.opciones; return run_placa.n_opciones;
     }
 }
@@ -251,6 +256,28 @@ static int guardar(const char *ruta, const void *datos, size_t n)
     int mal = !f || fwrite(datos, 1, n, f) != n;
     if (f) mal |= fclose(f) != 0;
     return mal ? falla("no se pudo escribir %s", ruta) : 0;
+}
+
+static uint8_t letras[16384];
+static long n_letras;
+
+int run_letra(long k) { return k / RUN_LETRA < n_letras ? letras[k / RUN_LETRA] : -1; }
+
+static int leer_partida(void)
+{
+    FILE *f = fopen(partida, "rb");
+    if (!f) return falla("no se pudo abrir %s", partida);
+    int c;
+    for (n_letras = 0; (c = fgetc(f)) != EOF;) {
+        if (c == ' ' || c == '\n' || c == '\r') continue;
+        const char *l = c ? strchr(run_placa.letras, c) : NULL;
+        if (!l || n_letras == (long)sizeof letras) break;
+        letras[n_letras++] = (uint8_t)(l - run_placa.letras);
+    }
+    fclose(f);
+    if (c == EOF) return 0;
+    if (n_letras == (long)sizeof letras) return falla("%s tiene más de %ld letras", partida, n_letras);
+    return falla("%s: la letra %ld no es una de «%s»", partida, n_letras + 1, run_placa.letras);
 }
 
 static int leer_nvram(uint8_t *nvram)
@@ -531,6 +558,7 @@ int main(int argc, char **argv)
 
     char err[1200] = "";
     uint8_t *nvram = NULL;
+    if (partida && leer_partida()) return 1;
     if (nvram_entra) {
         nvram = malloc(run_placa.nvram_tam);
         if (!nvram) return falla("sin memoria");
