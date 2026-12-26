@@ -209,7 +209,9 @@ una, 47 961 pedidos y 47 960 contestados (el último quedó en camino), igual en
 3. En el chasis, el «ponerse al día» y la segunda en el estado, el volcado, `--mode validate` y la tabla de la máquina.
 4. Medir contra MAME cuánto entrelaza las dos CPU en ese juego: es lo que decide si el volcado puede salir idéntico.
 
-Con dos Z80 el camino es el mismo, por el `z80_host.h`.
+**Con dos Z80 que no son la principal no hace falta compilarlo dos veces.** Es el caso de Double Dragon II: `Z80_HOST` no es la placa sino una
+estructura pequeña con un `Z80Tramos` (`nucleos/z80_placa/z80_tramos.h`), la placa lleva dos, y el bus mira de cuál se trata. Si uno de los
+dos es la principal, para el otro el camino es el de arriba, por el `z80_host.h`.
 
 ## Qué queda fuera
 

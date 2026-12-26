@@ -1,0 +1,203 @@
+/*
+ * Pruebas de z80_tramos.h, sin MAME. Sin argumentos: un programa inventado corre de una vez y en tramos al azar, y tiene que hacer los mismos accesos
+ * en los mismos ciclos; dónde se para, el corte de un tramo y las líneas. Con «--ciclos», escribe el ciclo de cada acceso de cada instrucción que
+ * recibe, para compararlo con las SingleStepTests (test_z80_tramos.py).
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "z80_tramos.h"
+
+typedef struct Placa {
+    Z80Tramos t;
+    uint8_t  mem[0x10000];
+    uint32_t suma;              /* de los accesos: qué, dónde y cuándo */
+    uint32_t accesos;
+    int      corta;             /* escribir en esa dirección corta el tramo; -1, ninguna */
+    uint64_t ult;
+} Placa;
+
+static Placa g, otra;
+
+static int total, fallos;
+#define CHECK(cond, ...) do {                                           \
+        total++;                                                        \
+        if (!(cond)) { fallos++; printf("FALLA l.%d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } \
+    } while (0)
+
+static void anotar(Placa *p, unsigned que, uint16_t a, uint8_t v)
+{
+    const uint64_t c = p->t.acceso;
+    p->suma = (p->suma ^ (uint32_t)(c * 2654435761u) ^ (que << 24 | (uint32_t)a << 8 | v)) * 16777619u;
+    p->accesos++;
+    p->ult = c;
+}
+
+uint8_t z80_read(struct Placa *p, uint16_t a)
+{
+    int nuevo;
+    const int n = z80_tramos_turno(&p->t, &nuevo);
+    if (n < 0) return 0;
+    if (nuevo) {
+        p->t.paso.leido[n] = p->mem[a];
+        anotar(p, 1, a, p->mem[a]);
+    }
+    return p->t.paso.leido[n];
+}
+
+void z80_write(struct Placa *p, uint16_t a, uint8_t v)
+{
+    int nuevo;
+    if (z80_tramos_turno(&p->t, &nuevo) < 0 || !nuevo) return;
+    p->mem[a] = v;
+    anotar(p, 2, a, v);
+    if (a == p->corta) z80_tramos_cortar(&p->t);
+}
+
+uint8_t z80_in(struct Placa *p, uint16_t a) { (void)p; (void)a; return 0xFF; }
+void z80_out(struct Placa *p, uint16_t a, uint8_t v) { (void)p; (void)a; (void)v; }
+
+static void programa(Placa *p, const char *hex)
+{
+    memset(p, 0, sizeof *p);
+    p->corta = -1;
+    uint16_t a = 0;
+    for (unsigned v; sscanf(hex, "%2x", &v) == 1; hex += 2) {
+        p->mem[a++] = (uint8_t)v;
+        while (hex[2] == ' ') hex++;
+    }
+    z80_tramos_encender(&p->t);
+}
+
+/* Corre en tramos de `largo` ciclos (0: al azar, de 1 a 40) hasta pasar del ciclo `fin` */
+static uint64_t correr(Placa *p, uint64_t desde, uint64_t fin, uint32_t largo)
+{
+    while (desde < fin) {
+        const uint32_t n = largo ? largo : 1u + (uint32_t)rand() % 40u, falta = (uint32_t)(fin - desde);
+        const uint32_t hizo = z80_tramos_correr(p, &p->t, desde, n < falta ? n : falta);
+        /* lo más que se pasa es la entrada a una IRQ, que empieza con 7 ciclos seguidos */
+        CHECK(hizo >= (n < falta ? n : falta) && hizo < (n < falta ? n : falta) + 7u, "el tramo de %u corre %u", n, hizo);
+        desde += hizo;
+    }
+    return desde;
+}
+
+/* Con de todo: pila, CALL, IX, CB, bloques, EX (SP),HL y saltos */
+static const char VARIADO[] =
+    "310090 210080 110081 011000 EDB0 DD210082 DD7E05 DD3605 77 DD3405 DDCB05C6 DDE5 E3 E1 CB46 CB16 ED67 CD4000 05 20FD 100E 00 00 00 00 00 00 00 "
+    "00 00 00 00 00 00 00 C30000 00 00 00 00 00 F5 34 35 2A0080 220280 F1 ED530480 ED5B0480 C8 C9";
+
+static void t_tramos(void)
+{
+    programa(&g, VARIADO);
+    const uint64_t uno = correr(&g, 0, 200000, 200000);
+    CHECK(g.accesos > 40000 && uno >= 200000 && uno < 200005, "corre: %u accesos hasta %llu", g.accesos, (unsigned long long)uno);
+    for (int i = 0; i < 6; i++) {
+        programa(&otra, VARIADO);
+        srand((unsigned)i);
+        const uint64_t fin = correr(&otra, 0, 200000, i < 3 ? (uint32_t)i * 2u + 1u : 0u);
+        CHECK(fin == uno && otra.suma == g.suma && otra.accesos == g.accesos, "en tramos, los mismos accesos en los mismos ciclos: %u y %u",
+              otra.accesos, g.accesos);
+        CHECK(!memcmp(otra.mem, g.mem, sizeof g.mem) && otra.t.cyc == g.t.cyc && otra.t.paso.a_medias == g.t.paso.a_medias, "y todo queda igual");
+        CHECK(!memcmp(&otra.t.cpu, &g.t.cpu, offsetof(Z80, irq)), "también los registros");
+    }
+}
+
+/* Dónde se para: LD A,(8000) son 4, 3, 3 y 3 */
+static void t_para(void)
+{
+    static const uint8_t PARA[] = { 0, 2, 2, 4, 4, 7, 7, 7, 10, 10, 10, 13, 13, 13 };
+    for (uint32_t n = 1; n <= 13; n++) {
+        programa(&g, "3A0080 00");
+        const uint32_t hizo = z80_tramos_correr(&g, &g.t, 0, n);
+        CHECK(hizo == PARA[n], "con %u ciclos para en %u, no en %u", n, PARA[n], hizo);
+        CHECK(g.accesos == (n > 10 ? 4u : n > 7 ? 3u : n > 4 ? 2u : 1u), "y hace %u accesos", g.accesos);
+    }
+    /* INC HL (6): los dos últimos son internos, de uno en uno */
+    programa(&g, "23 00");
+    CHECK(z80_tramos_correr(&g, &g.t, 0, 5) == 5 && g.t.cyc == 6 && g.t.cpu.l == 1, "la instrucción ya pasó aunque falte un ciclo");
+    CHECK(z80_tramos_correr(&g, &g.t, 5, 1) == 1 && g.accesos == 1, "que se cumple en el siguiente");
+    CHECK(z80_tramos_correr(&g, &g.t, 6, 1) == 2 && g.accesos == 2 && g.ult == 6, "y la que sigue empieza en el 6");
+}
+
+static void t_corte(void)
+{
+    programa(&g, "3E55 320080 320180 18F6");
+    g.corta = 0x8000;
+    CHECK(z80_tramos_correr(&g, &g.t, 0, 100) == 20 && g.ult == 17, "tras el acceso que corta (el 17) termina sus tres ciclos");
+    CHECK(z80_tramos_correr(&g, &g.t, 20, 13) == 13 && g.mem[0x8001] == 0x55 && g.ult == 30, "y luego sigue");
+    programa(&g, "310090 210080 34 E5 18FC");              /* INC (HL) lee y escribe: no se repite lo leído */
+    g.corta = 0x8000;
+    const uint32_t a = z80_tramos_correr(&g, &g.t, 0, 27);
+    g.mem[0x8000] = 0x70;                                   /* cambia mientras está a la mitad */
+    z80_tramos_correr(&g, &g.t, a, 30);
+    CHECK(g.mem[0x8000] == 0x01, "la que quedó a medias recuerda lo que leyó: %02X", g.mem[0x8000]);
+}
+
+static void t_lineas(void)
+{
+    /* EI y un bucle; la NMI, en 0x66, cuenta en B y la IRQ, en 0x38, en C */
+    programa(&g, "310090 ED56 FB 18FE");
+    memcpy(g.mem + 0x38, "\x0C\xFB\xC9", 3);
+    memcpy(g.mem + 0x66, "\x04\xED\x45", 3);
+    uint64_t t = correr(&g, 0, 100, 0);
+    z80_tramos_nmi(&g.t, 1);
+    t = correr(&g, t, 200, 0);
+    CHECK(g.t.cpu.b == 1, "la NMI se atiende una vez aunque siga puesta: %d", g.t.cpu.b);
+    z80_tramos_nmi(&g.t, 0);
+    t = correr(&g, t, 300, 0);
+    z80_tramos_nmi(&g.t, 1);
+    z80_tramos_nmi(&g.t, 0);
+    t = correr(&g, t, 400, 0);
+    CHECK(g.t.cpu.b == 2, "y otra cuando vuelve a subir, aunque ya haya bajado: %d", g.t.cpu.b);
+    g.t.irq = 1;
+    t = correr(&g, t, 1000, 0);
+    CHECK(g.t.cpu.c > 10, "la IRQ, mientras siga puesta: %d", g.t.cpu.c);
+    g.t.irq = 0;
+    const int c = g.t.cpu.c;
+    t = correr(&g, t, 1100, 0);
+    CHECK(g.t.cpu.c <= c + 1, "y no más");
+
+    /* La entrada también se parte: las dos escrituras de la NMI van en los ciclos 5 y 8 */
+    programa(&g, "310090 18FE");
+    g.mem[0x66] = 0x76;
+    t = correr(&g, 0, 10, 10);
+    z80_tramos_nmi(&g.t, 1);
+    t = correr(&g, t, 16, 1);
+    CHECK(t == 18 && g.ult == 15 && g.t.paso.a_medias && g.t.paso.hechos == 1, "a la mitad de la entrada: %llu", (unsigned long long)g.ult);
+    correr(&g, t, 200, 3);
+    CHECK(g.t.cpu.halted && g.t.cpu.pc == 0x67 && g.mem[0x8FFE] == 0x03 && g.mem[0x8FFF] == 0x00 && g.t.cpu.sp == 0x8FFE, "y llega a su rutina: %04X", g.t.cpu.pc);
+
+    g.t.cpu.a = 0x12;
+    z80_tramos_reiniciar(&g.t, 500);
+    CHECK(!g.t.cpu.pc && !g.t.cpu.halted && g.t.cpu.a == 0x12 && g.t.cpu.sp == 0x8FFE && g.t.cyc == 500, "el reset deja los registros");
+}
+
+/* Cada línea: cuántos accesos y lo que dio cada uno. Escribe el ciclo de cada uno */
+static int ciclos(void)
+{
+    int n;
+    while (scanf("%d", &n) == 1) {
+        uint8_t b[Z80_ACCESOS] = { 0 };
+        if (n > Z80_ACCESOS) return 1;
+        for (int i = 0; i < n; i++) {
+            unsigned v;
+            if (scanf("%u", &v) != 1) return 1;
+            printf("%d%c", z80_ciclo_acceso(b, i), i + 1 < n ? ' ' : '\n');
+            b[i] = (uint8_t)v;
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "--ciclos")) return ciclos();
+    t_tramos();
+    t_para();
+    t_corte();
+    t_lineas();
+    printf("%d comprobaciones, %d fallos\n", total, fallos);
+    return fallos ? 1 : 0;
+}
