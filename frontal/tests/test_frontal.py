@@ -154,11 +154,22 @@ class Ventana(unittest.TestCase):
         """El segundo set tiene una imagen de la mitad de alto; la de la tabla no es la del primero."""
         self.assertEqual(self.foto("--set", "prueba2")[0], (96, 72))     # 24 líneas x 3, en 4:3
 
+    def test_pantalla_de_pie(self):
+        """La mitad izquierda, que es roja, queda arriba: la imagen se gira 90 grados a la derecha."""
+        medidas, punto, _ = self.foto("--set", "prueba3")
+        self.assertEqual(medidas, (144, 192))       # 48 líneas x 3, que ahora son columnas, en 3:4
+        self.assertEqual([punto(72, y) for y in (2, 94, 98, 189)], [(255, 0, 0)] * 2 + [(0, 0, 255)] * 2)
+        self.assertEqual([punto(2, 5), punto(141, 5), punto(2, 186)], [(255, 0, 0)] * 2 + [(0, 0, 255)])
+        medidas, punto, _ = self.foto("--set", "prueba3", "--opcion", "ancho=1")
+        self.assertEqual(medidas, (144, 240))       # más ancha, con el mismo lado corto: la ventana crece a lo alto
+        self.assertEqual([punto(72, y) for y in (5, 40, 200, 235)], [(0, 255, 0), (255, 0, 0), (0, 0, 255), (0, 255, 0)])
+
     def test_describir(self):
         r = correr([self.exe, "--describir"])
         self.assertEqual((r.returncode, r.stderr), (0, ""))
         lineas = r.stdout.splitlines()
         self.assertEqual(lineas[0], "juego_prueba: imagen de 64x48, 60.000000 cuadros por segundo, audio a 48000 Hz")
+        self.assertRegex(lineas[-2], r"^  prueba3 +prueba +2026 +jugadores: 2  botones: 0  Juego de prueba \(de pie, sin botones\), Nadie$")
         self.assertRegex(lineas[-1], r"^  prueba2 +prueba +2026 +jugadores: 4  botones: 2  Juego de prueba \(2 botones\), Nadie$")
 
     def test_imagen_ancha(self):

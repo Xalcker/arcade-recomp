@@ -26,8 +26,9 @@ unsigned arcade_niveles_irq(const ArcadeMaquina *m)
 void arcade_describir(const ArcadeSets *t, FILE *f)
 {
     const ArcadeMaquina *m = t->sets[0].maquina;
-    fprintf(f, "%s: imagen de %dx%d, %.6f cuadros por segundo, audio a %d Hz\n", t->id, m->ancho, m->alto,
-            arcade_cuadros_por_segundo(m), m->audio_hz);
+    fprintf(f, "%s: imagen de %dx%d, ", t->id, m->ancho, m->alto);
+    if (m->rotacion) fprintf(f, "girada %d grados, ", m->rotacion);
+    fprintf(f, "%.6f cuadros por segundo, audio a %d Hz\n", arcade_cuadros_por_segundo(m), m->audio_hz);
     for (int i = 0; i < ARCADE_CHIPS && m->chip[i].etiqueta; i++)
         fprintf(f, "  %-10s %9lu Hz  %s\n", m->chip[i].etiqueta, (unsigned long)m->chip[i].hz, m->chip[i].nombre);
     fprintf(f, "  %lu líneas por cuadro, vblank en la %lu\n", (unsigned long)m->pantalla.lineas, (unsigned long)m->pantalla.vblank);

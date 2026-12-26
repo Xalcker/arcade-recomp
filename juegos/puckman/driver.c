@@ -60,7 +60,7 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 
 static void reiniciar(void *p) { puckman_reiniciar(&((Maquina *)p)->g); }
 
-/* POR COMPLETAR (G7): en el mueble vertical los dos jugadores se turnan con la misma palanca; y el interruptor de prueba */
+/* La ventana hace de mueble vertical: los dos jugadores se turnan con la misma palanca, y aquí la mueve cualquiera de los dos */
 static void controles(Maquina *m, const ArcadeEntradas *e)
 {
     u8 p[2], start = 0;
@@ -69,7 +69,7 @@ static void controles(Maquina *m, const ArcadeEntradas *e)
         p[j] = (u8)(!!(c & ARCADE_ARR) | !!(c & ARCADE_ABA) << 1 | !!(c & ARCADE_IZQ) << 2 | !!(c & ARCADE_DER) << 3);
         if (c & ARCADE_START) start |= (u8)(1u << j);
     }
-    puckman_entradas(&m->g, p[0], p[1], e->monedas & 3, start);
+    puckman_entradas(&m->g, p[0] | p[1], 0, e->monedas & 3, start);
 }
 
 static void cuadro(void *p, const ArcadeEntradas *e)
@@ -114,6 +114,14 @@ static int estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_
     return estado_placa_leer(&e, src, n, err, errn);
 }
 
+/* F2: el interruptor de prueba, que muestra la carta de ajuste y los interruptores */
+static int servicio(void *p)
+{
+    Puckman *g = &((Maquina *)p)->g;
+    g->servicio = !g->servicio;
+    return g->servicio;
+}
+
 static void resumen(const void *p, char *dst, size_t n)
 {
     snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
@@ -122,5 +130,5 @@ static void resumen(const void *p, char *dst, size_t n)
 const ArcadeJuego arcade_juego = {
     &puckman_roms, PUCKMAN_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .paginas = NULL                 /* lo que sigue en el contrato (ancho, opciones, servicio...) es opcional */
+    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
 };

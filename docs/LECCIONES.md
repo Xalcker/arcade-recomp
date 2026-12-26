@@ -152,6 +152,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   partida (el noticiero, «SCENE 1» y el nivel 1), y esas instrucciones incluyen su comienzo. Lo que sigue sin ejercitarse es lo que
   el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitaban la
   ROM; la imagen sintética para correrlas sin ella llegó en G7.
+- *Pac-Man.* **Los datos que van detrás de una llamada** engañan al análisis de un Z80: la rutina los lee por la dirección de vuelta y
+  regresa más allá. El generador corre un momento cada rutina llamada con el intérprete y mira a dónde vuelve
+  (`nucleos/z80_gen`). Para saber si falta código no basta la partida del padre: se corrieron los 41 sets y se listó lo interpretado.
 
 ## Vídeo (G4)
 
@@ -207,6 +210,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *TMNT2.* **Mirar antes de afirmar:** G3 dejó anotado, sin medirlo, que la entrada de prueba quizá no salía del modo de atracción.
   Las capturas mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (`tmnt2` no tiene Start), con el
   noticiero de April hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
+- *Pac-Man.* **MAME corta el cuadro a media instrucción,** y lo que esa instrucción escribe después no sale en su imagen. Se vio en 4
+  píxeles de un cuadro de 600. Para encontrar el resto de los casos sin esperarlos en el juego, un programa inventado escribe al azar
+  en todo lo que se ve, con todas las instrucciones que escriben, y corre en los dos lados (`tests/programa_al_azar.py`).
 
 ## Sonido (G5)
 
@@ -281,6 +287,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Snow Bros.* **MAME trunca los relojes a attosegundos enteros.** Un Z80 a 6 MHz tarda 166 666 666 666 as por ciclo y en 500 s una
   muestra de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico) y se
   conserva la emulación exacta.
+- *Pac-Man.* **Para medir un chip de sonido en MAME,** se graba con `-samplerate` a la frecuencia del propio chip: sin el remuestreador de
+  por medio, cada muestra del WAV es una del chip, y se ve en qué ciclo vale cada escritura.
+- *Pac-Man.* **La última mezcla de la grabación no se compara:** al cerrarse, MAME la hace con lo que lleva, aunque le falte emular su
+  final. Se nota solo si el último cuadro del volcado acaba justo después de empezar una (4 de 41 sets).
 
 ## Partida (G6)
 
@@ -315,6 +325,12 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   salir (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
 - *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
   puntajes se pierde al apagar, como en la placa. No hay nada que persistir.
+- *Pac-Man.* **Una partida grabada, sin escribir una IA a los dos lados:** si el juego es determinista, basta un archivo con lo que hace
+  la palanca (`tests/partida.txt`, una letra cada 8 fotogramas), que leen igual `<id>run --partida` y el Lua de MAME. La encontró un
+  programa de un solo uso que corre la placa: prueba cada dirección desde una copia de la máquina, se queda con la que come más sin
+  morir y, si con todas muere, vuelve unos segundos atrás. Pasó el primer nivel en 20 segundos de búsqueda.
+- *Pac-Man.* **Los interruptores del operador también prueban:** con la prueba de tableros se recorren los 256 niveles sin jugarlos, y
+  con el mueble de mesa, la pantalla volteada del jugador 2.
 
 ## Cierre (G7)
 

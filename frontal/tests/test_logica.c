@@ -34,7 +34,8 @@ int main(int argc, char **argv)
         CHECK(arcade_accion_de_nombre("j2_b5") == AC_DE(1, AC_B5) && arcade_accion_de_nombre("j2_b6") == AC_DE(1, AC_B6),
               "j2_b5 y j2_b6");
     }
-    CHECK(arcade_botones(0) == 2 && arcade_botones(1) == 1 && arcade_botones(6) == 6 && arcade_botones(9) == 6, "cuántos");
+    CHECK(arcade_mando_botones(0, ~0u) == 0, "sin botones, el mando no pulsa ninguno");
+    CHECK(arcade_botones(0) == 0 && arcade_botones(1) == 1 && arcade_botones(6) == 6 && arcade_botones(9) == 6, "cuántos");
     CHECK(arcade_mando_botones(2, MANDO_OESTE) == 1 && arcade_mando_botones(2, MANDO_ESTE) == 1 &&
           arcade_mando_botones(2, MANDO_SUR) == 2 && arcade_mando_botones(2, MANDO_NORTE) == 2, "dos: repetidos");
     CHECK(arcade_mando_botones(2, MANDO_DERECHO | MANDO_GATILLO) == 0, "dos: los superiores no hacen nada");

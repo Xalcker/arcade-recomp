@@ -102,8 +102,9 @@ class Informe(unittest.TestCase):
 
     def test_lo_que_no_cabe_se_dice(self):
         self.assertEqual(self.informe(maquina("demo", ROMS)).avisos, [])
+        self.assertEqual(self.informe(maquina("demo", ROMS, rotar=90)).avisos, [], "la ventana gira la imagen")
         for cambio, dice in (
-                (dict(rotar=90), "girada 90"), (dict(control=("paddle", 1)), "paddle"), (dict(control=("joy", 7)), "7 botones"),
+                (dict(control=("paddle", 1)), "paddle"), (dict(control=("joy", 7)), "7 botones"),
                 (dict(jugadores=6), "6 jugadores"), (dict(extra='<disk name="d"/>'), "CHD"),
                 (dict(chips=(M68K, ("cpu", "sub", "Motorola MC68000", "8000000"))), "2 MC68000"),
                 (dict(chips=(M68K,) + tuple(("audio", "c%d" % i, "Chip", "1") for i in range(6))), "caben 6")):

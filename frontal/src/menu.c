@@ -85,7 +85,7 @@ void menu_abrir(Menu *m, int ranura, int volumen, int completa, unsigned ocupada
     m->botones = 2;
 }
 
-void menu_botones(Menu *m, int botones) { m->botones = botones <= 0 ? 2 : botones > ARCADE_BOTONES ? ARCADE_BOTONES : botones; }
+void menu_botones(Menu *m, int botones) { m->botones = botones < 0 ? 0 : botones > ARCADE_BOTONES ? ARCADE_BOTONES : botones; }
 
 void menu_opciones(Menu *m, const ArcadePagina *paginas, int n)
 {
