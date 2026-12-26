@@ -17,6 +17,7 @@ inventado y el driver. Con variables de entorno, además:
                  todos y una partida larga
   MAME_EXE       (con <ID>_ROMS) MAME 0.289: las regiones, el volcado del oráculo, el audio, los ciclos y las capturas de MAME contra las
                  del juego. La carpeta tiene que llamarse como el padre, o MAME_ROMPATH decirle a MAME dónde están
+  MAME_GUARDADO  (con MAME_EXE) una carpeta donde queda lo que deja cada corrida de MAME, para no repetirla (mame_guardado.py)
   SOLO_PADRE     con 1, lo que recorre todos los sets corre solo con el padre. Es para trabajar en una compuerta; no la cierra
   CUADROS_PARTIDA    cuántos cuadros de cada partida de G6 se comparan con MAME, en todos los sets y sin las capturas. Es la medida larga con
                  la que se cierra G6 (30000); la batería no la pone
@@ -41,6 +42,7 @@ import unittest
 import wave
 
 import chasis  # pone tools/alta y placas/comun/tools en sys.path
+import mame_guardado
 import sets_desde_ficha
 
 sys.path.insert(0, os.path.join(chasis.RAIZ, "tools", "oraculo"))
@@ -460,9 +462,9 @@ class Compuertas(chasis.TablaDeLaFicha):
             with open(os.path.join(carpeta, "cfg", s + ".cfg"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(CFG % (s, puerto, *(int(x, 16) for x in numeros)))
         limpio = {c: v for c, v in os.environ.items() if not c.startswith("MAME_")}
-        r = ejecutar(mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                     "-autoboot_delay", "0", "-seconds_to_run", "900", "-autoboot_script", self.juego.en("mame", guion), *opciones,
-                     cwd=carpeta, timeout=1800, env=dict(limpio, **{c: str(v) for c, v in entorno.items()}))
+        r = mame_guardado.correr([mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+                                  "-autoboot_delay", "0", "-seconds_to_run", "900", "-autoboot_script", self.juego.en("mame", guion), *opciones],
+                                 carpeta, dict(limpio, **{c: str(v) for c, v in entorno.items()}), {s, self.juego.padre}, 1800)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("ERROR", r.stdout)
 

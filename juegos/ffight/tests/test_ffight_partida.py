@@ -106,9 +106,9 @@ class Partida(unittest.TestCase):
                 env = dict(os.environ, MAME_SALIDA=d.replace("\\", "/"), MAME_VOLCADO=suyo.replace("\\", "/"),
                            MAME_IRQS=str(MUESTRAS), MAME_JUEGO="ffight", MAME_HASTA=str(MUESTRAS + 1500),
                            MAME_ENTRADA="avanzar", MAME_JUGADORES=n_jug)
-                m = placa.ejecutar([mame, "ffight", "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
-                                    "-skip_gameinfo", "-autoboot_delay", "0", "-autoboot_script",
-                                    os.path.join(placa.PLACA, "mame", "volcado_cuadros.lua")], cwd=d, env=env, timeout=900)
+                m = placa.mame_guardado.correr([mame, "ffight", "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
+                                                "-skip_gameinfo", "-autoboot_delay", "0", "-autoboot_script",
+                                                os.path.join(placa.PLACA, "mame", "volcado_cuadros.lua")], d, env, {"ffight"}, 900)
                 self.assertTrue(os.path.exists(suyo), "MAME no escribió el volcado: " + m.stdout + m.stderr)
                 c = placa.ejecutar([sys.executable, os.path.join(RAIZ, "tools", "oraculo", "oraculo.py"), "comparar", suyo,
                                     nuestro], env=dict(os.environ, PYTHONUTF8="1"))

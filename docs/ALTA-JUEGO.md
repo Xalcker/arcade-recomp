@@ -197,6 +197,18 @@ compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` e
 cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.
 Para seguir trabajando mientras corre, se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a la vez.
 
+**No repetir lo que ya hizo MAME.** Con la misma entrada, MAME siempre deja lo mismo. Con `MAME_GUARDADO`, una carpeta de un disco con espacio, cada
+corrida se guarda y las siguientes iguales la toman de ahí:
+
+```powershell
+$env:MAME_GUARDADO = 'D:\ruta\con\espacio'
+```
+
+MAME vuelve a correr si cambia algo de lo que depende su salida: el propio MAME, las ROM, el guion de Lua o los que carga, una opción, una variable o un
+archivo que recibe ([`mame_guardado.py`](../placas/comun/tests/mame_guardado.py)). Lo nuestro se compila, corre y se compara siempre, así que una corrida
+con lo guardado cierra una compuerta igual que otra. Cada carpeta de pruebas dice al final cuántas corridas de MAME tomó de ahí y cuántas fueron nuevas.
+Para que MAME corra otra vez, se quita la variable o se borra la carpeta del set. Lleva datos del juego: no va en el repo.
+
 **Solo se para a preguntarte si:**
 
 - una diferencia toca el estado del juego, la imagen o el audio fuera de tolerancia (en audio, las cifras de G5);

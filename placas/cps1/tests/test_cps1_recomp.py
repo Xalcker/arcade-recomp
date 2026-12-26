@@ -29,6 +29,7 @@ from test_cps1 import (AQUI, CPS1CHECK, CPS1RUN, FUENTES, INCLUIR, JUEGOS, NO_AR
 from test_cps1_partida import GANA
 
 import chasis  # su carpeta ya la puso test_cps1 en sys.path
+import mame_guardado
 
 sys.path.insert(0, os.path.join(NUCLEOS, "m68k_gen", "pruebas"))
 import programa  # noqa: E402
@@ -201,9 +202,9 @@ class ConRom(unittest.TestCase):
                     continue
                 env = dict(os.environ, MAME_SALIDA=d.replace("\\", "/"), MAME_VOLCADO=suyo.replace("\\", "/"),
                            MAME_IRQS=str(CUADROS), MAME_JUEGO=juego, MAME_HASTA=str(3 * CUADROS + 600))
-                m = ejecutar([mame, juego, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
-                              "-skip_gameinfo", "-autoboot_delay", "0", "-autoboot_script",
-                              os.path.join(PLACA, "mame", "volcado_cuadros.lua")], cwd=d, env=env, timeout=900)
+                m = mame_guardado.correr([mame, juego, "-rompath", rompath, "-video", "none", "-sound", "none", "-nothrottle",
+                                          "-skip_gameinfo", "-autoboot_delay", "0", "-autoboot_script",
+                                          os.path.join(PLACA, "mame", "volcado_cuadros.lua")], d, env, {juego}, 900)
                 self.assertTrue(os.path.exists(suyo), m.stdout + m.stderr)
                 c = ejecutar([sys.executable, oraculo, "comparar", suyo, b], env=dict(os.environ, PYTHONUTF8="1"))
                 self.assertEqual(c.returncode, 0, c.stdout + c.stderr)

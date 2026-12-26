@@ -13,7 +13,8 @@ batería entera. Un cambio en lo que usan todos (placas/comun, frontal, este arc
 
 Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
 TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
-(ver placas/comun/tests/compuertas.py y placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
+(ver placas/comun/tests/compuertas.py y placas/cps1/tests/test_cps1.py). Con MAME_GUARDADO, una carpeta, lo que deja MAME se guarda
+y no se repite (placas/comun/tests/mame_guardado.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
 """

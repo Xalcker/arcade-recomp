@@ -22,7 +22,7 @@ import unittest
 import wave
 
 from test_cps1 import (CPS1CHECK, CPS1RUN, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, audio_distinto, compilador, compilar,
-                       del_juego, ejecutar, oraculo)
+                       del_juego, ejecutar, mame_guardado, oraculo)
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
@@ -163,10 +163,10 @@ class ContraMame(Base):
         super().setUpClass()
         cls.rompath = os.environ.get("MAME_ROMPATH") or ";".join([os.path.join(cls.roms, j) for j in JUEGOS] + [cls.roms])
 
-    def mame_con(self, s, carpeta, script, env, *extra):
+    def mame_con(self, juego, s, carpeta, script, env, *extra):
         cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
-        return ejecutar(cmd + list(extra), cwd=carpeta, env=dict(os.environ, **env), timeout=3600)
+        return mame_guardado.correr(cmd + list(extra), carpeta, dict(os.environ, **env), {s, juego}, 3600)
 
     def comparar(self, juego, s, fotogramas, jugadores, capturas=False):
         """'' si la partida (volcado, audio y, si se piden, capturas) es la de MAME; si no, qué difiere"""
@@ -182,7 +182,7 @@ class ContraMame(Base):
             r = self.jugar(juego, s, fotogramas, *args)
             if r.returncode:
                 return r.stdout + r.stderr
-            m = self.mame_con(s, d, "volcado_cuadros.lua",
+            m = self.mame_con(juego, s, d, "volcado_cuadros.lua",
                               dict(entrada, MAME_SALIDA=d.replace("\\", "/"), MAME_VOLCADO=(suyo + ".txt").replace("\\", "/"),
                                    MAME_IRQS="1000000", MAME_JUEGO=juego, MAME_HASTA=str(fotogramas - 1)),
                               "-wavwrite", suyo + ".wav")
@@ -194,7 +194,7 @@ class ContraMame(Base):
             sonido = audio_distinto(suyo + ".wav", nuestro + ".wav")
             fallas += [sonido] if sonido else []
             if capturas:
-                m = self.mame_con(s, d, "captura.lua",
+                m = self.mame_con(juego, s, d, "captura.lua",
                                   dict(entrada, MAME_CADA=str(CADA), MAME_CUADROS=str(fotogramas)),
                                   "-snapshot_directory", sus_fotos)
                 carpeta = os.path.join(sus_fotos, s)
