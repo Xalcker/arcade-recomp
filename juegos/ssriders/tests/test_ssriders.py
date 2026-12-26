@@ -29,6 +29,21 @@ class SunsetRiders(compuertas.Compuertas, unittest.TestCase):
     def test_g4_las_36_variantes_de_atenuado_y_sombra_son_las_de_mame(self):
         self.capturas_como_mame("ssriders", 1860, 10, ("--variantes",), guion="variantes.lua", desde=1500)
 
+    def test_g6_cada_set_completa_el_primer_nivel(self):
+        """0x104300 de la RAM es el número de nivel: 0 el primero, con Simon Greedwell al final, y 1 el segundo."""
+        roms = self.roms()
+        for s in self.sets():
+            for cuadros, nivel in ((18000, 0), (30000, 1))[s != "ssriders":]:
+                with self.subTest(set=s, cuadros=cuadros):
+                    ram = os.path.join(self.tmp(), "ram.bin")
+                    self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, "--pasar", "--ram-final", ram))
+                    with open(ram, "rb") as f:
+                        self.assertEqual(f.read()[0x300], nivel)
+
+    def test_g6_el_primer_nivel_con_su_jefe_es_el_de_mame(self):
+        self.con_mame()
+        self.como_mame("ssriders", 30000, ("--pasar",), {"MAME_ENTRADA": "pasar"})
+
 
 if __name__ == "__main__":
     unittest.main()

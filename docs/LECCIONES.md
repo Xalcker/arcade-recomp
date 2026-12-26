@@ -16,11 +16,10 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - **Una región sin la cima de la pila.** La IRQ entra en puntos distintos del bucle principal y la pila difiere aunque el juego esté
   igual; sin esa región, el hash de toda la RAM falla en cada cuadro (Simpsons: 0 de 3000 cuadros iguales con la RAM completa, 98,7
   % sin la cima de la pila). Si la pila queda en medio de la RAM, se declara un tramo por cada lado, ambos con nombre terminado en
-  `_sin_pila`, y la zona de las pilas queda fuera. Sunset tiene dos pilas de `0x200` bytes (la de usuario termina en `0x104C00` y la
-  de supervisor en `0x104E00`), así que usa `ram_baja_sin_pila` (`0x104000`–`0x1049FF`) y `ram_alta_sin_pila`
-  (`0x104E00`–`0x107FFF`): con la RAM completa solo coincidían 31 de 1500 cuadros, y la alta coincide en los 1500. Las pilas se
-  ubican volcando la RAM en cada IRQ en MAME y en el recompilador y viendo qué bytes salen del patrón de relleno y cuáles difieren;
-  el rango de cada pila se anota en la ficha, en «Regiones del oráculo».
+  `_sin_pila`, y la zona de las pilas queda fuera. Las pilas se ubican volcando la RAM en cada IRQ en MAME y en el recompilador y
+  viendo qué bytes salen del patrón de relleno y cuáles difieren; el rango de cada pila se anota en la ficha, en «Regiones del
+  oráculo». Es una ayuda para el camino, no una meta: cuando la IRQ cae en la misma instrucción que en MAME, la RAM entera es igual y la
+  región sobra (en Sunset Riders y TMNT2 solo coincidían 31 de 1500 cuadros, y con los tiempos de MAME, todos).
 - *TMNT2.* **Un volcado de MAME y uno propio por regiones iguales:** `validar_juego.py --volcado` exige que las regiones del volcado
   sean exactamente las de la ficha (ni más ni menos). Cada compuerta declara solo lo que su intérprete ya tiene: en G2, la RAM
   principal, la paleta y la RAM sin contexto; la RAM de sprites va con G4 y la del Z80 con G5.
@@ -45,8 +44,7 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *TMNT2.* **`oraculo.py comparar` cuenta por posición:** un evento que cae en el cuadro contiguo cuenta como distinto (y en el
   vblank hay unos pocos, ±1 en un cuadro), y un evento de más o de menos en un lado **desplaza todo lo que sigue**: en TMNT2, una
   escritura de más en MAME (la 257 112 de 265 211 del K053260) dio «8053 distintos». Para separar «otro cuadro», «otro valor» y «uno
-  de más» hay que alinear los flujos ignorando el cuadro (`test_tmnt2_sonido.py` compara así el orden y el valor), y mirar los
-  eventos de alrededor.
+  de más» hay que alinear los flujos ignorando el cuadro, y mirar los eventos de alrededor.
 - *TMNT2.* **Pruebas de las pruebas:** se cambia a propósito una línea de la E/S, la placa o el núcleo en una copia y se comprueba
   que las pruebas fallan. Una prueba que usa la misma constante que el código (el watchdog con `TMNT2_CICLOS_WATCHDOG`) no detecta
   que la constante esté mal: hay que poner el valor a mano. Y al lanzar una sola prueba con `python -I -m unittest`, el módulo no se
@@ -60,12 +58,16 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 ## ROM, CPU y bus (G1)
 
 - *TMNT2.* **«Conformidad de la CPU con este bus» se probó de tres maneras:** las SingleStepTests con la cabecera de la placa del
-  juego (`m68k_sst.py --nucleo nucleos/m68k --host juegos/<id>/src`), la ROM de la CPU volcada de MAME (`mame/volcar_programa.lua`)
+  juego (`m68k_sst.py --nucleo nucleos/m68k --host CARPETA_DE_SU_m68k_host.h`), la ROM de la CPU volcada de MAME (`mame/volcar_programa.lua`)
   contra la que carga el juego, byte a byte y en cada set, y unas lecturas de direcciones sin dispositivo en los dos lados. Las
   SingleStepTests no usan el bus del juego (cada prueba lleva su RAM): lo que prueban es que el núcleo y la cabecera de la placa son
   compatibles.
-- *TMNT2.* **Lo medido en MAME antes de escribir el bus:** qué se lee donde no hay dispositivo (0 en TMNT2; Sunset lee 0xFF), y
-  cuánto de la ventana de ROM tiene datos.
+- *TMNT2.* **Lo medido en MAME antes de escribir el bus:** qué se lee donde no hay dispositivo (0 en esta placa), y cuánto de la
+  ventana de ROM tiene datos. Sunset leía 0xFF y nadie lo había medido: lo corrigió una lista de direcciones leídas en los dos lados, que
+  hoy es parte de las pruebas comunes (`LECTURAS`).
+- *Sunset Riders.* **Una prueba que nunca corrió de verdad:** las SingleStepTests con la cabecera de la placa daban por buena la de la
+  placa mínima, porque en Windows un `#include` entre comillas mira antes en las carpetas de quien lo incluye que en los `-I`. Pasaban
+  mientras las dos estructuras se parecían, y al cambiar una se caían todas.
 
 ## Arranque y tiempos (G2)
 
@@ -97,11 +99,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   arranque salían mal. Lo midió un volcado de las lecturas (`R main … primeras 64`) en el estado inicial.
 - *TMNT2.* **Lo que se lee donde no hay lectura:** 0 (se midió con `read_u16` en MAME), también en las direcciones que solo tienen
   escritura.
-- *TMNT2.* **G2.2 con el watchdog:** `medir_watchdog.lua` y `--medir-watchdog` comparan el ciclo de cada toque. Los intervalos entre
-  toques salen idénticos; el desfase constante (10 ciclos en TMNT2) es que MAME da el tiempo del principio de la instrucción y el
-  emulador el del acceso. La entrada a la IRQ se mide con `medir_irq.lua`, pero MAME da su tiempo con la granularidad del bucle de
-  espera (decenas de ciclos): sirve para la fase del vblank (que el primer vblank caiga a un periodo del reset) y no para el punto
-  exacto, que se ve mejor en el PC que apila.
+- *TMNT2.* **G2.2 con el watchdog:** `medir_tiempos.lua`, `--medir-irq` y `--medir-watchdog` comparan el ciclo de cada IRQ y de cada
+  toque. La diferencia tiene que ser siempre la misma: MAME anota el principio del acceso y aquí, el final. Que «no tenga deriva» no
+  basta. TMNT2 se cerró con la IRQ entre 17 y 61 ciclos antes que en MAME, y de ahí salían las diferencias de la pila, de la RAM del Z80 y
+  del audio que quedaron acotadas cuatro días: con los tiempos del 68000 (arriba) desaparecieron las tres.
 - **Lo que MAME aplica al actualizar las entradas no se aplica al leerlas.** MAME muestrea los controles una vez por cuadro, en el
   vblank, y ahí decide también si el bloqueo de monedas deja ver la moneda. La placa CPS1 lo miraba al leer: en una partida larga de
   Final Fight la RAM difería unos 20 cuadros y luego volvía a coincidir. Una diferencia corta que se arregla sola puede ser el
@@ -173,8 +174,7 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   primera salvo dos cosas, que dieron las capturas: (1) **el origen de la imagen** (el área visible de TMNT2 empieza en la columna 8
   del cuadro de la placa, la de Sunset en la 16: con el origen en la 16 salía 8 píxeles desplazada) y (2) **el muestreo de un sprite
   con zoom y volteo** (hay que contar el píxel de origen desde el otro extremo del destino, no como «15 menos el del sentido
-  normal»; con una escala inexacta cambia un píxel del borde y solo se vio en una silueta de la introducción). Lo segundo también
-  afecta a Sunset, que no lo tiene.
+  normal»; con una escala inexacta cambia un píxel del borde y solo se vio en una silueta de la introducción).
 - *CPS1.* **Lo que cambia entre sets de una misma placa va en una tabla:** los 81 sets dibujan con el mismo código y una fila que
   dice dónde tiene el CPS-B el control de capas, las prioridades y la paleta, qué mapeador de tiles lleva y qué particularidad de
   pirata aplica. Una prueba exige que la tabla tenga exactamente los sets de las fichas.
@@ -188,11 +188,14 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *TMNT2.* **Una captura cada tantos fotogramas no ve lo que cambia de un fotograma al siguiente:** las 60 y las 40 capturas salían
   idénticas y la prueba densa (una por fotograma, los 300 primeros) encontró 8 que no, todas en la autoprueba del arranque, donde la
   pantalla se redibuja casi a cada fotograma. Cuando una comparación difiere, se mide en este orden: (1) ¿las escrituras del 68000
-  son las mismas, en orden, dirección y dato, y a qué ciclo? (`mame/medir_escrituras.lua` y `tmnt2run --medir-escrituras`; MAME da
-  el tiempo del principio de la instrucción y el emulador el del acceso, así que salen 10 ciclos de diferencia constante); (2) ¿es
-  el estado igual al terminar el fotograma? (se vuelca la memoria en los dos y se compara); (3) ¿depende de cuándo se toma la foto?
-  (se mueve por todo el cuadro). En TMNT2 las tres dieron «igual», y la diferencia, de la que no se encontró la causa, queda anotada
-  y acotada en la ficha y en una prueba que fija qué fotogramas difieren.
+  son las mismas, en orden, dirección y dato, y a qué ciclo?; (2) ¿es el estado igual al terminar el fotograma?; (3) ¿depende de cuándo se
+  toma la foto? En TMNT2 las tres dieron «igual» y se dejó por imposible. Faltaba la cuarta: (4) ¿es la imagen de MAME una **mezcla de
+  varios momentos**? Lo era: con cada escritura a los tiles, MAME dibuja antes las líneas que el haz ya terminó. Se ve comparando línea a
+  línea la imagen de MAME con las fotos de antes y después de cada escritura. No todo sigue al haz: los sprites y las prioridades son
+  los de ese dibujo, el scroll es el del principio del cuadro, y la paleta, la del vblank para toda la imagen.
+- *TMNT2.* **Las sombras dependen del orden en que se dibujan los sprites,** y ninguna partida corta las junta. MAME los dibuja de adelante
+  hacia atrás; el color de uno de detrás borra la sombra que tiene delante, salvo que él también dé sombra. Lo primero salió en 4 de 180
+  capturas de una partida; lo segundo, solo en las 36 variantes que fuerzan la sombra en todos.
 - *Snow Bros.* **La paleta que el juego no ha escrito** se ve en MAME con su color inicial, no en negro. Solo lo delató comparar un
   fotograma tras otro durante el arranque; las capturas cada 100 salían idénticas.
 - *TMNT2.* **Las capturas de MAME:** `mame/captura.lua` guarda una cada N fotogramas con la entrada de la ficha; MAME guarda
@@ -242,9 +245,11 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   muestras (2 MB) y el programa del Z80. No hizo falta tocar el modelo de tiempo. El YM2151 pasó a un núcleo común, `nucleos/ym2151`
   (copia con procedencia del port de ymfm de Sunset, con su aviso BSD-3-Clause y una prueba que fija su salida); el Z80 y el K053260
   ya estaban.
-- *TMNT2.* **Todo se mide en ciclos del 68000** (el Z80 son 2 por T): tras cada instrucción del 68000, el Z80 corre hasta el ciclo
-  actual y acaba la instrucción que cruza el límite (así lo hace MAME), y los chips generan su audio de forma perezosa, hasta el
-  instante de cada escritura del Z80 y al final del cuadro. Los timers del YM2151 y el temporizador del NMI del K053260 viven en el
+- *TMNT2.* **Las CPU se reparten el tiempo en franjas, como en MAME.** Una franja acaba en el vblank o cuando vence un temporizador (aquí, cada
+  disparo del K053260); en ella corre primero el 68000 y luego el Z80, y los dos acaban la instrucción que cruza el límite. Con el Z80 al
+  día tras cada instrucción del 68000, que parece más fiel, una lectura de más o de menos de un latch cambiaba el orden de las notas en las
+  partidas largas. Los chips generan su audio de forma perezosa, hasta el instante de cada acceso del Z80, inclusive. Todo se mide en
+  ciclos del 68000 (el Z80 son 2 por T). Los timers del YM2151 y el temporizador del NMI del K053260 viven en el
   módulo del juego y cuentan con la parte fraccionaria arrastrada: sin eso la deriva respecto de MAME llega a ~10 ppm (medido en
   Sunset).
 - *CPS1.* **El Z80 puede ir detrás del 68000** y alcanzarlo una vez por cuadro: basta con que cada escritura en los latches lleve su
@@ -254,9 +259,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   su ciclo de bus (4 ciclos del 68000 antes de lo que lleva `g->cyc`, como en CPS1).
 - *Snow Bros.* **`nucleos/z80` escribe `EX (SP),HL` al revés** (primero el byte bajo; el chip escribe primero el alto). Solo se nota
   en una foto a media instrucción, y Snow Bros lo corrige en su placa.
-- *TMNT2.* **La RAM del Z80 del oráculo es la del instante del vblank, no la de la lectura del vector** (`docs/ORACULO.md`): el
-  volcado del emulador lleva el Z80 hasta el ciclo del vblank, guarda su RAM y sigue. La región nueva `zram` obliga a declararla en
-  la ficha, en el emisor propio y en el script de MAME, en el mismo orden de la línea `H` (`ram spr pal zram` y las `_sin_pila`).
+- *TMNT2.* **La RAM del Z80 del oráculo es la que deja la última franja que corrió,** no la del instante en que se lee el vector
+  (`docs/ORACULO.md`), a media instrucción si la franja acaba ahí. La región nueva `zram` obliga a declararla en la ficha, en el emisor
+  propio y en el script de MAME, en el mismo orden de la línea `H`.
 - *CPS1.* **La RAM del Z80 no se muestrea donde en TMNT2** (ver `docs/ORACULO.md`): aquí MAME junta las CPU al reconocer la IRQ. Se
   encontró barriendo el instante. El avance del Z80 en el vblank tiene que quedarse un poco antes, para que la instrucción que cruza
   ese instante se ejecute cuando ya se sabe cuál es; si no, alguna escritura suelta cae en el cuadro contiguo y `oraculo.py
@@ -274,10 +279,11 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   con Sunset.
 - *CPS1.* **Comparar el sonido en todos los sets, no solo en el padre.** Cuatro piratas (`sf2level`, `sf2m3`, `sf2m8`, `sf2re`)
   tienen los latches en 0x800190 y 0x800198: lo que escribe el 68000 salía igual que en MAME y solo divergía el Z80.
-- *TMNT2.* **Un experimento que salió negativo, y vale anotarlo:** la RAM del Z80 difiere de MAME en 1 byte de cada 55 cuadros. Si
+- *TMNT2.* **Un experimento que salió negativo, y vale anotarlo:** la RAM del Z80 difería de MAME en 1 byte de cada 55 cuadros. Si
   fuera un desfase constante del instante del corte, desplazarlo lo arreglaría: se probó de -16 a +16 ciclos del 68000 y la cifra no
-  baja (de 104 a 127 de 6000 cuadros, sin un mínimo), así que no lo es. Es la misma situación de G2 (el punto de la IRQ) y de G4 (el
-  arranque): la causa exige mirar el planificador de MAME, y se anota acotada en vez de ajustar una constante hasta que salga.
+  bajaba, así que no lo era. Se anotó acotado en vez de ajustar una constante hasta que saliera, y fue lo correcto: la causa eran dos
+  cosas a la vez, los tiempos del 68000 y las franjas. Lo que queda acotado se vuelve a mirar cuando otro juego aprende algo nuevo.
+- *TMNT2.* **`-march=native` cambia el audio en ±1:** las instrucciones FMA redondean una vez donde MAME redondea dos. Se compila sin él.
 - *TMNT2.* **Lo que este juego ejerce y Sunset no:** el ADPCM del K053260 (el registro 0x2A recibe 0x40, la voz 2 en ADPCM, 151
   veces en 6000 cuadros): el audio sale dentro de lo medido en Sunset con ese camino incluido, aunque no se separó cuánto aporta.
 - *CPS1.* **El fallo que solo aparece jugando:** el Z80 veía algún comando de sonido medio cuadro tarde. MAME pone el valor en el

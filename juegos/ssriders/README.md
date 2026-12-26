@@ -2,7 +2,7 @@
 
 Recompilador estático del arcade *Sunset Riders* (set `ssriders` de MAME y sus clones) a C99 portable.
 
-> **Estado: F3 (recompilación) cumplida, F4 (vídeo) idéntico a MAME en las capturas comparadas y F5 (sonido) generado y comparado con MAME por nivel y espectro.** Hay núcleo del 68000, bus, carga de la ROM, E/S, EEPROM, watchdog, IRQ de nivel 4, la simulación de la protección y el Z80 de sonido, con pruebas. El juego arranca, corre en el intérprete y responde a las monedas (su contador de créditos sube). `ssridersrecomp` genera el C del 68000 desde tu set durante el build, y en las pruebas medidas el juego corre sin interpretar instrucciones de la ROM. Hay vídeo (F4): `ssridersrun --png` guarda imágenes del título, la selección de personaje y el comienzo del nivel 1. Se juega con `ssriders`, en la ventana común a todos los juegos (F7). Hay 13 sets (F6): `ssridersrun <carpeta> --set ssridersuda --juego3 --jugadores 4`. Hay sonido (F5): `ssridersrun --wav` guarda el audio de la partida de prueba. Las compuertas del monorepo están en [ESTADO.md](ESTADO.md), la ficha en [ficha.md](ficha.md) y la historia por fases en [docs/PLAN.md](docs/PLAN.md).
+> **Estado: terminado.** El 68000 va recompilado a C y el resto de la placa, emulado. Contra MAME 0.289, en todo lo comparado, la memoria, los ciclos, la imagen y el audio salen iguales, y los 13 sets pasan el primer nivel. La evidencia de cada compuerta está en [ESTADO.md](ESTADO.md), el hardware en [ficha.md](ficha.md) y la historia del repo anterior en [docs/PLAN.md](docs/PLAN.md).
 
 Este juego tenía su propio repo (`sunsetriders-arcade-recomp`) y entró al monorepo el 21 de diciembre de 2026, con su historial. Los núcleos (68000, Z80, YM2151, K053260, EEPROM y SHA-1) son los de [`nucleos/`](../../nucleos); aquí queda solo lo de la placa. Todos los comandos de este documento se corren desde la raíz del monorepo.
 
@@ -40,7 +40,8 @@ Con `ARCADE_ROMS`, el build genera el C del 68000 desde tu set y arma `ssridersr
 
 El código se genera de un solo set, `ssriders` por omisión; para preparar un clon agrega `-DARCADE_SET=ssridersuda` (cada set en su carpeta de build). `ssridersrun --mode recomp` y `--mode validate` solo valen para ese set. `ssridersrun --ayuda` dice todas las opciones.
 
-Las pruebas en Python (la tabla del cargador contra `ficha.md`) son:
+Las pruebas de cada compuerta son de Python. Con las variables de entorno que explica
+[`compuertas.py`](../../placas/comun/tests/compuertas.py) (`SSRIDERS_ROMS`, `MAME_EXE`, `SST_M68K`) comparan también con MAME:
 
 ```powershell
 python -m unittest discover -s juegos/ssriders/tests -p "test_*.py"
@@ -60,12 +61,6 @@ Para correr el juego con el código generado, ver cuántas instrucciones quedan 
 
 ```powershell
 .\build\ssriders\ssridersrun.exe C:\ruta\roms\ssriders --mode validate --frames 300
-```
-
-Las SingleStepTests del 68000 se corren contra el núcleo común con la cabecera de esta placa (la carpeta de pruebas es la de `680x0/68000/v1`):
-
-```powershell
-python tools/inventario/m68k_sst.py --sst C:\ruta\680x0\68000\v1 --nucleo nucleos/m68k --host placas/konami-tmnt2/src --incluir juegos/ssriders/src --incluir nucleos/er5911 --incluir nucleos/z80 --incluir nucleos/k053260 --incluir nucleos/ym2151
 ```
 
 ## Jugar
@@ -90,15 +85,14 @@ Todos usan dos botones. Lo que el set no tiene no hace nada.
 
 ## Comparar con MAME
 
-`mame/` tiene lo necesario para comparar con el MAME oficial (probado con 0.289), usando tu mismo set. `entrada.lua` es la entrada de prueba de `ssridersrun`, que usan los demás guiones (`MAME_ENTRADA=juego` y `juego2` son las de `--juego` y `--juego2`). `captura.lua` guarda una captura cada 250 cuadros. `volcado.lua` vuelca la RAM, la de sprites y la paleta en un cuadro. `volcado_cuadros.lua` y `ssridersrun --dump-frames ARCHIVO [--dump-samples N]` escriben el formato v1 del oráculo ([docs/ORACULO.md](../../docs/ORACULO.md)): por cada entrada del 68000 a la IRQ de nivel 4, las sumas Adler-32 de la RAM, la de sprites, la paleta y la RAM del Z80 (y, en MAME y si se pide, los binarios), y las escrituras al sonido con su cuadro (del 68000 al latch del K053260 y del Z80 al YM2151, al K053260 y al rearme del NMI). El «cuadro» del volcado cuenta esas entradas a la IRQ, no los fotogramas de vídeo; la entrada de prueba sí avanza por fotograma de vídeo. La entrada de prueba de `ssridersrun` usa solo los seis bits que tiene el puerto P1 de MAME (cuatro direcciones y dos botones) y lo suelta todo al empezar cada cuadro, igual que los scripts; con más bits, o con un botón que se queda pulsado, la RAM de entradas del juego se separa de la de MAME. Las variables de entorno están descritas al inicio de los guiones comunes, en `placas/comun/mame/`.
+`mame/` tiene los guiones para comparar con MAME 0.289, con tu mismo set. Cada uno es una tabla sobre el común de `placas/comun/mame/`, que explica sus variables de entorno. Las pruebas de arriba los corren solas; a mano:
 
-El comparador es el común del monorepo:
-
-```powershell
-python tools/oraculo/oraculo.py comparar volcado_mame.txt volcado_ssrun.txt
-```
-
-Las imágenes se comparan con `oraculo.py imagenes` (o con `mame/comparar.py`, que necesita Pillow). `variantes.lua` fuerza en MAME las 36 combinaciones de atenuado y sombra que genera `ssridersrun --variantes` (el juego no las produce en la partida de prueba); se compara igual, con `comparar.py ... 10 1510 36`. `ssridersrun --juego` hace que el jugador 1 avance, dispare y salte tras arrancar la partida. Para el audio: `ssridersrun ... --wav a.wav` y, en MAME, `captura.lua` con `-wavwrite ref.wav` (sin `-sound none`, porque con ese modo el WAV sale vacío); `oraculo.py audio ref.wav a.wav` (pide numpy y scipy) o, sin ellos, `tools/inventario/audio_cmp.c`. El YM2151 se compara con ymfm muestra a muestra con `nucleos/ym2151/pruebas/`.
+- `entrada.lua`: las entradas de prueba, las mismas de `ssridersrun`. `MAME_ENTRADA=juego`, `juego2` y `pasar` son las de `--juego`, `--juego2` y `--pasar`, que pasa el primer nivel.
+- `volcado_cuadros.lua` contra `ssridersrun --dump-frames ARCHIVO`: la memoria y las escrituras al sonido de cada cuadro, en el formato del oráculo ([docs/ORACULO.md](../../docs/ORACULO.md)). Se comparan con `python tools/oraculo/oraculo.py comparar MAME NUESTRO`.
+- `captura.lua` contra `ssridersrun --png CARPETA`: la imagen. `variantes.lua` contra `--variantes` fuerza las 36 combinaciones de atenuado y sombra, que el juego casi no usa.
+- `medir_tiempos.lua` contra `--medir-irq` y `--medir-watchdog`: los ciclos.
+- `volcar_programa.lua` contra `--comprobar --volcar PREFIJO`: las ROM como las ve la placa.
+- El audio: `-wavwrite ARCHIVO` en MAME (sin `-sound none`: con ese modo el WAV sale vacío) contra `--wav ARCHIVO`.
 
 ```powershell
 C:\ruta\mame\mame.exe ssriders -rompath C:\ruta\roms -autoboot_script juegos\ssriders\mame\captura.lua -snapshot_directory build\mame-snap -window -nothrottle -sound none -skip_gameinfo -seconds_to_run 100

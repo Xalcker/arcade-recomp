@@ -4,7 +4,7 @@
  *
  * Las entradas dependen solo del cuadro y de la semilla, no del azar de la corrida: así, una traza y una corrida de prueba con
  * otra semilla recorren código distinto, que es lo que mide el criterio de G3. Las repite mame/entrada.lua, que usan
- * todos los guiones de MAME (MAME_ENTRADA=ficha, juego o juego2).
+ * todos los guiones de MAME (MAME_ENTRADA=ficha, juego, juego2 o pasar).
  */
 #include <stdio.h>
 #include <string.h>
@@ -78,11 +78,26 @@ static void al_azar(Kt2 *g, long k, const RunOpciones *o)
     jugar(g, k, o, m);
 }
 
+/* La que pasa el primer nivel: cada 12 cuadros sortea hacia dónde va, casi siempre a la derecha o apuntando arriba, donde se pone el jefe.
+ * Los sets con botón de Start no arrancan ni continúan con el botón 1: P1 pulsa también el suyo, una vez por segundo */
+static void pasar(Kt2 *g, long k, const RunOpciones *o)
+{
+    static const u8 hacia[8] = { 0x02, 0x02, 0x02, 0x01, 0x04, 0x04, 0x06, 0x05 };
+    u32 r = (u32)(k / 12) * 2654435761u + o->seed;
+    r ^= r >> 15; r *= 2246822519u; r ^= r >> 13;
+    u8 m = hacia[r & 7];
+    if (k % 6 < 3) m |= 0x10;
+    if ((r >> 9) & 1 && k % 24 < 10) m |= 0x20;
+    jugar(g, k, o, m);
+    kt2_pulsar(g, 0, 0x80, k >= 800 && k % 60 < 5 && kt2_run_start);
+}
+
 static const RunEntrada ENTRADAS[] = {
     { NULL, "la de la ficha (moneda y un botón o una dirección cada 40 fotogramas)", 1, ficha },
     { "--juego", "avanza, dispara y salta", 1, avanzar },
     { "--juego2", "lo mismo, rodeando obstáculos", 1, rodear },
     { "--juego3", "direcciones y botones al azar", 1, al_azar },
+    { "--pasar", "al azar, pero hacia la derecha y disparando arriba: pasa el primer nivel", 1, pasar },
 };
 
 /* --- Lo que solo tiene Sunset: los créditos, que vigila mientras corre, y la protección --- */

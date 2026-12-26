@@ -68,6 +68,6 @@ cmake --build build/tmnt2
 
 ## Cómo se comprobó
 
-La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta, con lo que quedó acotado, en
-[`ESTADO.md`](ESTADO.md). Lo más visible que falta: la ventana común no se ha probado en macOS y la partida comparada con MAME llega
-hasta el principio del nivel 2.
+La ficha del hardware está en [`ficha.md`](ficha.md) y la evidencia de cada compuerta, en [`ESTADO.md`](ESTADO.md). Contra MAME
+0.289, en todo lo comparado, la memoria, los ciclos, la imagen y el audio salen iguales. Lo que falta: probar la ventana común en macOS,
+y comparar más allá del principio del nivel 2.
