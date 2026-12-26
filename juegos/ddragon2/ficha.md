@@ -228,6 +228,8 @@ Double Dragon II: The Revenge (US)
 - **Accesos donde no hay nada,** en 30 000 fotogramas de esa partida: 467 de la CPU principal en `ddragon2` y `ddragon2u`, 58 en `ddragon2bl` y 124 en
   `ddragon2j` (en 0x3A00-0x3A03), y 647 de la segunda en los dos primeros y 562 en `ddragon2bl` (en 0xF9xx). Son del programa: en MAME la partida sale
   igual.
+- **Partida larga** (2026-12-26): con esa misma entrada, 30 000 fotogramas de cada uno de los 4 sets, casi 9 minutos, son los de MAME en memoria, sucesos
+  y audio.
 
 ## Cuadro del oráculo
 
