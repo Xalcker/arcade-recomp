@@ -46,29 +46,35 @@ static int turno(DdSonido *s, int *nuevo)
     return n % DD_ACCESOS;
 }
 
+/* Si en este acceso le cambió algo a alguien, su tramo termina ahí */
+static void cortar(DdSonido *s)
+{
+    if (reparto_cortado(&la_placa(s)->rep) && s->cyc < s->fin) s->fin = s->cyc;
+}
+
 uint8_t m6809_leer(DdSonido *s, uint16_t a)
 {
     int nuevo = 0;
     const int n = turno(s, &nuevo);
     if (n < 0) return 0;
-    if (nuevo) s->paso.leido[n] = ddragon_sonido_leer(la_placa(s), a);
+    if (nuevo) {
+        s->paso.leido[n] = ddragon_sonido_leer(la_placa(s), a);
+        cortar(s);
+    }
     return s->paso.leido[n];
 }
 
 void m6809_escribir(DdSonido *s, uint16_t a, uint8_t v)
 {
     int nuevo = 0;
-    if (turno(s, &nuevo) >= 0 && nuevo) ddragon_sonido_escribir(la_placa(s), a, v);
+    if (turno(s, &nuevo) < 0 || !nuevo) return;
+    ddragon_sonido_escribir(la_placa(s), a, v);
+    cortar(s);
 }
 
 uint8_t m6809_ver(const DdSonido *s, uint16_t a) { return ddragon_sonido_ver(la_placa(s), a); }
 
 /* --- El tramo --- */
-
-void ddragon_sonido_cortar(Dd *g)
-{
-    if (g->son.cyc < g->son.fin) g->son.fin = g->son.cyc;
-}
 
 void ddragon_sonido_cpu_reiniciar(Dd *g)
 {

@@ -12,10 +12,10 @@
 enum { DD_PRINCIPAL, DD_SEGUNDA, DD_DEL_SONIDO, DD_CPUS };
 enum { DD_EN_RESET = 1, DD_EN_HALT = 2 };
 
-/* Lo que pasa por el reparto: líneas, relojes y avisos. Los de cada juego empiezan donde terminan los de la placa */
-enum { DD_L_NMI, DD_L_FIRQ, DD_L_IRQ, DD_L_SEGUNDA_RESET, DD_L_SEGUNDA_HALT, DD_L_SEGUNDA_AVISO, DD_L_JUEGO };
-enum { DD_R_LINEA, DD_R_MEZCLA, DD_R_JUEGO };
-enum { DD_A_PESTILLO, DD_A_JUEGO };
+/* Lo que pasa por el reparto: líneas, relojes y avisos. Los relojes de cada juego empiezan donde terminan los de la placa */
+enum { DD_L_NMI, DD_L_FIRQ, DD_L_IRQ, DD_L_SEGUNDA_RESET, DD_L_SEGUNDA_HALT, DD_L_SEGUNDA_AVISO, DD_L_PESTILLO, DD_L_YM };
+enum { DD_R_LINEA, DD_R_MEZCLA, DD_R_YM, DD_R_JUEGO };
+enum { DD_A_PESTILLO, DD_A_YM };
 
 /* Encendido: deja la placa como al darle corriente. Las ROM y los interruptores no se tocan */
 void dd_encender(Dd *g);
@@ -35,15 +35,13 @@ void dd_segunda_reiniciar(Dd *g);
 u32  dd_segunda_correr(Dd *g, u32 ciclos);
 void dd_segunda_linea(Dd *g, int estado);
 
-/* La del sonido y sus chips. dd_sonido_aviso recibe también lo que la principal deja en el pestillo (DD_A_PESTILLO), y dd_sonido_reloj, el de las
- * mezclas (DD_R_MEZCLA), que no tiene que volver a poner */
+/* La del sonido y sus voces. dd_sonido_linea dice qué patas suyas son la del pestillo (DD_L_PESTILLO) y la del YM2151 (DD_L_YM), y
+ * dd_sonido_reloj recibe los relojes del juego. dd_sonido_voces genera las muestras de g->audio.voz_n a n - 1 en g->audio.voz_flujo */
 void dd_sonido_encender(Dd *g);
 void dd_sonido_reiniciar(Dd *g);
 u32  dd_sonido_correr(Dd *g, u32 ciclos);
 void dd_sonido_linea(Dd *g, int linea, int estado);
 void dd_sonido_reloj(Dd *g, int reloj, u64 hora);
-void dd_sonido_aviso(Dd *g, int que, int32_t dato);
-/* Entrega hasta `max` muestras estéreo que no se habían leído; devuelve cuántas */
-size_t dd_sonido_audio(Dd *g, int16_t *dst, size_t max);
+void dd_sonido_voces(Dd *g, u64 n);
 
 #endif

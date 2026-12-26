@@ -17,5 +17,5 @@ void dd_estado(Dd *g, EstadoPlaca *e)
     ESTADO_APARTE(e, g->plan.fijo);
     ESTADO_APARTE(e, g->fijo);
     estado_del_gabinete(e, g->dsw, sizeof g->dsw);
-    dd_sonido_estado(g, e);
+    dd_audio_estado(g, e);
 }

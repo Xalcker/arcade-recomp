@@ -6,9 +6,9 @@
  *   - la segunda, que mueve los sprites. Le habla por 512 bytes de RAM común, que la principal solo ve con la otra detenida;
  *   - la del sonido, que solo recibe órdenes por un pestillo.
  *
- * El mapa de la principal, el vídeo y el YM2151 son los mismos en los dos juegos. Cada uno pone en su dd_juego.h y en juegos/<id>/src su
- * segunda CPU, la del sonido con sus chips, los tamaños de sus ROM y dónde está su paleta. Las ROM van al final de la estructura: el estado
- * guardado copia lo que hay antes.
+ * El mapa de la principal, el vídeo, el YM2151 y la mezcla son los mismos en los dos juegos. Cada uno pone en su dd_juego.h y en juegos/<id>/src
+ * su segunda CPU, la del sonido con sus voces, los tamaños de sus memorias y dónde está su paleta. Las ROM van al final de la estructura: el
+ * estado guardado copia lo que hay antes.
  */
 #ifndef DD_H
 #define DD_H
@@ -44,6 +44,9 @@ typedef uint64_t u64;
 #define DD_ROM_TAM   (DD_FIJA + 0x8000u)
 
 #include "dd_juego.h"
+#include "dd_audio.h"
+
+#define DD_COMUN_VE 0x200u      /* lo que ve la principal de la RAM común */
 
 struct DdVideo;
 
@@ -60,7 +63,7 @@ typedef struct Dd {
     u8   texto[0x800];          /* la capa de delante */
     u8   spr[0x800];
     u8   fondo[0x800];
-    u8   comun[0x200];          /* la RAM que comparte con la segunda CPU */
+    u8   comun[DD_COMUN_TAM];   /* la RAM que comparte con la segunda CPU */
 
     u8   banco;                 /* 0x3808: el de 0x4000-0x7FFF */
     u8   scroll_x, scroll_y;    /* 0x3809 y 0x380A... */
@@ -78,7 +81,8 @@ typedef struct Dd {
     u64  fin_vblank;            /* a qué hora termina el de ahora */
 
     DdSub sub;                  /* la segunda CPU */
-    DdSonido son;               /* la del sonido y sus chips */
+    DdSonido son;               /* la del sonido y sus voces */
+    DdAudio audio;              /* el pestillo, el YM2151 y la mezcla */
 
     u64  cuadros;               /* fotogramas terminados */
     Planificador plan;          /* el cuadro (placas/comun) */

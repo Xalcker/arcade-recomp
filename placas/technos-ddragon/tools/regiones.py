@@ -17,6 +17,7 @@ REGIONES = {
     "tiles": ("DD_REG_TILES", "ROM_LINEAL"),
     "adpcm1": ("DD_REG_MUESTRAS_1", "ROM_LINEAL"),
     "adpcm2": ("DD_REG_MUESTRAS_2", "ROM_LINEAL"),
+    "oki": ("DD_REG_MUESTRAS_1", "ROM_LINEAL"),
 }
 
 

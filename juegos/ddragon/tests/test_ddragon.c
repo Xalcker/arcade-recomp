@@ -196,15 +196,15 @@ static void t_sonido(void)
     /* 65536 ciclos del chip son 18,3 ms, y 10 cuadros, 174 */
     CHECK(g.son.ram[2] == 9, "el temporizador A pide la FIRQ: %d", g.son.ram[2]);
     CHECK(g.son.voz[0].parada && g.son.voz[1].parada, "sin órdenes, los MSM5205 callan");
-    size_t n = dd_sonido_audio(&g, m, 2048);
+    size_t n = dd_audio_leer(&g, m, 2048);
     CHECK(n > 0 && !m[2 * n - 2], "y hay silencio");
-    while (dd_sonido_audio(&g, m, 2048)) { }
+    while (dd_audio_leer(&g, m, 2048)) { }
 
     escribe(0x380E, 0x5A);
     for (int i = 0; i < 2; i++) plan_cuadro(&g);
-    CHECK(g.son.ram[1] == 0x5A && !g.son.pendiente && !g.son.irq, "la orden llega con la IRQ, y leerla la suelta");
+    CHECK(g.son.ram[1] == 0x5A && !g.audio.pendiente && !g.son.irq, "la orden llega con la IRQ, y leerla la suelta");
     CHECK(!g.son.voz[0].parada && g.son.voz[1].parada && g.son.voz[0].pos > 0x80 && g.son.voz[0].pos < 0x200, "suena el primero: %u", g.son.voz[0].pos);
-    n = dd_sonido_audio(&g, m, 2048);
+    n = dd_audio_leer(&g, m, 2048);
     int suena = 0;
     for (size_t i = 0; i < n; i++) suena |= m[2 * i] != 0 && m[2 * i] == m[2 * i + 1];
     CHECK(suena, "por los dos lados igual");
@@ -214,11 +214,20 @@ static void t_sonido(void)
 
     /* Una escritura a los 485,061523332848271810 s, 6 millonésimas después de que empieza la muestra 27129491 del YM2151: ya cuenta en ella. Salió
      * de una partida de casi 9 minutos contra MAME; sin los últimos dígitos de la hora caía en la anterior */
-    g.son.mezclas = 485 * 50 + 3;
-    g.son.ym_n = 27129480;
-    g.rep.ahora = g.son.origen + 1523332848271810u;
+    g.audio.mezclas = 485 * 50 + 3;
+    g.audio.ym_n = 27129480;
+    g.rep.ahora = g.audio.origen + 1523332848271810u;
     ddragon_sonido_escribir(&g, 0x2800, 0x08);
-    CHECK(g.son.ym_n == 27129492, "la muestra de una hora se cuenta con todos sus dígitos: %llu", (unsigned long long)g.son.ym_n);
+    CHECK(g.audio.ym_n == 27129492, "la muestra de una hora se cuenta con todos sus dígitos: %llu", (unsigned long long)g.audio.ym_n);
+
+    /* Un ciclo del sonido puede caer un pelo antes de la mezcla y hacerse después. Salió en el segundo 48 de Double Dragon II, en la primera mezcla de
+     * un segundo: sin mirarlo, la resta daba la vuelta y el chip sacaba un millón de muestras de más */
+    g.audio.mezclas = 48 * 50;
+    g.audio.ym_n = 48 * 55930 + 1;
+    g.rep.ahora = g.audio.origen - 2505600u;
+    ddragon_sonido_escribir(&g, 0x2801, 0x00);
+    CHECK(g.audio.ym_n == 48 * 55930 + 1, "antes de la última mezcla no falta ninguna: %llu", (unsigned long long)g.audio.ym_n);
+    CHECK(ddragon_sonido_leer(&g, 0x2801) & 0x80, "y el chip queda ocupado tras la escritura");
 }
 
 /* --- El estado guardado --- */
@@ -240,10 +249,10 @@ static void t_estado(const char *carpeta)
     CHECK(estado_placa_cargar(&e, ruta, err, sizeof err) == 0 && g.cuadros == 7, "cargar: %s", err);
     for (int i = 0; i < 5; i++) plan_cuadro(&g);
     /* Del audio solo se guarda lo que falta por tocar: lo demás de sus colas no tiene que ser igual, pero lo que suena, sí */
-    CHECK(!memcmp(&otra, &g, offsetof(Dd, son) + offsetof(DdSonido, ym_flujo)), "y de ahí, los mismos cinco cuadros");
+    CHECK(!memcmp(&otra, &g, offsetof(Dd, audio) + offsetof(DdAudio, ym_flujo)), "y de ahí, los mismos cinco cuadros");
     static int16_t a[2 * DD_AUD_ANILLO], b[2 * DD_AUD_ANILLO];
-    const size_t n = dd_sonido_audio(&otra, a, DD_AUD_ANILLO);
-    CHECK(n > 5 * 800 && dd_sonido_audio(&g, b, DD_AUD_ANILLO) == n && !memcmp(a, b, 4 * n), "con el mismo audio: %u", (unsigned)n);
+    const size_t n = dd_audio_leer(&otra, a, DD_AUD_ANILLO);
+    CHECK(n > 5 * 800 && dd_audio_leer(&g, b, DD_AUD_ANILLO) == n && !memcmp(a, b, 4 * n), "con el mismo audio: %u", (unsigned)n);
     remove(ruta);
 
     dd_estado(&g, &e);

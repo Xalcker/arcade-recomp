@@ -7,7 +7,7 @@
 #include "dd_video.h"
 #include "ddrun.h"
 
-long dd_run_dsw[2] = { 0xFF, 0xFF };
+long dd_run_dsw[2] = { DD_DSW0, DD_DSW1 };
 
 int dd_run_cargar(Dd *g, const RunOpciones *o, const uint8_t *nvram, char *err, size_t errn)
 {
@@ -31,7 +31,29 @@ const char *dd_run_comparar(const Dd *a, const Dd *b)
         return "banco o scroll";
     if (memcmp(a->mando, b->mando, sizeof a->mando) || a->monedas != b->monedas || a->servicio != b->servicio) return "puertos";
     if (memcmp(&a->rep, &b->rep, sizeof a->rep) || a->linea != b->linea || a->fin_vblank != b->fin_vblank) return "reparto del tiempo";
-    return NULL;
+    if (memcmp(&a->sub, &b->sub, sizeof a->sub)) return "segunda CPU";
+    return memcmp(&a->son, &b->son, sizeof a->son) || memcmp(&a->audio, &b->audio, sizeof a->audio) ? "sonido" : NULL;
+}
+
+void dd_run_ficha(Dd *g, long k, const RunOpciones *o)
+{
+    g->mando[0] = g->mando[1] = 0;
+    if (k % 40 < 8) g->mando[0] = (u8)(1u << ((unsigned)((k / 40) * 7 + o->seed) % 7u));
+    if (k % 500 >= 330 && k % 500 < 333) g->mando[0] |= DD_START;
+    g->monedas = k % 500 >= 300 && k % 500 < 303;
+}
+
+void dd_run_avanzar(Dd *g, long k, const RunOpciones *o, const DdPaseo *p)
+{
+    g->mando[0] = g->mando[1] = g->monedas = 0;
+    for (int j = 0; j < o->jugadores; j++) {
+        const long t = k - 12 * j, f = (k + 40 * j) % 240;
+        unsigned m = (f >= p->atras ? DD_IZQ : DD_DER) | (f >= p->sube && f < p->baja ? DD_ARR : f >= p->baja && f < p->llano ? DD_ABA : 0);
+        if (k % p->cada < 4) m |= p->golpes[((k / 120) * 7 + o->seed + j) % p->n];
+        if (t >= 0 && t % 600 >= 330 && t % 600 < 333) m |= DD_START;
+        if (t >= 0 && t % 600 >= 300 && t % 600 < 303) g->monedas |= (u8)(1u << j);
+        g->mando[j] = (u8)m;
+    }
 }
 
 /* La última que se terminó: la del fotograma que acaba de pasar */

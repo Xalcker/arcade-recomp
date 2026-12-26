@@ -40,10 +40,8 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
         [M9_DESP5] = 2, [M9_DESP8] = 1, [M9_DESP16] = 3, [M9_CERO] = 1, [M9_CON_A] = 2, [M9_CON_B] = 2, [M9_CON_D] = 5, [M9_CORCHETES] = 1,
     };
 #ifdef M6809_ES_6309
-    enum { TRAS_INDIRECTO = 2 };                /* el HD6309 los junta con el byte que acaba de leer */
-#define M9_DE_GOLPE (forma > M9_DIRECTO ? n + 1 : 0)
-#else
-    enum { TRAS_INDIRECTO = 0 };                /* el MC6809 vuelve a leer la instrucción que sigue, una o dos veces, y junta los demás */
+#define M9_DE_GOLPE (forma > M9_DIRECTO ? n : 0)
+#else                                           /* el MC6809 vuelve a leer la instrucción que sigue, una o dos veces, y junta los demás */
 #define M9_DE_GOLPE (forma == M9_DESP16 ? n : forma == M9_CON_D ? 3 : n > 2 ? n - 1 : 0)
 #endif
     M6809 *k = &g->cpu;
@@ -53,6 +51,12 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
     ESPERA(n);
     if (M9_DE_GOLPE) JUNTOS(M9_DE_GOLPE);
 #undef M9_DE_GOLPE
+#ifdef M6809_ES_6309
+    if (indirecto) {                            /* y con ellos va el primer byte del puntero */
+        g->cpu.juntos_hasta++;
+        g->cpu.juntos++;
+    }
+#endif
     switch (forma) {
     case M9_CERO: break;
     case M9_EXTENDIDO: case M9_CORCHETES: ea = dato; break;
@@ -71,7 +75,6 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
     if (indirecto) {
         ea = LEE16(ea);
         ESPERA(1);
-        if (TRAS_INDIRECTO) JUNTOS(TRAS_INDIRECTO);
     }
     return ea;
 }
@@ -111,10 +114,12 @@ static inline void m9_llamar(M9Host *g, uint16_t a)
     g->cpu.pc = a;
 }
 
-/* EXG y TFR no miran el tramo entre su código y su byte; el HD6309, tampoco después */
+/* El MC6809 lee de golpe el código y el byte que le sigue en las de un inmediato de 8 bits, EXG y TFR. El HD6309, no */
 #ifdef M6809_ES_6309
-#define M9_JUNTOS_REG(n) JUNTOS((n) + 2)
+#define M9_JUNTOS_IMM() JUNTOS(1)
+#define M9_JUNTOS_REG(n) JUNTOS((n) + 1)        /* van con el byte que dice los registros */
 #else
+#define M9_JUNTOS_IMM() JUNTOS(2)
 #define M9_JUNTOS_REG(n) JUNTOS_TRAS(n, 2)
 #endif
 

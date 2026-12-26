@@ -7,17 +7,19 @@
 #define DD_JUEGO_H
 
 #include "hd6301.h"
-#include "lofi.h"
 #include "msm5205.h"
-#include "opm.h"
-#include "opm_temporizadores.h"
 
 #define DD_ID            "ddragon"      /* el nombre del juego y de su set padre */
 #define DD_ESTADO_MAGIA  0x31474444u    /* «DDG1» */
 
-/* La principal: 4 KB de RAM y, detrás, la paleta */
+/* La principal: 4 KB de RAM y, detrás, la paleta. La segunda no ve más RAM común que ella */
 #define DD_RAM_TAM       0x1000u
 #define DD_PAL_DIR       0x1000u
+#define DD_COMUN_TAM     0x200u
+
+/* Los interruptores, como salen de fábrica */
+#define DD_DSW0          0xFF
+#define DD_DSW1          0xFF
 
 /* Las otras dos CPU: entran 6 MHz y las dos los dividen entre 4 */
 #define DD_SEGUNDA_HZ    1500000u
@@ -55,13 +57,14 @@ typedef struct DdSub {
     u16  ult_ajeno;
 } DdSub;
 
-/* La CPU del sonido (ddragon_sonido_cpu.c) y sus chips (ddragon_sonido.c) */
-#define DD_YM_HZ      55930u    /* las muestras del YM2151: una cada 64 ciclos, sin la fracción, como en MAME */
-#define DD_MSM_HZ     375000u   /* las de los MSM5205: una por ciclo de su reloj */
-#define DD_AUD_HZ     48000u
-#define DD_YM_FLUJO   4096u     /* las que se guardan de cada uno, y las de la salida sin leer (potencias de 2) */
-#define DD_MSM_FLUJO  16384u
-#define DD_AUD_ANILLO 16384u
+/* La mezcla (dd_audio.h): el YM2151 y los dos MSM5205, que dan una muestra por ciclo de su reloj */
+#define DD_YM_GANANCIA   0.35f
+#define DD_VOCES         2
+#define DD_VOZ_HZ        375000u
+#define DD_VOZ_FLUJO     16384u         /* las que se guardan de cada uno (una potencia de 2) */
+#define DD_VOZ_GANANCIA  1.0f
+
+/* La CPU del sonido (ddragon_sonido_cpu.c) y sus voces (ddragon_sonido.c) */
 #define DD_ACCESOS    16        /* los que caben en una instrucción de la CPU */
 
 /* La instrucción en curso de la CPU, para hacerla otra vez si no cupo en el tramo */
@@ -89,23 +92,10 @@ typedef struct DdSonido {
     DdPaso paso;
     u8   irq, firq;             /* sus líneas */
     u8   ram[0x1000];
-    u8   pestillo, pendiente;   /* lo que dejó la principal, y si falta leerlo */
     u32  ajenos;                /* accesos donde no hay nada, y el último */
     u16  ult_ajeno;
-
-    Opm  opm;
-    OpmTemp temp;               /* en attosegundos desde `origen` */
-    u8   ym_dir, ym_pide;       /* el registro elegido, y si pide la FIRQ */
     DdVoz voz[2];
     u8   vck;
-
-    u64  origen;                /* la hora de la última mezcla */
-    u64  mezclas;               /* y cuántas van: la k-ésima es la del instante k / 50 s */
-    u64  ym_n, voz_n;           /* las muestras que lleva cada chip */
-    float ym_flujo[2][DD_YM_FLUJO], voz_flujo[2][DD_MSM_FLUJO];         /* y las últimas (1, el fondo de escala) */
-    Lofi rs_ym, rs_voz;
-    int16_t salida[DD_AUD_ANILLO];
-    u64  aud_n, aud_leidas;
 } DdSonido;
 
 /* Lo del volcado que solo tiene este juego */

@@ -11,10 +11,7 @@
 /* Describe el estado de g */
 void dd_estado(Dd *g, EstadoPlaca *e);
 
-/* La pone cada juego: qué parte de sus colas de audio todavía se va a leer */
-void dd_sonido_estado(Dd *g, EstadoPlaca *e);
-
 /* La del archivo; su magia es de cada juego (DD_ESTADO_MAGIA, en su dd_juego.h) */
-#define DD_ESTADO_VERSION 1u
+#define DD_ESTADO_VERSION 2u
 
 #endif
