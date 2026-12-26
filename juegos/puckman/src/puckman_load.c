@@ -41,7 +41,8 @@ int puckman_cargar_set(Puckman *g, const char *carpeta, const char *set, char *e
     regiones(g, r);
     if (roms_cargar(&puckman_roms, carpeta, set, r, PM_REGIONES, err, errn)) return 1;
     const unsigned opciones = arcade_set(&puckman_roms, set, NULL, 0)->opciones;
-    if (opciones & PM_PLACA_PIRATA) descruzar(g);
+    g->pirata = !!(opciones & PM_PLACA_PIRATA);
+    if (g->pirata) descruzar(g);
     else repetir(g);
     g->dsw1 = PM_DSW1(opciones);
     return 0;
@@ -53,6 +54,7 @@ int puckman_cargar_imagen(Puckman *g, const char *ruta, char *err, size_t errn)
     regiones(g, r);
     if (roms_imagen(ruta, PM_ROM_BLOQUE, r, PM_REGIONES, err, errn)) return 1;
     repetir(g);
+    g->pirata = 0;
     g->dsw1 = PM_DSW1(puckman_roms.sets[0].opciones);
     return 0;
 }

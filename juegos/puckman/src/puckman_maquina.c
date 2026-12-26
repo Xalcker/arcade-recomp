@@ -11,6 +11,6 @@ const ArcadeMaquina puckman_maquina = {
     },
     .ancho = PM_ANCHO, .alto = PM_ALTO, .audio_hz = PM_AUD_HZ,
     .pantalla = { .pixel_hz = PM_PIXEL, .pixeles = 384, .lineas = 264, .vblank = 224, .cuadro = 224 },
-    /* POR COMPLETAR (G2): quién suelta la IRQ, y el perro guardián */
     .irq = { { 224, 1, ARCADE_ASSERT_LINE } },
+    .perro_cuadros = 16,
 };

@@ -77,7 +77,11 @@ static int grupo(int i, const RunOpcion **t)
 {
     switch (i) {
     case 0: *t = COMUNES; return ROM_N(COMUNES);
-    case 1: *t = DE_WATCHDOG; return run_placa.sets->sets[0].maquina->perro_ms ? ROM_N(DE_WATCHDOG) : 0;
+    case 1: {
+        const ArcadeMaquina *m = run_placa.sets->sets[0].maquina;
+        *t = DE_WATCHDOG;
+        return m->perro_ms || m->perro_cuadros ? ROM_N(DE_WATCHDOG) : 0;
+    }
     case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
     default: *t = run_placa.opciones; return run_placa.n_opciones;
     }

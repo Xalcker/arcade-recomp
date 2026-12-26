@@ -67,7 +67,8 @@ cuadro.
   principal, el principio de cada línea, contado siempre desde el encendido.
 - **Cada IRQ** es una línea, un nivel y quién la suelta: `ARCADE_HOLD_LINE`, la CPU al atenderla; `ARCADE_ASSERT_LINE`, el juego, y
   entonces el bus de la placa llama a `plan_irq_soltar`. Si el juego puede apagarla en un chip, la placa pone `irq_abierta`.
-- **El perro guardián** es `perro_ms`. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
+- **El perro guardián** es `perro_ms`, un tiempo desde su primer toque, o `perro_cuadros`, unos vblanks desde el reset: son los dos que
+  hay en MAME. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
   terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
 - **La CPU principal** está aparte, en `cpu_68000.h` y `cpu_z80.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El

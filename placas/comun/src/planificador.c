@@ -98,7 +98,10 @@ static void hasta_ahora(Placa *g)
     while (g->cyc >= p->evento_ciclo) {
         const int nivel = p->fijo.evento[p->evento].nivel;
         if (nivel) pedir(g, nivel, p->evento_ciclo);
-        else if (plan_placa.vblank) plan_placa.vblank(g);
+        else {
+            p->perro_vblanks++;
+            if (plan_placa.vblank) plan_placa.vblank(g);
+        }
         p->evento++;
         siguiente_evento(g);
     }
@@ -122,6 +125,17 @@ static void mirar_irq(Placa *g)
     if (p->perro_armado && p->perro_ciclo + p->fijo.perro < p->proximo) p->proximo = p->perro_ciclo + p->fijo.perro;
 }
 
+/* Si se acabó el plazo del perro guardián, reinicia la placa */
+static int mirar_perro(Placa *g)
+{
+    Planificador *p = &g->plan;
+    const uint32_t cuadros = p->fijo.maquina->perro_cuadros;
+    if (!(p->perro_armado && g->cyc - p->perro_ciclo >= p->fijo.perro) && !(cuadros && p->perro_vblanks >= cuadros)) return 0;
+    p->reinicios++;
+    plan_placa.reiniciar(g);
+    return 1;
+}
+
 static int decidir(Placa *g)
 {
     Planificador *p = &g->plan;
@@ -130,11 +144,7 @@ static int decidir(Placa *g)
     hasta_ahora(g);
     mirar_irq(g);
     if (oraculo_activo && plan_placa.volcado) plan_placa.volcado(g);
-    if (p->perro_armado && g->cyc - p->perro_ciclo >= p->fijo.perro) {
-        p->reinicios++;
-        p->reinicio = 1;
-        plan_placa.reiniciar(g);
-    }
+    if (mirar_perro(g)) p->reinicio = 1;
     if (g->cyc < p->fin) return 0;
     if (plan_placa.fin) plan_placa.fin(g);
     p->proximo = 0;
@@ -165,6 +175,7 @@ void plan_cuadro_inicio(Placa *g)
     if (plan_placa.cuadro) plan_placa.cuadro(g);
     hasta_ahora(g);
     mirar_irq(g);
+    mirar_perro(g);         /* si el cuadro empieza en el vblank, el que se acaba de contar */
 }
 
 void plan_cuadro(Placa *g)
@@ -183,6 +194,7 @@ void plan_reiniciar(Placa *g)
     p->entrada = 0;
     p->proximo = 0;
     p->perro_armado = 0;
+    p->perro_vblanks = 0;
     cpu_reiniciar(g);
 }
 
@@ -209,6 +221,7 @@ void plan_perro_tocar(Placa *g)
 {
     Planificador *p = &g->plan;
     p->perro_ciclo = g->cyc;
+    p->perro_vblanks = 0;
     if (!p->perro_armado && p->fijo.perro) {
         p->perro_armado = 1;
         p->proximo = 0;         /* su plazo puede acabar antes de lo que se había calculado; el de los toques siguientes, no */
@@ -245,7 +258,8 @@ const char *plan_comparar(const Placa *a, const Placa *b)
     if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo)) return "IRQ pedidas";
     if (memcmp(x->pedidas, y->pedidas, sizeof x->pedidas) || memcmp(x->atendidas, y->atendidas, sizeof x->atendidas))
         return "cuenta de IRQ pedidas o atendidas";
-    if (x->perro_armado != y->perro_armado || x->perro_ciclo != y->perro_ciclo || x->reinicios != y->reinicios)
+    if (x->perro_armado != y->perro_armado || x->perro_ciclo != y->perro_ciclo || x->perro_vblanks != y->perro_vblanks ||
+        x->reinicios != y->reinicios)
         return "perro guardián";
     return NULL;
 }

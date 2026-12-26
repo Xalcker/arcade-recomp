@@ -18,9 +18,9 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
 
 int main(int argc, char **argv)
 {
-    /* La tabla de IM 2, en los sets que la usan: el juego pone I = 0x3F y, en el puerto 0, 0xFA al arrancar y 0xFC al jugar. En los
-     * demás esos bytes son otra cosa, y solo se toman si apuntan a algo que parece código */
-    static const uint16_t VECTORES[] = { 0x3FFA, 0x3FFC };
+    /* La tabla de IM 2, en los sets que la usan: el juego pone I = 0x3F y, en el puerto 0, 0xFA al arrancar (0x78 en la placa
+     * pirata) y 0xFC al jugar. En los demás esos bytes son otra cosa, y solo se toman si apuntan a algo que parece código */
+    static const uint16_t VECTORES[] = { 0x3FFA, 0x3F78, 0x3FFC };
     static const Z80GenPlaca placa = {
         .programa = "puckmanrecomp", .prefijo = "puckman", .set_padre = "puckman", .mapa = &z80_mapa,
         .vectores = VECTORES, .n_vectores = sizeof VECTORES / sizeof VECTORES[0], .cargar = cargar,

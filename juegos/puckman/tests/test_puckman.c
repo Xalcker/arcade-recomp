@@ -1,6 +1,7 @@
 /*
- * Pruebas de Pac-Man sin las ROM de ningún juego: el cargador, el mapa del Z80 con sus espejos y las entradas. Las pruebas con tus
- * ROM están en test_puckman.py, que también compila y corre este programa (recibe una carpeta donde escribir).
+ * Pruebas de Pac-Man sin las ROM de ningún juego: el cargador, el mapa del Z80 con sus espejos, las entradas, la IRQ y el perro
+ * guardián. Las pruebas con tus ROM están en test_puckman.py, que también compila y corre este programa (recibe una carpeta donde
+ * escribir).
  */
 #include <stdio.h>
 #include <string.h>
@@ -57,6 +58,7 @@ static void t_imagen(const char *carpeta)
     CHECK(g.rom[7] == 8 && g.rom[8] == 0 && g.rom[0x4000] == 0 && g.gfx[0] == 0, "la imagen va al principio y lo demás queda en 0");
     CHECK(g.rom[0x8000] == 1 && g.rom[0x8007] == 8, "en 0x8000 se repite");
     CHECK(g.dsw1 == 0xC9, "con los interruptores de fábrica: %02x", g.dsw1);
+    memset(&g, 0, sizeof g);
 }
 
 static u8 lee(u16 a) { return z80_read(&g, a); }
@@ -110,6 +112,13 @@ static void t_registros(void)
     CHECK(mal == 0, "%d registros del sonido (de 4 bits) o de los sprites", mal);
     z80_out(&g, 0x1200, 0xFC);
     CHECK(g.vector == 0xFC && puckman_vector(&g) == 0xFC, "el puerto 0 es el vector: %02X", g.vector);
+    g.pirata = 1;
+    z80_out(&g, 0, 0xFA);
+    CHECK(g.vector == 0x78, "la placa pirata cambia el 0xFA: %02X", g.vector);
+    g.pirata = 0;
+    z80_out(&g, 0, 0xFA);
+    CHECK(g.vector == 0xFA, "la original no: %02X", g.vector);
+    z80_out(&g, 0, 0xFC);
     const u32 antes = g.unmapped;
     z80_out(&g, 1, 0x55);
     CHECK(g.vector == 0xFC && g.unmapped == antes + 1, "los demás puertos no son nada");
@@ -139,6 +148,63 @@ static void t_entradas(void)
     CHECK(lee(0x5040) == 0xEF, "el interruptor de prueba: %02X", lee(0x5040));
 }
 
+/* Un programa en 0x0000 y su rutina de IRQ en 0x0038 (IM 1) */
+static void programar(const u8 *programa, size_t n, const u8 *rutina, size_t m)
+{
+    memset(g.rom, 0, sizeof g.rom);
+    memcpy(g.rom, programa, n);
+    memcpy(g.rom + 0x38, rutina, m);
+    puckman_encender(&g);
+}
+#define PROGRAMAR(p, r) programar(p, sizeof (p), r, sizeof (r))
+static void correr(int n) { while (n--) plan_cuadro(&g); }
+
+/* Lo que se midió en MAME con estos mismos programas */
+static void t_irq(void)
+{
+    /* di / ld sp,4FC0 / im 1 / ld a,1 / ld (5000),a / ei / 0F: ld (50C0),a / jr 0F */
+    static const u8 ABIERTA[] = { 0xF3, 0x31, 0xC0, 0x4F, 0xED, 0x56, 0x3E, 0x01, 0x32, 0x00, 0x50, 0xFB, 0x32, 0xC0, 0x50, 0x18, 0xFB };
+    static const u8 VUELVE[] = { 0xFB, 0xC9 };                          /* ei / ret */
+    /* push af / xor a / ld (5000),a / ld a,1 / ld (5000),a / pop af / ei / ret */
+    static const u8 RECONOCE[] = { 0xF5, 0xAF, 0x32, 0x00, 0x50, 0x3E, 0x01, 0x32, 0x00, 0x50, 0xF1, 0xFB, 0xC9 };
+
+    PROGRAMAR(ABIERTA, RECONOCE);
+    correr(10);
+    CHECK(g.plan.pedidas[1] == 9 && g.plan.atendidas[1] == 9, "una por vblank, y el del encendido no se ve: %u y %u",
+          (unsigned)g.plan.pedidas[1], (unsigned)g.plan.atendidas[1]);
+    PROGRAMAR(ABIERTA, VUELVE);
+    correr(2);
+    CHECK(g.plan.pedidas[1] == 1 && g.plan.atendidas[1] > 100, "sin reconocerla, vuelve a entrar: %u", (unsigned)g.plan.atendidas[1]);
+    z80_out(&g, 0, 0xFC);
+    CHECK(g.plan.irq_pend == 2, "escribir el vector no la suelta");
+    z80_write(&g, 0x5000, 0);
+    CHECK(g.plan.irq_pend == 0, "apagar el bit 0 del latch, sí");
+    correr(1);
+    CHECK(g.plan.pedidas[1] == 1, "y con el latch apagado no se pide");
+}
+
+static void t_perro(void)
+{
+    static const u8 NUNCA[] = { 0xF3, 0x18, 0xFE };                     /* di / jr 01 */
+    static const u8 NADA[] = { 0xC9 };
+    PROGRAMAR(NUNCA, NADA);
+    correr(16);
+    CHECK(g.plan.reinicios == 0, "aguanta 15 vblanks sin que nadie lo toque");
+    g.latch = 0xFF;
+    g.ram[0] = 0x5A;
+    g.cpu.b = 0x77;
+    correr(1);
+    CHECK(g.plan.reinicios == 1 && g.latch == 0 && g.ram[0] == 0x5A && g.cpu.b == 0x77,
+          "reinicia en el 16: apaga el latch y no toca la memoria ni los registros");
+    CHECK(g.cuadros == 17 && g.plan.fin == plan_ciclo(&g.plan, 17, 0), "y el cuadro sigue");
+    correr(14);
+    z80_write(&g, 0x50C0, 0);
+    correr(15);
+    CHECK(g.plan.reinicios == 1, "un toque lo vuelve a contar");
+    correr(1);
+    CHECK(g.plan.reinicios == 2, "%u reinicios", (unsigned)g.plan.reinicios);
+}
+
 int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
@@ -147,6 +213,8 @@ int main(int argc, char **argv)
     t_mapa();
     t_registros();
     t_entradas();
+    t_irq();
+    t_perro();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

@@ -59,6 +59,10 @@ static const uint8_t *dibujar(Puckman *g, long k)
     return rgb;
 }
 
+/* En los sets con IM 2, la primera IRQ que se atiende no es la del cuadro */
+static void al_atender(Puckman *g, int nivel) { if (puckman_irq_del_cuadro(g)) run_vector(g, nivel); }
+static void medir_irq(Puckman *g) { g->plan.fijo.al_atender = al_atender; }
+
 static void resumen(const Puckman *g, const char *set)
 {
     printf("%s: IRQ atendidas: %lu; reinicios del perro guardián: %lu\n", set, (unsigned long)g->plan.atendidas[1],
@@ -75,6 +79,6 @@ const RunPlaca run_placa = {
     .frames = 600, .ram_base = PM_RAM_BASE,
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = puckman_oraculo_abrir,
-    .estado = puckman_estado, .audio = puckman_audio, .dibujar = dibujar, .resumen = resumen,
+    .estado = puckman_estado, .audio = puckman_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES), .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
 };

@@ -24,13 +24,18 @@ static u8 puerto1(Puckman *g, u16 a) { (void)a; return (u8)~(palanca(g->p2) | g-
 static u8 interruptores1(Puckman *g, u16 a) { (void)a; return g->dsw1; }
 static u8 interruptores2(Puckman *g, u16 a) { (void)g; (void)a; return 0; }
 
-/* POR COMPLETAR (G2): el bit de la IRQ la apaga y la reconoce; POR COMPLETAR (G4 y G5): el volteo y el sonido */
-static void latch(Puckman *g, u16 a, u8 dato) { g->latch = (u8)((g->latch & ~(1u << (a & 7))) | (dato & 1u) << (a & 7)); }
+/* El bit de la IRQ también la reconoce: apagarlo suelta la que esté pedida. POR COMPLETAR (G4 y G5): el volteo y el sonido */
+static void latch(Puckman *g, u16 a, u8 dato)
+{
+    g->latch = (u8)((g->latch & ~(1u << (a & 7))) | (dato & 1u) << (a & 7));
+    if (!(g->latch & 1u << PM_L_IRQ)) plan_irq_soltar(g, 1);
+}
 
 static void sonido(Puckman *g, u16 a, u8 dato) { g->wsg[a & 0x1F] = dato & 0x0F; }
 static void sprites_xy(Puckman *g, u16 a, u8 dato) { g->sprites_xy[a & 0x0F] = dato; }
 static void perro(Puckman *g, u16 a, u8 dato) { (void)a; (void)dato; plan_perro_tocar(g); }
-static void vector(Puckman *g, u16 a, u8 dato) { (void)a; g->vector = dato; }
+/* La placa pirata cambia el 0xFA del arranque por 0x78 (medido en los cuatro de sus sets que usan IM 2). No suelta la IRQ */
+static void vector(Puckman *g, u16 a, u8 dato) { (void)a; g->vector = g->pirata && dato == 0xFA ? 0x78 : dato; }
 
 static const BusZ80Rango RANGOS[] = {
     BUS_Z80_ROM(0x0000, 0x3FFF, 0x0000, rom, NULL),

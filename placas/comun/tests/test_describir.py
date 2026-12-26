@@ -54,7 +54,7 @@ def del_programa(texto):
     pantalla = re.fullmatch(r"  (\d+) líneas por cuadro, vblank en la (\d+)", lineas[1 + len(chips)]).groups()
     irq, perro = {}, None
     for li in lineas[2 + len(chips):corte]:
-        i, p = re.fullmatch(r"  IRQ de nivel ([1-7]) en la línea (\d+), hasta que (.+)", li), re.fullmatch(r"  perro guardián de ([\d.]+) s", li)
+        i, p = re.fullmatch(r"  IRQ de nivel ([1-7]) en la línea (\d+), hasta que (.+)", li), re.fullmatch(r"  perro guardián de ([\d.]+ (?:s|cuadros))", li)
         assert (i or p) and perro is None, li
         if i:
             irq[int(i.group(1))] = int(i.group(2)), i.group(3)

@@ -110,6 +110,26 @@ static void el_perro(void)
     correr(1);
     OK(reinicios == 1 && reinicio >= 5000 && reinicio < 5012 && g.plan.reinicios == 1);
     OK(g.cuadros == 3 && g.plan.fin == 6000 && g.plan.irq_pend == 0);
+
+    /* El que cuenta vblanks corre desde el reset aunque nadie lo toque. El del encendido no se ve: el primero es el del ciclo 2000 */
+    static const ArcadeMaquina DE_TRES = {
+        .chip = { { "maincpu", "Zilog Z80", 1000000 } }, .ancho = 1, .alto = 1, .audio_hz = 1000,
+        .pantalla = { .pixel_hz = 1000000, .pixeles = 100, .lineas = 20, .vblank = 12, .cuadro = 12 }, .perro_cuadros = 3
+    };
+    static const u8 NUNCA[] = { 0x18, 0xFE };           /* jr 00 */
+    PREPARAR(DE_TRES, NUNCA);
+    correr(3);
+    OK(reinicios == 0 && g.plan.perro_vblanks == 2 && g.plan.perro_armado == 0);
+    plan_cuadro_inicio(&g);                             /* el tercero: reinicia antes de la primera instrucción */
+    OK(reinicios == 1 && reinicio >= 6000 && reinicio < 6012 && g.plan.perro_vblanks == 0 && g.cpu.pc == 0);
+
+    PREPARAR(DE_TRES, NUNCA);
+    correr(3);
+    plan_perro_tocar(&g);                               /* un toque los vuelve a contar */
+    correr(2);
+    OK(reinicios == 0 && g.plan.perro_vblanks == 2);
+    correr(1);
+    OK(reinicios == 1 && reinicio >= 10000 && reinicio < 10012);
 }
 
 /* Lo que nucleos/z80_gen escribiría para el bucle de PROGRAMA */

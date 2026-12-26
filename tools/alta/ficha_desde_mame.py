@@ -94,8 +94,8 @@ def _video(p):
         filas.append("- MAME no lista pantalla: %s." % PENDIENTE)
     filas.append("- Línea en la que se pide la IRQ de vídeo: %s." % PENDIENTE)
     filas.append("- Las IRQ y el perro guardián, una línea por cada uno, como los escribe `%srun --describir`: %s. «- IRQ de nivel 4 en la "
-                 "línea 240, hasta que la CPU la atiende.» (o «hasta que el juego la reconoce.») y «- Perro guardián de 3 s.» (o «- Sin "
-                 "perro guardián.»)." % (p.nombre, PENDIENTE))
+                 "línea 240, hasta que la CPU la atiende.» (o «hasta que el juego la reconoce.») y «- Perro guardián de 3 s.» (o «de 16 "
+                 "cuadros.», o «- Sin perro guardián.»)." % (p.nombre, PENDIENTE))
     return "\n".join(filas)
 
 

@@ -17,6 +17,9 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
     JUEGO = JUEGO
     # Donde no hay ningún chip (0x4800), los puertos y los interruptores, y los espejos de todo eso
     LECTURAS = "004800,004bfe,006800,00c900,00e800,005000,005040,005080,0050c0,005100,007fc0,00ff80,00bffe"
+    # Los ciclos, contra MAME: la IRQ, exacta; un toque, 10 antes, que es lo que tarda LD (nn),A en llegar a la escritura (aquí cyc
+    # avanza al terminar la instrucción), o 7 si es el primer byte que apila la IRQ
+    CICLOS_IRQ, CICLOS_PERRO = {0}, {-10, -7}
     # El programa inventado: la IRQ se abre en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
     PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), perro=0x50C0, antes=((0x5000, 1),), vacio=0x4800)
 

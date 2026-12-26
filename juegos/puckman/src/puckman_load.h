@@ -10,8 +10,8 @@
 
 enum { PM_REG_PROG, PM_REG_GFX, PM_REG_PROMS, PM_REG_ONDAS, PM_REGIONES };
 
-/* ArcadeSet.opciones: los interruptores de fábrica (DSW1) y, aparte, si es de la placa pirata: ahí el Z80 ve otra ROM en 0x8000, y
- * las ROM tienen líneas cruzadas */
+/* ArcadeSet.opciones: los interruptores de fábrica (DSW1) y, aparte, si es de la placa pirata: ahí el Z80 ve otra ROM en 0x8000,
+ * las ROM tienen líneas cruzadas y un vector de la IRQ cambia */
 #define PM_DSW1(opciones) ((u8)(opciones))
 #define PM_PLACA_PIRATA 0x100u
 
