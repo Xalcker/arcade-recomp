@@ -38,12 +38,14 @@ Desde el 25 de diciembre de 2026 los usan todos los juegos que llevan el chip. L
 | X-Men | ciclos del chip, la mitad de los de su Z80 (1) | las generadas |
 | TMNT2 y Sunset Riders | 1/3 579 545 de ciclo del 68000 (16 000 000), sin redondear | las generadas |
 | Simpsons | la misma unidad, con la CPU Konami en vez del 68000: los dos usan [`nucleos/konami_sonido`](../konami_sonido/PROCEDENCIA.md) | las generadas |
+| Double Dragon | attosegundos, los del reparto del tiempo de MAME (279 365 114 839), desde la última mezcla (`opm_temp_mover`) | las generadas |
 
 ## Quién lo usa
 
 - **TMNT2** ([`nucleos/konami_sonido`](../konami_sonido/PROCEDENCIA.md)), desde G5.
 - **Street Fighter II, Champion Edition, Hyper Fighting, Street Fighter Zero del CPS Changer y Final Fight** (`placas/cps1/src/cps1_sonido.c`), desde sus G5.
 - **X-Men** (`juegos/xmen/src/xmen_sonido.c`).
+- **Double Dragon** (`juegos/ddragon/src/ddragon_sonido.c`), donde los temporizadores piden la FIRQ de su CPU.
 - **Sunset Riders** (el mismo; antes, su `ss_sonido.c`), desde el 21 de diciembre de 2026, cuando entró al repo: su `ss_opm.c` se borró. La única diferencia eran los nombres y el respaldo de MSVC, y con sus ROM el audio de `ssrun` sale idéntico byte a byte al de antes.
 - **The Simpsons** (`juegos/simpsons/`), desde el 22 de diciembre de 2026, cuando entró al repo: su `src/sound/opm.c` (idéntico a este) se borró. Desde el 26, por `nucleos/konami_sonido`.
 

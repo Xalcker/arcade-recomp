@@ -17,7 +17,7 @@ static void modo(uint8_t v, uint64_t ahora)
 }
 
 /* Lo mismo en otra unidad: todo dura `ciclo` veces más, y con las mismas muestras vence lo mismo y en el mismo orden */
-static void otra_unidad(uint32_t ciclo)
+static void otra_unidad(uint64_t ciclo)
 {
     static Opm p, q;
     OpmTemp x, y;
@@ -89,6 +89,18 @@ int main(void)
 
     otra_unidad(2);
     otra_unidad(16000000);                      /* la de placas/konami-tmnt2 */
+    otra_unidad(279365114839u);                 /* attosegundos (juegos/ddragon) */
+
+    /* Mover el origen: los dos siguen corriendo, lo ocupado que ya pasó queda en el pasado y lo parado sigue parado */
+    opm_temp_iniciar(&t);
+    opm_temp_mover(&t, 1000);
+    OK(t.a == OPM_NUNCA && t.b == OPM_NUNCA && t.ocupado_fin == 0);
+    modo(0x01, 5000);
+    opm_temp_ocupar(&t, 5000, 1);
+    opm_temp_mover(&t, 5000);
+    OK(opm_temp_siguiente(&t) == 64 && t.b == OPM_NUNCA && opm_temp_estado(&t, 63) == 0x80 && opm_temp_estado(&t, 64) == 0);
+    opm_temp_mover(&t, 64);
+    OK(opm_temp_siguiente(&t) == 0 && opm_temp_estado(&t, 0) == 0);
 
     if (fallos) return 1;
     printf("opm_temporizadores: ok\n");

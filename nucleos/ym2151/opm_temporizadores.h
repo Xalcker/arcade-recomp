@@ -27,15 +27,17 @@ void opm_temp_iniciar(OpmTemp *t);
 /* Escritura del registro 0x14 en el instante `ahora` (además de opm_modo): borra indicadores (bits 4 y 5), arranca o para los
  * temporizadores (bits 0 y 1). `muestras` son las que el chip lleva en ese instante contando la del instante 0, como en ymfm
  * (m_total_clocks) */
-void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, uint32_t muestras, uint32_t ciclo);
+void opm_temp_control(OpmTemp *t, const Opm *o, uint8_t dato, uint64_t ahora, uint32_t muestras, uint64_t ciclo);
 /* El chip queda ocupado tras una escritura de dato */
-void opm_temp_ocupar(OpmTemp *t, uint64_t ahora, uint32_t ciclo);
+void opm_temp_ocupar(OpmTemp *t, uint64_t ahora, uint64_t ciclo);
 /* Instante del próximo desbordamiento */
 uint64_t opm_temp_siguiente(const OpmTemp *t);
 /* 1 si el próximo desbordamiento es el del A en modo CSM, que toca las teclas: antes hay que generar el audio hasta él */
 int opm_temp_csm(const OpmTemp *t, const Opm *o);
 /* Hace el desbordamiento de opm_temp_siguiente */
-void opm_temp_vencer(OpmTemp *t, Opm *o, uint32_t ciclo);
+void opm_temp_vencer(OpmTemp *t, Opm *o, uint64_t ciclo);
+/* Cuenta desde `cuanto` más tarde: para una unidad tan fina que en 64 bits caben pocos segundos. Ningún desbordamiento puede ser anterior */
+void opm_temp_mover(OpmTemp *t, uint64_t cuanto);
 /* Lo que se lee del registro de estado. En línea: el Z80 lo espera en un bucle, miles de lecturas por cuadro */
 static inline uint8_t opm_temp_estado(const OpmTemp *t, uint64_t ahora)
 {

@@ -1,6 +1,6 @@
 /*
- * OKI MSM6295: cuatro voces ADPCM de 4 bits sobre 256 KiB de muestras. Port a C de okim6295.cpp y okiadpcm.cpp de MAME 0.289
- * (ver PROCEDENCIA.md), con la aritmética en enteros.
+ * OKI MSM6295: cuatro voces ADPCM de 4 bits sobre 256 KiB de muestras. Port a C de okim6295.cpp de MAME 0.289 (ver
+ * PROCEDENCIA.md), con la aritmética en enteros. El ADPCM es el de nucleos/oki_adpcm.
  *
  * Los primeros bytes de la ROM son la tabla de frases: 8 por frase, con el inicio y el fin (18 bits cada uno). Un comando
  * 1xxxxxxx elige la frase y el byte siguiente dice en qué voces (bits 4 a 7) y con qué atenuación (bits 0 a 3); una voz que ya
