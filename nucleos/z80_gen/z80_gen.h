@@ -4,6 +4,9 @@
  * z80_heuristicas.h y z80_ops.h, de retrorecomp); aquí está lo que falta para una placa: sus tramos de ROM, sus semillas y los
  * archivos. Cada placa pone lo suyo en un Z80GenPlaca y un programa de pocas líneas. Procedencia en PROCEDENCIA.md.
  *
+ * De la estructura de la placa usa rom, donde pone el programa para probar con el intérprete las subrutinas que toman datos detrás de
+ * su llamada.
+ *
  * Se usa y escribe lo mismo que el del 68000 (nucleos/gen/gen.h). El código generado incluye <prefijo>_recomp.h, que es de la placa e
  * incluye nucleos/z80_placa/z80_placa.h.
  *

@@ -20,8 +20,9 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
     # Los ciclos, contra MAME: la IRQ, exacta; un toque, 10 antes, que es lo que tarda LD (nn),A en llegar a la escritura (aquí cyc
     # avanza al terminar la instrucción), o 7 si es el primer byte que apila la IRQ
     CICLOS_IRQ, CICLOS_PERRO = {0}, {-10, -7}
-    # El programa inventado: la IRQ se abre en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
-    PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), perro=0x50C0, antes=((0x5000, 1),), vacio=0x4800)
+    # El programa inventado: la IRQ se abre y se reconoce en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
+    PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), reconoce=((0x5000, 0), (0x5000, 1)), perro=0x50C0,
+                    antes=((0x5000, 1),), vacio=0x4800)
 
     @compuertas.compuerta(1)
     def test_g1_las_demas_regiones_de_cada_clon_son_las_de_mame(self):

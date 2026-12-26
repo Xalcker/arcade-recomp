@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "z80_gen.h"
+#include Z80_HOST_HEADER
 #include "../gen/gen.h"
 
 #include "z80_recomp.h"
@@ -84,12 +85,176 @@ static int cruces(const Z80Rc *r)
     return nuevas;
 }
 
+/* --- Los datos que van detrás de una llamada --- */
+
+/* Hay subrutinas que toman datos escritos justo detrás del CALL o del RST que las llama: sacan de la pila la dirección de vuelta, los
+ * leen y siguen después de ellos; o es una tabla de direcciones y saltan a la que dice A. Nada de eso se ve en la llamada, así que
+ * se le pregunta a la subrutina: la corre el intérprete, con la ROM de la placa y su RAM en cero, y se mira a dónde sale */
+
+enum { SIN_PROBAR, NO_SIGUE_AHI, HAY_TABLA, VUELVE /* más los bytes que se salta */ };
+enum { SALTO_MAX = 16, PASOS_MAX = 4000 };
+static uint8_t tras_llamada[0x10000];           /* lo que hace la subrutina de cada dirección */
+static struct Z80_HOST *prueba, *en_cero;       /* la placa donde se prueban, y como estaba al empezar */
+static uint16_t pila;                           /* donde termina su última RAM */
+static unsigned con_datos, tablas_en_linea, apiladas;
+
+static void preparar_prueba(size_t tam)
+{
+    prueba = calloc(1, sizeof *prueba);
+    en_cero = calloc(1, sizeof *en_cero);
+    if (!prueba || !en_cero) gen_morir("sin memoria");
+    memcpy(en_cero->rom, rom, tam < sizeof en_cero->rom ? tam : sizeof en_cero->rom);
+    for (int i = 0; i < placa->mapa->n; i++)
+        if (placa->mapa->rangos[i].tipo == BUS_Z80_TIPO_RAM) pila = (uint16_t)(placa->mapa->rangos[i].fin + 1u);
+}
+
+static uint16_t palabra(uint32_t a)
+{
+    const int lo = h_byte(NULL, a), hi = h_byte(NULL, a + 1u);
+    return lo < 0 || hi < 0 ? 0 : (uint16_t)(lo | hi << 8);
+}
+
+/* Llama a la subrutina con un valor en A, con `vuelta` en la pila, hasta que la saca y sale por ahí cerca */
+static int llamar(uint16_t subrutina, uint16_t vuelta, uint8_t a)
+{
+    *prueba = *en_cero;
+    Z80 *z = &prueba->cpu;
+    z80_reset(z);
+    z->a = a;
+    z->sp = pila;
+    z80_write(prueba, --z->sp, (uint8_t)(vuelta >> 8));
+    z80_write(prueba, --z->sp, (uint8_t)vuelta);
+    z->pc = subrutina;
+    for (int i = 0; i < PASOS_MAX; i++) {
+        z80_step(prueba, z);
+        if (z->sp != pila) continue;
+        if (z->pc == palabra(vuelta + 2u * a)) return HAY_TABLA;
+        if ((unsigned)z->pc - vuelta <= SALTO_MAX) return VUELVE + z->pc - vuelta;
+    }
+    return NO_SIGUE_AHI;
+}
+
+static int probar(uint16_t subrutina, uint16_t vuelta)
+{
+    /* Si la subrutina está pegada a la llamada, seguir y volver se confunden */
+    if (!pila || (unsigned)subrutina - vuelta <= SALTO_MAX) return NO_SIGUE_AHI;
+    const int con_0 = llamar(subrutina, vuelta, 0), con_1 = llamar(subrutina, vuelta, 1);
+    return con_0 == con_1 ? con_0 : NO_SIGUE_AHI;
+}
+
+static int que_hace(uint16_t subrutina, uint16_t vuelta)
+{
+    uint8_t *que = &tras_llamada[subrutina];
+    if (*que == SIN_PROBAR) {
+        *que = (uint8_t)probar(subrutina, vuelta);
+        if (gen_op.detalles && *que == HAY_TABLA) printf("tabla tras la llamada a $%04X\n", subrutina);
+        if (gen_op.detalles && *que > VUELVE) printf("%d bytes tras la llamada a $%04X\n", *que - VUELVE, subrutina);
+    }
+    return *que;
+}
+
+static int a_codigo(uint16_t a) { return tramo_de(a) && z80h_plausible(&host, NULL, a); }
+
+/* La tabla acaba donde empieza la primera de sus rutinas o donde hay dos entradas seguidas que no llevan a código. Con una sola sigue:
+ * es una rutina que no lo parece (una con muchos NOP, por ejemplo) */
+static int sembrar_tabla(uint32_t base)
+{
+    uint32_t fin = 0x10000;
+    int nuevas = 0;
+    for (uint32_t en = base; en + 1u < fin && en < base + 256u; en += 2) {
+        const uint16_t a = palabra(en);
+        if (!a_codigo(a) && !a_codigo(palabra(en + 2u))) break;
+        if (a > en && a < fin) fin = a;
+        nuevas += sembrar(a, Z80H_TABLE);
+    }
+    return nuevas;
+}
+
+/* LD rr,nn en `a` (`carga` es su primer byte) y, siguiendo el código, un PUSH rr que nadie saca hasta un RET: ese RET salta a nn. Lo mismo
+ * si en vez del RET hay una llamada con una tabla detrás, que también es un salto: la rutina a la que va vuelve a nn. Es lo que a
+ * z80h_heuristics se le escapa por el JR que haya en medio, las llamadas o el propio RET */
+static int es_vuelta(uint32_t a, uint8_t carga)
+{
+    const uint8_t push = carga | 0xC4;
+    int hondo = 0;                              /* lo que hay en la pila desde nn, incluida */
+    for (int n = 0; n < 40; n++) {
+        uint8_t b[4];
+        Z80Insn in;
+        if (!z80h_fetch4(&host, NULL, a, b)) return 0;
+        z80_decode(b, (uint16_t)a, &in);
+        a += in.len;
+        const uint8_t op = b[0] == 0xDD || b[0] == 0xFD ? b[1] : b[0];
+        if (!in.cond && (in.kind == Z80_INS_JP || in.kind == Z80_INS_JR)) a = in.target;
+        else if (in.kind == Z80_INS_JP_IND) return 0;
+        else if (in.kind == Z80_INS_RET || in.kind == Z80_INS_RETI) { if (!in.cond) return hondo == 1; }
+        else if (in.kind == Z80_INS_CALL || in.kind == Z80_INS_RST) {
+            const int que = in.cond || !tramo_de(in.target) ? NO_SIGUE_AHI : que_hace(in.target, (uint16_t)a);
+            if (!hondo) return 0;
+            if (que == HAY_TABLA) return hondo == 1;
+            if (que > VUELVE) a += (unsigned)(que - VUELVE);
+        }
+        else if (!hondo && b[0] == carga) return 0;                                 /* otra carga: esta no era */
+        else if (hondo ? (op & 0xCF) == 0xC5 : b[0] == push) hondo++;               /* PUSH */
+        else if (hondo && ((op & 0xCF) == 0xC1 || op == 0xE3) && !--hondo) return 0;        /* POP, o EX (SP),HL */
+    }
+    return 0;
+}
+
+/* El destino de un JP (HL), (IX) o (IY) cuyo registro se cargó por mitades justo antes (LD L,n / LD H,n), o 0 */
+static uint16_t por_mitades(uint32_t salto)
+{
+    const int pre = h_byte(NULL, salto) == 0xE9 ? 0 : h_byte(NULL, salto), largo = pre ? 3 : 2;
+    int mitad[2] = { -1, -1 };                  /* L y H */
+    for (int i = 1; i <= 2; i++) {
+        const uint32_t a = salto - (uint32_t)(i * largo);
+        const int op = h_byte(NULL, a + (pre ? 1u : 0u));
+        if (a >= salto || (pre && h_byte(NULL, a) != pre) || (op != 0x2E && op != 0x26)) return 0;
+        mitad[op == 0x26] = h_byte(NULL, a + (uint32_t)largo - 1u);
+    }
+    return mitad[0] < 0 || mitad[1] < 0 ? 0 : (uint16_t)(mitad[0] | mitad[1] << 8);
+}
+
+static int datos_tras_llamada(const Z80Rc *r)
+{
+    static uint8_t vista[0x10000];
+    int nuevas = 0;
+    for (uint32_t a = r->lo; a <= r->hi; a++) {
+        if (!r->ins[a] || vista[a]) continue;
+        vista[a] = 1;
+        uint8_t b[4];
+        Z80Insn in;
+        z80rc_bytes(r, (uint16_t)a, b);
+        z80_decode(b, (uint16_t)a, &in);
+        const uint16_t vuelta = (uint16_t)(a + in.len), nn = (uint16_t)(b[1] | b[2] << 8);
+        if ((b[0] == 0x01 || b[0] == 0x11 || b[0] == 0x21) && a_codigo(nn) && es_vuelta(vuelta, b[0])) {
+            apiladas++;
+            nuevas += sembrar(nn, Z80H_PUSHED);
+        }
+        if (in.kind == Z80_INS_JP_IND && a_codigo(por_mitades(a))) nuevas += sembrar(por_mitades(a), Z80H_CONST);
+        if ((in.kind != Z80_INS_CALL && in.kind != Z80_INS_RST) || !tramo_de(in.target)) continue;
+        const int que = que_hace(in.target, vuelta);
+        if (que == HAY_TABLA) {
+            tablas_en_linea++;
+            nuevas += sembrar_tabla(vuelta);
+        } else if (que > VUELVE) {
+            const int salta = que - VUELVE;
+            con_datos++;
+            nuevas += sembrar((uint32_t)vuelta + (unsigned)salta, Z80RC_FLOW);
+            /* Si son varias palabras, pueden ser direcciones para quien llamó */
+            for (int i = 0; salta >= 4 && !(salta & 1) && i < salta; i += 2)
+                if (a_codigo(palabra((uint32_t)vuelta + (unsigned)i))) nuevas += sembrar(palabra((uint32_t)vuelta + (unsigned)i), Z80H_TABLE);
+        }
+    }
+    return nuevas;
+}
+
 static void descubrir(void)
 {
     for (int nuevas = 1; nuevas;) {
         nuevas = 0;
         for (int i = 0; i < n_tramos; i++) z80rc_discover(tramo[i]);
         for (int i = 0; i < n_tramos; i++) nuevas += cruces(tramo[i]);
+        for (int i = 0; i < n_tramos && !gen_op.sin_tablas; i++) nuevas += datos_tras_llamada(tramo[i]);
         for (int i = 0; i < n_tramos && !nuevas && !gen_op.sin_tablas; i++) nuevas += z80h_heuristics(&host, NULL, tramo[i]);
     }
 }
@@ -214,6 +379,7 @@ int z80_gen(int argc, char **argv, const Z80GenPlaca *p)
         return 1;
     }
     armar_tramos(tam);
+    preparar_prueba(tam);
     size_t bytes = 0;
     for (int i = 0; i < n_tramos; i++) bytes += (size_t)(tramo[i]->hi - tramo[i]->lo) + 1u;
     host.max_target = (uint32_t)tramo[n_tramos - 1]->hi + 1u;
@@ -232,8 +398,9 @@ int z80_gen(int argc, char **argv, const Z80GenPlaca *p)
         printf(", %u más con las trazas (%u entradas de traza sin descubrir antes)", instrucciones() - antes, de_traza);
     printf("\n");
     if (gen_op.detalles)
-        printf("tablas: %u (%u entradas), direcciones apiladas: %u, JP (HL) constantes: %u, tablas sueltas: %u\n", host.tables,
-               host.table_entries, host.pushed, host.consts, host.loose);
+        printf("tablas: %u (%u entradas), direcciones apiladas: %u, JP (HL) constantes: %u, tablas sueltas: %u, "
+               "llamadas con una tabla detrás: %u, con datos: %u, RET a una dirección apilada: %u\n", host.tables, host.table_entries,
+               host.pushed, host.consts, host.loose, tablas_en_linea, con_datos, apiladas);
 
     for (int i = 0; i < n_tramos; i++)
         if (!z80rc_partition(tramo[i])) gen_morir("sin memoria");
