@@ -56,7 +56,7 @@ class EnC(unittest.TestCase):
         self.correr("test_estado_placa")
 
     def test_el_reparto_del_tiempo(self):
-        self.correr("test_reparto", [os.path.join(chasis.COMUN, "src", "reparto.c")])
+        self.correr("test_reparto", [chasis.REPARTO])
 
     def test_el_planificador(self):
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa")]

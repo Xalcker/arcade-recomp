@@ -4,9 +4,10 @@
  *
  *   test_m6809 PROGRAMA.bin SALIDA [TRAZA]
  *   test_m6809 --tabla
+ *   test_m6809 --paradas HEX...
  *
  * TRAZA: las instrucciones de la ROM que corrió el intérprete, para el recompilador (como <id>run --trace). --tabla dice las de m6809_tabla.h:
- * código, nombre y modo.
+ * código, nombre y modo. --paradas corre cada instrucción y dice en qué ciclo se para la CPU si su tramo termina en el primero, en el segundo...
  */
 #include <stdio.h>
 #include <string.h>
@@ -27,9 +28,26 @@ static int decir_tabla(void)
     return 0;
 }
 
+static void decir_paradas(const char *hex)
+{
+    memset(&g.cpu, 0, sizeof g.cpu);
+    g.cpu.pc = 0xF000;
+    g.cpu.s = g.cpu.x = 0x0800;
+    for (unsigned v, i = 0; sscanf(hex + 2 * i, "%2x", &v) == 1; i++) g.rom[m6809_en_rom(&g, (uint16_t)(0xF000 + i))] = (uint8_t)v;
+    g.cyc = 101;                                /* lleva 100 ciclos */
+    m6809_interpretar(&g);
+    printf("%s", hex);
+    for (uint64_t c = 101; c < g.cyc; c++) printf(" %u", (unsigned)(m6809_se_para_en(&g.cpu, c) - 100));
+    printf("\n");
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--tabla")) return decir_tabla();
+    if (argc > 2 && !strcmp(argv[1], "--paradas")) {
+        for (int i = 2; i < argc; i++) decir_paradas(argv[i]);
+        return 0;
+    }
     if (argc != 3 && argc != 4) {
         fprintf(stderr, "uso: test_m6809 PROGRAMA.bin SALIDA [TRAZA]\n");
         return 2;

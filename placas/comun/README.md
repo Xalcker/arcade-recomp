@@ -161,8 +161,9 @@ hay tabla del bus: la placa define `konami_leer` y `konami_escribir`. La línea 
 lo que cambia en una línea de la pantalla puede caer a mitad de una instrucción: la placa pone `plan_placa.exacta` y su bus llama a
 `PLAN_AL_DIA`. Todavía no hay esqueleto; el modelo es `juegos/simpsons`.
 
-**Con un 6809** es igual: `m6809_en_rom`, `m6809_leer` y `m6809_escribir`. La NMI, que se atiende por flanco, no pasa por el planificador: la placa
-mueve su línea con `m6809_linea_nmi`.
+**Con un 6809** es igual: `m6809_en_rom`, `m6809_leer` y `m6809_escribir`. La NMI es el nivel 3 y se atiende por flanco: su línea la mueve la placa
+con `m6809_linea_nmi`, no el planificador, que solo se entera cuando la CPU la atiende. Si el juego la usa, va en la tabla con
+`ARCADE_DE_UN_CHIP`, y puede ser la que marca el cuadro del oráculo.
 
 **Una IRQ que no sale en una línea fija** se declara con `ARCADE_DE_UN_CHIP`, y la placa la pide con `plan_alarma` y `plan_irq_pedir`.
 
@@ -176,14 +177,19 @@ La placa pone `plan_placa.exacta` y `plan_placa.reparto`, agrega la pieza con `a
 que no es la principal. Con ese campo, las líneas del planificador caen en el ciclo en que termina el tramo que llega hasta ellas, contando los
 attosegundos que MAME pierde al redondear. `test_reparto.c` comprueba los tramos con los de Double Dragon, sacados a mano.
 
+Una CPU puede pasarse del tramo, si se le acaba entre dos ciclos internos seguidos. La principal dice en qué ciclo paró de verdad
+(`m6809_se_para_en`), y las demás, en lo que devuelve `correr`. Pasarse no mueve el final del tramo para las otras; quedarse corta, sí.
+
 No hace falta si la segunda CPU solo recibe órdenes, como la del sonido de casi todas: esa va detrás de la principal y la alcanza cuando alguien
 la mira.
 
 ## Dos CPU iguales
 
-Hoy no caben: el núcleo de una CPU y el código recompilado usan siempre `g->cpu`, así que una placa solo puede llevar una de cada clase
-como principal. (Un Z80 de sonido junto a un 68000 sí cabe: son dos núcleos.) La solución está medida y no toca `nucleos/m68k`, que es
-copia de retrorecomp: **se compila el núcleo otra vez, para otra estructura y con otros nombres.**
+El núcleo de una CPU y el código recompilado usan siempre `g->cpu`, así que una placa solo puede llevar una de cada clase como principal. (Un
+Z80 de sonido junto a un 68000 sí cabe: son dos núcleos.) Para la otra **se compila el núcleo otra vez, para otra estructura y con otros
+nombres.** Double Dragon ya lo hace con el 6809, que lleva también en el sonido y ahí corre con el intérprete
+(`juegos/ddragon/src/ddragon_sonido_cpu.c`). Con dos 68000 todavía no hay ningún juego, pero está medido y no toca `nucleos/m68k`, que es copia de
+retrorecomp:
 
 - La segunda CPU es una estructura aparte, `Segunda`, con los campos que pide el núcleo (`cpu`, `cyc`, `trace`, su RAM y su ROM) y un
   puntero a la placa. La placa la lleva dentro.

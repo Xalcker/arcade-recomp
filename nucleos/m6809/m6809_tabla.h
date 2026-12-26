@@ -11,7 +11,8 @@
  *   PB            el byte de registros
  *   DESTINO, SIG  a dónde salta y la instrucción de después. k->pc ya es SIG al empezar
  *   LEE, LEE16, ESCRIBE, ESCRIBE16 y ESPERA(n), que llevan la cuenta de los ciclos: cada acceso es uno
- *   GUARDA8(v)    escribe en ea el resultado de una ST de 8 bits
+ *   GUARDA(v)     escribe en ea el resultado de una ST de 8 bits
+ *   JUNTOS(n)     los n ciclos que acaban de pasar van de golpe, para el reparto entre varias CPU
  *
  * Los ciclos y el orden de los accesos son los de MAME 0.289, medidos uno por uno (PROCEDENCIA.md).
  */
@@ -24,6 +25,10 @@
     OP(n, nombre, DIR, sigue, __VA_ARGS__) \
     OP((n) + 0x10, nombre, IDX, sigue, __VA_ARGS__) \
     OP((n) + 0x20, nombre, EXT, sigue, __VA_ARGS__)
+/* Las de 8 bits: el código y un inmediato se leen de golpe */
+#define M9_OCHO(OP, n, nombre, ...) \
+    OP(n, nombre, IMM8, SIGUE, JUNTOS(2); __VA_ARGS__) \
+    M9_TRES(OP, (n) + 0x10, nombre, SIGUE, __VA_ARGS__)
 /* Las que cambian un byte: en A, en B y en la memoria */
 #define M9_UNARIA(OP, n, nombre, que) \
     OP(n, nombre, DIR, SIGUE, M9_CAMBIA(que(k, v))) \
@@ -33,17 +38,17 @@
     OP((n) + 0x70, nombre, EXT, SIGUE, M9_CAMBIA(que(k, v)))
 /* Las ocho de A (desde 80) o de B (desde C0) */
 #define M9_ACUMULADOR(OP, n, letra, r) \
-    M9_CUATRO(OP, (n) + 0x0, "SUB" letra, IMM8, k->r = m9_sub8(k, k->r, V8, 0)) \
-    M9_CUATRO(OP, (n) + 0x1, "CMP" letra, IMM8, m9_sub8(k, k->r, V8, 0)) \
-    M9_CUATRO(OP, (n) + 0x2, "SBC" letra, IMM8, k->r = m9_sub8(k, k->r, V8, k->cc & CC_C)) \
-    M9_CUATRO(OP, (n) + 0x4, "AND" letra, IMM8, k->r = m9_ld8(k, k->r & V8)) \
-    M9_CUATRO(OP, (n) + 0x5, "BIT" letra, IMM8, m9_ld8(k, k->r & V8)) \
-    M9_CUATRO(OP, (n) + 0x6, "LD" letra, IMM8, k->r = m9_ld8(k, V8)) \
-    M9_TRES(OP, (n) + 0x17, "ST" letra, SIGUE, GUARDA8(m9_ld8(k, k->r))) \
-    M9_CUATRO(OP, (n) + 0x8, "EOR" letra, IMM8, k->r = m9_ld8(k, k->r ^ V8)) \
-    M9_CUATRO(OP, (n) + 0x9, "ADC" letra, IMM8, k->r = m9_add8(k, k->r, V8, k->cc & CC_C)) \
-    M9_CUATRO(OP, (n) + 0xA, "OR" letra, IMM8, k->r = m9_ld8(k, k->r | V8)) \
-    M9_CUATRO(OP, (n) + 0xB, "ADD" letra, IMM8, k->r = m9_add8(k, k->r, V8, 0))
+    M9_OCHO(OP, (n) + 0x0, "SUB" letra, k->r = m9_sub8(k, k->r, V8, 0)) \
+    M9_OCHO(OP, (n) + 0x1, "CMP" letra, m9_sub8(k, k->r, V8, 0)) \
+    M9_OCHO(OP, (n) + 0x2, "SBC" letra, k->r = m9_sub8(k, k->r, V8, k->cc & CC_C)) \
+    M9_OCHO(OP, (n) + 0x4, "AND" letra, k->r = m9_ld8(k, k->r & V8)) \
+    M9_OCHO(OP, (n) + 0x5, "BIT" letra, m9_ld8(k, k->r & V8)) \
+    M9_OCHO(OP, (n) + 0x6, "LD" letra, k->r = m9_ld8(k, V8)) \
+    M9_TRES(OP, (n) + 0x17, "ST" letra, SIGUE, GUARDA(m9_ld8(k, k->r))) \
+    M9_OCHO(OP, (n) + 0x8, "EOR" letra, k->r = m9_ld8(k, k->r ^ V8)) \
+    M9_OCHO(OP, (n) + 0x9, "ADC" letra, k->r = m9_add8(k, k->r, V8, k->cc & CC_C)) \
+    M9_OCHO(OP, (n) + 0xA, "OR" letra, k->r = m9_ld8(k, k->r | V8)) \
+    M9_OCHO(OP, (n) + 0xB, "ADD" letra, k->r = m9_add8(k, k->r, V8, 0))
 /* Una rama corta y su larga, que tarda un ciclo más si salta */
 #define M9_SI(OP, n, nombre, si) \
     OP(n, "B" nombre, REL8, RAMA, ESPERA(1); if (si) k->pc = DESTINO) \
@@ -75,10 +80,10 @@
     OP(0x12, "NOP", INH, SIGUE, ESPERA(1)) \
     OP(0x13, "SYNC", INH, ESPERA, ESPERA(1); k->espera = M9_EN_SYNC) \
     OP(0x16, "LBRA", REL16, SALTO, ESPERA(2); k->pc = DESTINO) \
-    OP(0x17, "LBSR", REL16, LLAMADA, ESPERA(4); m9_llamar(g, DESTINO)) \
+    OP(0x17, "LBSR", REL16, LLAMADA, ESPERA(4); JUNTOS(4); m9_llamar(g, DESTINO)) \
     OP(0x19, "DAA", INH, SIGUE, m9_daa(k); ESPERA(1)) \
-    OP(0x1A, "ORCC", IMM8, SIGUE, k->cc |= V8; ESPERA(1)) \
-    OP(0x1C, "ANDCC", IMM8, SIGUE, k->cc &= V8; ESPERA(1)) \
+    OP(0x1A, "ORCC", IMM8, SIGUE, JUNTOS(2); k->cc |= V8; ESPERA(1)) \
+    OP(0x1C, "ANDCC", IMM8, SIGUE, JUNTOS(2); k->cc &= V8; ESPERA(1)) \
     OP(0x1D, "SEX", INH, SIGUE, m9_sex(k); ESPERA(1)) \
     OP(0x1E, "EXG", PB, PILA, m9_exg(g, PB)) \
     OP(0x1F, "TFR", PB, PILA, m9_tfr(g, PB)) \
@@ -112,7 +117,7 @@
     OP(0x3A, "ABX", INH, SIGUE, k->x = (uint16_t)(k->x + k->b); ESPERA(2)) \
     OP(0x3B, "RTI", INH, RETORNO, m9_rti(g)) \
     OP(0x3C, "CWAI", IMM8, ESPERA, m9_cwai(g, V8)) \
-    OP(0x3D, "MUL", INH, SIGUE, m9_mul(k); ESPERA(10)) \
+    OP(0x3D, "MUL", INH, SIGUE, m9_mul(k); ESPERA(10); JUNTOS(9)) \
     OP(0x3F, "SWI", INH, LLAMADA, m9_swi(g, 0xFFFA, CC_I | CC_F)) \
     OP(0x13F, "SWI2", INH, LLAMADA, m9_swi(g, 0xFFF4, 0)) \
     OP(0x23F, "SWI3", INH, LLAMADA, m9_swi(g, 0xFFF2, 0)) \
@@ -125,7 +130,7 @@
     M9_CUATRO(OP, 0x183, "CMPD", IMM16, m9_sub16(k, m9_d(k), V16); ESPERA(1)) \
     M9_CUATRO(OP, 0x283, "CMPU", IMM16, m9_sub16(k, k->u, V16); ESPERA(1)) \
     M9_CUATRO(OP, 0x28C, "CMPS", IMM16, m9_sub16(k, k->s, V16); ESPERA(1)) \
-    OP(0x8D, "BSR", REL8, LLAMADA, ESPERA(3); m9_llamar(g, DESTINO)) \
+    OP(0x8D, "BSR", REL8, LLAMADA, ESPERA(3); JUNTOS(3); m9_llamar(g, DESTINO)) \
     M9_TRES(OP, 0x9D, "JSR", LLAMADA, ESPERA(2); m9_llamar(g, ea)) \
     M9_CUATRO(OP, 0x8E, "LDX", IMM16, k->x = m9_ld16(k, V16)) \
     M9_CUATRO(OP, 0x18E, "LDY", IMM16, k->y = m9_ld16(k, V16)) \

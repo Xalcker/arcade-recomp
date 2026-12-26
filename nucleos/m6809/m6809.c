@@ -155,9 +155,8 @@ void m6809_linea_nmi(M6809 *k, int nivel)
 }
 
 /* Lo que nombra la tabla, sacado de la instrucción */
-#define V8 (in.modo == M9_IMM8 ? (uint8_t)in.dato : in.modo == M9_IDX ? LEE(ea) : LEE_YA(ea))
+#define V8 (in.modo == M9_IMM8 ? (uint8_t)in.dato : LEE(ea))
 #define V16 (in.modo == M9_IMM16 ? in.dato : LEE16(ea))
-#define GUARDA8(v) (in.modo == M9_IDX ? GUARDA(v) : GUARDA_YA(v))
 #define PB in.pb
 #define DESTINO in.destino
 

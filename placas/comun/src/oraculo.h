@@ -18,7 +18,7 @@
 
 typedef struct {
     const char *nombre;         /* «ram», «ram_sin_pila»... */
-    const char *cpu;            /* "main" o "audio" */
+    const char *cpu;            /* "main", "audio" u otra, como "sub" */
     uint32_t dir, tam;
     const uint8_t *datos;       /* de dónde se leen al tomar la muestra */
     int binario;                /* 1: va también en cuadro_NNNNN.bin (oraculo_binarios) */
@@ -26,12 +26,12 @@ typedef struct {
 
 typedef struct {
     char tipo;                  /* 'W' o 'R' */
-    const char *cpu;            /* "main" o "audio" */
+    const char *cpu;
     uint32_t desde, hasta;      /* incluidos; en el 68000, de una dirección par a una impar */
     unsigned primeras;          /* cuántas se anotan (0 = todas) */
 } OraculoObserva;
 
-#define ORACULO_REGIONES 8
+#define ORACULO_REGIONES 12
 #define ORACULO_OBSERVA  16
 
 typedef struct {
@@ -92,5 +92,7 @@ void oraculo_escritura8(const void *placa, uint32_t a, uint8_t dato);
 void oraculo_lectura(const void *placa, uint32_t a, uint16_t valor, int bytes);
 /* Escritura de la CPU de sonido, en el cuadro que lleva el volcado en este momento */
 void oraculo_audio(const void *placa, uint16_t dir, uint8_t dato);
+/* La de cualquier otra CPU de 8 bits, por el nombre que lleva en la forma */
+void oraculo_escritura_de(const void *placa, const char *cpu, uint16_t dir, uint8_t dato);
 
 #endif

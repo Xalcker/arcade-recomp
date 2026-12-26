@@ -5,7 +5,9 @@
 --   dofile(aqui .. "../../../placas/comun/mame/volcar_programa.lua") {
 --     programa = { 0x000000, 0x03FFFF },         -- por dónde ve su ROM la CPU principal: la primera y la última dirección. Si la
 --                                                -- tiene en varios tramos, { { 0x0000, 0x3FFF }, { 0x8000, 0xBFFF } }; lo de en medio, en 0.
---                                                -- Con bancos no la ve entera: el nombre de su región ("maincpu")
+--                                                -- Con bancos no la ve entera: el nombre de su región ("maincpu") o, si
+--                                                -- aquí va en otro orden, sus tramos: { "maincpu", { 0x10000, 0x2FFFF },
+--                                                -- { 0x8000, 0xFFFF } }
 --     regiones = { "soundcpu", "gfx1" },         -- las demás, con el nombre de la ficha: las de RunPlaca.regiones
 --   }
 --
@@ -32,11 +34,12 @@ return function(t)
     f:close()
   end
 
-  local function region(etiqueta)
+  local function region(etiqueta, primera, ultima)
     local r = assert(maquina.memory.regions[":" .. etiqueta], "volcar_programa.lua: MAME no tiene la región " .. etiqueta)
     local trozos, bytes = {}, {}
-    for desde = 0, r.size - 1, 4096 do
-      local n = math.min(4096, r.size - desde)
+    ultima = ultima or r.size - 1
+    for desde = primera or 0, ultima, 4096 do
+      local n = math.min(4096, ultima + 1 - desde)
       for i = 1, n do bytes[i] = r:read_u8(desde + i - 1) end
       trozos[#trozos + 1] = string.char(table.unpack(bytes, 1, n))
     end
@@ -45,6 +48,10 @@ return function(t)
 
   if type(t.programa) == "string" then
     escribir("rom", region(t.programa))
+  elseif type(t.programa[1]) == "string" then
+    local rom = {}
+    for i = 2, #t.programa do rom[#rom + 1] = region(t.programa[1], table.unpack(t.programa[i])) end
+    escribir("rom", table.concat(rom))
   else
     local tramos, rom, siguiente = type(t.programa[1]) == "table" and t.programa or { t.programa }, {}, nil
     for _, r in ipairs(tramos) do

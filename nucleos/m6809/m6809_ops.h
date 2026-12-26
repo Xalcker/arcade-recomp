@@ -18,25 +18,13 @@ typedef struct M6809_HOST M9Host;
 #define F6809_ESCRIBIR m6809_escribir
 #include "../familia6809/familia6809_ops.h"
 
-/* MAME reparte el tiempo entre las CPU en tramos, y mira si el suyo se acabó antes de cada acceso. Antes del dato de una instrucción de 8 bits
- * con el modo directo o el extendido no mira: ese acceso puede caer un ciclo más allá del tramo. La placa que siga esos tramos lo ve en
- * cpu.sin_mirar. Se leyó en la referencia; falta medirlo con una placa que lo use */
-static inline uint8_t m9_leer_ya(M9Host *g, uint16_t a)
-{
-    g->cpu.sin_mirar = 1;
-    const uint8_t v = LEE(a);
-    g->cpu.sin_mirar = 0;
-    return v;
-}
-static inline void m9_escribir_ya(M9Host *g, uint16_t a, uint8_t v)
-{
-    g->cpu.sin_mirar = 1;
-    ESCRIBE(a, v);
-    g->cpu.sin_mirar = 0;
-}
-#define LEE_YA(a) m9_leer_ya(g, (a))
+/* Los últimos n ciclos van de golpe: entre ellos, MAME no mira si se acabó el tramo de la CPU (m6809_se_para_en). Con `antes`, los de otro
+ * grupo que va justo delante. Los demás ciclos van de uno en uno */
+#define JUNTOS(n) JUNTOS_TRAS(n, 0)
+#define JUNTOS_TRAS(n, antes) (g->cpu.juntos_hasta = g->cyc, g->cpu.juntos = (uint8_t)((antes) << 4 | (n)))
+
+/* Escribe en ea el resultado de una ST de 8 bits */
 #define GUARDA(v) ESCRIBE(ea, v)
-#define GUARDA_YA(v) m9_escribir_ya(g, ea, (v))
 
 static inline uint8_t m9_neg8(M6809 *k, uint8_t v) { return m9_sub8(k, 0, v, 0); }
 
@@ -51,10 +39,20 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
         [M9_INVALIDO] = 1, [M9_EXTENDIDO] = 1, [M9_DIRECTO] = 1, [M9_POSINC1] = 3, [M9_POSINC2] = 4, [M9_PREDEC1] = 3, [M9_PREDEC2] = 4,
         [M9_DESP5] = 2, [M9_DESP8] = 1, [M9_DESP16] = 3, [M9_CERO] = 1, [M9_CON_A] = 2, [M9_CON_B] = 2, [M9_CON_D] = 5, [M9_CORCHETES] = 1,
     };
+#ifdef M6809_ES_6309
+    enum { TRAS_INDIRECTO = 2 };                /* el HD6309 los junta con el byte que acaba de leer */
+#define M9_DE_GOLPE (forma > M9_DIRECTO ? n + 1 : 0)
+#else
+    enum { TRAS_INDIRECTO = 0 };                /* el MC6809 vuelve a leer la instrucción que sigue, una o dos veces, y junta los demás */
+#define M9_DE_GOLPE (forma == M9_DESP16 ? n : forma == M9_CON_D ? 3 : n > 2 ? n - 1 : 0)
+#endif
     M6809 *k = &g->cpu;
     uint16_t *r = reg == M9_X ? &k->x : reg == M9_Y ? &k->y : reg == M9_U ? &k->u : reg == M9_S ? &k->s : &base_pc;
     uint16_t ea = *r;
-    ESPERA(ciclos[forma] + (forma == M9_DESP16 && reg == M9_PC));
+    const int n = ciclos[forma] + (forma == M9_DESP16 && reg == M9_PC);
+    ESPERA(n);
+    if (M9_DE_GOLPE) JUNTOS(M9_DE_GOLPE);
+#undef M9_DE_GOLPE
     switch (forma) {
     case M9_CERO: break;
     case M9_EXTENDIDO: case M9_CORCHETES: ea = dato; break;
@@ -73,6 +71,7 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
     if (indirecto) {
         ea = LEE16(ea);
         ESPERA(1);
+        if (TRAS_INDIRECTO) JUNTOS(TRAS_INDIRECTO);
     }
     return ea;
 }
@@ -85,10 +84,10 @@ __attribute__((always_inline)) static inline uint16_t m9_direccion(M9Host *g, in
 #else
 #define M9_SACADO(p) (void)LEE(p)
 #endif
-static inline void m9_pshs(M9Host *g, int r) { ESPERA(2); (void)LEE(g->cpu.s); m9_meter_s(g, r); }
-static inline void m9_pshu(M9Host *g, int r) { ESPERA(2); (void)LEE(g->cpu.u); m9_meter_u(g, r); }
-static inline void m9_puls(M9Host *g, int r) { ESPERA(2); m9_sacar_s(g, r); M9_SACADO(g->cpu.s); }
-static inline void m9_pulu(M9Host *g, int r) { ESPERA(2); m9_sacar_u(g, r); M9_SACADO(g->cpu.u); }
+static inline void m9_pshs(M9Host *g, int r) { ESPERA(2); JUNTOS(2); (void)LEE(g->cpu.s); m9_meter_s(g, r); }
+static inline void m9_pshu(M9Host *g, int r) { ESPERA(2); JUNTOS(2); (void)LEE(g->cpu.u); m9_meter_u(g, r); }
+static inline void m9_puls(M9Host *g, int r) { ESPERA(2); JUNTOS(2); m9_sacar_s(g, r); M9_SACADO(g->cpu.s); }
+static inline void m9_pulu(M9Host *g, int r) { ESPERA(2); JUNTOS(2); m9_sacar_u(g, r); M9_SACADO(g->cpu.u); }
 
 static inline void m9_rts(M9Host *g)
 {
@@ -111,6 +110,13 @@ static inline void m9_llamar(M9Host *g, uint16_t a)
     m9_meter16s(g, g->cpu.pc);
     g->cpu.pc = a;
 }
+
+/* EXG y TFR no miran el tramo entre su código y su byte; el HD6309, tampoco después */
+#ifdef M6809_ES_6309
+#define M9_JUNTOS_REG(n) JUNTOS((n) + 2)
+#else
+#define M9_JUNTOS_REG(n) JUNTOS_TRAS(n, 2)
+#endif
 
 /* --- EXG y TFR ---
  * El byte lleva el origen en los bits 4-7 y el destino en los bits 0-3: 0 = D, 1 = X, 2 = Y, 3 = U, 4 = S, 5 = PC, 8 = A, 9 = B, 10 = CC y
@@ -174,6 +180,7 @@ static inline void m9_tfr(M9Host *g, int pb)
     if ((pb & 15) == 4) k->lds = 1;
 #endif
     ESPERA(4);
+    M9_JUNTOS_REG(4);
 }
 
 static inline void m9_exg(M9Host *g, int pb)
@@ -189,6 +196,7 @@ static inline void m9_exg(M9Host *g, int pb)
     m9_reg_poner(k, pb >> 4, v2);
 #endif
     ESPERA(6);
+    M9_JUNTOS_REG(6);
 }
 
 /* --- Las interrupciones por programa y las esperas --- */

@@ -57,7 +57,7 @@ static void encender(void)
 static void tramo(void)
 {
     memset(anotado, 0, sizeof anotado);
-    reparto_tramo(&r, &PLACA, NULL);
+    reparto_tramo(&r, &PLACA, NULL, r.limite + (unsigned)de_mas[0]);
 }
 
 static void los_plazos(void)
@@ -76,6 +76,16 @@ static void los_plazos(void)
     OK(!strcmp(anotado, "c1:25 c2:25 ") && r.cpu[1].ciclos == 53);
     tramo();
     OK(!strcmp(anotado, "c1:22 c2:25 ") && r.cpu[1].ciclos == 75 && r.limite == 200);
+    /* Si la principal se pasó dos ciclos, en el tramo que sigue, de ciclo y medio, no corre: no lo acorta, y el reloj vence ahí mismo */
+    encender();
+    reparto_reloj(&r, 0, 103u * 333333333333u / 2u);
+    reparto_empezar(&r);
+    de_mas[0] = 2;
+    tramo();
+    OK(!strcmp(anotado, "c1:25 c2:25 ") && r.base == 25u * 666666666666u && r.cpu[0].ciclos == 52 && !r.corrio && r.limite == 52);
+    de_mas[0] = 0;
+    tramo();
+    OK(!strcmp(anotado, "r0:0 ") && r.limite == 101);
 }
 
 static void los_relojes(void)
@@ -147,21 +157,6 @@ static void las_paradas(void)
     OK(!strcmp(anotado, "c1:25 c2:25 ") && r.cpu[1].ciclos == 125);
 }
 
-/* Un acceso sin mirar el tramo cae todavía en él, pero solo uno, y solo si la principal corrió */
-static void el_que_se_pasa(void)
-{
-    encender();
-    reparto_empezar(&r);
-    OK(!reparto_se_pasa(&r, 49) && reparto_se_pasa(&r, 50) && !reparto_se_pasa(&r, 50) && r.limite == 51);
-    tramo();
-    OK(r.base == 25u * 666666666666u && r.cpu[0].ciclos == 51 && r.limite == 100);
-
-    encender();
-    reparto_reloj(&r, 0, 1000);
-    reparto_empezar(&r);
-    OK(!r.corrio && !reparto_se_pasa(&r, 0));
-}
-
 /* Las horas dan la vuelta a los 18.4 segundos, y no se nota */
 static void mucho_despues(void)
 {
@@ -169,7 +164,7 @@ static void mucho_despues(void)
     reparto_empezar(&r);
     for (long i = 0; i < 60000L * 40; i++) {
         anotado[0] = 0;
-        reparto_tramo(&r, &PLACA, NULL);
+        reparto_tramo(&r, &PLACA, NULL, r.limite);
     }
     OK(!strcmp(anotado, "c1:25 c2:25 ") && r.cpu[0].ciclos == 120000000u && r.cpu[1].ciclos == 60000000u && r.cpu[2].ciclos == 60000000u);
 }
@@ -180,7 +175,6 @@ int main(void)
     los_relojes();
     los_cambios();
     las_paradas();
-    el_que_se_pasa();
     mucho_despues();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos != 0;

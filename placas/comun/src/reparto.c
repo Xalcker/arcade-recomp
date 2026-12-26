@@ -108,9 +108,9 @@ void reparto_empezar(Reparto *r)
     r->limite = r->cpu[0].ciclos + n;
 }
 
-void reparto_tramo(Reparto *r, const RepartoPlaca *p, void *g)
+void reparto_tramo(Reparto *r, const RepartoPlaca *p, void *g, uint64_t hechos)
 {
-    if (r->corrio) llego(r, &r->cpu[0], r->limite);
+    if (r->corrio) llego(r, &r->cpu[0], hechos);
     /* Primero las que ejecutan y después las paradas, como en MAME */
     for (int paradas = 0; paradas < 2; paradas++)
         for (int i = 1; i < r->cpus; i++) {
