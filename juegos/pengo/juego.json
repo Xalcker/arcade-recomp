@@ -1,0 +1,48 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "pengo",
+  "sets": [
+    {
+      "set": "pengo", "padre": null, "anio": "1982", "fabricante": "Sega",
+      "titulo": "Pengo (World, not encrypted, rev A)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "epr-5128.ic8", "tam": 4096, "crc": "3dfeb20e"},
+        {"nombre": "epr-5129.ic7", "tam": 4096, "crc": "1db341bd"},
+        {"nombre": "epr-5130.ic15", "tam": 4096, "crc": "7c2842d5"},
+        {"nombre": "epr-5131a.ic14", "tam": 4096, "crc": "6e3c1f2f"},
+        {"nombre": "epr-5132.ic21", "tam": 4096, "crc": "95f354ff"},
+        {"nombre": "epr-5133.ic20", "tam": 4096, "crc": "0fdb04b8"},
+        {"nombre": "epr-5134.ic32", "tam": 4096, "crc": "e5920728"},
+        {"nombre": "epr-5135a.ic31", "tam": 4096, "crc": "13de47ed"},
+        {"nombre": "epr-1640.ic92", "tam": 8192, "crc": "d7eec6cd"},
+        {"nombre": "epr-1695.ic105", "tam": 8192, "crc": "5bfd26e9"},
+        {"nombre": "pr1633.ic78", "tam": 32, "crc": "3a5844ec"},
+        {"nombre": "pr1634.ic88", "tam": 1024, "crc": "766b139b"},
+        {"nombre": "pr1635.ic51", "tam": 256, "crc": "c29dea27"},
+        {"nombre": "pr1636.ic70", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "pengoj", "padre": "pengo", "anio": "1982", "fabricante": "Sega",
+      "titulo": "Pengo (Japan, not encrypted)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "epr-5120.ic8", "tam": 4096, "crc": "f01afb60"},
+        {"nombre": "epr-5121.ic7", "tam": 4096, "crc": "2eb38353"},
+        {"nombre": "epr-5122.ic15", "tam": 4096, "crc": "c33400d7"},
+        {"nombre": "epr-5123.ic14", "tam": 4096, "crc": "6a85c6a2"},
+        {"nombre": "epr-5124.ic21", "tambien": ["epr-5132.ic21"], "tam": 4096, "crc": "95f354ff"},
+        {"nombre": "epr-5125.ic20", "tam": 4096, "crc": "1a42310f"},
+        {"nombre": "epr-5126.ic32", "tambien": ["epr-5134.ic32"], "tam": 4096, "crc": "e5920728"},
+        {"nombre": "epr-5127.ic31", "tam": 4096, "crc": "a7d3d1d6"},
+        {"nombre": "epr-1640.ic92", "tam": 8192, "crc": "d7eec6cd"},
+        {"nombre": "epr-1695.ic105", "tam": 8192, "crc": "5bfd26e9"},
+        {"nombre": "pr1633.ic78", "tam": 32, "crc": "3a5844ec"},
+        {"nombre": "pr1634.ic88", "tam": 1024, "crc": "766b139b"},
+        {"nombre": "pr1635.ic51", "tam": 256, "crc": "c29dea27"},
+        {"nombre": "pr1636.ic70", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}
