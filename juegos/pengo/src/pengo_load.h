@@ -8,12 +8,12 @@
 #include "pengo.h"
 #include "roms.h"
 
-enum { PENGO_REG_PROG, PENGO_REG_GFX1, PENGO_REG_PROMS, PENGO_REG_NAMCO, PENGO_REGIONES };
+enum { PENGO_REG_PROG, PENGO_REG_GFX, PENGO_REG_PROMS, PENGO_REG_ONDAS, PENGO_REGIONES };
 
 extern const ArcadeMaquina pengo_maquina;
 extern const ArcadeSets pengo_roms;
 
-/* Carga un set entero. 0 si va bien; si no, 1, un mensaje en err y nada cambiado */
+/* Carga un set entero y pone sus interruptores de fábrica. 0 si va bien; si no, 1, un mensaje en err y nada cambiado */
 int pengo_cargar_set(Pengo *g, const char *carpeta, const char *set, char *err, size_t errn);
 
 /* Una imagen cruda del programa del Z80 (roms_imagen), con las demás regiones en cero: es para probar el emulador y el

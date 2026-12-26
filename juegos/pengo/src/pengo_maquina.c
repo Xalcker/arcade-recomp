@@ -6,13 +6,11 @@
 
 const ArcadeMaquina pengo_maquina = {
     .chip = {
-        { "maincpu", "Zilog Z80", 3072000 },
-        { "namco", "Namco WSG", 96000 },
+        { "maincpu", "Zilog Z80", PENGO_RELOJ },
+        { "namco",   "Namco WSG", PENGO_RELOJ / 32u },
     },
-    .ancho = PENGO_ANCHO, .alto = PENGO_ALTO, .audio_hz = PENGO_AUD_HZ,
-    .pantalla = { .pixel_hz = 6144000, .pixeles = 384, .lineas = 264, .vblank = 224, .cuadro = 224 },
-    /* POR COMPLETAR (G2): en qué línea sale cada IRQ, su nivel y quién la suelta (ARCADE_HOLD_LINE, la CPU al atenderla;
-     * ARCADE_ASSERT_LINE, el juego), y a los cuántos milisegundos reinicia el perro guardián (sin él, 0) */
-    .irq = { { 224, PENGO_IRQ_CUADRO, ARCADE_HOLD_LINE } },
-    .perro_ms = 3000,
+    .ancho = PENGO_ANCHO, .alto = PENGO_ALTO, .rotacion = 90, .audio_hz = PENGO_AUD_HZ,
+    .pantalla = { .pixel_hz = PENGO_PIXEL, .pixeles = 384, .lineas = 264, .vblank = 224, .cuadro = 224 },
+    .irq = { { 224, 1, ARCADE_ASSERT_LINE } },
+    .perro_cuadros = 16,
 };

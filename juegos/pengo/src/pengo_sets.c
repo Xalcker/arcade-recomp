@@ -7,17 +7,21 @@
 /* Los que llevan todos los sets */
 static const RomTrozo comunes[] = {
     { "epr-1640.ic92", 0, 0x2000, 0xd7eec6cdu, "e542bcc28f292be9a0a29d949de726e0b55e654a",
-      PENGO_REG_GFX1, ROM_LINEAL, 0, 0x0, 0x2000, 0x0 },
+      PENGO_REG_GFX, ROM_LINEAL, 0, 0x0, 0x1000, 0x0 },
+    { "epr-1640.ic92", 0, 0x2000, 0xd7eec6cdu, "e542bcc28f292be9a0a29d949de726e0b55e654a",
+      PENGO_REG_GFX, ROM_LINEAL, 0, 0x1000, 0x1000, 0x2000 },
     { "epr-1695.ic105", 0, 0x2000, 0x5bfd26e9u, "bdec535e486b43a8f5550334beff423eeace10b2",
-      PENGO_REG_GFX1, ROM_LINEAL, 0, 0x0, 0x2000, 0x1000 },
+      PENGO_REG_GFX, ROM_LINEAL, 0, 0x0, 0x1000, 0x1000 },
+    { "epr-1695.ic105", 0, 0x2000, 0x5bfd26e9u, "bdec535e486b43a8f5550334beff423eeace10b2",
+      PENGO_REG_GFX, ROM_LINEAL, 0, 0x1000, 0x1000, 0x3000 },
     { "pr1633.ic78", 0, 0x20, 0x3a5844ecu, "680eab0e1204c9b74adc11588461651b474021bb",
       PENGO_REG_PROMS, ROM_LINEAL, 0, 0x0, 0x20, 0x0 },
     { "pr1634.ic88", 0, 0x400, 0x766b139bu, "3fcd66610fcaee814953a115bf5e04788923181f",
       PENGO_REG_PROMS, ROM_LINEAL, 0, 0x0, 0x400, 0x20 },
     { "pr1635.ic51", 0, 0x100, 0xc29dea27u, "563c9770028fe39188e62630711589d6ed242a66",
-      PENGO_REG_NAMCO, ROM_LINEAL, 0, 0x0, 0x100, 0x0 },
+      PENGO_REG_ONDAS, ROM_LINEAL, 0, 0x0, 0x100, 0x0 },
     { "pr1636.ic70", 0, 0x100, 0x77245b66u, "0c4d0bee858b97632411c440bea6948a74759746",
-      PENGO_REG_NAMCO, ROM_LINEAL, 0, 0x0, 0x100, 0x100 },
+      PENGO_REG_ONDAS, ROM_LINEAL, 0, 0x0, 0x100, 0x100 },
 };
 
 static const RomTrozo t_pengo[] = {
