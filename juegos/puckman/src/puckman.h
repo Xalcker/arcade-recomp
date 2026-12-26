@@ -11,11 +11,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "lofi.h"
 #include "metrica.h"
-#include "namco_wsg.h"
+#include "pacman_video.h"
 #include "planificador.h"
+#include "wsg_salida.h"
 #include "z80.h"
+#include "z80_escritura.h"
 
 typedef uint8_t  u8;
 typedef uint16_t u16;
@@ -44,10 +45,7 @@ typedef uint64_t u64;
 #define PM_CRISTAL   18432000u
 #define PM_RELOJ     (PM_CRISTAL / 6u)
 #define PM_PIXEL     (PM_CRISTAL / 3u)
-#define PM_WSG_HZ    (PM_RELOJ / 16u)       /* las muestras del sonido de Namco: dos por cada una del chip (namco_wsg.h) */
-#define PM_AUD_HZ    48000                  /* la salida, estéreo */
-#define PM_FLUJO_ANILLO 8192u               /* las muestras del chip que se guardan, y las de la salida sin leer (potencias de 2) */
-#define PM_AUD_ANILLO   16384u
+#define PM_AUD_HZ    WSG_SALIDA_HZ          /* la salida, estéreo */
 
 /* El latch de 0x5000-0x5007 (un LS259): un bit por salida */
 enum { PM_L_IRQ, PM_L_SONIDO, PM_L_AUXILIAR, PM_L_VOLTEO, PM_L_LUZ1, PM_L_LUZ2, PM_L_MONEDERO, PM_L_CONTADOR };
@@ -74,20 +72,9 @@ typedef struct Puckman {
     u8   mesa;                  /* 1: el mueble de mesa: el jugador 2 tiene su palanca, y la pantalla se voltea en su turno */
     u8   tableros;              /* 1: la prueba de tableros, que da por pasado cada nivel (el «Rack Test» de MAME) */
 
-    /* La escritura en curso, y lo que la imagen de este cuadro todavía no ve (puckman_bus.c y puckman_video.c) */
-    u64  escribe_cyc;           /* cuándo empezó la última instrucción que escribió en el vídeo o en el sonido */
-    u8   escribe_n;             /* y cuántas veces */
-    u8   tardes;
-    struct { u16 donde; u8 antes; } tarde[2];
-
-    /* El sonido (puckman_sonido.c) */
-    NamcoWsg wsg;               /* 0x5040 */
-    float    wsg_f[PM_FLUJO_ANILLO];    /* sus muestras, 1 = fondo de escala */
-    u64      wsg_n;             /* las generadas */
-    Lofi     rs;                /* de su frecuencia a la de la salida */
-    int16_t  salida[PM_AUD_ANILLO];     /* mono */
-    u64      aud_n, aud_leidas;
-    u64      mezclas;           /* hechas: la k-ésima es la del instante k / 50 s */
+    Z80Escritura escritura;     /* la que está en curso en el vídeo o en el sonido */
+    PacmanCorte corte;          /* lo que la imagen de este cuadro todavía no ve */
+    WsgSalida sonido;           /* 0x5040: el generador de Namco, que el Z80 maneja directamente, y la salida */
 
     /* El tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */

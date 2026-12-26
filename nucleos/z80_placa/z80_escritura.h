@@ -35,4 +35,18 @@ static inline int z80_ciclo_escritura(uint8_t b0, uint8_t b1, int n)
     return t + 5 + 3 * n;                                           /* PUSH y RST */
 }
 
+/* Para contar las de una misma instrucción. Va en la estructura de la placa y se vacía al encender */
+typedef struct {
+    uint64_t cyc;               /* cuándo empezó la última instrucción por la que se preguntó */
+    uint8_t  n;                 /* y cuántas veces */
+} Z80Escritura;
+
+/* El ciclo de la escritura en curso. Se llama una vez por cada una, con el cyc de la placa y los dos primeros códigos de la instrucción */
+static inline uint64_t z80_escritura_ciclo(Z80Escritura *e, uint64_t cyc, uint8_t b0, uint8_t b1)
+{
+    if (e->cyc != cyc) e->n = 0;
+    e->cyc = cyc;
+    return cyc + (uint64_t)z80_ciclo_escritura(b0, b1, e->n++);
+}
+
 #endif

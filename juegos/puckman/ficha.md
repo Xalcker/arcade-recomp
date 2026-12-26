@@ -973,7 +973,7 @@ Titan (hack of Pac-Man)
 - Dispositivos según MAME: `z80`, `ls259`, `namco_wsg`.
 - Mapa de memoria de la CPU de sonido y de los chips: no hay CPU de sonido. Los registros del WSG están en 0x5040-0x505F del Z80 y el bit
   1 del latch enciende el sonido. Lo que hace cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md).
-- **La salida (G5)** es mono. MAME la mezcla a 48000 Hz en bloques, 50 veces por segundo, y aquí también (`src/puckman_sonido.c`). Cada
+- **La salida (G5)** es mono. MAME la mezcla a 48000 Hz en bloques, 50 veces por segundo, y aquí también (`nucleos/namco_wsg/wsg_salida.c`). Cada
   escritura del Z80 vale desde su ciclo dentro de la instrucción (`nucleos/z80_placa/z80_escritura.h`). El
   perro guardián apaga el sonido y el chip conserva sus registros.
 

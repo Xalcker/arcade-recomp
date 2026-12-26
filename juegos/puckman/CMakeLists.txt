@@ -10,4 +10,4 @@ cmake_minimum_required(VERSION 3.20)
 project(puckman C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")
-arcade_placa_propia(puckman bus_z80 namco_wsg remuestreo z80 z80_placa)
+arcade_placa_propia(puckman bus_z80 namco_wsg pacman_video remuestreo z80 z80_placa)

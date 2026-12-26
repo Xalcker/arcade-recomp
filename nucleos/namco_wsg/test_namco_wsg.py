@@ -2,7 +2,7 @@
 
     python -m unittest discover -s nucleos/namco_wsg -p "test_*.py"
 
-Compilan `test_namco_wsg.c` con `namco_wsg.c` (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan).
+Compilan `test_namco_wsg.c` y `test_wsg_salida.c` con el núcleo (hace falta un compilador de C: clang, gcc o cc; sin él, se saltan).
 """
 import os
 import shutil
@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+REMUESTREO = os.path.join(os.path.dirname(AQUI), "remuestreo")
 
 
 def compilador():
@@ -18,17 +19,23 @@ def compilador():
 
 
 class Nucleo(unittest.TestCase):
-    def test_en_c(self):
+    def en_c(self, nombre, *fuentes):
         cc = compilador()
         if not cc:
             self.skipTest("sin compilador de C")
         with tempfile.TemporaryDirectory() as d:
-            exe = os.path.join(d, "test_namco_wsg" + (".exe" if os.name == "nt" else ""))
-            subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-o", exe,
-                            os.path.join(AQUI, "test_namco_wsg.c"), os.path.join(AQUI, "namco_wsg.c")], check=True)
+            exe = os.path.join(d, nombre + (".exe" if os.name == "nt" else ""))
+            subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-O1", "-D_CRT_SECURE_NO_WARNINGS", "-I", REMUESTREO, "-o", exe,
+                            os.path.join(AQUI, "test_%s.c" % nombre), *fuentes], check=True)
             r = subprocess.run([exe], capture_output=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("namco_wsg: ok", r.stdout)
+            self.assertIn(nombre + ": ok", r.stdout)
+
+    def test_el_chip(self):
+        self.en_c("namco_wsg", os.path.join(AQUI, "namco_wsg.c"))
+
+    def test_la_salida(self):
+        self.en_c("wsg_salida", os.path.join(AQUI, "namco_wsg.c"), os.path.join(AQUI, "wsg_salida.c"), os.path.join(REMUESTREO, "lofi.c"))
 
 
 if __name__ == "__main__":

@@ -108,7 +108,7 @@ static void t_registros(void)
     for (u16 i = 0; i < 0x20; i++) z80_write(&g, (u16)(0x5040 + i), (u8)(0x50 + i));
     for (u16 i = 0; i < 0x10; i++) z80_write(&g, (u16)(0x7160 + i), (u8)(0xA0 + i));
     int mal = 0;
-    for (u8 i = 0; i < 0x20; i++) mal += g.wsg.reg[i] != (i & 0x0F);
+    for (u8 i = 0; i < 0x20; i++) mal += g.sonido.wsg.reg[i] != (i & 0x0F);
     for (u8 i = 0; i < 0x10; i++) mal += g.sprites_xy[i] != 0xA0 + i;
     CHECK(mal == 0, "%d registros del sonido (de 4 bits) o de los sprites", mal);
     z80_out(&g, 0x1200, 0xFC);
@@ -193,14 +193,14 @@ static void t_perro(void)
     CHECK(g.plan.reinicios == 0, "aguanta 15 vblanks sin que nadie lo toque");
     z80_write(&g, 0x5055, 9);
     z80_write(&g, 0x5001, 1);
-    CHECK(g.wsg.encendido, "el bit 1 del latch enciende el sonido");
+    CHECK(g.sonido.wsg.encendido, "el bit 1 del latch enciende el sonido");
     g.latch = 0xFF;
     g.ram[0] = 0x5A;
     g.cpu.b = 0x77;
     correr(1);
     CHECK(g.plan.reinicios == 1 && g.latch == 0 && g.ram[0] == 0x5A && g.cpu.b == 0x77,
           "reinicia en el 16: apaga el latch y no toca la memoria ni los registros");
-    CHECK(!g.wsg.encendido && g.wsg.reg[0x15] == 9, "el sonido se apaga y conserva sus registros");
+    CHECK(!g.sonido.wsg.encendido && g.sonido.wsg.reg[0x15] == 9, "el sonido se apaga y conserva sus registros");
     CHECK(g.cuadros == 17 && g.plan.fin == plan_ciclo(&g.plan, 17, 0), "y el cuadro sigue");
     correr(14);
     z80_write(&g, 0x50C0, 0);
@@ -272,8 +272,8 @@ static void t_corte(void)
         g.cyc = g.plan.fin - 11u + (unsigned)tarde;
         z80_step(&g, &g.cpu);
         puckman_video_dibujar(&g, rgb);
-        CHECK(g.ram[0x40] == 1 && g.tardes == tarde && rojo(16, 0) == (tarde ? 0 : 0xFF), "escribir %s: %d, %02X",
-              tarde ? "en el corte" : "un ciclo antes", g.tardes, rojo(16, 0));
+        CHECK(g.ram[0x40] == 1 && g.corte.tardes == tarde && rojo(16, 0) == (tarde ? 0 : 0xFF), "escribir %s: %d, %02X",
+              tarde ? "en el corte" : "un ciclo antes", g.corte.tardes, rojo(16, 0));
     }
 }
 
