@@ -2,6 +2,7 @@
 
   FUENTES, INCLUIR     lo mismo que agrega arcade_chasis() en CMake, para las pruebas que compilan sin él
   SIN_PLACA            de FUENTES, lo que no necesita el tipo de una placa (M68K_HOST)
+  REPARTO              la pieza que agrega arcade_reparto()
   RECOMP               lo que el programa con el código recompilado lleva además de lo generado (ARCADE_DESPACHADOR en CMake)
   RUN                  el main de <id>run (arcade_run), que se compila junto al archivo donde la placa define su run_placa
   juegos_de(placa)     los juegos de una placa compartida, sin tener que anotarlos en sus pruebas
@@ -23,6 +24,7 @@ from sets_desde_ficha import juegos_de  # noqa: E402,F401
 SIN_PLACA = [os.path.join(COMUN, "src", n) for n in ("arcade_maquina.c", "roms.c", "oraculo.c", "estado_placa.c")] + [
     os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1")]
 FUENTES = SIN_PLACA + [os.path.join(COMUN, "src", "planificador.c")]
+REPARTO = os.path.join(COMUN, "src", "reparto.c")
 RECOMP = os.path.join(COMUN, "src", "planificador_recomp.c")
 INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1")]
 RUN = os.path.join(COMUN, "src", "run.c")

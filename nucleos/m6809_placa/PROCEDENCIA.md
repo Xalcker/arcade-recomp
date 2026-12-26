@@ -16,8 +16,8 @@ Lo que pone la placa es `m6809_en_rom`, que dice en qué lugar de la ROM está l
 
 - El código recompilado comprueba tras **cada instrucción** si hay algo que atender, y no al final de un bloque. Por eso una interrupción cae en
   la misma instrucción que con el intérprete.
-- La línea IRQ es el nivel 1, la FIRQ, el 2, y la NMI, el 3. La NMI va por flanco: su línea se mueve con `m6809_linea_nmi`, y se oye desde que el
-  programa pone la pila.
+- La línea IRQ es el nivel 1, la FIRQ, el 2, y la NMI, el 3. La NMI va por flanco: su línea la mueve la placa con `m6809_linea_nmi`, y se oye desde
+  que el programa pone la pila. Al atenderla, el planificador se entera igual que con las otras dos.
 - Si el programa cambia de banco, la placa pone `cpu.cambio`, y el código recompilado vuelve al despachador.
 - Parada en `SYNC` o en `CWAI`, la CPU avanza de un ciclo en un ciclo hasta que llega algo.
 

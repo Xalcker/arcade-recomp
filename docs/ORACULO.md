@@ -62,7 +62,8 @@ ir antes del primer registro.
 Cualquier otra clave se guarda y se ignora (compatibilidad hacia delante). Las claves no se repiten, salvo `region`,
 `observa`, `entrada` y `nota`.
 
-**Fuentes.** Una fuente es un espacio de direcciones de una CPU: `main` (la CPU principal) y `audio` (la del sonido).
+**Fuentes.** Una fuente es un espacio de direcciones de una CPU: `main` (la CPU principal), `audio` (la del sonido) y, si la placa lleva otra más,
+el nombre que se le ponga (`sub`, la segunda de Double Dragon).
 Una dirección es la que ve esa CPU (16 bits en el 6809 y el Z80; 24 bits en el 68000).
 
 **Regiones.** `# region ram main 4000 2000` resume `0x2000` bytes de `main` desde `0x4000`. El orden de las líneas

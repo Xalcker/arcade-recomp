@@ -1,4 +1,4 @@
-"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego con placa propia, de 68000, de Z80 o de la CPU Konami, iguales para todos.
+"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego con placa propia, de cualquier CPU del chasis, iguales para todos.
 
 El tests/test_<id>.py de cada juego hereda de Compuertas, pone sus datos y agrega lo que solo tiene él:
 
@@ -182,48 +182,92 @@ def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=(), perro=None, a
     return bytes(m)
 
 
-def programa_konami(ram, pila, irqs, desde=0x8100, rom=0x80000, perro=None, antes=(), vacio=None):
-    """El mismo programa para una placa con la CPU Konami: una imagen de `rom` bytes con la parte fija (0x8000-0xFFFF) al final y bancos
-    de 8 KB desde 0x6000. El bucle también llama a los bancos 1 y 2.
+# Lo que hace programa_6809 en cada CPU de la familia, en hexadecimal: @ es la dirección o el salto, %02X el byte y el número de banco
+KONAMI = dict(
+    pila="48 @",                                        # lds #pila
+    escribir="10 %02X 3A 07 @",                         # lda #byte / sta direccion
+    abrir="3C AF A8 07 @",                              # andcc #~(I|F) / jmp desde
+    contar="C7 07 @",                                   # incw cuenta
+    llamar="AB @",                                      # lbsr subrutina
+    al_banco="%s A9 07 @",                              # ... / jsr ventana
+    en_banco="14 %02X 8F",                              # adda #banco / rts
+    si_van_pocas="41 07 @ 4A 00 96 62 04",              # ldd la primera cuenta / cmpd #150 / bcc +4
+    leer="12 07 @",                                     # lda direccion
+    volver="68 @",                                      # lbra bucle
+    subrutina="54 00 03 8F",                            # addd #3 / rts
+    entrar="", salir_antes="0C 02", salir="0E 02 9F")   # pshs a / puls a / rti
+MC6809 = dict(
+    pila="10 CE @",
+    escribir="86 %02X B7 @",
+    abrir="1C AF 7E @",
+    contar="FC @ C3 00 01 FD @",                        # ldd cuenta / addd #1 / std cuenta
+    llamar="17 @",
+    al_banco="%s BD @",
+    en_banco="8B %02X 39",
+    si_van_pocas="FC @ 10 83 00 96 24 03",
+    leer="B6 @",
+    volver="16 @",
+    subrutina="C3 00 03 39",
+    entrar="34 06", salir_antes="", salir="35 06 3B")   # pshs d / puls d / rti
 
-      desde       dónde empieza el bucle; la subrutina va en desde + 0x80 y los manejadores, desde desde + 0x100
-      irqs        {nivel: [(dirección, byte)]}: 1, la IRQ, y 2, la FIRQ, con lo que hay que escribir para soltarla
-      perro       la dirección que lo toca al leerla
+
+def programa_6809(c, ventana, poner_banco, ram, pila, irqs, rom, desde=0x8100, perro=None, antes=(), vacio=None):
+    """El mismo programa para una placa con una CPU de la familia del 6809: una imagen de `rom` bytes con los bancos uno tras otro y la
+    parte fija (0x8000-0xFFFF) al final. El bucle también llama a los bancos 1 y 2.
+
+      c             KONAMI o MC6809
+      ventana       (dirección, tamaño) de la del banco
+      poner_banco   el código que pone el banco n, como función
+      desde         dónde empieza el bucle; la subrutina va en desde + 0x80 y los manejadores, desde desde + 0x100
+      irqs          {nivel: [(dirección, byte)]}: 1, la IRQ; 2, la FIRQ, y 3, la NMI, con lo que hay que escribir para soltarla
+      perro         la dirección que lo toca al leerla
       antes, vacio     como en programa()
     """
     m = bytearray(rom)
     fija = rom - 0x10000
 
-    def w(pc, codigo, palabra=None):
-        c = bytes.fromhex(codigo) + (struct.pack(">H", palabra & 0xFFFF) if palabra is not None else b"")
-        m[fija + pc:fija + pc + len(c)] = c
-        return pc + len(c)
+    def w(pc, codigo, palabra=0):
+        b = bytes.fromhex(codigo.replace("@", "%04X" % (palabra & 0xFFFF)))
+        m[fija + pc:fija + pc + len(b)] = b
+        return pc + len(b)
 
     def escribir(pc, pares):
         for direccion, byte in pares:
-            pc = w(pc, "10 %02X 3A 07" % byte, direccion)               # lda #byte / sta direccion
+            pc = w(pc, c["escribir"] % byte, direccion)
         return pc
 
-    pc = escribir(w(0x8000, "48", pila), antes)                         # lds #pila
-    w(pc, "3C AF A8 07", desde)                                         # andcc #~(I|F) / jmp desde
-    w(0xFFFE, "", 0x8000)
-    pc = w(desde, "C7 07", ram + 0x10)                                  # incw vueltas
-    pc = w(pc, "AB", desde + 0x80 - (pc + 3))                           # lbsr subrutina
+    pc = escribir(w(0x8000, c["pila"], pila), antes)
+    w(pc, c["abrir"], desde)
+    w(0xFFFE, "@", 0x8000)
+    pc = w(desde, c["contar"], ram + 0x10)
+    pc = w(pc, c["llamar"], desde + 0x80 - (pc + 3))
     for banco in (1, 2):
-        pc = w(pc, "38 %02X A9 07" % banco, 0x6000)                     # setln #banco / jsr 6000
-        m[banco * 0x2000:banco * 0x2000 + 3] = bytes((0x14, banco, 0x8F))       # adda #banco / rts
+        pc = w(pc, c["al_banco"] % poner_banco(banco), ventana[0])
+        en_banco = bytes.fromhex(c["en_banco"] % banco)
+        m[banco * ventana[1]:banco * ventana[1] + len(en_banco)] = en_banco
     if perro is not None:
-        pc = w(w(pc, "41 07", ram), "4A 00 96 62 04 12 07", perro)      # ldd la primera cuenta / cmpd #150 / bcc +4 / lda perro
+        pc = w(w(pc, c["si_van_pocas"], ram), c["leer"], perro)
     if vacio is not None:
-        pc = w(pc, "12 07", vacio)                                      # lda vacio
-    w(pc, "68", desde - (pc + 3))                                       # lbra bucle
-    w(desde + 0x80, "54 00 03 8F")                                      # addd #3 / rts
+        pc = w(pc, c["leer"], vacio)
+    w(pc, c["volver"], desde - (pc + 3))
+    w(desde + 0x80, c["subrutina"])
     for i, (nivel, reconoce) in enumerate(irqs.items()):
         manejador = desde + 0x100 + 0x20 * i
-        w(0xFFFA - 2 * nivel, "", manejador)
-        pc = escribir(w(w(manejador, "C7 07", ram + 2 * i), "0C 02"), reconoce)         # incw cuenta / pshs a
-        w(pc, "0E 02 9F")                                               # puls a / rti
+        w({1: 0xFFF8, 2: 0xFFF6, 3: 0xFFFC}[nivel], "@", manejador)
+        pc = w(w(w(manejador, c["entrar"]), c["contar"], ram + 2 * i), c["salir_antes"])
+        w(escribir(pc, reconoce), c["salir"])
     return bytes(m)
+
+
+def programa_konami(rom=0x80000, **mas):
+    """programa_6809() con la CPU Konami, que pone el banco con SETLN: son de 8 KB, desde 0x6000."""
+    return programa_6809(KONAMI, (0x6000, 0x2000), lambda n: "38 %02X" % n, rom=rom, **mas)
+
+
+def programa_m6809(ventana, puerto, **mas):
+    """programa_6809() con un 6809. puerto: (dirección, bit, lo demás), lo que hay que escribir para poner el banco: n << bit | lo demás."""
+    direccion, bit, fijo = puerto
+    return programa_6809(MC6809, ventana, lambda n: "86 %02X B7 %04X" % (n << bit | fijo, direccion), **mas)
 
 
 # Lo que cambia con la CPU principal: la macro con que se compila (placas/comun/src/cpu.h), su recompilador, su programa inventado y dónde
@@ -231,6 +275,7 @@ def programa_konami(ram, pila, irqs, desde=0x8100, rom=0x80000, perro=None, ante
 CPUS = {
     "m68k": ([], "m68k_gen", programa, lambda p: p["desde"]),
     "konami": (["-DPLACA_CPU_KONAMI"], "konami_gen", programa_konami, lambda p: p.get("rom", 0x80000) - 0x10000 + p.get("desde", 0x8100)),
+    "m6809_placa": (["-DPLACA_CPU_M6809"], "m6809_gen", programa_m6809, lambda p: p["rom"] - 0x10000 + p.get("desde", 0x8100)),
     "z80": (["-DPLACA_CPU_Z80"], "z80_gen", programa_z80, lambda p: p.get("desde", 0x100)),
 }
 
@@ -242,6 +287,7 @@ class Juego:
         self.carpeta = os.path.abspath(carpeta)
         self.id = os.path.basename(self.carpeta)
         cmake = leer(self.en("CMakeLists.txt"))
+        propios = re.search(r"^\w+_juego\(%s ([^)]*)\)" % re.escape(self.id), cmake, re.MULTILINE)     # los que agrega a los de la placa
         compartida = re.search(r'^include\("\$\{CMAKE_CURRENT_SOURCE_DIR\}/\.\./\.\./(placas/(?!comun/)[^"]+)"\)', cmake, re.MULTILINE)
         if compartida:
             cmake = leer(os.path.join(chasis.RAIZ, compartida.group(1)))
@@ -254,8 +300,9 @@ class Juego:
         def de_la_placa(*partes):
             return sorted(glob.glob(os.path.join(self.placa, *partes))) if self.placa else []
 
-        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in llamada.group(2).split()]
-        self.cpu = next(c for c in CPUS if c in llamada.group(2).split())
+        nombres = llamada.group(2).replace("${ARGN}", propios.group(1) if propios else "").split()
+        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in nombres]
+        self.cpu = next(c for c in CPUS if c in nombres)
         self.driver = [self.en("driver.c")] + de_la_placa("src", "*_driver.c")
         self.run = [self.en("tools", self.id + "run.c")] + de_la_placa("tools", "*run.c")
         self.recomp = (de_la_placa("tools", "*recomp.c") or [self.en("tools", self.id + "recomp.c")])[0]
@@ -263,6 +310,8 @@ class Juego:
         self.tabla = os.path.basename(glob.glob(self.en("src", "*_sets.c"))[0])
         self.pruebas = glob.glob(self.en("tests", "test_%s.c" % self.id)) + de_la_placa("tests", "test_*.c")
         self.fuentes = [f for f in sorted(glob.glob(self.en("src", "*.c"))) + de_la_placa("src", "*.c") if f not in self.driver] + chasis.FUENTES
+        if "arcade_reparto(" in cmake:
+            self.fuentes.append(chasis.REPARTO)
         self.fuentes += [f for n in nucleos for f in sorted(glob.glob(os.path.join(n, "*.c"))) if not os.path.basename(f).startswith("test_")]
         self.incluir = [self.en("src")] + ([os.path.join(self.placa, d) for d in ("src", "tools")] if self.placa else [])
         self.incluir += chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.cpu != "m68k" else [])
@@ -346,7 +395,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     CON_TRAZA = ()                  # los sets que en G3 necesitan la traza de una partida, porque el análisis no ve todo su código
     CUADROS_DRIVER = 2100           # cuando la prueba del driver ya está jugando
     DESFASE_AUDIO = 0               # cuántas muestras después que en MAME puede empezar el primer sonido
-    PROGRAMA = None                 # los argumentos del programa inventado de su CPU: programa(), programa_z80() o programa_konami()
+    PROGRAMA = None                 # los argumentos del programa inventado de su CPU: programa(), programa_z80(), programa_konami()...
 
     @classmethod
     def setUpClass(cls):

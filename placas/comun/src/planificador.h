@@ -86,8 +86,8 @@ typedef struct {
     /* 1: la placa no tiene más CPU que la principal ni más IRQ que la del vblank, como Pac-Man. MAME la corre entonces en tramos largos,
      * y en los primeros cuadros eso cambia en qué ciclo la detiene (ver una_pizca_antes) */
     int una_cpu;
-    /* 1: el tiempo de las CPU lo reparte la placa como MAME (reparto.h). Las líneas caen entonces en el ciclo en que termina el tramo que
-     * llega hasta ellas, con las horas en attosegundos enteros */
+    /* 1: el tiempo de las CPU lo reparte la placa como MAME (reparto.h). Las líneas caen entonces donde termina el tramo que llega hasta
+     * ellas, con las horas en attosegundos enteros: en el primer acceso que ya no es de él */
     int reparto;
     /* Con un volcado abierto (oraculo.h): tras cada instrucción, y al reconocer una IRQ, con el ciclo en que termina */
     void (*volcado)(struct PLACA *g);

@@ -10,10 +10,11 @@
  * La CPU principal (la 0) no la corre el reparto: la corre el planificador, instrucción por instrucción. La placa pone plan_placa.exacta y
  * plan_placa.reparto, y entonces:
  *
- *   - deja una alarma (plan_alarma) en `limite`, el ciclo en que termina la parte de la principal en este tramo. Al sonar llama a
- *     reparto_tramo, que corre a las demás, atiende los relojes y empieza el tramo siguiente, y pone la alarma en el nuevo límite;
+ *   - deja una alarma (plan_alarma) donde termina la parte de la principal en este tramo. `limite` son los ciclos que lleva hechos ahí; en las
+ *     CPU cuyo cyc dice cuándo termina cada acceso (la familia del 6809), el primero que ya no cabe es el de cyc = limite + 1. Al sonar
+ *     llama a reparto_tramo, que corre a las demás, atiende los relojes y empieza el tramo siguiente, y la pone en el nuevo límite;
  *   - su bus llama a PLAN_AL_DIA antes de cada acceso a algo que no sea ROM, y a reparto_acceso antes de los que puedan pedir algo;
- *   - pide los cambios con reparto_linea y reparto_avisar, que cortan el tramo: después, la alarma va otra vez en `limite`.
+ *   - pide los cambios con reparto_linea y reparto_avisar, que cortan el tramo: después, la alarma se pone otra vez.
  *
  * No sabe de qué CPU ni de qué chips se trata: eso lo dice la RepartoPlaca.
  */
@@ -63,7 +64,7 @@ typedef struct {
     uint32_t orden;             /* el del siguiente reloj que se ponga */
     uint64_t plazo;             /* lo más que dura un tramo */
     uint64_t base, objetivo;    /* el tramo de ahora */
-    uint64_t limite;            /* el ciclo en que termina la parte de la principal */
+    uint64_t limite;            /* los ciclos que la principal lleva hechos cuando termina su parte */
     uint64_t ahora;             /* la hora del acceso en curso o de lo que se está atendiendo */
     uint64_t acceso;            /* si es un acceso de la principal, el ciclo en que termina */
     RepartoReloj reloj[REPARTO_RELOJES + REPARTO_AVISOS];
@@ -80,17 +81,9 @@ typedef struct {
 void reparto_encender(Reparto *r, int cpus, const uint32_t *hz, uint32_t plazo_hz);
 void reparto_empezar(Reparto *r);
 
-/* La principal ya hizo su parte: corre a las demás, atiende los relojes y empieza el tramo siguiente */
-void reparto_tramo(Reparto *r, const RepartoPlaca *p, void *g);
-
-/* Un acceso que MAME hace sin mirar si se acabó el tramo, en el ciclo `cyc`: si es justo el primero de después, todavía es de este. 1 si es así,
- * y entonces hay que mover la alarma y no hacer el tramo */
-static inline int reparto_se_pasa(Reparto *r, uint64_t cyc)
-{
-    if (cyc != r->limite || !r->corrio) return 0;
-    r->limite++;
-    return 1;
-}
+/* La principal ya hizo su parte y lleva `hechos` ciclos: `limite`, o más si se pasó. Corre a las demás, atiende los relojes y empieza el tramo
+ * siguiente. Una CPU que se pasa no acorta el tramo de las otras, y una que no llega, sí: por eso importa el ciclo exacto */
+void reparto_tramo(Reparto *r, const RepartoPlaca *p, void *g, uint64_t hechos);
 
 /* La hora a la que termina ese ciclo de esa CPU */
 static inline uint64_t reparto_hora(const Reparto *r, int cpu, uint64_t ciclo) { return ciclo * r->cpu[cpu].as_ciclo; }

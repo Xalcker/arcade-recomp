@@ -24,7 +24,6 @@ static inline int konami_por_atender(const Konami *k)
 #define F6809_C(n) konami_##n
 #define F6809_C_HOST struct KONAMI_HOST
 #define F6809_C_SIN_ROM KON_SIN_ROM
-#define F6809_C_NMI KON_LA_NMI
 #define F6809_C_EMPIEZA(k) (!(k)->bloque)
 #define F6809_C_PARADA(k) 0
 #define F6809_C_TRAS(k) ((void)0)

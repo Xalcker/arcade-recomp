@@ -5,7 +5,6 @@
  *   F6809_C(n)            el nombre de cada función: konami_##n, m6809_##n
  *   F6809_C_HOST          la estructura de la placa, con cpu, cyc y trace
  *   F6809_C_SIN_ROM       lo que dice en_rom si no es ROM
- *   F6809_C_NMI           la que no se avisa al planificador (su línea es de la placa)
  *   F6809_C_EMPIEZA(k)    0 si está a la mitad de una instrucción
  *   F6809_C_PARADA(k)     1 si no ejecuta nada hasta la siguiente interrupción
  *   F6809_C_TRAS(k)       lo que se hace tras una instrucción del intérprete
@@ -16,8 +15,8 @@
 /* Dónde está en rom el código que la CPU ve en esa dirección, con el banco de ahora; F6809_C_SIN_ROM si no es ROM. La define la placa */
 uint32_t F6809_C(en_rom)(const F6809_C_HOST *g, uint16_t pc);
 
-/* La CPU acaba de atender una IRQ: el PC de vuelta ya está en la pila, cpu.pc es el del manejador y cyc cuenta la entrada. La define el
- * chasis (placas/comun/src/planificador.c). nivel: el de la IRQ o el de la FIRQ */
+/* La CPU acaba de atender una interrupción: el PC de vuelta ya está en la pila, cpu.pc es el del manejador y cyc cuenta la entrada. La define
+ * el chasis (placas/comun/src/planificador.c). nivel: 1, la IRQ; 2, la FIRQ, y 3, la NMI, cuya línea mueve la placa sin el planificador */
 void F6809_C(int_ack)(F6809_C_HOST *g, int nivel);
 
 /* Atiende la NMI, la FIRQ o la IRQ. 0 si toca ejecutar una instrucción */
@@ -27,7 +26,7 @@ static inline int F6809_C(atender)(F6809_C_HOST *g)
     const uint64_t antes = g->cyc;
     const int cual = F6809_C(entrar)(g);
     METRICA(g, irq, g->cyc - antes);
-    if (cual && cual != F6809_C_NMI) F6809_C(int_ack)(g, cual);
+    if (cual) F6809_C(int_ack)(g, cual);
     return 1;
 }
 
@@ -70,7 +69,6 @@ static inline void F6809_C(correr)(F6809_C_HOST *g, int (*despues)(F6809_C_HOST 
 #undef F6809_C
 #undef F6809_C_HOST
 #undef F6809_C_SIN_ROM
-#undef F6809_C_NMI
 #undef F6809_C_EMPIEZA
 #undef F6809_C_PARADA
 #undef F6809_C_TRAS

@@ -76,7 +76,7 @@ static uint64_t ciclos_antes_de(const Planificador *p, uint64_t n)
 static uint64_t ciclo_de_la_linea(const Planificador *p, uint64_t n)
 {
     const uint64_t x = n * p->fijo.ciclos;
-    if (plan_placa.reparto) return ciclos_antes_de(p, n);
+    if (plan_placa.reparto) return ciclos_antes_de(p, n) + CPU_HORA_AL_TERMINAR;
     if (CPU_HORA_AL_TERMINAR) return (x + p->fijo.entre - 1u) / p->fijo.entre;
     const uint64_t c = x / p->fijo.entre;
     return c - (p->fijo.pizca && c && x % p->fijo.entre == 0 && una_pizca_antes(p, n, c));

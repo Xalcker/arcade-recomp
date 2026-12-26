@@ -32,13 +32,25 @@ typedef struct {
     uint8_t  nmi;               /* ...queda una por atender */
     uint8_t  lds;               /* 1: ya se puso S, y desde ahí oye la NMI */
     uint8_t  espera;            /* M9_EN_SYNC o M9_EN_CWAI: parada hasta que llegue una interrupción */
-    uint8_t  sin_mirar;         /* 1 durante el acceso que MAME hace sin mirar si se acabó su tramo (ver m6809_ops.h) */
     uint8_t  cambio;            /* lo pone la placa si esta instrucción cambió de banco: el código recompilado vuelve al despachador */
     uint8_t  ilegal;            /* 1: pasó por un código que esta CPU no tiene, o que solo hace un HD6309 */
     uint16_t ilegal_pc;         /* y dónde estaba el primero */
+    uint8_t  juntos;            /* cuántos ciclos seguidos gastó de golpe la última vez (JUNTOS, en m6809_ops.h)... */
+    uint64_t juntos_hasta;      /* ...y lo que valía cyc al terminar */
 } M6809;
 
 enum { M9_EN_SYNC = 1, M9_EN_CWAI = 2 };
+
+/* Para repartir el tiempo entre varias CPU como MAME (placas/comun/src/reparto.h). La CPU corre hasta el primer acceso que no cabe en su tramo:
+ * si el tramo es de `ciclos` ciclos contados desde el encendido, dice en cuál se para de verdad. Es ese mismo, salvo que caiga en medio de unos
+ * que gasta de golpe: entonces los termina */
+static inline uint64_t m6809_se_para_en(const M6809 *k, uint64_t ciclos)
+{
+    const uint64_t cyc = ciclos + 1u, juntos = k->juntos & 15u, antes = k->juntos >> 4;
+    if (cyc >= k->juntos_hasta || cyc + juntos + antes <= k->juntos_hasta) return ciclos;
+    if (cyc + juntos > k->juntos_hasta) return k->juntos_hasta - 1u;
+    return cyc + juntos == k->juntos_hasta ? ciclos : k->juntos_hasta - juntos - 1u;
+}
 
 struct M6809_HOST;
 
@@ -127,6 +139,12 @@ int m6809_interpretar(struct M6809_HOST *g);
 /* Entra en la NMI, la FIRQ o la IRQ si toca, también desde SYNC y CWAI. Devuelve cuál (M9_LA_IRQ...), o 0 */
 enum { M9_LA_IRQ = 1, M9_LA_FIRQ = 2, M9_LA_NMI = 3 };
 int m6809_entrar(struct M6809_HOST *g);
+
+/* ¿Hay algo que atender antes de la siguiente instrucción? Es la misma regla que m6809_entrar */
+static inline int m6809_por_atender(const M6809 *k)
+{
+    return k->nmi || (k->firq && !(k->cc & M9_F)) || (k->irq && !(k->cc & M9_I)) || (k->espera == M9_EN_SYNC && (k->firq || k->irq));
+}
 
 #ifdef __cplusplus
 }

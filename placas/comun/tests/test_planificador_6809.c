@@ -9,10 +9,12 @@
 #include "placa.h"
 #include CPU_HEADER
 
-/* 1: con las líneas donde las pone el reparto (plan_placa.reparto). En una máquina de relojes exactos no cambia nada */
+/* 1: con las líneas donde las pone el reparto (plan_placa.reparto). Solo cambian en una máquina de relojes exactos: ahí, el ciclo que termina
+ * justo a la hora de la línea todavía cabe en el tramo, y van una después */
 #ifndef REPARTO
 #define REPARTO 0
 #endif
+#define LINEA(c) ((c) + REPARTO)        /* la hora de una línea que cae justo en el ciclo c de esa máquina */
 
 /* Lo que cambia entre las dos: los nombres y los códigos de las instrucciones que se usan */
 #ifdef PLACA_CPU_KONAMI
@@ -39,7 +41,7 @@ void konami_lineas(Prueba *p, uint8_t v) { (void)p; (void)v; }
 #define ANDCC(v) 0x1C, v
 #define BRA(o) 0x20, (o) & 0xFF
 #define RTI 0x3B
-#define EN_EL_BUCLE 300     /* 5 del reset, 4 + 3, y vueltas de 3 */
+#define EN_EL_BUCLE (300 + 3 * REPARTO)         /* 5 del reset, 4 + 3, y vueltas de 3 */
 #endif
 /* Lo que ocupa cada una */
 #define MIDE(...) sizeof((const u8[]){ __VA_ARGS__ })
@@ -132,12 +134,12 @@ static void las_lineas(void)
 {
     const ArcadeMaquina m = { CHIP(1000000), .pantalla = { .pixel_hz = 7000000, .pixeles = 100, .lineas = 20, .vblank = 12, .cuadro = 12 } };
     PREPARAR(m, PROGRAMA);
-    OK(plan_ciclo(&g.plan, 0, 1) == 15 - REPARTO && plan_ciclo(&g.plan, 0, 7) == 100 - REPARTO && plan_ciclo(&g.plan, 0, 8) == 115 - REPARTO);
+    OK(plan_ciclo(&g.plan, 0, 1) == 15 && plan_ciclo(&g.plan, 0, 7) == 100 && plan_ciclo(&g.plan, 0, 8) == 115);
     static const ArcadeMaquina TRES_MHZ = { CHIP(3000000), .pantalla = { .pixel_hz = 6000000, .pixeles = 384, .lineas = 272, .vblank = 240, .cuadro = 240 } };
     PREPARAR(TRES_MHZ, PROGRAMA);
-    OK(plan_ciclo(&g.plan, 0, 1) == 192 - REPARTO && plan_ciclo(&g.plan, 100000, 16) == 5222403072u - REPARTO);
+    OK(plan_ciclo(&g.plan, 0, 1) == 192 && plan_ciclo(&g.plan, 100000, 16) == 5222403072u);
     PREPARAR(MAQUINA, PROGRAMA);
-    OK(plan_ciclo(&g.plan, 1, 3) == 2300 && arcade_niveles_irq(&MAQUINA) == (1u << K(LA_IRQ) | 1u << K(LA_FIRQ)));
+    OK(plan_ciclo(&g.plan, 1, 3) == LINEA(2300) && arcade_niveles_irq(&MAQUINA) == (1u << K(LA_IRQ) | 1u << K(LA_FIRQ)));
 }
 
 static void las_dos_interrupciones(void)
@@ -147,7 +149,7 @@ static void las_dos_interrupciones(void)
     pide_firq = 150;                            /* desde el primer vblank que se ve, el del 2000 */
     correr(1);
     /* La IRQ del 300 se ve al terminar la vuelta del bucle. Entrar son 19: 12 bytes y 7 más */
-    OK(!strcmp(anotado, "1VF") && g.plan.irq_ciclo[K(LA_IRQ)] == 300 && hora['1'] == EN_EL_BUCLE + 19);
+    OK(!strcmp(anotado, "1VF") && g.plan.irq_ciclo[K(LA_IRQ)] == LINEA(300) && hora['1'] == EN_EL_BUCLE + 19);
     OK(g.plan.pedidas[K(LA_IRQ)] == 1 && g.plan.atendidas[K(LA_IRQ)] == 1 && g.plan.irq_pend == 0);
     OK(g.plan.pedidas[K(LA_FIRQ)] == 0);       /* la de un chip no sale sola */
 
@@ -158,7 +160,7 @@ static void las_dos_interrupciones(void)
     OK(!strcmp(anotado, "A21VF") && hora['A'] >= 2150 && hora['A'] < 2153 && hora['2'] == hora['A'] + 10);
     memset(anotado, 0, sizeof anotado);
     correr(1);
-    OK(!strcmp(anotado, "A21VF") && g.plan.irq_ciclo[K(LA_IRQ)] == 4300 && hora['1'] > hora['2']);
+    OK(!strcmp(anotado, "A21VF") && g.plan.irq_ciclo[K(LA_IRQ)] == LINEA(4300) && hora['1'] > hora['2']);
 
     /* Cerradas las dos, esperan */
     static const u8 CERRADAS[] = { LDS(0x1000), BRA(-2) };
@@ -186,11 +188,11 @@ static void a_media_instruccion(void)
         plan_cuadro_inicio(&g);
         g.ram[0x10] = g.ram[0x11] = 0;
         g.cpu.pc = std;
-        g.cyc = 4001u - dura + (unsigned)corte;       /* el segundo byte cae en el 4000, o el primero */
+        g.cyc = LINEA(4001u) - dura + (unsigned)corte;          /* el segundo byte cae en el 4000, o el primero */
         g.plan.proximo = 0;
         cpu_paso(&g);
         plan_despues(&g);
-        OK(hora['V'] == 4000 && en_el_vblank[0] == (corte ? 0 : 0x11) && en_el_vblank[1] == 0);
+        OK(hora['V'] == LINEA(4000) && en_el_vblank[0] == (corte ? 0 : 0x11) && en_el_vblank[1] == 0);
         OK(g.ram[0x10] == 0x11 && g.ram[0x11] == 0x22);
     }
 
@@ -199,7 +201,7 @@ static void a_media_instruccion(void)
     plan_cuadro_inicio(&g);
     g.cpu.a = 0x11;
     g.cpu.pc = std;
-    g.cyc = 2001u - dura;
+    g.cyc = LINEA(2001u) - dura;
     g.plan.evento = g.plan.fijo.eventos;
     g.plan.evento_ciclo = UINT64_MAX;
     g.plan.siguiente = g.plan.fin;
@@ -225,9 +227,9 @@ static void los_mandos(void)
         const u64 dura = g.cyc - 5;
         puestos = 0;
         g.cpu.pc = 0xF000;
-        g.cyc = 2001u - dura - !cruza;
+        g.cyc = LINEA(2001u) - dura - !cruza;
         cpu_paso(&g);
-        OK(g.cyc == 2001u - !cruza && g.cpu.a == (cruza ? 0x5A : 0) && puestos == cruza && g.plan.cruzado == cruza);
+        OK(g.cyc == LINEA(2001u) - !cruza && g.cpu.a == (cruza ? 0x5A : 0) && puestos == cruza && g.plan.cruzado == cruza);
     }
 }
 
@@ -238,7 +240,7 @@ static void el_perro(void)
     correr(2);
     OK(g.plan.perro_armado == 1 && !g.plan.reinicios);
     correr(1);
-    OK(g.plan.reinicios == 1 && hora['R'] >= 5000 && hora['R'] < 5015 && g.cuadros == 3 && g.plan.fin == 6000);
+    OK(g.plan.reinicios == 1 && hora['R'] >= 5000 && hora['R'] < 5015 && g.cuadros == 3 && g.plan.fin == LINEA(6000));
     OK(g.cpu.pc == 0xF000u + MIDE(STA(0)) && (g.cpu.cc & (K(I) | K(F))) == (K(I) | K(F)));
 }
 

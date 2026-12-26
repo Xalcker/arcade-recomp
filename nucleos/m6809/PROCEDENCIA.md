@@ -32,6 +32,10 @@ Medido en MAME 0.289, en las dos CPU de Double Dragon:
   el mismo orden y en el mismo ciclo: 7284 fichas en la CPU principal y 7296 en la de sonido.
 - **El reset:** la primera instrucción se lee en el ciclo 5.
 - **Las interrupciones:** la FIRQ (en la principal) y la IRQ (en la de sonido), entre dos instrucciones, desde `SYNC` y desde `CWAI`.
+- **Los ciclos que van de golpe.** MAME mira antes de cada acceso si se acabó el tramo de la CPU, pero no entre dos ciclos internos seguidos: los
+  termina y se pasa. En el HD6309 van además pegados al último byte de la instrucción. `m6809_se_para_en` dice en qué ciclo se para de verdad, que
+  es lo que necesita el [reparto](../../placas/comun/src/reparto.h) entre varias CPU: sin eso, en 6000 cuadros de Double Dragon, dos interrupciones
+  de 97 737 caían una instrucción antes. El código de cada instrucción se lo dice con `JUNTOS(n)`.
 
 ## En qué difieren las dos
 

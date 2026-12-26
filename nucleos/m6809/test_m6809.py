@@ -35,6 +35,20 @@ HUELLAS = {
 }
 
 
+# LDA #, ORCC, LDA <, LDA ,X, 5,X, ,X++, n16,X, D,X y n16,PC, EXG, TFR, PSHS A, PULS A, BSR, LBSR y MUL: en qué ciclo se para cada una si su tramo
+# se acaba en el primero, en el segundo... Se sacó de cuándo mira MAME si se acabó, y el volcado de Double Dragon lo confirma
+PARADAS = {
+    "principal": [
+        "8611 2 2", "1A00 2 2 3", "9610 1 2 3 4", "A684 1 3 3 4", "A605 1 4 4 4 5", "A681 1 6 6 6 6 6 7", "A6890010 1 2 3 7 7 7 7 8",
+        "A68B 1 7 7 7 7 7 7 8", "A68D0010 1 2 3 8 8 8 8 8 9", "1E12 8 8 8 8 8 8 8 8", "1F12 6 6 6 6 6 6", "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
+        "8D10 1 2 5 5 5 6 7", "170010 1 2 3 7 7 7 7 8 9", "3D 1 2 11 11 11 11 11 11 11 11 11"],
+    "sonido": [
+        "8611 2 2", "1A00 2 2 3", "9610 1 2 3 4", "A684 1 2 3 4", "A605 1 2 3 4 5", "A681 1 2 3 6 6 6 7", "A6890010 1 2 3 4 7 7 7 8",
+        "A68B 1 2 3 4 7 7 7 8", "A68D0010 1 2 3 4 8 8 8 8 9", "1E12 2 2 8 8 8 8 8 8", "1F12 2 2 6 6 6 6", "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
+        "8D10 1 2 5 5 5 6 7", "170010 1 2 3 7 7 7 7 8 9", "3D 1 2 11 11 11 11 11 11 11 11 11"],
+}
+
+
 def ejecutar(*orden, **kw):
     return subprocess.run([str(a) for a in orden], capture_output=True, encoding="utf-8", errors="replace", timeout=600, **kw)
 
@@ -80,6 +94,12 @@ class M6809(unittest.TestCase):
         r = ejecutar(self.exe["sonido"], "--tabla")
         nuestra = {int(c, 16): (n, m) for c, n, m in (linea.split() for linea in r.stdout.splitlines())}
         self.assertEqual(nuestra, programa_m6809.tabla())
+
+    def test_las_paradas_al_acabarse_un_tramo(self):
+        """Los ciclos que MAME gasta de golpe: si el tramo se acaba en medio, la CPU los termina."""
+        for maquina, paradas in PARADAS.items():
+            r = ejecutar(self.exe[maquina], "--paradas", *(p.split()[0] for p in paradas))
+            self.assertEqual(r.stdout.splitlines(), paradas, maquina)
 
     def test_los_accesos_son_los_que_anoto_mame(self):
         self.assertEqual({p for _, p in HUELLAS}, set(range(programa_m6809.PARTES)))

@@ -8,8 +8,6 @@
  *   F6809_VECTORES        los vectores de los que parte
  *   F6809_CON_EA(in)      ¿usa una dirección efectiva?
  *   F6809_BASE(in)        desde dónde cuenta el PC cuando es el índice
- *   F6809_LEE8(in)        con qué se lee de ella un operando de 8 bits
- *   F6809_GUARDA8(in)     con qué se escribe en ella: lo que se pone donde la tabla dice GUARDA8
  *   F6809_MACRO, F6809_FUNCION y F6809_TIPO   cómo empiezan los nombres del código que escribe: "KONAMI", "kon", "Konami"
  *
  * y después define destino_fijo, anotar, cambia_banco y escribir_propio.
@@ -26,6 +24,10 @@
 #define SIN_BANCO (-1)
 #define NINGUNO 0xFFFFFFFFu
 #define TABLA_MAX 128           /* entradas de una tabla de saltos hacia cada lado */
+#define TABLA_HUECOS 4          /* ceros seguidos que puede haber dentro: los números que el programa no usa */
+#define RUTINA_MAX 32           /* instrucciones que se miran de una rutina para saber si cambia el banco */
+#define TRAS_SALTO 64           /* y las que se siguen tras una rama o un salto con lo que se sabe de los registros */
+#define CAMINOS (1u << 20)      /* tope de esos caminos */
 #define FUNCION_MAX 256         /* instrucciones por función: después se corta en cuanto el flujo termina */
 #define HUECO_MAX 32            /* bytes sin código que puede haber dentro de una función */
 
@@ -77,9 +79,38 @@ static int destino_fijo(const Ins *in, uint16_t *a);
 
 /* --- Los pendientes --- */
 
-typedef struct { uint32_t o; int banco; } Pendiente;
+/* Los registros de los que se lleva la cuenta: los que indexan, con su número, y los acumuladores */
+enum { REG_A = 6, REG_B, REGISTROS };
+
+typedef struct {
+    int32_t vale[REGISTROS];        /* la constante que tiene, o -1 */
+    int32_t de_tabla[REGISTROS];    /* la tabla de la que salió, o -1 */
+} Sabido;
+
+static void olvidar(Sabido *s, int r) { s->vale[r] = s->de_tabla[r] = -1; }
+static void olvidar_todo(Sabido *s) { for (int r = 0; r < REGISTROS; r++) olvidar(s, r); }
+static int nada_sabido(const Sabido *s)
+{
+    for (int r = 0; r < REGISTROS; r++) if (s->vale[r] >= 0 || s->de_tabla[r] >= 0) return 0;
+    return 1;
+}
+
+/* Un lugar por el que seguir. `quedan`: cuántas instrucciones se siguen con lo que se sabe de los registros, o -1 si no se sabe nada */
+typedef struct { uint32_t o; int banco, quedan; Sabido s; } Pendiente;
 static Pendiente *cola;
 static size_t n_cola, cap_cola;
+static uint64_t *caminos;       /* los que ya se encolaron sabiendo algo, por su huella */
+static unsigned n_caminos;
+
+static void encolar(const Pendiente *p)
+{
+    if (n_cola == cap_cola) {
+        cap_cola = cap_cola ? 2 * cap_cola : 4096;
+        cola = realloc(cola, cap_cola * sizeof *cola);
+        if (!cola) gen_morir("sin memoria");
+    }
+    cola[n_cola++] = *p;
+}
 
 static void agregar(uint32_t o, int banco)
 {
@@ -92,12 +123,30 @@ static void agregar(uint32_t o, int banco)
         if (visto[o] >> banco & 1u) return;
         visto[o] |= (uint64_t)1 << banco;
     }
-    if (n_cola == cap_cola) {
-        cap_cola = cap_cola ? 2 * cap_cola : 4096;
-        cola = realloc(cola, cap_cola * sizeof *cola);
-        if (!cola) gen_morir("sin memoria");
+    Pendiente p = { .o = o, .banco = banco, .quedan = -1 };
+    olvidar_todo(&p.s);
+    encolar(&p);
+}
+
+/* Lo mismo, por un camino en el que se sabe qué hay en los registros: una sola vez por cada cosa que se sepa */
+static void agregar_con(uint32_t o, int banco, const Sabido *s, int quedan)
+{
+    int algo = 0;
+    for (int r = 0; r < REG_A; r++) algo |= s->vale[r] >= 0 || s->de_tabla[r] >= 0;
+    if (o >= tam || !algo || quedan <= 0 || n_caminos >= CAMINOS) return;
+    Pendiente p = { .o = o, .banco = es_fijo(o) ? banco : SIN_BANCO, .quedan = quedan, .s = *s };
+    uint64_t h = (o ^ (uint64_t)(p.banco + 1) << 32) * 0x9E3779B97F4A7C15u;
+    for (int r = 0; r < REGISTROS; r++) {
+        h = (h ^ h >> 29 ^ (uint32_t)s->vale[r]) * 0xBF58476D1CE4E5B9u;
+        h = (h ^ h >> 32 ^ (uint32_t)s->de_tabla[r]) * 0x94D049BB133111EBu;
     }
-    cola[n_cola++] = (Pendiente){ o, banco };
+    h |= 1;
+    if (!caminos && !(caminos = calloc(2 * CAMINOS, sizeof *caminos))) gen_morir("sin memoria");
+    uint32_t i = (uint32_t)(h >> 40) % (2 * CAMINOS);
+    for (; caminos[i]; i = (i + 1) % (2 * CAMINOS)) if (caminos[i] == h) return;
+    caminos[i] = h;
+    n_caminos++;
+    encolar(&p);
 }
 
 /* ¿Tiene sentido como código lo que hay desde `o`? Se sigue en línea recta hasta que el flujo termina o hasta 64 instrucciones */
@@ -140,41 +189,70 @@ static void ir_a(uint16_t a, int banco)
     }
 }
 
+/* El puntero que hay en esa dirección. 0 si no es ROM */
+static int puntero(uint16_t a, int banco, uint16_t *t)
+{
+    const uint32_t alto = lugar(a, banco), bajo = lugar((uint16_t)(a + 1u), banco);
+    if (alto == NINGUNO || bajo == NINGUNO) return 0;
+    *t = (uint16_t)(rom[alto] << 8 | rom[bajo]);
+    return 1;
+}
+
 /* Una tabla de punteros a código. El índice es con signo: hay entradas antes de la base */
 static void seguir_tabla(uint16_t tabla, int banco)
 {
     unsigned n = 0;
     if (gen_op.sin_tablas) return;
     for (int lado = 1; lado >= -1; lado -= 2)
-        for (int i = lado > 0 ? 0 : 1; i < TABLA_MAX; i++) {
-            const uint16_t a = (uint16_t)(tabla + lado * 2 * i);
-            const uint32_t alto = lugar(a, banco), bajo = lugar((uint16_t)(a + 1u), banco);
-            if (alto == NINGUNO || bajo == NINGUNO) break;
-            const uint16_t t = (uint16_t)(rom[alto] << 8 | rom[bajo]);
+        for (int i = lado > 0 ? 0 : 1, huecos = 0; i < TABLA_MAX; i++) {
+            uint16_t t;
+            if (!puntero((uint16_t)(tabla + lado * 2 * i), banco, &t)) break;
+            if (!t && ++huecos <= TABLA_HUECOS) continue;
             const uint32_t o = lugar(t, banco);
             if (o == NINGUNO ? !en_ventana(t) : !parece_codigo(o)) break;
             ir_a(t, banco);
+            huecos = 0;
             n++;
         }
     if (n) { tablas++; entradas_tabla += n; }
 }
 
+/* Una tabla de esas tablas: sus entradas llegan hasta la primera que no apunta a un puntero a código */
+static void seguir_tablas(uint16_t tabla, int banco)
+{
+    for (int i = 0; i < TABLA_MAX; i++) {
+        uint16_t una, t;
+        if (!puntero((uint16_t)(tabla + 2 * i), banco, &una) || !puntero(una, banco, &t)) return;
+        const uint32_t o = lugar(t, banco);
+        if (o == NINGUNO || !parece_codigo(o)) return;
+        seguir_tabla(una, banco);
+    }
+}
+
 /* --- El recorrido --- */
 
-/* Los registros de los que se lleva la cuenta: los que indexan, con su número, y los acumuladores */
-enum { REG_A = 6, REG_B, REGISTROS };
-
-typedef struct {
-    int32_t vale[REGISTROS];        /* la constante que tiene, o -1 */
-    int32_t de_tabla[REGISTROS];    /* la tabla de la que salió, o -1 */
-} Sabido;
-
-static void olvidar(Sabido *s, int r) { s->vale[r] = s->de_tabla[r] = -1; }
-static void olvidar_todo(Sabido *s) { for (int r = 0; r < REGISTROS; r++) olvidar(s, r); }
-static int nada_sabido(const Sabido *s)
+/* La dirección que da el modo indexado, si se sabe cuánto vale su registro; si no, -1 */
+static int32_t indexado(const Sabido *s, const Ins *in)
 {
-    for (int r = 0; r < REGISTROS; r++) if (s->vale[r] >= 0 || s->de_tabla[r] >= 0) return 0;
-    return 1;
+    if (!in->reg || in->reg >= REG_A || in->forma <= F6809(PREDEC2) || in->forma > F6809(CERO) || s->vale[in->reg] < 0) return -1;
+    const uint16_t mas = in->forma == F6809(CERO) ? 0 : in->forma == F6809(DESP16) ? in->dato : (uint16_t)(int8_t)in->dato;
+    return (uint16_t)(s->vale[in->reg] + mas);
+}
+
+/* Un JMP o un JSR a donde dicen los registros */
+static void ir_por_registro(const Sabido *s, const Ins *in, int banco)
+{
+    const int con_indice = in->forma >= F6809(CON_A) && in->forma <= F6809(CON_D), r = in->reg;
+    const int32_t a = indexado(s, in);
+    uint16_t t = (uint16_t)a;
+    if (r && r < REG_A && in->indirecto && con_indice && s->vale[r] >= 0) seguir_tabla((uint16_t)s->vale[r], banco);    /* LDX #tabla ... JMP [A,X] */
+    else if (r && r < REG_A && in->indirecto && con_indice && s->de_tabla[r] >= 0)
+        seguir_tablas((uint16_t)s->de_tabla[r], banco);                                         /* LDX #tabla ... LDX A,X ... JMP [B,X] */
+    else if (r && r < REG_A && !in->indirecto && in->forma == F6809(CERO) && s->de_tabla[r] >= 0)
+        seguir_tabla((uint16_t)s->de_tabla[r], banco);                                          /* LDX #tabla ... LDX A,X ... JSR ,X */
+    else if (a >= 0 && (!in->indirecto || puntero(t, banco, &t)) && lugar(t, banco) != NINGUNO && parece_codigo(lugar(t, banco)))
+        ir_a(t, banco);                                                                         /* LDX #rutina ... JMP ,X, o JMP [1,X] */
+    else dinamicos++;
 }
 
 /* --- Lo que dice cada CPU (la que incluye este archivo) --- */
@@ -186,15 +264,34 @@ static int cambia_banco(const Sabido *s, const Ins *in, int *banco);
 /* Una instrucción que no sigue como las demás: escribe a dónde va y devuelve 1 */
 static int escribir_propio(FILE *f, uint32_t o, const Ins *in, uint16_t sig, uint32_t caida);
 
+/* El banco que queda puesto al volver de esa rutina, si es una de las que solo lo cambian: en línea recta hasta su retorno */
+static int banco_al_volver(uint32_t o, int banco)
+{
+    const int antes = banco;
+    Sabido s;
+    olvidar_todo(&s);
+    for (int n = 0; n < RUTINA_MAX && o != NINGUNO && o < tam; n++) {
+        Ins in;
+        decodificar(o, &in);
+        const int sigue = F6809_OP[in.op].sigue;
+        if (in.modo == F6809(ILEGAL)) break;
+        if (sigue == F6809(RETORNO) || (sigue == F6809(PILA) && F6809_TOCA_PC(in.op, in.pb))) return banco;
+        if (sigue != F6809(SIGUE) && sigue != F6809(PILA)) break;
+        if (!cambia_banco(&s, &in, &banco)) anotar(&s, &in);
+        o = lugar((uint16_t)(in.pc + in.largo), banco_de(o));
+    }
+    return antes;
+}
+
 static void recorrer(Pendiente p)
 {
     uint32_t o = p.o;
-    int banco = p.banco;
-    Sabido s;
-    olvidar_todo(&s);
+    int banco = p.banco, quedan = p.quedan;
+    Sabido s = p.s;
     for (int primera = 1;; primera = 0) {
         Ins in;
         uint16_t a;
+        if (quedan >= 0 && !quedan--) { agregar(o, banco); return; }
         /* Si ya se pasó por aquí en las mismas condiciones, lo que sigue ya está */
         if (!primera) {
             const int ya = banco == SIN_BANCO || !es_fijo(o) ? visto_sin[o] : (int)(visto[o] >> banco & 1u);
@@ -212,17 +309,21 @@ static void recorrer(Pendiente p)
         switch (sigue) {
         case F6809(RAMA):
             ir_a(in.destino, puesto);
+            agregar_con(lugar(in.destino, puesto), puesto, &s, quedan < 0 ? TRAS_SALTO : quedan);
             break;
         case F6809(SALTO):
         case F6809(LLAMADA):
-            if (destino_fijo(&in, &a)) ir_a(a, puesto);
-            else if (in.reg && in.reg < 6 && in.indirecto && in.forma >= F6809(CON_A) && s.vale[in.reg] >= 0)
-                seguir_tabla((uint16_t)s.vale[in.reg], puesto);                    /* LDX #tabla ... JMP [A,X] */
-            else if (in.reg && in.reg < 6 && !in.indirecto && in.forma == F6809(CERO) && s.de_tabla[in.reg] >= 0)
-                seguir_tabla((uint16_t)s.de_tabla[in.reg], puesto);                /* LDX A,X ... JSR ,X */
-            else dinamicos++;
+            if (!destino_fijo(&in, &a)) ir_por_registro(&s, &in, puesto);
+            else {
+                ir_a(a, puesto);
+                /* Lo que se sabe sirve también en el trozo común al que salta */
+                if (sigue == F6809(SALTO)) agregar_con(lugar(a, puesto), puesto, &s, quedan < 0 ? TRAS_SALTO : quedan);
+            }
             if (sigue == F6809(SALTO)) return;
-            olvidar_todo(&s);
+            /* Al volver, los que indexan casi siempre siguen igual, y solo sirven para buscar tablas. Los acumuladores, no */
+            olvidar(&s, REG_A);
+            olvidar(&s, REG_B);
+            if (es_fijo(o) && destino_fijo(&in, &a) && a >= placa->mapa.fija_dir) sigue_banco = banco_al_volver(lugar(a, SIN_BANCO), puesto);
             break;
         case F6809(RETORNO):
             return;
@@ -236,8 +337,8 @@ static void recorrer(Pendiente p)
                 break;
             }
             if (!es_fijo(o) && en_ventana(sig)) {                                  /* cambió el banco en el que corre */
-                if (sigue_banco != SIN_BANCO) ir_a(sig, sigue_banco);
-                else dinamicos++;
+                /* Si no se sabe cuál puso, es el mismo: el registro lleva también otras cosas, y el programa las cambia desde ahí */
+                ir_a(sig, sigue_banco != SIN_BANCO ? sigue_banco : puesto);
                 return;
             }
         }
@@ -330,10 +431,9 @@ static void escribir_lo_que_hace(FILE *f, const Ins *in)
         while (isalnum((unsigned char)*fin) || *fin == '_') fin++;
         const size_t n = (size_t)(fin - t);
 #define ES(s) (n == sizeof(s) - 1 && !memcmp(t, s, n))
-        if (ES("V8")) idx ? fprintf(f, "%s(ea)", F6809_LEE8(in)) : fprintf(f, "0x%02X", in->dato);
+        if (ES("V8")) idx ? fprintf(f, "LEE(ea)") : fprintf(f, "0x%02X", in->dato);
         else if (ES("V16")) idx ? fprintf(f, "LEE16(ea)") : fprintf(f, "0x%04X", in->dato);
         else if (ES("PB") || ES("CUENTA")) fprintf(f, "0x%02X", in->pb);
-        else if (ES("GUARDA8")) fprintf(f, "%s", F6809_GUARDA8(in));
         else if (ES("DESTINO")) fprintf(f, "0x%04X", in->destino);
         else if (ES("SIG")) fprintf(f, "0x%04X", (uint16_t)(in->pc + in->largo));
         else fwrite(t, 1, n, f);

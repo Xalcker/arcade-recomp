@@ -15,16 +15,9 @@
 
 #define M9_SIN_ROM 0xFFFFFFFFu
 
-/* ¿Hay algo que atender antes de la siguiente instrucción? Es la misma regla que m6809_entrar */
-static inline int m6809_por_atender(const M6809 *k)
-{
-    return k->nmi || (k->firq && !(k->cc & M9_F)) || (k->irq && !(k->cc & M9_I)) || (k->espera == M9_EN_SYNC && (k->firq || k->irq));
-}
-
 #define F6809_C(n) m6809_##n
 #define F6809_C_HOST struct M6809_HOST
 #define F6809_C_SIN_ROM M9_SIN_ROM
-#define F6809_C_NMI M9_LA_NMI
 #define F6809_C_EMPIEZA(k) 1
 #define F6809_C_PARADA(k) ((k)->espera != 0)
 #define F6809_C_TRAS(k) ((k)->cambio = 0)

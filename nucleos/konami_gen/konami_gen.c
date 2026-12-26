@@ -14,8 +14,6 @@ typedef KonamiIns Ins;
 #define F6809_VECTORES 0xFFFE, 0xFFFC, 0xFFF8, 0xFFF6
 #define F6809_CON_EA(in) ((in)->modo == KON_IDX)
 #define F6809_BASE(in) (uint16_t)((in)->pc + 2u)
-#define F6809_LEE8(in) "LEE"
-#define F6809_GUARDA8(in) ""
 #define F6809_MACRO "KONAMI"
 #define F6809_FUNCION "kon"
 #define F6809_TIPO "Konami"

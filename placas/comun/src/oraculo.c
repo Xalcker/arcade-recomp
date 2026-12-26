@@ -169,8 +169,10 @@ void oraculo_lectura(const void *g, uint32_t a, uint16_t valor, int bytes)
     suceso('R', a, bytes == 2 ? valor : valor & 0xFFu, bytes);
 }
 
-void oraculo_audio(const void *g, uint16_t dir, uint8_t dato)
+void oraculo_escritura_de(const void *g, const char *cpu, uint16_t dir, uint8_t dato)
 {
-    if (!oraculo_anota(g) || !observado('W', "audio", dir)) return;
-    fprintf(f, "W %llu audio %04x %02x\n", (unsigned long long)cuadros, (unsigned)dir, (unsigned)dato);
+    if (!oraculo_anota(g) || !observado('W', cpu, dir)) return;
+    fprintf(f, "W %llu %s %04x %02x\n", (unsigned long long)cuadros, cpu, (unsigned)dir, (unsigned)dato);
 }
+
+void oraculo_audio(const void *g, uint16_t dir, uint8_t dato) { oraculo_escritura_de(g, "audio", dir, dato); }

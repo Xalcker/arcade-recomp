@@ -14,8 +14,6 @@ typedef M6809Ins Ins;
 #define F6809_VECTORES 0xFFFE, 0xFFFC, 0xFFFA, 0xFFF8, 0xFFF6, 0xFFF4, 0xFFF2
 #define F6809_CON_EA(in) ((in)->modo >= M9_IDX)
 #define F6809_BASE(in) (in)->base_pc
-#define F6809_LEE8(in) ((in)->modo == M9_IDX ? "LEE" : "LEE_YA")
-#define F6809_GUARDA8(in) ((in)->modo == M9_IDX ? "GUARDA" : "GUARDA_YA")
 #define F6809_MACRO "M6809"
 #define F6809_FUNCION "m9"
 #define F6809_TIPO "M6809"
@@ -34,6 +32,11 @@ static int destino_fijo(const M6809Ins *in, uint16_t *a)
 static void anotar(Sabido *s, const M6809Ins *in)
 {
     const int op = in->op & 0xFF, columna = op & 15, r = in->reg;
+    if (in->modo == M9_IDX && in->forma >= M9_POSINC1 && in->forma <= M9_PREDEC2) {
+        static const int8_t paso[] = { [M9_POSINC1] = 1, [M9_POSINC2] = 2, [M9_PREDEC1] = -1, [M9_PREDEC2] = -2 };
+        if (s->vale[r] >= 0) s->vale[r] = (uint16_t)(s->vale[r] + paso[in->forma]);
+        s->de_tabla[r] = -1;
+    }
     switch (in->op) {
     case 0x8E: olvidar(s, M9_X); s->vale[M9_X] = in->dato; return;                  /* LDX, LDY, LDU, LDA, LDB y LDD #n */
     case 0x18E: olvidar(s, M9_Y); s->vale[M9_Y] = in->dato; return;
@@ -51,13 +54,18 @@ static void anotar(Sabido *s, const M6809Ins *in)
         s->de_tabla[d] = base;
         return;
     }
-    case 0x9E: case 0xBE: case 0x30: olvidar(s, M9_X); break;
-    case 0x3A: olvidar(s, M9_X); return;
-    case 0x19E: case 0x1BE: case 0x31: olvidar(s, M9_Y); break;
-    case 0xDE: case 0xFE: case 0x33: olvidar(s, M9_U); break;
+    case 0x30: case 0x31: case 0x33: {                                             /* LEAX, LEAY y LEAU */
+        const int d = op == 0x30 ? M9_X : op == 0x31 ? M9_Y : M9_U;
+        const int32_t v = in->indirecto ? -1 : indexado(s, in);
+        olvidar(s, d);
+        s->vale[d] = v;
+        return;
+    }
+    case 0x9E: case 0xBE: case 0x3A: olvidar(s, M9_X); return;
+    case 0x19E: case 0x1BE: olvidar(s, M9_Y); return;
+    case 0xDE: case 0xFE: olvidar(s, M9_U); return;
     case 0x1E: case 0x1F: case 0x35: case 0x37: case 0x3C: case 0x3D: olvidar_todo(s); return;  /* EXG, TFR, PULS, PULU, CWAI y MUL */
     }
-    if (in->modo == M9_IDX && in->forma >= M9_POSINC1 && in->forma <= M9_PREDEC2) olvidar(s, r);
     /* Lo que cambia A o B: los de una fila, menos los que comparan (1 y 5), los que guardan y los de los registros de 16 bits */
     if (op == 0x19 || op == 0x1D) { olvidar(s, REG_A); return; }                   /* DAA y SEX */
     if (op >= 0x40 && op < 0x60) { if (columna != 13) olvidar(s, op < 0x50 ? REG_A : REG_B); return; }

@@ -11,7 +11,8 @@
  *
  * La placa lleva en su estructura cpu, cyc y trace. rom es su programa, con los bancos uno tras otro, y <cpu>_en_rom dice en qué lugar de
  * ella está lo que la CPU ve en cada dirección. Para el planificador, la línea IRQ es el nivel 1 y la FIRQ, el 2. La CPU tiene una máscara
- * para cada una, así que se le ponen las dos y decide ella. La NMI no pasa por el planificador: su línea la mueve la placa.
+ * para cada una, así que se le ponen las dos y decide ella. La NMI es el nivel 3: su línea la mueve la placa, y aquí solo se sabe cuándo se
+ * atendió.
  *
  * cyc avanza con cada acceso: cuando la CPU llama al bus es la hora que da MAME, que cuenta el ciclo antes de hacer el acceso. Es decir,
  * cuando ese ciclo termina (CPU_HORA_AL_TERMINAR). Una placa que necesite que el vblank o la FIRQ caigan entre dos accesos de una misma
