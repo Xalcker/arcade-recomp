@@ -42,12 +42,20 @@ static u32 correr(void *placa, int n, u32 ciclos)
 static void reloj(void *placa, int n, u64 hora)
 {
     Dd *g = placa;
-    if (n == DD_R_LINEA) {
+    switch (n) {
+    case DD_R_LINEA:
         empieza_una_linea(g, hora);
-        return;
+        break;
+    case DD_R_MEZCLA:
+        reparto_reloj(&g->rep, n, hora + ENTRE_MEZCLAS);
+        dd_audio_mezclar(g, hora);
+        break;
+    case DD_R_YM:
+        dd_ym_vence(g, hora);
+        break;
+    default:
+        dd_sonido_reloj(g, n, hora);
     }
-    if (n == DD_R_MEZCLA) reparto_reloj(&g->rep, n, hora + ENTRE_MEZCLAS);
-    dd_sonido_reloj(g, n, hora);
 }
 
 static void detener(Dd *g, int razon, int estado)
@@ -82,7 +90,7 @@ static void linea(void *placa, int n, int estado)
     }
 }
 
-static void aviso(void *placa, int que, int32_t dato) { dd_sonido_aviso(placa, que, dato); }
+static void aviso(void *placa, int que, int32_t dato) { dd_audio_aviso(placa, que, dato); }
 
 static const RepartoPlaca REPARTO = { correr, reloj, linea, aviso };
 
@@ -117,6 +125,7 @@ void dd_encender(Dd *g)
     reparto_reloj(&g->rep, DD_R_LINEA, g->fin_vblank);
     reparto_reloj(&g->rep, DD_R_MEZCLA, ENTRE_MEZCLAS);
     dd_segunda_encender(g);
+    dd_audio_encender(g);
     dd_sonido_encender(g);
     reparto_empezar(&g->rep);
     dd_poner_alarma(g);
@@ -127,6 +136,7 @@ void dd_reiniciar(Dd *g)
     g->scroll_x9 = g->scroll_y9 = 0;
     detener(g, DD_EN_RESET | DD_EN_HALT, 0);
     dd_segunda_encender(g);
+    dd_audio_reiniciar(g);
     dd_sonido_reiniciar(g);
     plan_reiniciar(g);
     dd_poner_alarma(g);

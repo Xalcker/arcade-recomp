@@ -119,7 +119,7 @@ uint8_t m6809_leer(Dd *g, uint16_t a)
     if (a >= DD_BANCO_DIR) return g->rom[dd_en_rom(g, a)];
     const u8 *m = memoria(g, a);
     if (m) return *m;
-    if (a >> 11 == 4) return segunda_detenida(g) ? g->comun[a & 0x1FF] : 0xFF;
+    if (a >> 11 == 4) return segunda_detenida(g) ? g->comun[a % DD_COMUN_VE] : 0xFF;
     if (a < 0x3800u || a > 0x380Fu) {
         sin_dispositivo(g, a);
         return 0;
@@ -136,7 +136,7 @@ void m6809_escribir(Dd *g, uint16_t a, uint8_t v)
     u8 *m = memoria(g, a);
     if (m) *m = v;
     else if (a >> 11 == 4) {
-        if (segunda_detenida(g)) g->comun[a & 0x1FF] = v;
+        if (segunda_detenida(g)) g->comun[a % DD_COMUN_VE] = v;
     } else if (a < 0x3800u || a > 0x380Fu) sin_dispositivo(g, a);
     else {
         if (oraculo_activo) oraculo_escritura8(g, a, v);
@@ -150,7 +150,7 @@ uint8_t m6809_ver(const Dd *g, uint16_t a)
     if (a >= DD_BANCO_DIR) return g->rom[dd_en_rom(g, a)];
     const u8 *m = memoria((Dd *)g, a);
     if (m) return *m;
-    if (a >> 11 == 4) return segunda_detenida(g) ? g->comun[a & 0x1FF] : 0xFF;
+    if (a >> 11 == 4) return segunda_detenida(g) ? g->comun[a % DD_COMUN_VE] : 0xFF;
     return a >= 0x3800u && a <= 0x3804u ? puerto(g, a) : 0;
 }
 

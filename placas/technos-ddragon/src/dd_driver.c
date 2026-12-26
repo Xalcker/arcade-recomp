@@ -31,7 +31,8 @@ void *dd_drv_abrir(const char *roms, const char *set, int interprete, char *err,
         free(m);
         return NULL;
     }
-    m->g.dsw[0] = m->g.dsw[1] = 0xFF;
+    m->g.dsw[0] = DD_DSW0;
+    m->g.dsw[1] = DD_DSW1;
     m->g.fijo.video = &m->video;
 #ifdef DD_CON_RECOMP
     m->usar_recomp = !interprete && !strcmp(set, DD_SET_RECOMP);
@@ -84,7 +85,7 @@ const uint32_t *dd_drv_imagen(void *p)
     return m->pixeles;
 }
 
-size_t dd_drv_audio(void *p, int16_t *dst, size_t max) { return dd_sonido_audio(&((Maquina *)p)->g, dst, max); }
+size_t dd_drv_audio(void *p, int16_t *dst, size_t max) { return dd_audio_leer(&((Maquina *)p)->g, dst, max); }
 
 size_t dd_drv_estado_tam(const void *p)
 {
