@@ -40,25 +40,19 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
 - **Lee su parte de `docs/LECCIONES.md` antes de empezar.** Casi toda diferencia con MAME que parece del azar ya tiene ahí su
   causa. Vuelve a ella antes de acotar algo.
 - **Rellena sus `POR COMPLETAR (Gn)` con datos medidos,** nunca inventados. Lo medido va a la ficha.
-- **Mientras escribes, la medida corta:** solo las pruebas de esa compuerta y solo el padre (`SOLO_PADRE=1`, `-k gN`), contra MAME.
-  Ni la batería ni los clones, salvo los que tengan otro mapa u otra protección. No pases a la siguiente si la corta no sale.
-- **Un commit por compuerta,** todas en la misma rama. Las filas se quedan `en curso` hasta el final.
+- **Compara todos los sets,** no solo el padre. `SOLO_PADRE=1` sirve para ir más rápido mientras escribes, pero no cierra la
+  compuerta.
 - **Las pruebas comunes no se copian ni se aflojan.** En `tests/test_<id>.py` van los números del juego y lo que solo tiene
   él. Si la común no sirve para el caso, cámbiala para todos.
 - **Congruencia:** antes de inventar una opción, un nombre o una región, mira cómo se llama en el modelo.
+- **Cierra con** las pruebas del juego, `validar_juego.py` sin errores y `python tools/pruebas.py`, todo con las ROM y MAME.
+  Guarda en la fila el comando exacto y su resultado.
+- **Rama y PR pequeño.** Nunca directo en `main`. Cuando la compuerta pasa, haz commit, push y fusión sin preguntar y sigue
+  con la siguiente; cuándo pasa y cuándo parar está en «De corrido» de `docs/ALTA-JUEGO.md`.
 - **Si algo no se cumple,** no lo ocultes ni lo maquilles: di qué difiere, desde qué cuadro y la causa que mediste. Si cae en
   una parada de «De corrido», pregunta al usuario si lo da por «acotado»; si no, márcalo `acotada`, escribe «por aceptar» y
   sigue. No sigas con una divergencia sin explicar.
 - **Lo que costó encontrar** se agrega a `docs/LECCIONES.md`, en su tema, en el mismo PR.
-
-## Después de G7
-
-- **Las pruebas completas, una sola vez:** las del juego con todos los sets, `validar_juego.py` sin errores y
-  `python tools/pruebas.py`, todo con las ROM y MAME y sin `SOLO_PADRE`. Lo que falle se arregla y se repite como dice «Las pruebas,
-  después de G7» de `docs/ALTA-JUEGO.md`.
-- **Cierra las filas juntas,** cada una con el comando exacto y su resultado.
-- **Un PR para G1 a G7** (el de G0 va antes). Nunca directo en `main`. Si pasa, haz commit, push y fusión sin preguntar; cuándo pasa y
-  cuándo parar está en «De corrido».
 
 ## Lo que no se hace
 
@@ -68,10 +62,11 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
 - Versionar ROMs, código generado o arte. Los archivos van en LF (CRLF solo en `.bat`, `.cmd` y `.ps1`) y se escriben con las
   herramientas de escritura, no con heredoc ni `echo`. Si un diff muestra cambios en todas las líneas, detente y avisa.
 
-## Qué entregas al terminar
+## Qué entregas al terminar cada compuerta
 
-1. El juego con sus ocho filas de `juegos/<id>/ESTADO.md` cerradas: estado, evidencia, fecha, PR y lo que quede pendiente o acotado.
-2. Un resumen corto al usuario: qué quedó hecho, qué falló y qué no pudiste verificar.
+1. El código o los documentos de esa compuerta, en una rama nueva, con su PR fusionado si pasó.
+2. Su fila en `juegos/<id>/ESTADO.md` con estado, evidencia, fecha y lo que quede pendiente o acotado.
+3. Un resumen corto al usuario: qué quedó hecho, qué falló y qué no pudiste verificar.
 
 ## Si el flujo se queda corto
 
