@@ -97,7 +97,7 @@ static void prueba_irq(void)
     CHECK(g.est_z80_irq == 1);
     CHECK(g.z80.irq == 1);
 
-    kt2_sonido_hasta(&g, 20000);             /* 10000 T del Z80 */
+    ks_hasta(&g, 20000);             /* 10000 T del Z80 */
 
     CHECK(g.est_z80_irq_acep == 1);          /* la IRQ se aceptó una vez y la línea bajó */
     CHECK(g.z80.irq == 0);
@@ -112,7 +112,7 @@ static void prueba_nmi_con_acuse(void)
     programa_nmi();
     encender();
 
-    kt2_sonido_hasta(&g, KT2_CICLOS_CUADRO);  /* un cuadro entero */
+    ks_hasta(&g, KT2_CICLOS_CUADRO);  /* un cuadro entero */
 
     /* 56 kHz de SH1 (64 ticks de 3,579545 MHz): unos 945 NMI por cuadro, desde el primer acuse del programa */
     CHECK(g.est_z80_nmi >= 880 && g.est_z80_nmi <= 950);
@@ -138,9 +138,9 @@ static void prueba_nmi_carrera(void)
     z_poner(0x002B, espera, sizeof espera);
     z_poner(0x0066, nmi, sizeof nmi);
     encender();
-    kt2_sonido_hasta(&g, 339);
+    ks_hasta(&g, 339);
     CHECK(g.z80.pc == 0x2B && g.zreloj == 340);  /* el LD (0xFC00),A empieza en el ciclo 340 */
-    kt2_sonido_hasta(&g, 3000);
+    ks_hasta(&g, 3000);
     CHECK(g.est_z80_nmi == 1);
     CHECK(g.zram[0] == 1);
     CHECK(!g.z80.halted);
@@ -153,7 +153,7 @@ static void prueba_nmi_carrera(void)
     z_poner(0x0000, libre, sizeof libre);
     z_poner(0x0066, nmi, sizeof nmi);
     encender();
-    kt2_sonido_hasta(&g, 200);
+    ks_hasta(&g, 200);
     CHECK(g.est_z80_nmi == 1);
     CHECK(g.zram[0] == 1);
 }
@@ -190,7 +190,7 @@ static void prueba_franjas(void)
     encender();
     g.cyc = 50 + 4;
     kt2_sonido_escribir(&g, 0, 0x77);        /* después de esa lectura, pero antes de que el Z80 corra */
-    kt2_sonido_hasta(&g, 200);
+    ks_hasta(&g, 200);
     CHECK(g.zram[0] == 0x77);
 }
 
@@ -204,14 +204,14 @@ static void prueba_foto(void)
     memset(&g, 0, sizeof g);
     z_poner(0x0000, p, sizeof p);
     encender();
-    kt2_sonido_foto(&g, 75, foto);
+    ks_foto(&g, 75, foto);
     CHECK(g.zreloj == 86 && g.zram[0x101] == 0x12 && g.zram[0x100] == 0x34);
     CHECK(foto[0x101] == 0 && foto[0x100] == 0);
     memset(&g, 0, sizeof g);
     z_poner(0x0000, p, sizeof p);
     encender();
-    kt2_sonido_hasta(&g, 78);                /* como si ahí acabara una franja */
-    kt2_sonido_foto(&g, 78, foto);
+    ks_hasta(&g, 78);                /* como si ahí acabara una franja */
+    ks_foto(&g, 78, foto);
     CHECK(g.zreloj == 86 && foto[0x101] == 0x12 && foto[0x100] == 0);
 }
 
@@ -241,7 +241,7 @@ static void prueba_ym_timer_b(void)
     z80_write(&g, 0xF801, 0x0A);             /* cargar y habilitar B */
     CHECK((z80_read(&g, 0xF801) & 0x02) == 0);
 
-    kt2_sonido_hasta(&g, 10000);             /* muy por encima de un periodo */
+    ks_hasta(&g, 10000);             /* muy por encima de un periodo */
     CHECK((z80_read(&g, 0xF801) & 0x02) != 0);   /* el flag de B se activó */
     CHECK((z80_read(&g, 0xF801) & 0x01) == 0);   /* A no está cargado */
 
@@ -275,16 +275,16 @@ static void prueba_audio_bloques(void)
     z_poner(0x0000, QUIETO, sizeof QUIETO);
     encender();
 
-    kt2_sonido_hasta(&g, KT2_RELOJ_68000 / 50 - 1);
+    ks_hasta(&g, KT2_RELOJ_68000 / 50 - 1);
     CHECK(g.aud_n == 0);
-    kt2_sonido_hasta(&g, KT2_RELOJ_68000 / 50);
+    ks_hasta(&g, KT2_RELOJ_68000 / 50);
     CHECK(g.aud_n == 961 && g.ym_n == 1119 && g.k_n == 1119);     /* 960 y 1118, y la del instante 0 */
-    kt2_sonido_hasta(&g, 2 * KT2_RELOJ_68000 / 50);
+    ks_hasta(&g, 2 * KT2_RELOJ_68000 / 50);
     CHECK(g.aud_n == 1921);
     static int16_t buf[2 * 2048];
-    size_t n = kt2_audio_leer(&g, buf, 2048);
+    size_t n = ks_audio(&g, buf, 2048);
     CHECK(n == g.aud_n);
-    CHECK(kt2_audio_leer(&g, buf, 2048) == 0);        /* ya se entregó todo */
+    CHECK(ks_audio(&g, buf, 2048) == 0);        /* ya se entregó todo */
     for (size_t i = 0; i < 2 * n; i++) CHECK(buf[i] == 0);   /* sin voces, silencio */
 }
 
@@ -310,9 +310,9 @@ static void prueba_voces(void)
         z80_write(&g, 0xF801, ym[i][1]);
         g.zreloj += 400;
     }
-    kt2_sonido_hasta(&g, 640000);
+    ks_hasta(&g, 640000);
     static int16_t buf[2 * 4096];
-    size_t n = kt2_audio_leer(&g, buf, 4096);
+    size_t n = ks_audio(&g, buf, 4096);
     int ym_suena = 0;
     for (size_t i = 0; i < 2 * n; i++) if (buf[i] != 0) ym_suena = 1;
     CHECK(ym_suena);
@@ -331,7 +331,7 @@ static void prueba_voces(void)
     z80_write(&g, 0xFA2C, 0x04);             /* pan 4 (45 grados) en la voz 0 */
     z80_write(&g, 0xFA28, 0x01);             /* tecla de la voz 0 */
     CHECK((z80_read(&g, 0xFA29) & 1) == 1);
-    kt2_sonido_hasta(&g, 1280000);
+    ks_hasta(&g, 1280000);
     CHECK((z80_read(&g, 0xFA29) & 1) == 0);  /* la voz acabó sola (sin bucle) */
 }
 

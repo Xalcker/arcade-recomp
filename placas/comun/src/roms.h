@@ -8,8 +8,8 @@
  * carga MAME; hay piratas que reparten un archivo en varios sitios o lo repiten).
  *
  * La carpeta es la del set padre: los archivos de un clon se buscan en carpeta/<clon>/, en carpeta/ y en las carpetas de los
- * demás sets (hay clones que comparten archivos entre sí), con su nombre o con el que tienen en el padre («merge» de MAME). Se
- * toma el primero cuyo tamaño, CRC-32 y SHA-1 coinciden. No se piden las ROM que MAME lista y la placa no lee (las lógicas
+ * demás sets (hay clones que comparten archivos entre sí), con su nombre, con el que tienen en el padre («merge» de MAME) o con el que
+ * llevan en otro set. Se toma el primero cuyo tamaño, CRC-32 y SHA-1 coinciden. No se piden las ROM que MAME lista y la placa no lee (las lógicas
  * programables y las regiones sin uso). Donde MAME no tiene un volcado, la región queda en ceros.
  */
 #ifndef ROMS_H

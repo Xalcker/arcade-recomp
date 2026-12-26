@@ -4,5 +4,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../comun/placa_propia.cmake")
 
 function(kt2_juego id)
-  arcade_placa_propia(${id} PLACA konami-tmnt2 bus er5911 k052109 k053251 k053260 m68k m68k_irq m68k_placa remuestreo ym2151 z80 z80_placa)
+  arcade_placa_propia(${id} PLACA konami-tmnt2 bus er5911 k052109 k053251 k053260 konami_sonido m68k m68k_irq m68k_placa remuestreo ym2151 z80 z80_placa)
 endfunction()

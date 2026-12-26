@@ -135,6 +135,25 @@ static int carpeta_candidata(const ArcadeSets *j, const char *carpeta, const cha
     return 1;
 }
 
+/* Con qué nombres puede estar un archivo: el suyo, el que tiene en el padre y los que lleva en los demás sets, que a veces es el mismo
+ * con otro. Devuelve cuántos son */
+#define NOMBRES 32
+static int nombres_de(const ArcadeSets *j, const RomTrozo *a, const char *nombre[NOMBRES])
+{
+    int n = 0;
+    nombre[n++] = a->nombre;
+    if (a->merge) nombre[n++] = a->merge;
+    for (int s = 0; s < j->n; s++)
+        for (int i = 0; i < j->sets[s].n && n < NOMBRES; i++) {
+            const RomTrozo *t = &j->sets[s].trozos[i];
+            if (t->crc != a->crc || t->tam != a->tam || strcmp(t->sha1, a->sha1)) continue;
+            int k = 0;
+            while (k < n && strcmp(nombre[k], t->nombre)) k++;
+            if (k == n) nombre[n++] = t->nombre;
+        }
+    return n;
+}
+
 /* Busca y comprueba un archivo; devuelve sus bytes (que hay que liberar) o NULL con el mensaje en err. Se queda con el primero
  * que coincide: el mismo nombre puede tener otro contenido en la carpeta de otro clon. */
 static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const char *set, const RomTrozo *a, char *err, size_t errn)
@@ -143,11 +162,11 @@ static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const 
     if (!d) { snprintf(err, errn, "sin memoria"); return NULL; }
 
     char dir[1024], ruta[1200], motivo[1500] = "";
-    const char *nombres[2] = { a->nombre, a->merge };
+    const char *nombre[NOMBRES];
+    const int nombres = nombres_de(j, a, nombre);
     for (int i = 0; carpeta_candidata(j, carpeta, set, i, dir, sizeof dir); i++) {
-        for (int k = 0; k < 2; k++) {
-            if (!nombres[k]) continue;
-            snprintf(ruta, sizeof ruta, "%s/%s", dir, nombres[k]);
+        for (int k = 0; k < nombres; k++) {
+            snprintf(ruta, sizeof ruta, "%s/%s", dir, nombre[k]);
             char este[1500];
             int r = probar(ruta, a, d, este, sizeof este);
             if (r == 1) return d;

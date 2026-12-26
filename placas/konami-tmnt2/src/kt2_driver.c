@@ -104,7 +104,7 @@ const uint32_t *kt2_drv_imagen(void *p)
     return m->pixeles;           /* sin foto todavía, la anterior (negro al empezar) */
 }
 
-size_t kt2_drv_audio(void *p, int16_t *dst, size_t max) { return kt2_audio_leer(&((Maquina *)p)->g, dst, max); }
+size_t kt2_drv_audio(void *p, int16_t *dst, size_t max) { return ks_audio(&((Maquina *)p)->g, dst, max); }
 
 size_t kt2_drv_estado_tam(const void *p)
 {

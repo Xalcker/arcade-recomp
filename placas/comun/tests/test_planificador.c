@@ -230,7 +230,7 @@ static u32 pc_apilado(u64 ciclo)
     W(0x100, 0x46FC, 0x2000, 0x4E71, 0x4E71, 0x4E71, 0x4E71, 0x4E71, 0x4E71, 0x60FE);
     encender(&DESDE_EL_VBLANK);
     plan_cuadro_inicio(&g);
-    g.plan.evento_ciclo = ciclo;                /* la de nivel 3, que es el primer suceso del cuadro 0 */
+    g.plan.evento_ciclo = g.plan.siguiente = ciclo;     /* la de nivel 3, que es el primer suceso del cuadro 0 */
     g.plan.proximo = 0;
     for (int i = 0; i < 12 && !g.plan.atendidas[3]; i++) pasos(1);
     return (u32)g.ram[0xFFC] << 24 | (u32)g.ram[0xFFD] << 16 | (u32)g.ram[0xFFE] << 8 | g.ram[0xFFF];

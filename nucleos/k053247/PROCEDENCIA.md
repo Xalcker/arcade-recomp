@@ -16,12 +16,10 @@ a un parámetro.
 
 La función de sprites (como el `sprite_callback` de MAME): con el atributo del sprite, la máscara de prioridad y el color.
 
-## Dos muestreos del zoom
+## El zoom
 
-`muestreo_mame` elige cómo se toma el píxel de un sprite con zoom. Con 1 (X-Men) es como en MAME: paso de 16.16 truncado y,
-volteado, los mismos puntos al revés; así sus imágenes salen iguales a las de MAME. Con 0 (Simpsons) queda como venía del
-port: con el muestreo de MAME cambian 4 de 121 salidas de su corrida de referencia, así que no se cambió sin que el usuario
-lo decida.
+El píxel de un sprite con zoom se toma como en MAME: paso de 16.16 truncado y, volteado, los mismos puntos al revés. Hasta el 26 de
+diciembre de 2026 Simpsons usaba otra cuenta, la que traía de su repo.
 
 ## Quién lo usa
 

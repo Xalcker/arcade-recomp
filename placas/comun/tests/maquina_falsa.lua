@@ -3,12 +3,13 @@
 --
 --   COMUN          la carpeta placas/comun/mame
 --   MAQUINA        68000 (volcado_cuadros.lua, con bus de 16 bits y un Z80), ocho (el mismo, con una CPU de 8 bits), z80 (el mismo,
---                  con un Z80 en el modo IM), programa (volcar_programa.lua), tramos (el mismo, con la ROM en dos), tiempos
---                  (medir_tiempos.lua, con los NIVELES de esa variable) o tiempos_z80 (el mismo, con un Z80 en el modo IM)
+--                  con un Z80 en el modo IM), programa (volcar_programa.lua), tramos (el mismo, con la ROM en dos), region (el mismo,
+--                  con la de una región), tiempos (medir_tiempos.lua, con los NIVELES de esa variable), tiempos_z80 (el mismo, con un
+--                  Z80 en el modo IM) o tiempos_konami (el mismo, con la CPU Konami)
 local real = manager.machine
 local que = os.getenv("MAQUINA")
 local im = tonumber(os.getenv("IM") or "")
-local maquina68 = que ~= "ocho" and not im
+local maquina68 = que ~= "ocho" and que ~= "tiempos_konami" and not im
 
 local function memoria(ancho, mascara)
   local m = { data_width = ancho, address_mask = mascara, bytes = {}, taps = {} }
@@ -51,7 +52,7 @@ local audio, io = memoria(8, 0xFFFF), memoria(8, 0xFF)          -- los puertos s
 local pc, k, fotograma, parar, fuera = { value = 0 }, 0, nil, nil, false
 local sp, hora = { value = im and 0x4FFE or 0x100800 }, { seconds = 0, attoseconds = 0 }
 local curpc = { value = 0 }
-local estado = { PC = pc, SP = sp, CURPC = im and curpc, IM = im and { value = im } }
+local estado = { PC = pc, SP = sp, S = sp, CURPC = im and curpc, IM = im and { value = im } }
 
 -- En _G: MAME corre este guion con un entorno propio, y el que se carga con dofile ve el de verdad
 local de_verdad = { manager = manager, emu = emu }
@@ -71,8 +72,8 @@ local function un_fotograma()
 end
 
 local entradas = {}
-local guion = ({ programa = "volcar_programa.lua", tramos = "volcar_programa.lua", tiempos = "medir_tiempos.lua",
-                 tiempos_z80 = "medir_tiempos.lua" })[que] or "volcado_cuadros.lua"
+local guion = ({ programa = "volcar_programa.lua", tramos = "volcar_programa.lua", region = "volcar_programa.lua",
+                 tiempos = "medir_tiempos.lua", tiempos_z80 = "medir_tiempos.lua", tiempos_konami = "medir_tiempos.lua" })[que] or "volcado_cuadros.lua"
 local comun = dofile(os.getenv("COMUN") .. "/" .. guion)
 local ok, e = pcall(function()
   local rutina = im == 2 and 0x1234 or 0x38             -- la de la IRQ de un Z80
@@ -81,6 +82,22 @@ local ok, e = pcall(function()
   if que == "programa" or que == "tramos" then
     for i = 0, 0xFFF do main:poner(i, i // 16 + i & 0xFF) end
     comun { programa = que == "tramos" and { { 0x10, 0x11 }, { 0x14, 0x15 }, { 0x16, 0x16 } } or { 0, 0xFFF }, regiones = { "gfx" } }
+  elseif que == "region" then
+    comun { programa = "gfx" }
+  elseif que == "tiempos_konami" then
+    comun { reloj = 3000000, vectores = { { 1, 0xFFF8 }, { 2, 0xFFF6 } }, perro = 0x1FCA, perro_lee = true }
+    sp.value = 0x5000
+    main:poner(0x5000, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x81, 0x23)     -- lo que apila la IRQ: CC, con E, y al final el PC
+    main:poner(0x5100, 0x04, 0x90, 0x56)                                -- y la FIRQ: CC y el PC
+    hora.attoseconds = 7 * 333333333333                                 -- 7 ciclos
+    pc.value = 0x9000
+    main:acceso("R", 0xFFF8, 0)                                         -- una suma de la ROM: no es una IRQ
+    pc.value = 0x8123
+    main:acceso("R", 0xFFF8, 0)
+    pc.value, sp.value = 0x9056, 0x5100
+    main:acceso("R", 0xFFF6, 0)
+    main:acceso("R", 0x1FCA, 0)
+    un_fotograma()
   elseif que == "tiempos_z80" then
     de_im.reloj, de_im.perro = 3072000, 0x50C0
     comun(de_im)

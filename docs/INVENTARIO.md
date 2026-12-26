@@ -447,7 +447,7 @@ Las SingleStepTests no se versionan ni se bajan solas: las descarga `make testro
 Los contadores de instrucciones de cada juego (tabla de «Qué ejecutan los juegos de verdad») son un parche de unas 20 líneas sobre una copia: en Simpsons, un contador en `z80_exec` (modo `--mode interp`); en Sunset, uno antes
 de `z80_step` en `z80_un_paso` de `ss_sonido.c`.
 
-**Audio.** `audio_cmp.c` solo usa la biblioteca estándar de C (el comparador de `tools/oraculo`, `oraculo.py audio`, necesita numpy). Hacen falta las ROM del set `simpsons` (ver `romsets.def` de Simpsons), un MAME 0.289 y dos compilaciones de `simpsons-cli`, que se compilan con CMake
+**Audio.** `audio_cmp.c` solo usa la biblioteca estándar de C (el comparador de `tools/oraculo`, `oraculo.py audio`, necesita numpy). Hacen falta las ROM del set `simpsons`, un MAME 0.289 y dos compilaciones del `simpsons-cli` de `simpsons-arcade-recomp` (aquí ya no está), que se compilan con CMake
 con `-DSIMPSONS_SETS=simpsons -DSIMPSONS_BUILD_GUI=OFF`. Los WAV de las mediciones se grabaron así:
 
 ```powershell

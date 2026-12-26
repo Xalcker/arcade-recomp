@@ -36,7 +36,7 @@ int kt2_oraculo_abrir(Kt2 *g, const char *ruta, const char *set, uint64_t max_cu
 /* El 68000 lee el vector 17 ciclos después de que termina el reconocimiento (medido en MAME) */
 void kt2_oraculo_iack(Kt2 *g, uint64_t fin_iack)
 {
-    if (oraculo_anota(g)) kt2_sonido_foto(g, fin_iack + 17u, zram);
+    if (oraculo_anota(g)) ks_foto(g, fin_iack + 17u, zram);
 }
 
 void kt2_oraculo_despues(Kt2 *g)

@@ -101,6 +101,10 @@ class ElPrograma(EnMame):
         with open(os.path.join(d, "x.rom"), "rb") as f:
             self.assertEqual(f.read(), bytes([0x11, 0x12, 0, 0, 0x15, 0x16, 0x17]))
 
+    def test_la_rom_con_bancos_es_la_de_su_region(self):
+        d, _ = self.en_mame("region", MAME_SALIDA="{d}/x")
+        with open(os.path.join(d, "x.rom"), "rb") as f:
+            self.assertEqual(f.read(), bytes(i * 3 & 0xFF for i in range(5000)))
 
 class LosTiempos(EnMame):
     def test_mide_el_vector_de_cada_irq_y_el_perro_guardian(self):
@@ -111,6 +115,10 @@ class LosTiempos(EnMame):
                 self.assertEqual(leer(os.path.join(d, "wd")), "1 100 004002\n")
                 self.assertIn("SALIO true\tENTRADAS 0,1", salida)
 
+    def test_la_cpu_konami(self):
+        d, _ = self.en_mame("tiempos_konami", MAME_IRQ="{d}/irq", MAME_WD="{d}/wd", MAME_FOTOGRAMAS="1")
+        self.assertEqual(leer(os.path.join(d, "irq")), "1 1 7 008123\n2 2 7 009056\n")
+        self.assertEqual(leer(os.path.join(d, "wd")), "1 7 009056\n")
 
     def test_un_z80(self):
         for im in "12":

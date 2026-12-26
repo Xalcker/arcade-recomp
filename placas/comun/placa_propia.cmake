@@ -1,5 +1,6 @@
-# Un juego con placa propia (Snow Bros, X-Men) o de una que comparte con otros (TMNT2 y Sunset Riders): el CMakeLists.txt del juego solo dice su id y los núcleos que usa. La CPU principal es
-# el 68000 si está entre ellos (m68k); si no, el Z80 (z80).
+# Un juego con placa propia (Snow Bros, X-Men) o de una que comparte con otros (TMNT2 y Sunset Riders): el CMakeLists.txt del juego
+# solo dice su id y los núcleos que usa. La CPU principal es el 68000 (m68k) o la CPU Konami (konami) si están entre ellos; si no,
+# el Z80 (z80).
 #
 #   cmake_minimum_required(VERSION 3.20)
 #   project(mijuego C)
@@ -39,11 +40,14 @@ function(arcade_placa_propia id)
   if("m68k" IN_LIST nucleos)
     set(cpu)
     set(generador m68k_gen)
+  elseif("konami" IN_LIST nucleos)
+    set(cpu Konami)
+    set(generador konami_gen)
   elseif("z80" IN_LIST nucleos)
     set(cpu Z80)
     set(generador z80_gen)
   else()
-    message(FATAL_ERROR "arcade_placa_propia(${id}): falta el núcleo de la CPU principal, m68k o z80")
+    message(FATAL_ERROR "arcade_placa_propia(${id}): falta el núcleo de la CPU principal, m68k, konami o z80")
   endif()
 
   set(driver driver.c)

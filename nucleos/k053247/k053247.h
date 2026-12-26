@@ -13,8 +13,6 @@ typedef struct K053247 {
     uint8_t regs[8];        /* K053246 */
     uint16_t objram[0x800]; /* RAM interna de objetos (256 x 8 palabras) */
     uint8_t objcha;         /* línea OBJCHA (lectura de ROM) */
-    uint8_t muestreo_mame;  /* cómo se toma el píxel de un sprite con zoom: 1, como MAME (X-Men); 0, como venía de
-                               Simpsons (ver PROCEDENCIA.md). Ocupa un hueco de relleno: el tamaño del estado no cambia */
     const uint8_t *rom;     /* ROM de sprites (ya intercalada) */
     uint32_t rom_mask;
     int dx, dy;
@@ -27,7 +25,7 @@ typedef void (*K053247Sprite)(const void *ctx, int attr, uint32_t *pmask, int *c
 /* Bit que marca una pluma como sombreada en el búfer de plumas */
 #define PEN_SHADOW 0x8000
 
-/* Borra registros y RAM de objetos; la ROM, la máscara, los desplazamientos y el muestreo se conservan */
+/* Borra registros y RAM de objetos; la ROM, la máscara y los desplazamientos se conservan */
 void k053247_reset(K053247 *k);
 void k053246_write(K053247 *k, int off, uint8_t v);
 /* Lectura de la ROM de sprites (con objcha puesta); 0 si no */

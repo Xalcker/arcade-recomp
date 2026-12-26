@@ -27,7 +27,7 @@ código es uno solo. Agregar un juego es agregar una carpeta que cumple este doc
 | `GAME(año, set, padre, …, fabricante, título, marcas)` | Una fila `GAME()` por set en `src/<id>_sets.c`, generada desde `ficha.md`; las funciones están en `driver.c` |
 | `ROM_START` con CRC y SHA-1 | Las listas de archivos de `ficha.md`, que sigue siendo la fuente única; de ella sale también `juego.json` |
 | Configuración de la máquina (CPU, chips, pantalla, sonido) | Su `ArcadeMaquina` ([`placas/comun`](../placas/comun/README.md)): chips, relojes, imagen, audio, la pantalla línea a línea, en cuál sale cada IRQ y el perro guardián. Lo que hace cada chip está en la placa, sobre `nucleos/` |
-| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para las placas con 68000 o con Z80, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. Simpsons, con otra CPU, tiene el suyo |
+| El planificador, que corre las CPU y pide las IRQ en su línea | Uno solo para todas, [`planificador.h`](../placas/comun/src/planificador.h), que lee esa tabla. La CPU principal puede ser un 68000, un Z80 o una CPU Konami |
 | `INPUT_PORTS` | Jugadores, botones, Start y monedas de cada set |
 | Marcas de «gráficos o sonido imperfectos» | Las compuertas acotadas de `ESTADO.md` |
 | Un ejecutable y un `rompath` | [`arcade`](../arcade/README.md) y sus carpetas de ROM |
@@ -62,7 +62,7 @@ El contrato está en [`frontal/arcade_juego.h`](../frontal/arcade_juego.h). Cada
 archivos que pide su cargador (nombre, tamaño y CRC-32). Lo escribe `placas/comun/tools/sets_desde_ficha.py` junto con la tabla en C,
 desde la misma ficha, y no se edita.
 
-Las **opciones propias de un juego** (los mods, los ajustes de la EEPROM y la pantalla ancha de Simpsons) se declaran en el contrato
+Las **opciones propias de un juego** (hoy, los ajustes de la EEPROM de Simpsons) se declaran en el contrato
 como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. **Cuántos botones** tiene el set (de uno a
 seis, en el orden de MAME) lo dice su fila: el menú lista esos y de ahí sale cómo se reparten en un mando. También son optativos la imagen de ancho
 variable, el interruptor de prueba, el aviso de un fallo de la placa y una instantánea más corta que el estado para el rebobinado.
@@ -132,11 +132,13 @@ después.
      ancha; con las mismas entradas guarda el mismo estado que el núcleo anterior. No pasaron a la ventana común la prueba de sonido y
      música (un programa aparte en la anterior) ni lo que era del launcher y queda para `arcade`: «Volver al launcher», la carpeta de
      ROMs, la versión, la escala y el modo de la CPU (hoy, opciones de la línea de órdenes).
+   - *Rehecho (26 de diciembre de 2026):* Simpsons va sobre el chasis común, como los demás. Los mods y la pantalla ancha se quitaron: por ahora
+     aquí solo hay recompilaciones.
 4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Cada juego se sigue pudiendo compilar con CMake y abrir directo.
    - *Hecho (25 de diciembre de 2026):* prepara y abre los diez juegos; con las mismas entradas guardan el mismo estado que
      compilados a mano. Quedan «Volver al launcher» con «Continuar», leer `.zip` y probarlo en macOS.
 
-Los programas sin ventana (`simpsons-cli`, `<id>run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
+Los programas sin ventana (`<id>run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
 volcados.
 
 ## Dependencia: SDL3

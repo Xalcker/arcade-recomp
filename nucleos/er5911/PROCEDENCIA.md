@@ -25,13 +25,14 @@ ni el tamaño de la estructura, para que la placa que mida la escritura interna 
 ## Qué es y qué no es
 
 - **Es:** el protocolo de las tres líneas que escribe el juego (CS, CLK y DI) y las dos que lee (DO y RDY): READ, WRITE, EWEN, EWDS y ERAL, con el bloqueo tras el reinicio. El estado inicial es la imagen de 128 bytes (el `.nv` de fábrica del set) o todo `0xFF`.
-- **No modela:** el tiempo de la escritura interna (RDY vale siempre 1; X-Men la mide en su placa con `er5911_escribiendo`, 1750 µs como MAME; TMNT2 y Sunset Riders siguen con la EEPROM siempre lista) ni lo que no existe en el ER5911 (la variante 01 de los dos bits altos de la dirección en la operación 00, que se cuenta como no válida). Las direcciones de 128 o más se enmascaran (MAME avisa; aquí solo se cuentan).
+- **No modela:** el tiempo de la escritura interna (RDY vale siempre 1; X-Men y Simpsons la miden en su placa con `er5911_escribiendo`, 1750 µs como MAME; TMNT2 y Sunset Riders siguen con la EEPROM siempre lista) ni lo que no existe en el ER5911 (la variante 01 de los dos bits altos de la dirección en la operación 00, que se cuenta como no válida). Las direcciones de 128 o más se enmascaran (MAME avisa; aquí solo se cuentan).
 - **El juego pone el cableado:** a qué puerto van las líneas (en TMNT2, DI, CS y CLK en el byte bajo de 0x1C0200 y DO y RDY en los bits 0 y 1 de 0x1C0102) y el ciclo en que cambia cada una (el bit de inicio tiene que llegar en un ciclo posterior al de la subida de CS).
 
 ## Quién lo usa
 
 - **TMNT2** (`juegos/tmnt2/`, G2): desde el 20 de diciembre de 2026.
-- **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró. **Simpsons** (`juegos/simpsons/`) tiene otra EEPROM (`src/machine/eeprom.c`), que no se comparó con esta y no se cambió al entrar al repo.
+- **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró.
+- **X-Men** (`juegos/xmen/`) y, desde el 26 de diciembre de 2026, **Simpsons** (`juegos/simpsons/`), que hasta entonces usaba otra, la de su repo.
 
 ## Pruebas
 

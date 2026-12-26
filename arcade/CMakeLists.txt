@@ -29,15 +29,9 @@ add_executable(arcade src/carpetas.c src/catalogo.c src/comprobar.c src/json.c s
 arcade_nucleos(arcade crc32)
 arcade_ventana(arcade)
 
-# Simpsons lleva C++: su compilador es el que acompaña al de C
-get_filename_component(carpeta_clang "${CMAKE_C_COMPILER}" DIRECTORY)
-find_program(ARCADE_CXX NAMES clang++ HINTS "${carpeta_clang}" DOC "El compilador de C++ para preparar los juegos que lo usan")
-if(NOT ARCADE_CXX)
-  set(ARCADE_CXX "")
-endif()
 set(ninja "")
 if(CMAKE_GENERATOR STREQUAL "Ninja")
   set(ninja "${CMAKE_MAKE_PROGRAM}")
 endif()
 target_compile_definitions(arcade PRIVATE "ARCADE_REPO=\"${RAIZ}\"" "ARCADE_CMAKE=\"${CMAKE_COMMAND}\"" "ARCADE_NINJA=\"${ninja}\""
-  "ARCADE_CC=\"${CMAKE_C_COMPILER}\"" "ARCADE_CXX=\"${ARCADE_CXX}\"" "ARCADE_SDL3_DIR=\"${SDL3_DIR}\"")
+  "ARCADE_CC=\"${CMAKE_C_COMPILER}\"" "ARCADE_SDL3_DIR=\"${SDL3_DIR}\"")

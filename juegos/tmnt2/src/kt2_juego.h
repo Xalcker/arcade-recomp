@@ -54,10 +54,7 @@ struct Kt2 {
     KT2_CAMPOS_PUERTOS
     u8   prot[0x20];            /* chip de protección 053990, 0x1C0800-0x1C081F (solo escritura): lo escrito, tal cual */
     KT2_CAMPOS_REG_1C
-    Z80  z80;                   /* registros del Z80 (nucleos/z80) */
-    KT2_CAMPOS_Z80_YM
-    KT2_CAMPOS_K260
-    KT2_CAMPOS_AUDIO
+    KS_CAMPOS                   /* el sonido (nucleos/konami_sonido) */
     KT2_CAMPOS_ENTRADAS
 
     /* Tiempo y cuadros */

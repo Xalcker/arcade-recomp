@@ -250,6 +250,24 @@ static void cargador(const char *dir)
     OK(roms_archivos(&juego2, &raros[1]) == 2);
     OK(roms_cargar(&juego2, dir, "mismo", r, REGIONES, err, sizeof err) == 0 && !memcmp(prog, bytes_b, TAM) && !memcmp(gfx, bytes_a, TAM));
 
+    /* El que tiene el mismo contenido que uno de otro set vale también con el nombre que lleva allí, que el padre no conoce */
+    const RomTrozo t_uno[] = { { "uno.bin", 0, TAM, crc_c, sha_c, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    const RomTrozo t_dos[] = { { "dos.bin", 0, TAM, crc_c, sha_c, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    const RomTrozo t_tres[] = { { "tres.bin", 0, TAM, crc_b, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    const ArcadeSet iguales[] = {
+        GAME("1990", uno,  NULL,  maquina, 1, 1, 0, "Nadie", "Uno", 0),
+        GAME("1990", dos,  "uno", maquina, 1, 1, 0, "Nadie", "Dos", 0),
+        GAME("1990", tres, "uno", maquina, 1, 1, 0, "Nadie", "Tres", 0),
+    };
+    const ArcadeSets juego3 = { "uno", iguales, ROM_N(iguales), NULL, 0 };
+    char del_dos[1024];
+    snprintf(del_dos, sizeof del_dos, "%s/dos", dir);
+    OK(crear_carpeta(del_dos) == 0);
+    escribir(dir, "tres.bin", bytes_c, TAM);        /* su contenido es otro: no se prueba con ese nombre */
+    OK(roms_cargar(&juego3, dir, "uno", r, REGIONES, err, sizeof err) == 1 && strstr(err, "no se pudo abrir") && strstr(err, "uno.bin"));
+    escribir(del_dos, "dos.bin", bytes_c, TAM);
+    OK(roms_cargar(&juego3, dir, "uno", r, REGIONES, err, sizeof err) == 0 && !memcmp(prog, bytes_c, TAM));
+
     /* Una imagen cruda del programa */
     char ruta[1024];
     snprintf(ruta, sizeof ruta, "%s/imagen.bin", dir);

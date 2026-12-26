@@ -15,13 +15,10 @@ tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dic
   CABECERA     el .h de la placa con sus regiones y sus máquinas
   NOMBRE       el ArcadeSets de C que se define
   MAQUINA      la ArcadeMaquina de C de todos los sets, o maquina(hz): la de un juego cuya CPU principal va a ese reloj
-  REGIONES     {región de la ficha: (constante de C, modo de carga)}; lo que no está aquí no se pide. Vacío si el juego tiene su
-               propio cargador
+  REGIONES     {región de la ficha: (constante de C, modo de carga)}; lo que no está aquí no se pide
   ARCHIVO      (opcional) el .c, con %s para el id; si no, %s_sets.c
   COMUNES      (opcional) True: los trozos que llevan todos los sets van una sola vez
   JUGADORES    (opcional) {set: cuántos}, donde la placa hace a propósito algo distinto de MAME
-  OTROS_NOMBRES        (opcional) True si su cargador busca cada archivo también con los nombres que lleva en los demás sets; el
-                       común solo prueba el suyo y el que tiene en el padre
   opciones(set)        (opcional) los bits de ArcadeSet.opciones, en C
   filas(roms, raro)    (opcional) los trozos de un set, si no basta con REGIONES: [(rom, región, modo, bits07, desde, largo, desp)].
                        `raro` es lo que juegos/<id>/tools/rarezas.py diga de ese set en RAREZAS, o {}
@@ -148,13 +145,9 @@ def sin_volcado(placa, roms):
     return sum(1 for r in roms if r.region in placa.REGIONES and r.estado == "nodump")
 
 
-def otros_nombres(placa, r, sets):
-    """Con qué otros nombres busca el cargador ese archivo."""
-    if getattr(placa, "OTROS_NOMBRES", False):
-        nombres = {o.nombre for _, roms in sets.values() for o in roms if (o.tam, o.crc) == (r.tam, r.crc)}
-    else:
-        nombres = {r.merge} if r.merge else set()
-    return sorted(nombres - {r.nombre})
+def otros_nombres(r, sets):
+    """Con qué otros nombres busca el cargador ese archivo: los que lleva en los demás sets."""
+    return sorted({o.nombre for _, roms in sets.values() for o in roms if (o.tam, o.crc) == (r.tam, r.crc)} - {r.nombre})
 
 
 def generar_json(juego, placa):
@@ -165,11 +158,9 @@ def generar_json(juego, placa):
     de_sets = []
     for s in nombres:
         t = tabla[s]
-        # Los que tienen su propio cargador (Simpsons) piden todos los de la ficha
-        usadas = [f[0] for f in trozos[s]] if placa.REGIONES else [r for r in sets[s][1] if r.estado != "nodump"]
         roms = []
-        for r in usadas:
-            tambien = otros_nombres(placa, r, sets)
+        for r in (f[0] for f in trozos[s]):
+            tambien = otros_nombres(r, sets)
             linea = '        {"nombre": %s%s, "tam": %d, "crc": "%s"}' % (
                 texto(r.nombre), ', "tambien": %s' % texto(tambien) if tambien else "", r.tam, r.crc)
             if linea not in roms:
@@ -206,22 +197,16 @@ def generar(juego, placa):
     ]
     if comunes:
         out += ["/* Los que llevan todos los sets */", "static const RomTrozo comunes[] = {"] + comunes + ["};", ""]
-    for s in nombres if placa.REGIONES else ():
+    for s in nombres:
         out += ["static const RomTrozo t_%s[] = {" % s] + [f for f in filas[s] if f not in comunes] + ["};", ""]
     maquina = maquina_de(juego, placa, campos["CPU principal"])
     game = []
     for s in nombres:
         t = tabla[s]
-        columnas = ["%s(%s," % ("GAME" if placa.REGIONES else "GAME_SIN_ROMS", cadena(t.anio)), s + ",",
-                    (cadena(t.padre) if t.padre else "NULL") + ",", maquina + ",", t.jugadores + ",", t.botones + ",",
-                    (placa.opciones(s) if hasattr(placa, "opciones") else "0") + ",", cadena(t.fabricante) + ","]
-        if placa.REGIONES:
-            columnas += [cadena(t.titulo) + ",", "%d" % sin_volcado(placa, sets[s][1])]
-        else:
-            columnas.append(cadena(t.titulo))
-        game.append(columnas)
-    out += ["/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título%s */" % (
-                " y cuántas de sus ROM no tiene volcadas MAME" if placa.REGIONES else ""),
+        game.append(["GAME(%s," % cadena(t.anio), s + ",", (cadena(t.padre) if t.padre else "NULL") + ",", maquina + ",",
+                     t.jugadores + ",", t.botones + ",", (placa.opciones(s) if hasattr(placa, "opciones") else "0") + ",",
+                     cadena(t.fabricante) + ",", cadena(t.titulo) + ",", "%d" % sin_volcado(placa, sets[s][1])])
+    out += ["/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */",
             "static const ArcadeSet sets[] = {"] + tabla_en_c(game) + ["};", ""]
     cuerpo = "{ %s, sets, %d, %s }" % (cadena(juego), len(nombres), "comunes, ROM_N(comunes)" if comunes else "NULL, 0")
     out += ["const ArcadeSets %s = %s;" % (placa.NOMBRE, cuerpo), ""]

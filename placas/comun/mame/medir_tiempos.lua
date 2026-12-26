@@ -5,6 +5,8 @@
 --     reloj = 8000000,                   -- el de la CPU: MAME no se lo dice a sus guiones
 --     niveles = { 2, 3, 4 },             -- los de las IRQ de un 68000, todas por autovector. Con un Z80, en su lugar:
 --     rutina = 0x38,                     -- la de la IRQ en IM 1; en IM 2, vector = la dirección de su entrada de la tabla
+--                                        -- Y con la CPU Konami:
+--     vectores = { { 1, 0xFFF8 }, { 2, 0xFFF6 } },   -- el nivel y la dirección del vector de la IRQ y de la FIRQ
 --     perro = 0x200000,                  -- la dirección del perro guardián, o { varias } si el juego lo toca también en sus espejos;
 --                                        -- sin ella no se mide
 --     perro_lee = true,                  -- si leerla también lo toca
@@ -13,8 +15,8 @@
 --
 -- Variables de entorno:
 --
---   MAME_IRQ          una línea «n ciclo pc» por cada vez que la CPU entra en una IRQ (el 68000, al leer su vector; el Z80, al leer el
---                     primer código de la rutina), con el PC que apiló; si el juego usa más de un nivel, «n nivel ciclo pc»
+--   MAME_IRQ          una línea «n ciclo pc» por cada vez que la CPU entra en una IRQ (el 68000 y la CPU Konami, al leer su vector; el Z80,
+--                     al leer el primer código de la rutina), con el PC que apiló; si el juego usa más de un nivel, «n nivel ciclo pc»
 --   MAME_WD           una línea «n ciclo pc» por cada toque
 --   MAME_FOTOGRAMAS   fotogramas tras los que MAME sale (1500)
 --
@@ -56,6 +58,18 @@ return function(t)
       local sp = cpu_dev.state["SP"].value
       local pc = (cpu:read_u16(sp + 2) << 16 | cpu:read_u16(sp + 4)) & 0xFFFFFF
       firq:write(vectores, " ", #t.niveles > 1 and nivel .. " " or "", ciclo(), string.format(" %06X\n", pc))
+    end)
+  end
+  for _, v in ipairs(t.vectores or {}) do
+    local nivel, dir = table.unpack(v)
+    TAPS_MEDIDA[#TAPS_MEDIDA + 1] = cpu:install_read_tap(dir, dir, "vector" .. nivel, function()
+      -- Lee el vector con todo en la pila (CC y, si lleva E, los demás registros; el PC, al final) y el PC todavía en la instrucción que
+      -- cortó. Si no es el mismo, alguien lee la ROM
+      local s = cpu_dev.state["S"].value
+      local pc = cpu:read_u16(s + (cpu:read_u8(s) & 0x80 ~= 0 and 10 or 1))
+      if pc ~= cpu_dev.state["PC"].value then return end
+      vectores = vectores + 1
+      firq:write(vectores, " ", #t.vectores > 1 and nivel .. " " or "", ciclo(), string.format(" %06X\n", pc))
     end)
   end
   if fwd then

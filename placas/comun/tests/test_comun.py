@@ -65,6 +65,11 @@ class EnC(unittest.TestCase):
         fuentes = chasis.FUENTES + [chasis.RECOMP] + [os.path.join(n, os.path.basename(n) + ".c") for n in nucleos[:2]]
         self.correr("test_planificador_z80", fuentes, [os.path.join(AQUI, "prueba")] + nucleos, ("-DPLACA_CPU_Z80",))
 
+    def test_el_planificador_con_la_cpu_konami(self):
+        nucleos = [os.path.join(chasis.NUCLEOS, n) for n in ("konami", "konami_placa", "m68k")]
+        self.correr("test_planificador_konami", chasis.FUENTES + [os.path.join(nucleos[0], "konami.c")], [os.path.join(AQUI, "prueba")] + nucleos,
+                    ("-DPLACA_CPU_KONAMI",))
+
 
 class Tablas(unittest.TestCase):
     def test_las_tablas_de_todos_los_juegos_estan_al_dia(self):
@@ -90,11 +95,9 @@ class Tablas(unittest.TestCase):
                     tiene = {(r.nombre, r.tam, r.crc): r for r in sets[s["set"]][1]}
                     self.assertLessEqual(pide, set(tiene))
                     for r in s["roms"]:
-                        merge = tiene[r["nombre"], r["tam"], r["crc"]].merge
-                        otros = [merge] if merge and merge != r["nombre"] else []
-                        if getattr(placa, "OTROS_NOMBRES", False):
-                            otros = sorted({n for n, tam, crc in todos if (tam, crc) == (r["tam"], r["crc"])} - {r["nombre"]})
-                        self.assertEqual(r.get("tambien", []), otros)
+                        otros = {n for n, tam, crc in todos if (tam, crc) == (r["tam"], r["crc"])} - {r["nombre"]}
+                        self.assertEqual(r.get("tambien", []), sorted(otros))
+                        self.assertLessEqual({tiene[r["nombre"], r["tam"], r["crc"]].merge} - {None, "", r["nombre"]}, otros)
                     for r in (tiene[k] for k in set(tiene) - pide):
                         self.assertTrue(r.estado == "nodump" or r.region not in placa.REGIONES, "%s: falta %s" % (s["set"], r.nombre))
 
@@ -135,7 +138,7 @@ class Capas(unittest.TestCase):
         for base in ("placas", "juegos"):
             for raiz, carpetas, nombres in os.walk(os.path.join(chasis.RAIZ, base)):
                 rel = os.path.relpath(raiz, chasis.RAIZ).replace(os.sep, "/")
-                if rel in ("placas/comun", "juegos/simpsons"):      # Simpsons tiene su propio chasis: otra CPU
+                if rel == "placas/comun":
                     carpetas[:] = []
                     continue
                 if os.path.basename(raiz) not in ("src", "tools"):

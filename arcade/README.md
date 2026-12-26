@@ -5,7 +5,7 @@ Lista los juegos del repo con sus versiones, busca tus ROM, recompila el que eli
 
 ## Compilarlo
 
-Hacen falta CMake 3.20 o más reciente, Ninja, clang (LLVM, con clang++ para Simpsons) y SDL 3 (dónde sacarlo:
+Hacen falta CMake 3.20 o más reciente, Ninja, clang (LLVM) y SDL 3 (dónde sacarlo:
 [`frontal/README.md`](../frontal/README.md)). Desde la raíz del repo:
 
 ```powershell

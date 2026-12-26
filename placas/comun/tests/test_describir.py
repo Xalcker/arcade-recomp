@@ -18,7 +18,6 @@ import sets_desde_ficha
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 # Lo que la placa hace a propósito distinto de MAME
-ANCHO = {"simpsons": ("320", "288")}        # MAME da 320 columnas; las de los lados no se ven y la placa no las entrega
 JUGADORES = {"simpsons2p2": ("4", "2")}     # ver juegos/simpsons/tools/regiones.py
 
 
@@ -55,10 +54,11 @@ def del_programa(texto):
     pantalla = re.fullmatch(r"  (\d+) líneas por cuadro, vblank en la (\d+)", lineas[1 + len(chips)]).groups()
     irq, perro = {}, None
     for li in lineas[2 + len(chips):corte]:
-        i, p = re.fullmatch(r"  IRQ de nivel ([1-7]) en la línea (\d+), hasta que (.+)", li), re.fullmatch(r"  perro guardián de ([\d.]+ (?:s|cuadros))", li)
+        i = re.fullmatch(r"  IRQ de nivel ([1-7])(?: en la línea (\d+), hasta)?,? que (.+)", li)
+        p = re.fullmatch(r"  perro guardián de ([\d.]+ (?:s|cuadros))", li)
         assert (i or p) and perro is None, li
         if i:
-            irq[int(i.group(1))] = int(i.group(2)), i.group(3)
+            irq[int(i.group(1))] = int(i.group(2)) if i.group(2) else None, i.group(3)
         else:
             perro = p.group(1)
     sets = [re.fullmatch(r"  (\S+) +(\S+) +(\S+) +jugadores: (\d+)  botones: (\d+)  (.+)", li).groups() for li in lineas[corte + 1:]]
@@ -82,8 +82,9 @@ class Describir(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             exe = os.path.join(d, "describir" + (".exe" if os.name == "nt" else ""))
             cmd = [self.cc, "-std=c99", "-Wall", "-Wextra", "-D_CRT_SECURE_NO_WARNINGS", "-DTABLA=" + nombre]
-            if not any(os.path.isfile(os.path.join(c, "m68k_host.h")) for c in carpetas):
-                cmd.append("-DPLACA_CPU_Z80")           # la CPU principal es un Z80 (o la de Simpsons, que no usa cpu.h)
+            # La CPU principal es la primera que tenga su cabecera en la placa: la otra es la de sonido
+            cpu = next(c for c in ("M68K", "KONAMI", "Z80") if any(os.path.isfile(os.path.join(d, c.lower() + "_host.h")) for d in carpetas))
+            cmd += [] if cpu == "M68K" else ["-DPLACA_CPU_" + cpu]
             for i in carpetas + chasis.INCLUIR + glob.glob(os.path.join(chasis.NUCLEOS, "*", "")):
                 cmd += ["-I", i.rstrip("\\/")]
             fuentes = [os.path.join(AQUI, "describir.c"), os.path.join(chasis.COMUN, "src", "arcade_maquina.c"), maquina[0], tabla]
@@ -97,8 +98,6 @@ class Describir(unittest.TestCase):
         for juego, placa in sorted(placas.items()):
             with self.subTest(juego=juego):
                 chips, (ancho, alto, giro, hz), lineas, tiempo, sets = de_la_ficha(os.path.join(chasis.RAIZ, "juegos", juego, "ficha.md"))
-                de_mame, nuestro = ANCHO.get(juego, (ancho, ancho))
-                self.assertEqual(ancho, de_mame)
                 filas = []
                 for s in sets:
                     mame, placa_ = JUGADORES.get(s.set, (s.jugadores, s.jugadores))
@@ -107,7 +106,7 @@ class Describir(unittest.TestCase):
                 id_, chips_c, imagen_c, lineas_c, tiempo_c, sets_c = del_programa(self.describir(juego, placa))
                 self.assertEqual(id_, juego)
                 self.assertEqual(chips_c, chips)
-                self.assertEqual(imagen_c, (nuestro, alto, giro, hz))
+                self.assertEqual(imagen_c, (ancho, alto, giro, hz))
                 if tiempo is not None:
                     self.assertEqual((lineas_c, tiempo_c), (lineas, tiempo))
                 self.assertEqual([re.sub(r" \(incompleto: MAME no tiene todas sus ROM\)$", "", x) if isinstance(x, str) else x

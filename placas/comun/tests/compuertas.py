@@ -1,4 +1,4 @@
-"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego con placa propia, de 68000 o de Z80, iguales para todos.
+"""Las pruebas de cada compuerta (docs/ALTA-JUEGO.md) de un juego con placa propia, de 68000, de Z80 o de la CPU Konami, iguales para todos.
 
 El tests/test_<id>.py de cada juego hereda de Compuertas, pone sus datos y agrega lo que solo tiene él:
 
@@ -182,6 +182,59 @@ def programa_z80(ram, pila, desde=0x100, vector=None, reconoce=(), perro=None, a
     return bytes(m)
 
 
+def programa_konami(ram, pila, irqs, desde=0x8100, rom=0x80000, perro=None, antes=(), vacio=None):
+    """El mismo programa para una placa con la CPU Konami: una imagen de `rom` bytes con la parte fija (0x8000-0xFFFF) al final y bancos
+    de 8 KB desde 0x6000. El bucle también llama a los bancos 1 y 2.
+
+      desde       dónde empieza el bucle; la subrutina va en desde + 0x80 y los manejadores, desde desde + 0x100
+      irqs        {nivel: [(dirección, byte)]}: 1, la IRQ, y 2, la FIRQ, con lo que hay que escribir para soltarla
+      perro       la dirección que lo toca al leerla
+      antes, vacio     como en programa()
+    """
+    m = bytearray(rom)
+    fija = rom - 0x10000
+
+    def w(pc, codigo, palabra=None):
+        c = bytes.fromhex(codigo) + (struct.pack(">H", palabra & 0xFFFF) if palabra is not None else b"")
+        m[fija + pc:fija + pc + len(c)] = c
+        return pc + len(c)
+
+    def escribir(pc, pares):
+        for direccion, byte in pares:
+            pc = w(pc, "10 %02X 3A 07" % byte, direccion)               # lda #byte / sta direccion
+        return pc
+
+    pc = escribir(w(0x8000, "48", pila), antes)                         # lds #pila
+    w(pc, "3C AF A8 07", desde)                                         # andcc #~(I|F) / jmp desde
+    w(0xFFFE, "", 0x8000)
+    pc = w(desde, "C7 07", ram + 0x10)                                  # incw vueltas
+    pc = w(pc, "AB", desde + 0x80 - (pc + 3))                           # lbsr subrutina
+    for banco in (1, 2):
+        pc = w(pc, "38 %02X A9 07" % banco, 0x6000)                     # setln #banco / jsr 6000
+        m[banco * 0x2000:banco * 0x2000 + 3] = bytes((0x14, banco, 0x8F))       # adda #banco / rts
+    if perro is not None:
+        pc = w(w(pc, "41 07", ram), "4A 00 96 62 04 12 07", perro)      # ldd la primera cuenta / cmpd #150 / bcc +4 / lda perro
+    if vacio is not None:
+        pc = w(pc, "12 07", vacio)                                      # lda vacio
+    w(pc, "68", desde - (pc + 3))                                       # lbra bucle
+    w(desde + 0x80, "54 00 03 8F")                                      # addd #3 / rts
+    for i, (nivel, reconoce) in enumerate(irqs.items()):
+        manejador = desde + 0x100 + 0x20 * i
+        w(0xFFFA - 2 * nivel, "", manejador)
+        pc = escribir(w(w(manejador, "C7 07", ram + 2 * i), "0C 02"), reconoce)         # incw cuenta / pshs a
+        w(pc, "0E 02 9F")                                               # puls a / rti
+    return bytes(m)
+
+
+# Lo que cambia con la CPU principal: la macro con que se compila (placas/comun/src/cpu.h), su recompilador, su programa inventado y dónde
+# queda en la ROM el bucle de ese programa
+CPUS = {
+    "m68k": ([], "m68k_gen", programa, lambda p: p["desde"]),
+    "konami": (["-DPLACA_CPU_KONAMI"], "konami_gen", programa_konami, lambda p: p.get("rom", 0x80000) - 0x10000 + p.get("desde", 0x8100)),
+    "z80": (["-DPLACA_CPU_Z80"], "z80_gen", programa_z80, lambda p: p.get("desde", 0x100)),
+}
+
+
 class Juego:
     """Lo que las pruebas necesitan saber de un juego, sacado de su carpeta."""
 
@@ -202,7 +255,7 @@ class Juego:
             return sorted(glob.glob(os.path.join(self.placa, *partes))) if self.placa else []
 
         nucleos = [os.path.join(chasis.NUCLEOS, n) for n in llamada.group(2).split()]
-        self.z80 = "m68k" not in llamada.group(2).split()
+        self.cpu = next(c for c in CPUS if c in llamada.group(2).split())
         self.driver = [self.en("driver.c")] + de_la_placa("src", "*_driver.c")
         self.run = [self.en("tools", self.id + "run.c")] + de_la_placa("tools", "*run.c")
         self.recomp = (de_la_placa("tools", "*recomp.c") or [self.en("tools", self.id + "recomp.c")])[0]
@@ -212,9 +265,9 @@ class Juego:
         self.fuentes = [f for f in sorted(glob.glob(self.en("src", "*.c"))) + de_la_placa("src", "*.c") if f not in self.driver] + chasis.FUENTES
         self.fuentes += [f for n in nucleos for f in sorted(glob.glob(os.path.join(n, "*.c"))) if not os.path.basename(f).startswith("test_")]
         self.incluir = [self.en("src")] + ([os.path.join(self.placa, d) for d in ("src", "tools")] if self.placa else [])
-        self.incluir += chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.z80 else [])
-        self.definir = ["-DPLACA_CPU_Z80"] if self.z80 else []
-        self.generador = os.path.join(chasis.NUCLEOS, "z80_gen" if self.z80 else "m68k_gen")
+        self.incluir += chasis.INCLUIR + nucleos + ([os.path.join(chasis.NUCLEOS, "m68k")] if self.cpu != "m68k" else [])
+        self.definir, generador, self.programa, self.inicio_del_programa = CPUS[self.cpu]
+        self.generador = os.path.join(chasis.NUCLEOS, generador)
         self.macro = self.id.upper()
         self.macro_recomp = os.path.basename(self.recomp)[:-len("recomp.c")].upper()
         self.sets = {s["set"]: s for s in json.loads(leer(self.en("juego.json")))["sets"]}
@@ -293,7 +346,7 @@ class Compuertas(chasis.TablaDeLaFicha):
     CON_TRAZA = ()                  # los sets que en G3 necesitan la traza de una partida, porque el análisis no ve todo su código
     CUADROS_DRIVER = 2100           # cuando la prueba del driver ya está jugando
     DESFASE_AUDIO = 0               # cuántas muestras después que en MAME puede empezar el primer sonido
-    PROGRAMA = None                 # los argumentos de programa() o, con un Z80, de programa_z80(), arriba
+    PROGRAMA = None                 # los argumentos del programa inventado de su CPU: programa(), programa_z80() o programa_konami()
 
     @classmethod
     def setUpClass(cls):
@@ -406,11 +459,11 @@ class Compuertas(chasis.TablaDeLaFicha):
             self.fail("el audio difiere desde la muestra %d de MAME (%.3f s): MAME %d, nosotros %d" % (pa + i // 2, (pa + i // 2) / 48000,
                                                                                                        a[i], b[i]))
 
-    def como_mame(self, s, cuadros, opciones=(), entorno=None, exe=None):
-        """El volcado del oráculo y, desde G5, el audio de una corrida son los de MAME."""
+    def como_mame(self, s, cuadros, opciones=(), entorno=None, exe=None, sonido=True):
+        """El volcado del oráculo y, desde G5, el audio de una corrida son los de MAME. Sin `sonido`, solo el volcado."""
         tmp, roms = self.tmp(), self.roms()
         ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
-        sonido = self.juego.estado.get(5) != "pendiente"
+        sonido = sonido and self.juego.estado.get(5) != "pendiente"
         self.mame(s, "volcado_cuadros.lua", tmp, *(["-wavwrite", ref + ".wav"] if sonido else []),
                   **dict(entorno or {}, MAME_VOLCADO=ref + ".txt", MAME_IRQS=cuadros))
         self.correr(roms, "--set", s, "--frames", cuadros + self.ARRANQUE, "--dump-frames", nuestro + ".txt", "--dump-samples", cuadros,
@@ -493,8 +546,8 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     @compuerta(1)
     def test_g1_el_68000_con_la_cabecera_de_la_placa_pasa_las_sst(self):
-        if self.juego.z80:
-            self.skipTest("la CPU de %s es un Z80, y sus SingleStepTests son las de nucleos/z80 (SST_Z80)" % self.juego.id)
+        if self.juego.cpu != "m68k":
+            self.skipTest("la CPU principal de %s no es un 68000: la suya la prueba nucleos/%s" % (self.juego.id, self.juego.cpu))
         carpeta = os.environ.get("SST_M68K")
         if not carpeta or not os.path.isdir(carpeta):
             self.skipTest("define SST_M68K con la carpeta testroms/680x0/68000/v1 de las SingleStepTests")
@@ -555,7 +608,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         tmp = self.tmp()
         imagen = os.path.join(tmp, "programa.bin")
         with open(imagen, "wb") as f:
-            f.write((programa_z80 if self.juego.z80 else programa)(**self.PROGRAMA))
+            f.write(self.juego.programa(**self.PROGRAMA))
         exe = self.compilador.run(self.recompilar("inventado", "--imagen", imagen))
         salida = self.correr("--imagen", imagen, "--mode", "validate", "--frames", 400, "--sin-entrada", exe=exe)
         self.assertIn("sin diferencias en 400 fotogramas", salida)
@@ -572,7 +625,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         # la traza del intérprete la entiende el generador, también sin lo que él descubre solo
         traza = os.path.join(tmp, "programa.trace")
         self.correr("--imagen", imagen, "--frames", 400, "--trace", traza)
-        self.assertIn("00:%06X" % self.PROGRAMA.get("desde", 0x100), leer(traza).split())
+        self.assertIn("00:%06X" % self.juego.inicio_del_programa(self.PROGRAMA), leer(traza).split())
         self.recompilar("con_traza", "--imagen", imagen, "--no-tables", "--no-spec", "--trace", traza)
 
     @compuerta(3)

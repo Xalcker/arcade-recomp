@@ -7,22 +7,22 @@
       "titulo": "Puck Man (Japan, set 1)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pm1_prg1.6e", "tam": 2048, "crc": "f36e88ab"},
-        {"nombre": "pm1_prg2.6k", "tam": 2048, "crc": "618bd9b3"},
-        {"nombre": "pm1_prg3.6f", "tam": 2048, "crc": "7d177853"},
-        {"nombre": "pm1_prg4.6m", "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "pm1_prg5.6h", "tam": 2048, "crc": "6bf4f625"},
-        {"nombre": "pm1_prg6.6n", "tam": 2048, "crc": "a948ce83"},
-        {"nombre": "pm1_prg7.6j", "tam": 2048, "crc": "b6289b26"},
-        {"nombre": "pm1_prg8.6p", "tam": 2048, "crc": "17a88c13"},
-        {"nombre": "pm1_chg1.5e", "tam": 2048, "crc": "2066a0b7"},
-        {"nombre": "pm1_chg2.5h", "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pm1_chg3.5f", "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pm1_chg4.5j", "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "pm1-1.7f", "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "pm1-4.4a", "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "pm1-3.1m", "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "pm1-2.3m", "tam": 256, "crc": "77245b66"}
+        {"nombre": "pm1_prg1.6e", "tambien": ["1p.6e", "pacfama_01.bin"], "tam": 2048, "crc": "f36e88ab"},
+        {"nombre": "pm1_prg2.6k", "tambien": ["5p.6k", "pacfama_05.bin"], "tam": 2048, "crc": "618bd9b3"},
+        {"nombre": "pm1_prg3.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pm1_prg4.6m", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "pm1_prg5.6h", "tambien": ["3p.6h", "pacfama_03.bin"], "tam": 2048, "crc": "6bf4f625"},
+        {"nombre": "pm1_prg6.6n", "tambien": ["7p.6n", "pacfama_07.bin", "pm-7r.6n"], "tam": 2048, "crc": "a948ce83"},
+        {"nombre": "pm1_prg7.6j", "tambien": ["4p.6j", "pacfama_04.bin"], "tam": 2048, "crc": "b6289b26"},
+        {"nombre": "pm1_prg8.6p", "tambien": ["8p.6p", "pacfama_08.bin"], "tam": 2048, "crc": "17a88c13"},
+        {"nombre": "pm1_chg1.5e", "tambien": ["5e.cpu", "jpm9", "pm1chg1.bin"], "tam": 2048, "crc": "2066a0b7"},
+        {"nombre": "pm1_chg2.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pm1_chg3.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pm1_chg4.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pm1-1.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pm1-4.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pm1-3.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pm1-2.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -42,10 +42,10 @@
         {"nombre": "as10.bin", "tam": 2048, "crc": "81d50c98"},
         {"nombre": "as9.bin", "tam": 2048, "crc": "a3bd1613"},
         {"nombre": "as11.bin", "tam": 2048, "crc": "9d802b68"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
         {"nombre": "as4a.bin", "tam": 256, "crc": "1605b324"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -53,18 +53,18 @@
       "titulo": "Barracuda",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "bcuda_prg1.bin", "tam": 4096, "crc": "5fe8610a"},
-        {"nombre": "bcuda_prg2.bin", "tam": 4096, "crc": "61d38c6c"},
-        {"nombre": "bcuda_prg3.bin", "tam": 4096, "crc": "4e7ef99f"},
+        {"nombre": "bcuda_prg1.bin", "tambien": ["hangly.6e", "pm01.6e"], "tam": 4096, "crc": "5fe8610a"},
+        {"nombre": "bcuda_prg2.bin", "tambien": ["pm02.6f"], "tam": 4096, "crc": "61d38c6c"},
+        {"nombre": "bcuda_prg3.bin", "tambien": ["hangly.6h", "pm03.6h"], "tam": 4096, "crc": "4e7ef99f"},
         {"nombre": "bcuda_prg4.bin", "tam": 4096, "crc": "55e86c2b"},
-        {"nombre": "bcuda_gfx1.bin", "tam": 2048, "crc": "3fc4030c"},
-        {"nombre": "bcuda_gfx2.bin", "tam": 2048, "crc": "f3e9c9d5"},
+        {"nombre": "bcuda_gfx1.bin", "tambien": ["pr5.cpu"], "tam": 2048, "crc": "3fc4030c"},
+        {"nombre": "bcuda_gfx2.bin", "tambien": ["pr6.cpu"], "tam": 2048, "crc": "f3e9c9d5"},
         {"nombre": "bcuda_gfx3.bin", "tam": 2048, "crc": "ea7fba5e"},
-        {"nombre": "bcuda_gfx4.bin", "tam": 2048, "crc": "133d720d"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "bcuda_gfx4.bin", "tambien": ["pr8.cpu"], "tam": 2048, "crc": "133d720d"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -72,22 +72,22 @@
       "titulo": "Buccaneer (set 1)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "buc1.6e", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "buc5.6k", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "buc2.6f", "tam": 2048, "crc": "6b53ada9"},
-        {"nombre": "buc6.6m", "tam": 2048, "crc": "35f3ca84"},
-        {"nombre": "buc3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "buc7.6n", "tam": 2048, "crc": "888f3c3e"},
-        {"nombre": "buc4.6j", "tam": 2048, "crc": "292de161"},
+        {"nombre": "buc1.6e", "tambien": ["1.6e", "crockmc_01.bin", "jpm1", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "buc5.6k", "tambien": ["2.6k", "5.6k", "crockmc_05.bin", "jpm5", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "buc2.6f", "tambien": ["2.6f"], "tam": 2048, "crc": "6b53ada9"},
+        {"nombre": "buc6.6m", "tambien": ["6.6m"], "tam": 2048, "crc": "35f3ca84"},
+        {"nombre": "buc3.6h", "tambien": ["3.6h", "5.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "buc7.6n", "tambien": ["7.6n", "joy7.6n", "pacheart7.6n"], "tam": 2048, "crc": "888f3c3e"},
+        {"nombre": "buc4.6j", "tambien": ["4.6j"], "tam": 2048, "crc": "292de161"},
         {"nombre": "buc8.6p", "tam": 2048, "crc": "884af858"},
         {"nombre": "buc9.5e", "tam": 2048, "crc": "4060c077"},
-        {"nombre": "buc11.5h", "tam": 2048, "crc": "e3861283"},
-        {"nombre": "buc10.5f", "tam": 2048, "crc": "09f66dec"},
-        {"nombre": "buc12.5j", "tam": 2048, "crc": "653314e7"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "buc11.5h", "tambien": ["11.5h"], "tam": 2048, "crc": "e3861283"},
+        {"nombre": "buc10.5f", "tambien": ["10.5f"], "tam": 2048, "crc": "09f66dec"},
+        {"nombre": "buc12.5j", "tambien": ["12.5j"], "tam": 2048, "crc": "653314e7"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -95,22 +95,22 @@
       "titulo": "Buccaneer (set 2)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "1.6e", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "5.6k", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "2.6f", "tam": 2048, "crc": "6b53ada9"},
-        {"nombre": "6.6m", "tam": 2048, "crc": "35f3ca84"},
-        {"nombre": "3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "7.6n", "tam": 2048, "crc": "888f3c3e"},
-        {"nombre": "4.6j", "tam": 2048, "crc": "292de161"},
+        {"nombre": "1.6e", "tambien": ["buc1.6e", "crockmc_01.bin", "jpm1", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "5.6k", "tambien": ["2.6k", "buc5.6k", "crockmc_05.bin", "jpm5", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "2.6f", "tambien": ["buc2.6f"], "tam": 2048, "crc": "6b53ada9"},
+        {"nombre": "6.6m", "tambien": ["buc6.6m"], "tam": 2048, "crc": "35f3ca84"},
+        {"nombre": "3.6h", "tambien": ["5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "7.6n", "tambien": ["buc7.6n", "joy7.6n", "pacheart7.6n"], "tam": 2048, "crc": "888f3c3e"},
+        {"nombre": "4.6j", "tambien": ["buc4.6j"], "tam": 2048, "crc": "292de161"},
         {"nombre": "8.6p", "tam": 2048, "crc": "e037834d"},
         {"nombre": "9.5e", "tam": 2048, "crc": "f814796f"},
-        {"nombre": "11.5h", "tam": 2048, "crc": "e3861283"},
-        {"nombre": "10.5f", "tam": 2048, "crc": "09f66dec"},
-        {"nombre": "12.5j", "tam": 2048, "crc": "653314e7"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "11.5h", "tambien": ["buc11.5h"], "tam": 2048, "crc": "e3861283"},
+        {"nombre": "10.5f", "tambien": ["buc10.5f"], "tam": 2048, "crc": "09f66dec"},
+        {"nombre": "12.5j", "tambien": ["buc12.5j"], "tam": 2048, "crc": "653314e7"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -118,22 +118,22 @@
       "titulo": "Crock-Man",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "p1.6e", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "p5.6k", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "p2.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "p6.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "p3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "p7.6n", "tam": 2048, "crc": "93f344c5"},
-        {"nombre": "p4.6j", "tam": 2048, "crc": "bed4a077"},
-        {"nombre": "p8.6p", "tam": 2048, "crc": "800be41e"},
+        {"nombre": "p1.6e", "tambien": ["1.6e", "buc1.6e", "crockmc_01.bin", "jpm1", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "p5.6k", "tambien": ["2.6k", "5.6k", "buc5.6k", "crockmc_05.bin", "jpm5", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "p2.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "p6.6m", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "p3.6h", "tambien": ["3.6h", "5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "p7.6n", "tambien": ["6.6n", "7.6n", "crockmc_07.bin", "jpm7", "pacm.7n-1"], "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "p4.6j", "tambien": ["4.6j", "crockmc_04.bin"], "tam": 2048, "crc": "bed4a077"},
+        {"nombre": "p8.6p", "tambien": ["8.6p", "crockmc_08.bin"], "tam": 2048, "crc": "800be41e"},
         {"nombre": "p9.5e", "tam": 2048, "crc": "a10218c4"},
-        {"nombre": "p11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "p10.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "p12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "p11.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "p10.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "p12.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -141,22 +141,22 @@
       "titulo": "Crock-Man (Marti Colls bootleg of Rene Pierre Crock-Man)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "crockmc_01.bin", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "crockmc_05.bin", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "crockmc_02.bin", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "crockmc_06.bin", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "crockmc_03.bin", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "crockmc_07.bin", "tam": 2048, "crc": "93f344c5"},
-        {"nombre": "crockmc_04.bin", "tam": 2048, "crc": "bed4a077"},
-        {"nombre": "crockmc_08.bin", "tam": 2048, "crc": "800be41e"},
+        {"nombre": "crockmc_01.bin", "tambien": ["1.6e", "buc1.6e", "jpm1", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "crockmc_05.bin", "tambien": ["2.6k", "5.6k", "buc5.6k", "jpm5", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "crockmc_02.bin", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "crockmc_06.bin", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "crockmc_03.bin", "tambien": ["3.6h", "5.6h", "buc3.6h", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "crockmc_07.bin", "tambien": ["6.6n", "7.6n", "jpm7", "p7.6n", "pacm.7n-1"], "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "crockmc_04.bin", "tambien": ["4.6j", "p4.6j"], "tam": 2048, "crc": "bed4a077"},
+        {"nombre": "crockmc_08.bin", "tambien": ["8.6p", "p8.6p"], "tam": 2048, "crc": "800be41e"},
         {"nombre": "crockmc_09.bin", "tam": 2048, "crc": "581d0c11"},
-        {"nombre": "crockmc_11.bin", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "crockmc_10.bin", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "crockmc_12.bin", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "crockmc_11.bin", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "crockmc_10.bin", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "crockmc_12.bin", "tambien": ["12.5j", "12p.5j", "come12.5j", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -164,10 +164,10 @@
       "titulo": "Caterpillar Pacman Hack",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "c1.bin", "tam": 2048, "crc": "9d027c4a"},
+        {"nombre": "c1.bin", "tambien": ["hm1.6e", "np2b1.bin", "pop1.6e"], "tam": 2048, "crc": "9d027c4a"},
         {"nombre": "c5.bin", "tam": 2048, "crc": "f39846d3"},
         {"nombre": "c2.bin", "tam": 2048, "crc": "afa149a8"},
-        {"nombre": "c6.bin", "tam": 2048, "crc": "baf5461e"},
+        {"nombre": "c6.bin", "tambien": ["hangly2.6m", "pop6.6m"], "tam": 2048, "crc": "baf5461e"},
         {"nombre": "c3.bin", "tam": 2048, "crc": "6bb282a1"},
         {"nombre": "c7.bin", "tam": 2048, "crc": "fa2140f5"},
         {"nombre": "c4.bin", "tam": 2048, "crc": "86c91e0e"},
@@ -176,10 +176,10 @@
         {"nombre": "c11.bin", "tam": 2048, "crc": "46f72fef"},
         {"nombre": "c10.bin", "tam": 2048, "crc": "ba9ec199"},
         {"nombre": "c12.bin", "tam": 2048, "crc": "41c09655"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -187,16 +187,16 @@
       "titulo": "Hangly-Man (set 1)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "hangly.6e", "tam": 4096, "crc": "5fe8610a"},
+        {"nombre": "hangly.6e", "tambien": ["bcuda_prg1.bin", "pm01.6e"], "tam": 4096, "crc": "5fe8610a"},
         {"nombre": "hangly.6f", "tam": 4096, "crc": "73726586"},
-        {"nombre": "hangly.6h", "tam": 4096, "crc": "4e7ef99f"},
+        {"nombre": "hangly.6h", "tambien": ["bcuda_prg3.bin", "pm03.6h"], "tam": 4096, "crc": "4e7ef99f"},
         {"nombre": "hangly.6j", "tam": 4096, "crc": "7f4147e6"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -204,18 +204,18 @@
       "titulo": "Hangly-Man (set 2)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "hangly.6e", "tam": 4096, "crc": "5fe8610a"},
-        {"nombre": "hangly2.6f", "tam": 2048, "crc": "5ba228bb"},
-        {"nombre": "hangly2.6m", "tam": 2048, "crc": "baf5461e"},
-        {"nombre": "hangly.6h", "tam": 4096, "crc": "4e7ef99f"},
+        {"nombre": "hangly.6e", "tambien": ["bcuda_prg1.bin", "pm01.6e"], "tam": 4096, "crc": "5fe8610a"},
+        {"nombre": "hangly2.6f", "tambien": ["pop2.6f"], "tam": 2048, "crc": "5ba228bb"},
+        {"nombre": "hangly2.6m", "tambien": ["c6.bin", "pop6.6m"], "tam": 2048, "crc": "baf5461e"},
+        {"nombre": "hangly.6h", "tambien": ["bcuda_prg3.bin", "pm03.6h"], "tam": 4096, "crc": "4e7ef99f"},
         {"nombre": "hangly2.6j", "tam": 2048, "crc": "51305374"},
         {"nombre": "hangly2.6p", "tam": 2048, "crc": "427c9d4d"},
         {"nombre": "pacmanh.5e", "tam": 4096, "crc": "299fb17a"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -223,22 +223,22 @@
       "titulo": "Hangly-Man (set 3)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "hm1.6e", "tam": 2048, "crc": "9d027c4a"},
-        {"nombre": "hm5.6k", "tam": 2048, "crc": "194c7189"},
-        {"nombre": "hangly2.6f", "tam": 2048, "crc": "5ba228bb"},
-        {"nombre": "hangly2.6m", "tam": 2048, "crc": "baf5461e"},
-        {"nombre": "hm3.6h", "tam": 2048, "crc": "08419c4a"},
-        {"nombre": "hm7.6n", "tam": 2048, "crc": "ab74b51f"},
-        {"nombre": "hm4.6j", "tam": 2048, "crc": "5039b082"},
-        {"nombre": "hm8.6p", "tam": 2048, "crc": "931770d7"},
+        {"nombre": "hm1.6e", "tambien": ["c1.bin", "np2b1.bin", "pop1.6e"], "tam": 2048, "crc": "9d027c4a"},
+        {"nombre": "hm5.6k", "tambien": ["pop5.6k"], "tam": 2048, "crc": "194c7189"},
+        {"nombre": "hangly2.6f", "tambien": ["pop2.6f"], "tam": 2048, "crc": "5ba228bb"},
+        {"nombre": "hangly2.6m", "tambien": ["c6.bin", "pop6.6m"], "tam": 2048, "crc": "baf5461e"},
+        {"nombre": "hm3.6h", "tambien": ["pop3.6h"], "tam": 2048, "crc": "08419c4a"},
+        {"nombre": "hm7.6n", "tambien": ["pop7.6n"], "tam": 2048, "crc": "ab74b51f"},
+        {"nombre": "hm4.6j", "tambien": ["pop4.6j"], "tam": 2048, "crc": "5039b082"},
+        {"nombre": "hm8.6p", "tambien": ["pop8.6p"], "tam": 2048, "crc": "931770d7"},
         {"nombre": "hm9.5e", "tam": 2048, "crc": "5f4be3cc"},
-        {"nombre": "hm11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "hm10.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "hm12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "hm11.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "hm10.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "hm12.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -246,22 +246,22 @@
       "titulo": "Joyman",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "joy1.6e", "tam": 2048, "crc": "d844b679"},
+        {"nombre": "joy1.6e", "tambien": ["pacheart1.6e"], "tam": 2048, "crc": "d844b679"},
         {"nombre": "joy5.6k", "tam": 2048, "crc": "ab9c8f29"},
-        {"nombre": "joy2.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "joy2.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
         {"nombre": "joy6.6m", "tam": 2048, "crc": "b3c8d32e"},
-        {"nombre": "joy3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "joy7.6n", "tam": 2048, "crc": "888f3c3e"},
+        {"nombre": "joy3.6h", "tambien": ["3.6h", "5.6h", "buc3.6h", "crockmc_03.bin", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "joy7.6n", "tambien": ["7.6n", "buc7.6n", "pacheart7.6n"], "tam": 2048, "crc": "888f3c3e"},
         {"nombre": "joy4.6j", "tam": 2048, "crc": "00b553f8"},
         {"nombre": "joy8.6p", "tam": 2048, "crc": "5d5ce992"},
         {"nombre": "joy9.5e", "tam": 2048, "crc": "39b557bc"},
         {"nombre": "joy11.5h", "tam": 2048, "crc": "33e0289e"},
         {"nombre": "joy10.5f", "tam": 2048, "crc": "338771a6"},
         {"nombre": "joy12.5j", "tam": 2048, "crc": "f4f0add5"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -269,17 +269,17 @@
       "titulo": "Ms. Pac-Man (bootleg, set 3)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "p1.6ef", "tam": 4096, "crc": "50b38941"},
+        {"nombre": "p1.6ef", "tambien": ["d1.d7"], "tam": 4096, "crc": "50b38941"},
         {"nombre": "p2.7ef", "tam": 4096, "crc": "195883b8"},
-        {"nombre": "p3.bin", "tam": 4096, "crc": "124a4507"},
-        {"nombre": "p4.bin", "tam": 4096, "crc": "08ac65da"},
-        {"nombre": "d5.6fh", "tam": 4096, "crc": "50b29f09"},
-        {"nombre": "d6.6j", "tam": 2048, "crc": "33b09ed9"},
-        {"nombre": "d7.5de", "tam": 2048, "crc": "b5d8c872"},
-        {"nombre": "d9.5fh", "tam": 2048, "crc": "9b2b936c"},
-        {"nombre": "d8.5ef", "tam": 2048, "crc": "a70a6ac4"},
-        {"nombre": "d10.5j", "tam": 2048, "crc": "53368498"},
-        {"nombre": "6331.8h", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "p3.bin", "tambien": ["d3.g7"], "tam": 4096, "crc": "124a4507"},
+        {"nombre": "p4.bin", "tambien": ["d4.j7"], "tam": 4096, "crc": "08ac65da"},
+        {"nombre": "d5.6fh", "tambien": ["d5.g6"], "tam": 4096, "crc": "50b29f09"},
+        {"nombre": "d6.6j", "tambien": ["d6.j6"], "tam": 2048, "crc": "33b09ed9"},
+        {"nombre": "d7.5de", "tambien": ["d7.d5"], "tam": 2048, "crc": "b5d8c872"},
+        {"nombre": "d9.5fh", "tambien": ["d9.g5"], "tam": 2048, "crc": "9b2b936c"},
+        {"nombre": "d8.5ef", "tambien": ["d8.e5"], "tam": 2048, "crc": "a70a6ac4"},
+        {"nombre": "d10.5j", "tambien": ["d10.j5"], "tam": 2048, "crc": "53368498"},
+        {"nombre": "6331.8h", "tambien": ["82s123.7f", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
         {"nombre": "6301.4a", "tam": 512, "crc": "720528b4"},
         {"nombre": "63s141.1k", "tam": 512, "crc": "459d2618"},
         {"nombre": "63s141.3k", "tam": 512, "crc": "fcc24d5d"}
@@ -290,20 +290,20 @@
       "titulo": "Ms. Pac-Man (bootleg, set 5)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "d1.d7", "tam": 4096, "crc": "50b38941"},
+        {"nombre": "d1.d7", "tambien": ["p1.6ef"], "tam": 4096, "crc": "50b38941"},
         {"nombre": "d2.e7", "tam": 4096, "crc": "713af282"},
-        {"nombre": "d3.g7", "tam": 4096, "crc": "124a4507"},
-        {"nombre": "d4.j7", "tam": 4096, "crc": "08ac65da"},
-        {"nombre": "d5.g6", "tam": 4096, "crc": "50b29f09"},
-        {"nombre": "d6.j6", "tam": 2048, "crc": "33b09ed9"},
-        {"nombre": "d7.d5", "tam": 2048, "crc": "b5d8c872"},
-        {"nombre": "d9.g5", "tam": 2048, "crc": "9b2b936c"},
-        {"nombre": "d8.e5", "tam": 2048, "crc": "a70a6ac4"},
-        {"nombre": "d10.j5", "tam": 2048, "crc": "53368498"},
-        {"nombre": "6331.8h", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "6301.4a", "tam": 256, "crc": "08c9447b"},
-        {"nombre": "63s141.1k", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "63s141.3k", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "d3.g7", "tambien": ["p3.bin"], "tam": 4096, "crc": "124a4507"},
+        {"nombre": "d4.j7", "tambien": ["p4.bin"], "tam": 4096, "crc": "08ac65da"},
+        {"nombre": "d5.g6", "tambien": ["d5.6fh"], "tam": 4096, "crc": "50b29f09"},
+        {"nombre": "d6.j6", "tambien": ["d6.6j"], "tam": 2048, "crc": "33b09ed9"},
+        {"nombre": "d7.d5", "tambien": ["d7.5de"], "tam": 2048, "crc": "b5d8c872"},
+        {"nombre": "d9.g5", "tambien": ["d9.5fh"], "tam": 2048, "crc": "9b2b936c"},
+        {"nombre": "d8.e5", "tambien": ["d8.5ef"], "tam": 2048, "crc": "a70a6ac4"},
+        {"nombre": "d10.j5", "tambien": ["d10.5j"], "tam": 2048, "crc": "53368498"},
+        {"nombre": "6331.8h", "tambien": ["82s123.7f", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "6301.4a", "tambien": ["piranha.4a"], "tam": 256, "crc": "08c9447b"},
+        {"nombre": "63s141.1k", "tambien": ["6301.1m", "82s126.1m", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "63s141.3k", "tambien": ["6301.3m", "82s126.3m", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -313,20 +313,20 @@
       "roms": [
         {"nombre": "6e.cpu", "tam": 2048, "crc": "69496a98"},
         {"nombre": "6k.cpu", "tam": 2048, "crc": "158fc01c"},
-        {"nombre": "6f.cpu", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "6f.cpu", "tambien": ["2.6f", "2p.6f", "3.6f", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
         {"nombre": "6m.cpu", "tam": 2048, "crc": "70810ccf"},
         {"nombre": "6h.cpu", "tam": 2048, "crc": "81719de8"},
         {"nombre": "6n.cpu", "tam": 2048, "crc": "3f250c58"},
         {"nombre": "6j.cpu", "tam": 2048, "crc": "e6675736"},
         {"nombre": "6p.cpu", "tam": 2048, "crc": "1f81e765"},
-        {"nombre": "5e.cpu", "tambien": ["pm1_chg1.5e"], "tam": 2048, "crc": "2066a0b7"},
+        {"nombre": "5e.cpu", "tambien": ["jpm9", "pm1_chg1.5e", "pm1chg1.bin"], "tam": 2048, "crc": "2066a0b7"},
         {"nombre": "5h.cpu", "tam": 2048, "crc": "777c70d3"},
-        {"nombre": "5f.cpu", "tam": 2048, "crc": "ca8c184c"},
+        {"nombre": "5f.cpu", "tambien": ["pacheart.ch3"], "tam": 2048, "crc": "ca8c184c"},
         {"nombre": "5j.cpu", "tam": 2048, "crc": "7dc75a81"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -334,22 +334,22 @@
       "titulo": "Newpuc2 (set 2)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "np2b1.bin", "tam": 2048, "crc": "9d027c4a"},
+        {"nombre": "np2b1.bin", "tambien": ["c1.bin", "hm1.6e", "pop1.6e"], "tam": 2048, "crc": "9d027c4a"},
         {"nombre": "6k.cpu", "tam": 2048, "crc": "158fc01c"},
-        {"nombre": "6f.cpu", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "6f.cpu", "tambien": ["2.6f", "2p.6f", "3.6f", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
         {"nombre": "6m.cpu", "tam": 2048, "crc": "70810ccf"},
         {"nombre": "np2b3.bin", "tam": 2048, "crc": "f5e4b2b1"},
         {"nombre": "6n.cpu", "tam": 2048, "crc": "3f250c58"},
         {"nombre": "np2b4.bin", "tam": 2048, "crc": "f068e009"},
         {"nombre": "np2b8.bin", "tam": 2048, "crc": "1fadcc2f"},
-        {"nombre": "5e.cpu", "tambien": ["pm1_chg1.5e"], "tam": 2048, "crc": "2066a0b7"},
+        {"nombre": "5e.cpu", "tambien": ["jpm9", "pm1_chg1.5e", "pm1chg1.bin"], "tam": 2048, "crc": "2066a0b7"},
         {"nombre": "5h.cpu", "tam": 2048, "crc": "777c70d3"},
-        {"nombre": "5f.cpu", "tam": 2048, "crc": "ca8c184c"},
+        {"nombre": "5f.cpu", "tambien": ["pacheart.ch3"], "tam": 2048, "crc": "ca8c184c"},
         {"nombre": "5j.cpu", "tam": 2048, "crc": "7dc75a81"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -363,10 +363,10 @@
         {"nombre": "puckman.6j", "tam": 4096, "crc": "2e64a3ba"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -374,22 +374,22 @@
       "titulo": "Pac-Man (Hearts)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pacheart1.6e", "tam": 2048, "crc": "d844b679"},
+        {"nombre": "pacheart1.6e", "tambien": ["joy1.6e"], "tam": 2048, "crc": "d844b679"},
         {"nombre": "pacheart.pg2", "tam": 2048, "crc": "b9152a38"},
-        {"nombre": "pacheart2.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pacheart2.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
         {"nombre": "pacheart.pg4", "tam": 2048, "crc": "842d6574"},
-        {"nombre": "pacheart3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "pacheart7.6n", "tam": 2048, "crc": "888f3c3e"},
+        {"nombre": "pacheart3.6h", "tambien": ["3.6h", "5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "pacheart7.6n", "tambien": ["7.6n", "buc7.6n", "joy7.6n"], "tam": 2048, "crc": "888f3c3e"},
         {"nombre": "pacheart.pg7", "tam": 2048, "crc": "f5265c10"},
         {"nombre": "pacheart.pg8", "tam": 2048, "crc": "1a21a381"},
         {"nombre": "pacheart.ch1", "tam": 2048, "crc": "c62bbabf"},
-        {"nombre": "chg2", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pacheart.ch3", "tam": 2048, "crc": "ca8c184c"},
-        {"nombre": "pacheart.ch4", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "chg2", "tambien": ["10.5h", "11.5h", "11p.5h", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pacheart.ch3", "tambien": ["5f.cpu"], "tam": 2048, "crc": "ca8c184c"},
+        {"nombre": "pacheart.ch4", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -403,10 +403,10 @@
         {"nombre": "pacman.6j", "tam": 4096, "crc": "817d94e3"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -420,10 +420,10 @@
         {"nombre": "pacman.6j", "tam": 4096, "crc": "817d94e3"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -431,22 +431,22 @@
       "titulo": "Pac Man (FAMARE S.A. bootleg of Puck Man)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pacfama_01.bin", "tambien": ["pm1_prg1.6e"], "tam": 2048, "crc": "f36e88ab"},
-        {"nombre": "pacfama_05.bin", "tambien": ["pm1_prg2.6k"], "tam": 2048, "crc": "618bd9b3"},
-        {"nombre": "pacfama_02.bin", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "pacfama_06.bin", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "pacfama_03.bin", "tambien": ["pm1_prg5.6h"], "tam": 2048, "crc": "6bf4f625"},
-        {"nombre": "pacfama_07.bin", "tambien": ["pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
-        {"nombre": "pacfama_04.bin", "tambien": ["pm1_prg7.6j"], "tam": 2048, "crc": "b6289b26"},
-        {"nombre": "pacfama_08.bin", "tambien": ["pm1_prg8.6p"], "tam": 2048, "crc": "17a88c13"},
+        {"nombre": "pacfama_01.bin", "tambien": ["1p.6e", "pm1_prg1.6e"], "tam": 2048, "crc": "f36e88ab"},
+        {"nombre": "pacfama_05.bin", "tambien": ["5p.6k", "pm1_prg2.6k"], "tam": 2048, "crc": "618bd9b3"},
+        {"nombre": "pacfama_02.bin", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pacfama_06.bin", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "pacfama_03.bin", "tambien": ["3p.6h", "pm1_prg5.6h"], "tam": 2048, "crc": "6bf4f625"},
+        {"nombre": "pacfama_07.bin", "tambien": ["7p.6n", "pm-7r.6n", "pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
+        {"nombre": "pacfama_04.bin", "tambien": ["4p.6j", "pm1_prg7.6j"], "tam": 2048, "crc": "b6289b26"},
+        {"nombre": "pacfama_08.bin", "tambien": ["8p.6p", "pm1_prg8.6p"], "tam": 2048, "crc": "17a88c13"},
         {"nombre": "pacfama_09.bin", "tam": 2048, "crc": "7a7b48b3"},
-        {"nombre": "pacfama_11.bin", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pacfama_10.bin", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pacfama_12.bin", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "pm1-1.7f", "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "pm1-4.4a", "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "pm1-3.1m", "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "pm1-2.3m", "tam": 256, "crc": "77245b66"}
+        {"nombre": "pacfama_11.bin", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pacfama_10.bin", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pacfama_12.bin", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pm1-1.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pm1-4.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pm1-3.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pm1-2.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -454,22 +454,22 @@
       "titulo": "Pac-Man (JPM bootleg)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "jpm1", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "jpm5", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "jpm2", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "jpm6", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "jpm3", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "jpm7", "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "jpm1", "tambien": ["1.6e", "buc1.6e", "crockmc_01.bin", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "jpm5", "tambien": ["2.6k", "5.6k", "buc5.6k", "crockmc_05.bin", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "jpm2", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "jpm6", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "jpm3", "tambien": ["3.6h", "5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "jpm7", "tambien": ["6.6n", "7.6n", "crockmc_07.bin", "p7.6n", "pacm.7n-1"], "tam": 2048, "crc": "93f344c5"},
         {"nombre": "jpm4", "tam": 2048, "crc": "258580a2"},
         {"nombre": "jpm8", "tam": 2048, "crc": "b4d7ee8c"},
-        {"nombre": "jpm9", "tambien": ["pm1_chg1.5e"], "tam": 2048, "crc": "2066a0b7"},
-        {"nombre": "jpm11", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "jpm10", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "jpm12", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "jpm9", "tambien": ["5e.cpu", "pm1_chg1.5e", "pm1chg1.bin"], "tam": 2048, "crc": "2066a0b7"},
+        {"nombre": "jpm11", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "jpm10", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "jpm12", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -477,22 +477,22 @@
       "titulo": "Pac-Man (Model Racing bootleg)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pacm.7f", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "pacm.7l", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "pacm.7h", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "pacm.7m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "pacm.7j", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "pacm.7n-1", "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "pacm.7f", "tambien": ["1.6e", "buc1.6e", "crockmc_01.bin", "jpm1", "p1.6e"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "pacm.7l", "tambien": ["2.6k", "5.6k", "buc5.6k", "crockmc_05.bin", "jpm5", "p5.6k"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "pacm.7h", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pacm.7m", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "pacm.7j", "tambien": ["3.6h", "5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "pacm.7n-1", "tambien": ["6.6n", "7.6n", "crockmc_07.bin", "jpm7", "p7.6n"], "tam": 2048, "crc": "93f344c5"},
         {"nombre": "pacm.7k", "tam": 2048, "crc": "cd9f1fa7"},
         {"nombre": "pacm.7p", "tam": 2048, "crc": "124d8ddf"},
         {"nombre": "pacm-0.5e", "tam": 2048, "crc": "3ed40275"},
-        {"nombre": "pacm-1.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pacm-0.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pacm-1.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pacm-1.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pacm-0.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pacm-1.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
         {"nombre": "pacm.8h", "tam": 32, "crc": "2c3cc909"},
-        {"nombre": "pacm.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pacm.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
         {"nombre": "pacm.1m", "tam": 256, "crc": "3cb61034"},
-        {"nombre": "pacm.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "pacm.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -502,20 +502,20 @@
       "roms": [
         {"nombre": "come1.6e", "tam": 2048, "crc": "183d235a"},
         {"nombre": "come5.6k", "tam": 2048, "crc": "2771c530"},
-        {"nombre": "come2.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "come6.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "come2.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "come6.6m", "tambien": ["4.6m", "6.6m", "6p.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
         {"nombre": "come3.6h", "tam": 2048, "crc": "cc92abb1"},
         {"nombre": "come7.6n", "tam": 2048, "crc": "8810b38e"},
         {"nombre": "come4.6j", "tam": 2048, "crc": "a02ce07f"},
         {"nombre": "come8.6p", "tam": 2048, "crc": "34e9566d"},
-        {"nombre": "come9.5e", "tam": 2048, "crc": "2229ab07"},
-        {"nombre": "come11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "come10.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "come12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "pm1-1.7f", "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "pm1-4.4a", "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "pm1-3.1m", "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "pm1-2.3m", "tam": 256, "crc": "77245b66"}
+        {"nombre": "come9.5e", "tambien": ["9.5e", "pm-9s.5e", "pm9.5e"], "tam": 2048, "crc": "2229ab07"},
+        {"nombre": "come11.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "come10.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "come12.5j", "tambien": ["12.5j", "12p.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pm1-1.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pm1-4.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pm1-3.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pm1-2.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -525,20 +525,20 @@
       "roms": [
         {"nombre": "pm-1r.6e", "tam": 2048, "crc": "76dbed21"},
         {"nombre": "pm-5r.6k", "tam": 2048, "crc": "965bb9b2"},
-        {"nombre": "pm-2r.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "pm-6r.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "pm-2r.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pm-6r.6m", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
         {"nombre": "pm-3r.6h", "tam": 2048, "crc": "a5af382c"},
-        {"nombre": "pm-7r.6n", "tambien": ["pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
+        {"nombre": "pm-7r.6n", "tambien": ["7p.6n", "pacfama_07.bin", "pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
         {"nombre": "pm-4r.6j", "tam": 2048, "crc": "cd03135a"},
         {"nombre": "pm-8r.6p", "tam": 2048, "crc": "fb397ced"},
         {"nombre": "pm-9s.5e", "tam": 2048, "crc": "2ee076d2"},
-        {"nombre": "pm-11s.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pm-10s.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pm-12s.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "pm1-1.7f", "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "pm1-4.4a", "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "pm1-3.1m", "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "pm1-2.3m", "tam": 256, "crc": "77245b66"}
+        {"nombre": "pm-11s.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pm-10s.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pm-12s.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pm1-1.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pm1-4.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pm1-3.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pm1-2.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -548,10 +548,10 @@
       "roms": [
         {"nombre": "1.bin", "tam": 32768, "crc": "f2404b4d"},
         {"nombre": "2.bin", "tam": 8192, "crc": "7a75b696"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -559,21 +559,21 @@
       "titulo": "Pac Man (U.Games bootleg of Puck Man)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "1p.6e", "tambien": ["pm1_prg1.6e"], "tam": 2048, "crc": "f36e88ab"},
-        {"nombre": "5p.6k", "tambien": ["pm1_prg2.6k"], "tam": 2048, "crc": "618bd9b3"},
-        {"nombre": "2p.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "6p.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "3p.6h", "tambien": ["pm1_prg5.6h"], "tam": 2048, "crc": "6bf4f625"},
-        {"nombre": "7p.6n", "tambien": ["pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
-        {"nombre": "4p.6j", "tambien": ["pm1_prg7.6j"], "tam": 2048, "crc": "b6289b26"},
-        {"nombre": "8p.6p", "tambien": ["pm1_prg8.6p"], "tam": 2048, "crc": "17a88c13"},
+        {"nombre": "1p.6e", "tambien": ["pacfama_01.bin", "pm1_prg1.6e"], "tam": 2048, "crc": "f36e88ab"},
+        {"nombre": "5p.6k", "tambien": ["pacfama_05.bin", "pm1_prg2.6k"], "tam": 2048, "crc": "618bd9b3"},
+        {"nombre": "2p.6f", "tambien": ["2.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "6p.6m", "tambien": ["4.6m", "6.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "3p.6h", "tambien": ["pacfama_03.bin", "pm1_prg5.6h"], "tam": 2048, "crc": "6bf4f625"},
+        {"nombre": "7p.6n", "tambien": ["pacfama_07.bin", "pm-7r.6n", "pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
+        {"nombre": "4p.6j", "tambien": ["pacfama_04.bin", "pm1_prg7.6j"], "tam": 2048, "crc": "b6289b26"},
+        {"nombre": "8p.6p", "tambien": ["pacfama_08.bin", "pm1_prg8.6p"], "tam": 2048, "crc": "17a88c13"},
         {"nombre": "p9bfz.5e", "tam": 2048, "crc": "dc9f2a7b"},
-        {"nombre": "11p.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "10p.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "12p.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "sig82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "mmi6301-1j.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "mmi6301-1j.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "11p.5h", "tambien": ["10.5h", "11.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "10p.5f", "tambien": ["10.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "12p.5j", "tambien": ["12.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "sig82s123.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "pm1-1.7f", "prom.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "mmi6301-1j.4a", "tambien": ["6301.4a", "82s126.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "mmi6301-1j.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
         {"nombre": "mmi63s141j.3m", "tam": 256, "crc": "deadc015"}
       ]
     },
@@ -584,20 +584,20 @@
       "roms": [
         {"nombre": "pm-1r.6e", "tam": 2048, "crc": "76dbed21"},
         {"nombre": "pm-5r.6k", "tam": 2048, "crc": "965bb9b2"},
-        {"nombre": "pm-2r.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "pm-6r.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "pm-2r.6f", "tambien": ["2.6f", "2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "pm-6r.6m", "tambien": ["4.6m", "6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
         {"nombre": "pm-3r.6h", "tam": 2048, "crc": "a5af382c"},
-        {"nombre": "pm-7r.6n", "tambien": ["pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
+        {"nombre": "pm-7r.6n", "tambien": ["7p.6n", "pacfama_07.bin", "pm1_prg6.6n"], "tam": 2048, "crc": "a948ce83"},
         {"nombre": "pm-4r.6j", "tam": 2048, "crc": "7c42d9be"},
         {"nombre": "pm-8r.6p", "tam": 2048, "crc": "68a7300d"},
-        {"nombre": "pm-9s.5e", "tam": 2048, "crc": "2229ab07"},
-        {"nombre": "pm-11s.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pm-10s.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pm-12s.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "pm1-1.7f", "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "pm1-4.4a", "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "pm1-3.1m", "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "pm1-2.3m", "tam": 256, "crc": "77245b66"}
+        {"nombre": "pm-9s.5e", "tambien": ["9.5e", "come9.5e", "pm9.5e"], "tam": 2048, "crc": "2229ab07"},
+        {"nombre": "pm-11s.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pm-10s.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pm-12s.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "pm1-1.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pm1-4.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "pm1-3.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pm1-2.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -611,10 +611,10 @@
         {"nombre": "pacmanh.6j", "tam": 4096, "crc": "5c96a733"},
         {"nombre": "pacmanh.5e", "tam": 4096, "crc": "299fb17a"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -630,14 +630,14 @@
         {"nombre": "pacuman06.bin", "tam": 2048, "crc": "e73dd1b9"},
         {"nombre": "pacuman07.bin", "tam": 2048, "crc": "908a2cb2"},
         {"nombre": "pacuman08.bin", "tam": 2048, "crc": "cf4ba26c"},
-        {"nombre": "pm1chg1.bin", "tambien": ["pm1_chg1.5e"], "tam": 2048, "crc": "2066a0b7"},
-        {"nombre": "pm1chg2.bin", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pm1chg3.bin", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pm1chg4.bin", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "pm1chg1.bin", "tambien": ["5e.cpu", "jpm9", "pm1_chg1.5e"], "tam": 2048, "crc": "2066a0b7"},
+        {"nombre": "pm1chg2.bin", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pm1chg3.bin", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pm1chg4.bin", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -648,7 +648,7 @@
         {"nombre": "pir1.7e", "tam": 2048, "crc": "69a3e6ea"},
         {"nombre": "pir5.6e", "tam": 2048, "crc": "245e753f"},
         {"nombre": "pir2.7f", "tam": 2048, "crc": "62cb6954"},
-        {"nombre": "pir6.6f", "tam": 2048, "crc": "cb0700bc"},
+        {"nombre": "pir6.6f", "tambien": ["t106.6f"], "tam": 2048, "crc": "cb0700bc"},
         {"nombre": "pir3.7h", "tam": 2048, "crc": "843fbfe5"},
         {"nombre": "pir7.6h", "tam": 2048, "crc": "73084d5e"},
         {"nombre": "pir4.7j", "tam": 2048, "crc": "4cdf6704"},
@@ -657,10 +657,10 @@
         {"nombre": "pir11.5h", "tam": 2048, "crc": "5f8bdabe"},
         {"nombre": "pir10.5f", "tam": 2048, "crc": "d19399fb"},
         {"nombre": "pir12.5j", "tam": 2048, "crc": "cfb4403d"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "piranha.4a", "tam": 256, "crc": "08c9447b"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "piranha.4a", "tambien": ["6301.4a"], "tam": 256, "crc": "08c9447b"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -672,14 +672,14 @@
         {"nombre": "pacman.6f", "tam": 4096, "crc": "1a6fb2d4"},
         {"nombre": "pr3.cpu", "tam": 4096, "crc": "473c379d"},
         {"nombre": "pr4.cpu", "tam": 4096, "crc": "63fbf895"},
-        {"nombre": "pr5.cpu", "tam": 2048, "crc": "3fc4030c"},
+        {"nombre": "pr5.cpu", "tambien": ["bcuda_gfx1.bin"], "tam": 2048, "crc": "3fc4030c"},
         {"nombre": "pr7.cpu", "tam": 2048, "crc": "30b9a010"},
-        {"nombre": "pr6.cpu", "tam": 2048, "crc": "f3e9c9d5"},
-        {"nombre": "pr8.cpu", "tam": 2048, "crc": "133d720d"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "pr6.cpu", "tambien": ["bcuda_gfx2.bin"], "tam": 2048, "crc": "f3e9c9d5"},
+        {"nombre": "pr8.cpu", "tambien": ["bcuda_gfx4.bin"], "tam": 2048, "crc": "133d720d"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -690,7 +690,7 @@
         {"nombre": "p1.7e", "tam": 2048, "crc": "c6ce1bfc"},
         {"nombre": "p5.6e", "tam": 2048, "crc": "a2655a33"},
         {"nombre": "pir2.7f", "tam": 2048, "crc": "62cb6954"},
-        {"nombre": "pir6.6f", "tam": 2048, "crc": "cb0700bc"},
+        {"nombre": "pir6.6f", "tambien": ["t106.6f"], "tam": 2048, "crc": "cb0700bc"},
         {"nombre": "pir3.7h", "tam": 2048, "crc": "843fbfe5"},
         {"nombre": "pir7.6h", "tam": 2048, "crc": "73084d5e"},
         {"nombre": "p4.7j", "tam": 2048, "crc": "9363a4d1"},
@@ -699,10 +699,10 @@
         {"nombre": "p11.5h", "tam": 2048, "crc": "a3606973"},
         {"nombre": "p10.5f", "tam": 2048, "crc": "84165a2c"},
         {"nombre": "p12.5j", "tam": 2048, "crc": "2699ba9e"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "piranha.4a", "tam": 256, "crc": "08c9447b"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "piranha.4a", "tambien": ["6301.4a"], "tam": 256, "crc": "08c9447b"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -710,22 +710,22 @@
       "titulo": "Popeye-Man",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pop1.6e", "tam": 2048, "crc": "9d027c4a"},
-        {"nombre": "pop5.6k", "tam": 2048, "crc": "194c7189"},
-        {"nombre": "pop2.6f", "tam": 2048, "crc": "5ba228bb"},
-        {"nombre": "pop6.6m", "tam": 2048, "crc": "baf5461e"},
-        {"nombre": "pop3.6h", "tam": 2048, "crc": "08419c4a"},
-        {"nombre": "pop7.6n", "tam": 2048, "crc": "ab74b51f"},
-        {"nombre": "pop4.6j", "tam": 2048, "crc": "5039b082"},
-        {"nombre": "pop8.6p", "tam": 2048, "crc": "931770d7"},
+        {"nombre": "pop1.6e", "tambien": ["c1.bin", "hm1.6e", "np2b1.bin"], "tam": 2048, "crc": "9d027c4a"},
+        {"nombre": "pop5.6k", "tambien": ["hm5.6k"], "tam": 2048, "crc": "194c7189"},
+        {"nombre": "pop2.6f", "tambien": ["hangly2.6f"], "tam": 2048, "crc": "5ba228bb"},
+        {"nombre": "pop6.6m", "tambien": ["c6.bin", "hangly2.6m"], "tam": 2048, "crc": "baf5461e"},
+        {"nombre": "pop3.6h", "tambien": ["hm3.6h"], "tam": 2048, "crc": "08419c4a"},
+        {"nombre": "pop7.6n", "tambien": ["hm7.6n"], "tam": 2048, "crc": "ab74b51f"},
+        {"nombre": "pop4.6j", "tambien": ["hm4.6j"], "tam": 2048, "crc": "5039b082"},
+        {"nombre": "pop8.6p", "tambien": ["hm8.6p"], "tam": 2048, "crc": "931770d7"},
         {"nombre": "pop9.5e", "tam": 2048, "crc": "b569c4c1"},
-        {"nombre": "pop11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pop11.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin"], "tam": 2048, "crc": "3591b89d"},
         {"nombre": "pop10.5f", "tam": 2048, "crc": "014fb5a4"},
         {"nombre": "pop12.5j", "tam": 2048, "crc": "21b91c64"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -733,22 +733,22 @@
       "titulo": "Puck Man (Alca bootleg)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "1.6e", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "5.6k", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "2.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "6.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "3.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "7.6n", "tam": 2048, "crc": "93f344c5"},
-        {"nombre": "4.6j", "tam": 2048, "crc": "bed4a077"},
-        {"nombre": "8.6p", "tam": 2048, "crc": "800be41e"},
+        {"nombre": "1.6e", "tambien": ["buc1.6e", "crockmc_01.bin", "jpm1", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "5.6k", "tambien": ["2.6k", "buc5.6k", "crockmc_05.bin", "jpm5", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "2.6f", "tambien": ["2p.6f", "3.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "6.6m", "tambien": ["4.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "3.6h", "tambien": ["5.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "7.6n", "tambien": ["6.6n", "crockmc_07.bin", "jpm7", "p7.6n", "pacm.7n-1"], "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "4.6j", "tambien": ["crockmc_04.bin", "p4.6j"], "tam": 2048, "crc": "bed4a077"},
+        {"nombre": "8.6p", "tambien": ["crockmc_08.bin", "p8.6p"], "tam": 2048, "crc": "800be41e"},
         {"nombre": "9a.5e", "tam": 2048, "crc": "35de2118"},
-        {"nombre": "11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "10.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "mb7051.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "6301.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "6301.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "6301.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "11.5h", "tambien": ["10.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "10.5f", "tambien": ["10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "12.5j", "tambien": ["12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "mb7051.7f", "tambien": ["6331.8h", "82s123.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "6301.4a", "tambien": ["82s126.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "6301.1m", "tambien": ["63s141.1k", "82s126.1m", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "6301.3m", "tambien": ["63s141.3k", "82s126.3m", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -762,10 +762,10 @@
         {"nombre": "namcopac.6j", "tam": 4096, "crc": "7a36fe55"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -773,22 +773,22 @@
       "titulo": "Puck Man (bootleg, set 3)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "1.6e", "tam": 2048, "crc": "2c0fa0ab"},
-        {"nombre": "2.6k", "tam": 2048, "crc": "afeca2f1"},
-        {"nombre": "3.6f", "tambien": ["pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
-        {"nombre": "4.6m", "tambien": ["pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
-        {"nombre": "5.6h", "tam": 2048, "crc": "9045a44c"},
-        {"nombre": "6.6n", "tam": 2048, "crc": "93f344c5"},
+        {"nombre": "1.6e", "tambien": ["buc1.6e", "crockmc_01.bin", "jpm1", "p1.6e", "pacm.7f"], "tam": 2048, "crc": "2c0fa0ab"},
+        {"nombre": "2.6k", "tambien": ["5.6k", "buc5.6k", "crockmc_05.bin", "jpm5", "p5.6k", "pacm.7l"], "tam": 2048, "crc": "afeca2f1"},
+        {"nombre": "3.6f", "tambien": ["2.6f", "2p.6f", "6f.cpu", "come2.6f", "crockmc_02.bin", "joy2.6f", "jpm2", "p2.6f", "pacfama_02.bin", "pacheart2.6f", "pacm.7h", "pm-2r.6f", "pm1_prg3.6f"], "tam": 2048, "crc": "7d177853"},
+        {"nombre": "4.6m", "tambien": ["6.6m", "6p.6m", "come6.6m", "crockmc_06.bin", "jpm6", "p6.6m", "pacfama_06.bin", "pacm.7m", "pm-6r.6m", "pm1_prg4.6m"], "tam": 2048, "crc": "d3e8914c"},
+        {"nombre": "5.6h", "tambien": ["3.6h", "buc3.6h", "crockmc_03.bin", "joy3.6h", "jpm3", "p3.6h", "pacheart3.6h", "pacm.7j"], "tam": 2048, "crc": "9045a44c"},
+        {"nombre": "6.6n", "tambien": ["7.6n", "crockmc_07.bin", "jpm7", "p7.6n", "pacm.7n-1"], "tam": 2048, "crc": "93f344c5"},
         {"nombre": "7.6j", "tam": 2048, "crc": "727ea0e9"},
         {"nombre": "8.6p", "tam": 2048, "crc": "64cf4fd2"},
-        {"nombre": "9.5e", "tam": 2048, "crc": "2229ab07"},
-        {"nombre": "10.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "11.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "prom.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "prom.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "prom.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "prom.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "9.5e", "tambien": ["come9.5e", "pm-9s.5e", "pm9.5e"], "tam": 2048, "crc": "2229ab07"},
+        {"nombre": "10.5h", "tambien": ["11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm11.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "11.5f", "tambien": ["10.5f", "10p.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm10.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "12.5j", "tambien": ["12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm12.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "prom.7f", "tambien": ["6331.8h", "82s123.7f", "mb7051.7f", "pm1-1.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "prom.4a", "tambien": ["6301.4a", "82s126.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "prom.1m", "tambien": ["6301.1m", "63s141.1k", "82s126.1m", "mmi6301-1j.1m", "pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "prom.3m", "tambien": ["6301.3m", "63s141.3k", "82s126.3m", "pacm.3m", "pm1-2.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -802,10 +802,10 @@
         {"nombre": "namcopac.6j", "tam": 4096, "crc": "7a36fe55"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -813,18 +813,18 @@
       "titulo": "Puck Man (bootleg, set 2)",
       "jugadores": 2, "botones": 0, "sin_volcado": 0,
       "roms": [
-        {"nombre": "pm01.6e", "tam": 4096, "crc": "5fe8610a"},
-        {"nombre": "pm02.6f", "tam": 4096, "crc": "61d38c6c"},
-        {"nombre": "pm03.6h", "tam": 4096, "crc": "4e7ef99f"},
+        {"nombre": "pm01.6e", "tambien": ["bcuda_prg1.bin", "hangly.6e"], "tam": 4096, "crc": "5fe8610a"},
+        {"nombre": "pm02.6f", "tambien": ["bcuda_prg2.bin"], "tam": 4096, "crc": "61d38c6c"},
+        {"nombre": "pm03.6h", "tambien": ["bcuda_prg3.bin", "hangly.6h"], "tam": 4096, "crc": "4e7ef99f"},
         {"nombre": "pm04.6j", "tam": 4096, "crc": "8939ddd2"},
-        {"nombre": "pm9.5e", "tam": 2048, "crc": "2229ab07"},
-        {"nombre": "pm11.5h", "tambien": ["pm1_chg2.5h"], "tam": 2048, "crc": "3591b89d"},
-        {"nombre": "pm10.5f", "tambien": ["pm1_chg3.5f"], "tam": 2048, "crc": "9e39323a"},
-        {"nombre": "pm12.5j", "tambien": ["pm1_chg4.5j"], "tam": 2048, "crc": "1b1d9096"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "pm9.5e", "tambien": ["9.5e", "come9.5e", "pm-9s.5e"], "tam": 2048, "crc": "2229ab07"},
+        {"nombre": "pm11.5h", "tambien": ["10.5h", "11.5h", "11p.5h", "chg2", "come11.5h", "crockmc_11.bin", "hm11.5h", "jpm11", "p11.5h", "pacfama_11.bin", "pacm-1.5h", "pm-11s.5h", "pm1_chg2.5h", "pm1chg2.bin", "pop11.5h"], "tam": 2048, "crc": "3591b89d"},
+        {"nombre": "pm10.5f", "tambien": ["10.5f", "10p.5f", "11.5f", "come10.5f", "crockmc_10.bin", "hm10.5f", "jpm10", "p10.5f", "pacfama_10.bin", "pacm-0.5f", "pm-10s.5f", "pm1_chg3.5f", "pm1chg3.bin"], "tam": 2048, "crc": "9e39323a"},
+        {"nombre": "pm12.5j", "tambien": ["12.5j", "12p.5j", "come12.5j", "crockmc_12.bin", "hm12.5j", "jpm12", "p12.5j", "pacfama_12.bin", "pacheart.ch4", "pacm-1.5j", "pm-12s.5j", "pm1_chg4.5j", "pm1chg4.bin"], "tam": 2048, "crc": "1b1d9096"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -838,10 +838,10 @@
         {"nombre": "npacmod.6j", "tam": 4096, "crc": "7d98d5f5"},
         {"nombre": "pacman.5e", "tam": 4096, "crc": "0c944964"},
         {"nombre": "pacman.5f", "tam": 4096, "crc": "958fedf9"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
-        {"nombre": "82s126.4a", "tambien": ["pm1-4.4a"], "tam": 256, "crc": "3eb3a8e4"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["6301.4a", "mmi6301-1j.4a", "pacm.4a", "pm1-4.4a", "prom.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     },
     {
@@ -852,7 +852,7 @@
         {"nombre": "t101.7e", "tam": 2048, "crc": "5538c288"},
         {"nombre": "t105.7e", "tam": 2048, "crc": "095f5a5f"},
         {"nombre": "t102.7f", "tam": 2048, "crc": "8117a6a2"},
-        {"nombre": "t106.6f", "tam": 2048, "crc": "cb0700bc"},
+        {"nombre": "t106.6f", "tambien": ["pir6.6f"], "tam": 2048, "crc": "cb0700bc"},
         {"nombre": "t103.7h", "tam": 2048, "crc": "060e514e"},
         {"nombre": "t107.6h", "tam": 2048, "crc": "9209882a"},
         {"nombre": "t104.7j", "tam": 2048, "crc": "2c8c7299"},
@@ -861,10 +861,10 @@
         {"nombre": "t111.5h", "tam": 2048, "crc": "87d28931"},
         {"nombre": "t110.5f", "tam": 2048, "crc": "3be1601b"},
         {"nombre": "t112.5j", "tam": 2048, "crc": "f773cb8b"},
-        {"nombre": "82s123.7f", "tambien": ["pm1-1.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s123.7f", "tambien": ["6331.8h", "mb7051.7f", "pm1-1.7f", "prom.7f", "sig82s123.7f"], "tam": 32, "crc": "2fc650bd"},
         {"nombre": "titan.4a", "tam": 256, "crc": "b67a0c10"},
-        {"nombre": "82s126.1m", "tambien": ["pm1-3.1m"], "tam": 256, "crc": "a9cc86bf"},
-        {"nombre": "82s126.3m", "tambien": ["pm1-2.3m"], "tam": 256, "crc": "77245b66"}
+        {"nombre": "82s126.1m", "tambien": ["6301.1m", "63s141.1k", "mmi6301-1j.1m", "pm1-3.1m", "prom.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["6301.3m", "63s141.3k", "pacm.3m", "pm1-2.3m", "prom.3m"], "tam": 256, "crc": "77245b66"}
       ]
     }
   ]

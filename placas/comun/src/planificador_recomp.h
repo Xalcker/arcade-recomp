@@ -1,7 +1,7 @@
 /*
- * El planificador con el código recompilado: lo que nucleos/m68k_placa o nucleos/z80_placa piden a la placa, igual para todas. Lo
- * incluye el <prefijo>_recomp.h de cada una, que es la cabecera que piden los archivos generados (<prefijo>_gen.h, code_NN.c,
- * dispatch.c).
+ * El planificador con el código recompilado: lo que nucleos/m68k_placa, nucleos/z80_placa o nucleos/konami_placa piden a la placa, igual
+ * para todas. Lo incluye el <prefijo>_recomp.h de cada una, que es la cabecera que piden los archivos generados (<prefijo>_gen.h,
+ * code_NN.c, dispatch.c).
  */
 #ifndef PLANIFICADOR_RECOMP_H
 #define PLANIFICADOR_RECOMP_H
@@ -19,6 +19,13 @@
 #define Z80_PLACA_REINICIO(g) ((g)->plan.reinicio)
 #include "z80_placa.h"
 #define PLAN_CORRER_NATIVO(g) z80_correr(g, plan_despues, z80_nativo)
+
+#elif defined PLACA_CPU_KONAMI
+
+#define KONAMI_PLACA_DESPUES(g) plan_despues(g)
+#define KONAMI_PLACA_REINICIO(g) ((g)->plan.reinicio)
+#include "konami_placa.h"
+#define PLAN_CORRER_NATIVO(g) konami_correr(g, plan_despues, konami_nativo)
 
 #else
 

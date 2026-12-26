@@ -15,6 +15,9 @@ Simpsons ya usa el YM2151 de ymfm: [PR #8](https://github.com/Xalcker/simpsons-a
 
 ## Referencias actuales de Simpsons
 
+> **Superadas el 26 de diciembre de 2026.** Simpsons se rehízo sobre el chasis común y ya no hacen falta huellas propias: sus pruebas lo comparan
+> con MAME ([ESTADO.md](../juegos/simpsons/ESTADO.md)). `simpsons-cli` ya no existe. Lo que sigue es de la versión anterior.
+
 Fijadas de nuevo el 20 de diciembre de 2026 con `main` de Simpsons en `8403af3` (incluye #11, #12 y #13), las ROM del set `simpsons` (14 archivos, CRC comprobados), el build `-DSIMPSONS_SETS=simpsons` y MAME 0.289. Con las ROM se pudieron calcular las que antes decían «falta averiguar». **Con el Z80 común** ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15)) cambian el volcado, el audio y las huellas de estado: las líneas «**Z80 común**» de abajo valen hasta el 25 de diciembre de 2026 y el resto, hasta él.
 
 **Vigentes desde el 25 de diciembre de 2026**, con el primer periodo del temporizador B del YM2151 como MAME ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Mismas ROM y órdenes que abajo; con el código de justo antes salen las de «Z80 común». El tamaño y la firma del estado no cambian:
@@ -178,7 +181,7 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 - `ss_opm.c` de Sunset no tiene el aviso completo de BSD-3-Clause (la copia de Simpsons, `opm.c`, sí).
 - El plan de Sunset dice que MAME no está instalado; ya está en `Documents\mame-ref` (0.289).
 - El riesgo del YM2151 del plan de Sunset («probar su precisión») quedó resuelto con el PR #8.
-- Las huellas de referencia de Simpsons se fijaron de nuevo el 20 de diciembre de 2026 (ver «Referencias actuales de Simpsons»); se vuelven a fijar si cambia la aceptación de la IRQ (issue #3) o el audio.
+- Las huellas de referencia de Simpsons se fijaron de nuevo el 20 de diciembre de 2026 (ver «Referencias actuales de Simpsons»); desde el 26 de diciembre ya no se usan.
 - Prueba en máquina limpia sin terminar: [issue #7](https://github.com/Xalcker/simpsons-arcade-recomp/issues/7).
 
 ### Estado de las recomendaciones de la revisión
@@ -191,5 +194,4 @@ En MAME, `tmnt2_state` deriva de `ssriders_state`, así que TMNT es de la misma 
 
 - Los arneses de medición estaban en `scratchpad\bench`, que se borró. Los del Z80 y del K053260 se rehicieron y están en `tools/inventario/`; los del YM2151 contra ymfm (necesita las fuentes de ymfm) y del 68000 contra Musashi no se han recuperado.
 - Simpsons no tiene LICENSE. Hay que darle la misma que al monorepo (MIT) antes de copiar su código.
-- Simpsons no modela el bit de ocupado del YM2151 y cuenta el tiempo de muestra en muestra, y los demás juegos no: acercarlo más a MAME exige guardar datos nuevos en el estado ([`INVENTARIO.md`](INVENTARIO.md), «Temporizadores del YM2151 en Simpsons»). Su música iba un 5 % lenta por el primer periodo del temporizador B, y eso se corrigió el 25 de diciembre de 2026.
-- Simpsons: no se ha comprobado si la regla de la RAM del Z80 (ver `ORACULO.md`) también aplica a su `zram`, que tiene diferencias periódicas sin explicar.
+- Simpsons no modelaba el bit de ocupado del YM2151 ni la regla de la RAM del Z80 (ver `ORACULO.md`). Resuelto el 26 de diciembre de 2026: usa el sonido de TMNT2 y Sunset Riders (`nucleos/konami_sonido`).

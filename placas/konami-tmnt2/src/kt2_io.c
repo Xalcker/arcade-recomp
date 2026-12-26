@@ -8,7 +8,7 @@
  *
  * Memoria que se guarda y se lee, sin más lógica: la prioridad (K053251) y el chip de tiles (K052109; el dibujo está en
  * kt2_video.c). Con lógica: los registros 6 y 7 del K053244 (el búfer de sprites) y el chip de protección. El sonido (0x5C0600
- * y el kludge 0x5C0604) guarda los latches del lado del 68000; el Z80, el YM2151 y el K053260 están en kt2_sonido.c.
+ * y el kludge 0x5C0604) guarda los latches del lado del 68000; el Z80, el YM2151 y el K053260 están en nucleos/konami_sonido.
  */
 #include "kt2_io.h"
 #include "kt2_oraculo.h"
