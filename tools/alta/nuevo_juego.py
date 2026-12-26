@@ -9,7 +9,7 @@ MAME se busca en --mame, en MAME_EXE o en el PATH; con --xml se usa un `mame -li
 
 El camino sale de la CPU principal y del driver de MAME, comparado con el de las fichas del repo:
 
-  placa existente    una de placas/ que ya usan juegos de ese driver: el juego pone su tabla de sets y lo que sea suyo
+  placa existente    una de placas/ que ya usan juegos de ese driver, con la CPU que sea: el juego pone su tabla de sets y lo que sea suyo
   placa de un juego  la tiene un juego en su carpeta: antes de copiarla se lleva a placas/ (docs/MUDAR-JUEGO.md). Solo escribe la ficha
   placa propia       un 68000 o un Z80 de un driver que el repo no tiene: el esqueleto compila y corre desde el primer día, sobre el chasis
   sin esqueleto      otra CPU: solo escribe la ficha. Con una CPU Konami, el modelo es juegos/simpsons; con un 6809, juegos/ddragon
@@ -39,7 +39,7 @@ import sets_desde_ficha  # noqa: E402
 SIN_NUCLEO = re.compile(r"^(screen|palette|speaker|gfxdecode|watchdog|timer|nvram|generic_latch_\d+|buffered_spriteram\d+|"
                         r"input_merger_\w+|ls\d+|ticket_dispenser)$")
 # Los que en nucleos/ se llaman de otra forma
-NUCLEO = {"m68000": "m68k", "k053246": "k053247"}
+NUCLEO = {"m68000": "m68k", "k053246": "k053247", "mc6809": "m6809", "mc6809e": "m6809", "hd6309e": "m6809", "hd63701y0": "hd6301"}
 CPU_68000, CPU_Z80 = "Motorola MC68000", "Zilog Z80"
 # Las que el chasis corre pero no tienen esqueleto: cómo se llaman, y el juego que sirve de modelo. El 6309, solo si no sale del modo emulación
 SIN_ESQUELETO = {"KONAMI CPU": ("una CPU Konami", "simpsons"), "Motorola MC6809": ("un 6809", "ddragon"),
@@ -126,10 +126,10 @@ class Informe:
         if pedida:
             self.camino, self.placa = pedida, None if pedida in ("propia", "ninguna") else pedida
             self.parientes = [j for j in repo if j.placa == pedida] if self.placa else []
+        elif compartida:                # antes que la CPU: si la placa ya está, da igual que no haya esqueleto para ella
+            self.camino, self.placa = compartida, compartida
         elif not self.cpu or self.cpu.nombre not in CHASIS:
             self.camino, self.placa = "ninguna", None
-        elif compartida:
-            self.camino, self.placa = compartida, compartida
         else:
             self.camino, self.placa = "de otro juego" if self.parientes else "propia", None
         if self.placa and not self.parientes:
@@ -143,14 +143,16 @@ class Informe:
     def lo_que_no_cabe(self, maquinas):
         p = self.p
         if self.cpu and self.cpu.nombre in SIN_ESQUELETO:
-            yield "la CPU principal es %s: el chasis la admite, pero no hay esqueleto. El modelo es juegos/%s" % SIN_ESQUELETO[self.cpu.nombre]
+            if not self.placa:
+                yield "la CPU principal es %s: el chasis la admite, pero no hay esqueleto. El modelo es juegos/%s" % SIN_ESQUELETO[self.cpu.nombre]
         elif self.cpu and self.cpu.nombre not in CHASIS:
             yield ("la CPU principal es %s: el chasis (planificador, estado, run, oráculo y recompilador) es para el 68000, el Z80, la "
                    "CPU Konami y el 6809" % self.cpu.nombre)
         for nombre in CHASIS:
             n = sum(1 for c in p.chips if c.nombre == nombre)
             if n > 1:           # el núcleo de cada CPU se compila para una sola estructura
-                yield "tiene %d %s y el chasis lleva uno" % (n, nombre.replace("Motorola ", "").replace("Zilog ", ""))
+                yield "tiene %d %s y el chasis lleva uno: los demás son el núcleo compilado otra vez (placas/comun/README.md, «Dos CPU iguales»)" % (
+                    n, nombre.replace("Motorola ", "").replace("Zilog ", ""))
         if self.cpu and self.cpu.nombre == CPU_Z80 and any(r.region == "maincpu" and int(r.offset or "0", 16) >= 0x10000 for r in p.roms):
             yield "su programa pasa de los 64 KB que ve el Z80: lleva bancos, y nucleos/bus_z80 y nucleos/z80_gen todavía no los tienen"
         for d in p.displays:
@@ -480,6 +482,11 @@ def main(argv=None):
         version, maquinas = ficha_desde_mame.leer_de_mame(args)
         informe = Informe(maquinas, args.placa)
         print(informe.texto())
+        if not informe.placa and not args.xml:
+            otros = [n for n in comun.mame_del_driver(comun.encontrar_mame(args.mame), informe.p.driver) if n != args.set]
+            if otros:
+                print("\nEN EL MISMO DRIVER DE MAME\n  %s\n  Si alguno lleva esta placa, se escribe en placas/ desde el principio, con el nombre de la "
+                      "placa, y no en la carpeta del juego." % ", ".join(otros))
         if args.informe:
             return 0
         archivos = {"ficha.md": ficha_desde_mame.generar_ficha(version, maquinas, args.set), "ESTADO.md": comun.plantilla_estado(args.set)}

@@ -115,6 +115,13 @@ def mame_clones(mame, padre):
     return clones
 
 
+def mame_del_driver(mame, driver):
+    """Los sets padre que MAME tiene en ese mismo archivo, según `-listsource` y `-listclones`."""
+    clones = {x.split()[0] for x in _ejecutar_mame(mame, ["-listclones"]).splitlines()[1:] if x.strip()}
+    fuentes = (x.split() for x in _ejecutar_mame(mame, ["-listsource"]).splitlines())
+    return [x[0] for x in fuentes if len(x) == 2 and x[1] == driver and x[0] not in clones]
+
+
 def leer_xml(texto):
     """(versión de MAME, [Maquina]) de un `-listxml`; los dispositivos (isdevice) se omiten."""
     try:
