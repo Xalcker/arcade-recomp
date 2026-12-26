@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Corre en local lo mismo que el CI: las pruebas de Python y la compilación de cada juego con CMake (y su ctest).
 
-    python tools/pruebas.py
+    python tools/pruebas.py [--hilos N]
+
+Con --hilos N corre a la vez N carpetas de pruebas (o compilaciones), que no dependen unas de otras: son las mismas. Lo que dice cada una
+sale junto, cuando termina. Sin la opción, una tras otra. Con las ROM y MAME, en un equipo de 16 GB no pases de 2: sin memoria, MAME y clang
+fallan de una forma que parece un error del código (docs/LECCIONES.md).
 
 Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
 TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
@@ -9,11 +13,15 @@ TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
 Sale con 0 si todo pasa y con 1 si algo falla.
 """
+import argparse
+import concurrent.futures
 import glob
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -28,8 +36,8 @@ def roms_de(juego, cmake, entorno):
     return os.path.abspath(roms).replace(os.sep, "/") if roms else ""
 
 
-def correr(comando, entorno):
-    return subprocess.run(comando, cwd=RAIZ, env=entorno).returncode == 0
+def correr(comando, entorno, salida):
+    return subprocess.run(comando, cwd=RAIZ, env=entorno, stdout=salida, stderr=salida and subprocess.STDOUT).returncode == 0
 
 
 def en_raiz(*patron):
@@ -37,22 +45,18 @@ def en_raiz(*patron):
     return sorted(os.path.relpath(r, RAIZ).replace(os.sep, "/") for r in glob.glob(os.path.join(RAIZ, *patron)))
 
 
-def pruebas_de_python(entorno, fallos):
+def pruebas_de_python():
+    """[(qué es, sus pasos)] de cada carpeta con pruebas de Python."""
     # Solo las carpetas con pruebas: hay núcleos que no tienen (los prueban los que los usan), y unittest da por fallida una sin ninguna
     carpetas = []
     for patron in (("tools", "*"), ("nucleos", "*"), ("frontal", "tests"), ("arcade", "tests"), ("placas", "*", "tests"), ("juegos", "*", "tests")):
         carpetas += sorted({os.path.dirname(r) for r in en_raiz(*patron, "test*.py")})
-    for carpeta in carpetas:
-        print("\n== pruebas de %s" % carpeta, flush=True)
-        if not correr([sys.executable, "-m", "unittest", "discover", "-s", carpeta], entorno):
-            fallos.append("pruebas de %s" % carpeta)
+    return [("pruebas de %s" % c, [[sys.executable, "-m", "unittest", "discover", "-s", c]]) for c in carpetas]
 
 
-def compilaciones(entorno, fallos):
-    faltan = [h for h in ("cmake", "ninja", "clang") if not shutil.which(h)]
-    if faltan:
-        fallos.append("no se compiló nada: falta %s en el PATH" % ", ".join(faltan))
-        return
+def compilaciones(entorno):
+    """Lo mismo de cada juego que se compila con CMake."""
+    tareas = []
     for lista in en_raiz("juegos", "*", "CMakeLists.txt"):
         fuente = os.path.dirname(lista).replace(os.sep, "/")
         juego = os.path.basename(fuente)
@@ -62,23 +66,48 @@ def compilaciones(entorno, fallos):
             cmake = f.read()
         # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
         configurar.append("-DARCADE_ROMS=%s" % roms_de(juego, cmake, entorno))
-        print("\n== compilación de %s" % juego, flush=True)
-        pasos = (configurar, ["cmake", "--build", build], ["ctest", "--test-dir", build, "--output-on-failure"])
-        if not all(correr(paso, entorno) for paso in pasos):
-            fallos.append("compilación o ctest de %s" % juego)
+        tareas.append(("compilación y ctest de %s" % juego,
+                       [configurar, ["cmake", "--build", build], ["ctest", "--test-dir", build, "--output-on-failure"]]))
+    return tareas
+
+
+def hacer(tarea, entorno, hilos):
+    """Corre los pasos de una tarea y dice si pasó. Con varios hilos, lo que escribe se guarda y sale junto al final."""
+    nombre, pasos = tarea
+    if hilos == 1:
+        print("\n== %s" % nombre, flush=True)
+        return all(correr(paso, entorno, None) for paso in pasos)
+    inicio = time.monotonic()
+    with tempfile.TemporaryFile() as salida:
+        bien = all(correr(paso, entorno, salida) for paso in pasos)
+        salida.seek(0)
+        texto = salida.read().decode("utf-8", "replace")
+    print("\n== %s: %s en %d s\n%s" % (nombre, "pasó" if bien else "FALLÓ", time.monotonic() - inicio, texto), end="", flush=True)
+    return bien
 
 
 def main():
-    if len(sys.argv) > 1:
-        print(__doc__)
-        return 2
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--hilos", type=int, default=1, metavar="N", help="carpetas que corren a la vez (por omisión, 1)")
+    hilos = max(1, ap.parse_args().hilos)
     if os.environ.get("SOLO_PADRE"):
         print("error: SOLO_PADRE está puesta y las pruebas de los juegos no correrían con todos sus sets. Quítala.", file=sys.stderr)
         return 2
+    for salida in (sys.stdout, sys.stderr):
+        salida.reconfigure(encoding="utf-8", errors="replace")
     entorno = dict(os.environ, PYTHONUTF8="1")
-    fallos = []
-    pruebas_de_python(entorno, fallos)
-    compilaciones(entorno, fallos)
+    tareas, fallos = pruebas_de_python(), []
+    faltan = [h for h in ("cmake", "ninja", "clang") if not shutil.which(h)]
+    if faltan:
+        fallos.append("no se compiló nada: falta %s en el PATH" % ", ".join(faltan))
+    else:
+        tareas += compilaciones(entorno)
+    if hilos > 1:       # primero las de los juegos y las placas, que son las largas
+        tareas.sort(key=lambda t: "de juegos/" not in t[0] and "de placas/" not in t[0])
+    with concurrent.futures.ThreadPoolExecutor(hilos) as grupo:
+        for (nombre, _), bien in zip(tareas, grupo.map(lambda t: hacer(t, entorno, hilos), tareas)):
+            if not bien:
+                fallos.append(nombre)
     print()
     for f in fallos:
         print("FALLÓ: %s" % f)
