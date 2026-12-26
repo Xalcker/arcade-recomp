@@ -81,7 +81,7 @@ static const char *comparar(const Simpsons *a, const Simpsons *b)
     if (memcmp(a->spr, b->spr, sizeof a->spr)) return "RAM de sprites";
     if (memcmp(a->ram3000, b->ram3000, sizeof a->ram3000)) return "RAM de 0x3000";
     if (a->banco != b->banco || a->ventana != b->ventana) return "bancos";
-    if (a->firq_abierta != b->firq_abierta || a->con_dma != b->con_dma || a->fase != b->fase || a->vblank_ciclo != b->vblank_ciclo) return "FIRQ";
+    if (a->firq_abierta != b->firq_abierta || a->con_dma != b->con_dma || a->fase != b->fase || a->plan.alarma != b->plan.alarma) return "FIRQ";
     if (memcmp(a->mando, b->mando, sizeof a->mando) || a->monedas != b->monedas || a->prueba != b->prueba) return "puertos";
     if (memcmp(a->k052109.ram, b->k052109.ram, sizeof a->k052109.ram) || a->k052109.romsubbank != b->k052109.romsubbank ||
         memcmp(a->k052109.bankreg, b->k052109.bankreg, sizeof a->k052109.bankreg) || a->k052109.rmrd != b->k052109.rmrd ||

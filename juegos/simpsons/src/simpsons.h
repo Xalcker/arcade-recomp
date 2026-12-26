@@ -68,7 +68,6 @@ typedef struct Simpsons {
     u8   firq_abierta;          /* 0x1FC2, bit 2 */
     u8   con_dma;               /* en este vblank se copiaron los sprites */
     u8   fase;                  /* lo que hace la siguiente alarma del cuadro (simpsons_placa.c) */
-    u64  vblank_ciclo;          /* cuándo empezó el último vblank */
     u32  unmapped;              /* accesos a direcciones sin dispositivo (se cuentan, no se atienden) */
     u32  ult_sin_dispositivo;   /* y la última */
 

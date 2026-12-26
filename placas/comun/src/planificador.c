@@ -140,6 +140,7 @@ static void hacer(Placa *g, int evento, uint64_t ciclo)
     const int nivel = p->fijo.evento[evento].nivel;
     if (nivel) plan_irq_pedir(g, nivel, ciclo);
     else {
+        p->vblank_ciclo = ciclo;
         p->perro_vblanks++;
         if (plan_placa.vblank) plan_placa.vblank(g);
     }

@@ -54,6 +54,7 @@ typedef struct Planificador {
     int adelantados;                /* los del principio del cuadro que viene que ya se hicieron (plan_placa.exacta) */
     uint64_t evento_ciclo;          /* el ciclo del siguiente */
     uint64_t alarma;                /* el de plan_alarma; UINT64_MAX: no hay */
+    uint64_t vblank_ciclo;          /* el del último vblank */
     uint64_t siguiente;             /* el primero de los dos, o el fin del cuadro (ver PLAN_AL_DIA) */
     uint64_t irq_ciclo[8];          /* en qué ciclo se pidió cada nivel */
     uint8_t irq_pend;               /* bit n = la línea de nivel n está pedida */
