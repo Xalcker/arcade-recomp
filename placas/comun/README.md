@@ -25,7 +25,7 @@ oráculos, cuatro estados y cinco programas `run`).
 | `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
 | `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
 | `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana | Nada |
-| `plantilla/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py` | Lo que diga `POR COMPLETAR (Gn)` |
+| `plantilla/`, `plantilla_68000/`, `plantilla_z80/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py`: lo común y lo que cambia con su CPU principal | Lo que diga `POR COMPLETAR (Gn)` |
 
 Todo es código propio con licencia **MIT**. No contiene código de MAME. Cada cabecera explica sus reglas.
 
@@ -140,7 +140,8 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    La lista dice también cuál es la CPU principal: el 68000 si lleva `m68k`, y si no, el Z80 (`bus_z80 z80 z80_placa`). Una placa que
    comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80) y `arcade_run`.
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
-   del programa inventado con el que se prueba el código recompilado sin ROM. Las dos que hay son `juegos/snowbros` y `juegos/xmen`.
+   del programa inventado con el que se prueba el código recompilado sin ROM. Las que hay son `juegos/snowbros`, `juegos/xmen` y
+   `juegos/puckman`.
 
 `run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h` o el
 `Z80_HOST` de su `z80_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa
@@ -148,6 +149,32 @@ los usa.
 
 **Con un Z80**, la estructura de la placa lleva la ROM en `rom[]` tal como la ve la CPU: el byte de la dirección `a` está en `rom[a]`, y lo
 que no es ROM se queda en 0.
+
+## Dos CPU iguales
+
+Hoy no caben: el núcleo de una CPU y el código recompilado usan siempre `g->cpu`, así que una placa solo puede llevar una de cada clase
+como principal. (Un Z80 de sonido junto a un 68000 sí cabe: son dos núcleos.) La solución está medida y no toca `nucleos/m68k`, que es
+copia de retrorecomp: **se compila el núcleo otra vez, para otra estructura y con otros nombres.**
+
+- La segunda CPU es una estructura aparte, `Segunda`, con los campos que pide el núcleo (`cpu`, `cyc`, `trace`, su RAM y su ROM) y un
+  puntero a la placa. La placa la lleva dentro.
+- `m68k.h` incluye primero el `m68k_host.h` de la placa. Con `-DSEGUNDA`, ese archivo pone `Segunda` en `M68K_HOST` y cambia de nombre con
+  `#define` los 19 símbolos `m68k_*` del núcleo y los dos de la métrica (`metrica` y `metrica_de`).
+- La segunda no corre a la par: se pone «al día», hasta el ciclo de la principal, solo cuando la principal toca la memoria común o le pide
+  una IRQ. A los juegos con una sola CPU no les cuesta nada.
+
+Se probó el 25 de diciembre de 2026 con dos programas inventados que se pasan un número por la RAM común: en 60 millones de ciclos de cada
+una, 47 961 pedidos y 47 960 contestados (el último quedó en camino), igual en dos corridas y en 0,26 s.
+
+**Lo que falta para un juego de verdad,** en este orden:
+
+1. `nucleos/m68k_gen`: un prefijo para los nombres globales que escribe (`f_XXXXXX` y `recomp_lookup`), que chocarían entre los dos
+   programas. Ese generador es nuestro.
+2. Una cabecera común con los nombres de la segunda y su mapa del bus, para que cada placa no los repita.
+3. En el chasis, el «ponerse al día» y la segunda en el estado, el volcado, `--mode validate` y la tabla de la máquina.
+4. Medir contra MAME cuánto entrelaza las dos CPU en ese juego: es lo que decide si el volcado puede salir idéntico.
+
+Con dos Z80 el camino es el mismo, por el `z80_host.h`.
 
 ## Qué queda fuera
 

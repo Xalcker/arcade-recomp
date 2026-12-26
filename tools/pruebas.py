@@ -77,6 +77,9 @@ def main():
     if len(sys.argv) > 1:
         print(__doc__)
         return 2
+    if os.environ.get("SOLO_PADRE"):
+        print("error: SOLO_PADRE está puesta y las pruebas de los juegos no correrían con todos sus sets. Quítala.", file=sys.stderr)
+        return 2
     entorno = dict(os.environ, PYTHONUTF8="1")
     fallos = []
     pruebas_de_python(entorno, fallos)

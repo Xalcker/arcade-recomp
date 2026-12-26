@@ -28,5 +28,5 @@ estado guardado es esa estructura tal cual, y moverlos dejaría sin valor las pa
 
 ## Lo que no resuelve
 
-Una placa con dos 68000 iguales sigue sin caber: `nucleos/m68k` y el código generado usan siempre `g->cpu`. Cambiarlo es un cambio
-en retrorecomp.
+Una placa con dos 68000 iguales sigue sin caber: `nucleos/m68k` y el código generado usan siempre `g->cpu`. Cómo hacerlo sin cambiar
+retrorecomp está medido y descrito en [«Dos CPU iguales»](../../placas/comun/README.md#dos-cpu-iguales).

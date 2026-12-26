@@ -11,4 +11,4 @@ project(mijuego C)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")
 # Los chips que ya están en nucleos/ se agregan aquí cuando la placa los use@NUCLEOS_DESPUES@
-arcade_placa_propia(mijuego bus m68k m68k_irq m68k_placa)
+arcade_placa_propia(mijuego @NUCLEOS@)

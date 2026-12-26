@@ -1,6 +1,6 @@
 # @TITULO@ (arcade), recompilado
 
-El juego de arcade de @FABRICANTE@ (set `mijuego` de MAME 0.289@CLONES@) con el 68000 recompilado a C y el resto de la placa
+El juego de arcade de @FABRICANTE@ (set `mijuego` de MAME 0.289@CLONES@) con el @CPU@ recompilado a C y el resto de la placa
 emulado. **Necesitas tus propias ROM:** el repo no trae nada del juego, y lo que sale de ellas (el código generado, las imágenes,
 el audio, los estados guardados) no se versiona.
 
@@ -27,7 +27,7 @@ cmake --build build/mijuego
 .\build\mijuego\mijuego.exe C:\ruta\a\roms\mijuego
 ```
 
-Con `ARCADE_ROMS`, el build escribe el C del programa del 68000 de tu set dentro de `build/` y `mijuego` lo usa. Sin esa opción, o
+Con `ARCADE_ROMS`, el build escribe el C del programa del @CPU@ de tu set dentro de `build/` y `mijuego` lo usa. Sin esa opción, o
 con otro set (`--set`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon: `-DARCADE_SET=<clon>`.
 
 Usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en

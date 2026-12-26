@@ -3,11 +3,11 @@
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
 dofile(aqui .. "../../../placas/comun/mame/volcado_cuadros.lua") {
   juego = "mijuego",
-  irq = 4,                      -- POR COMPLETAR (G2): MIJUEGO_IRQ_CUADRO y las regiones de src/mijuego_oraculo.c
+  @IRQ_VOLCADO@
   cpus = { @CPUS_LUA@ },
   regiones = {
-    { "ram", "main", @RAM_BASE@, 0x4000 },
-    { "ram_sin_pila", "main", @RAM_BASE@, 0x3E00 },
+    { "ram", "main", @RAM_BASE@, @RAM_TAM@ },
+    { "ram_sin_pila", "main", @RAM_BASE@, @RAM_SIN_PILA@ },
   },
   observa = {
     { "R", "main", @PUERTOS@, @PUERTOS@ + 9, primeras = 64 },         -- los puertos: el estado inicial

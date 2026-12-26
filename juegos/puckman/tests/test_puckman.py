@@ -41,7 +41,7 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
     def test_g1_las_demas_regiones_de_cada_clon_son_las_de_mame(self):
         """Aquí son pequeñas, y hay piratas con chips más grandes de los que la placa ve solo una parte."""
         self.con_mame()
-        for s in list(self.juego.sets)[1:]:
+        for s in self.sets()[1:]:
             with self.subTest(set=s):
                 tmp = self.tmp()
                 de_mame, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
