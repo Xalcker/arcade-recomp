@@ -42,8 +42,7 @@ static void *abrir(const char *roms, const char *set, int interprete, char *err,
 
 static int recompilado(const void *p) { return ((const Maquina *)p)->usar_recomp; }
 
-/* POR COMPLETAR (G7): `nv` es lo que se guardó al apagar, si la placa conserva algo (EEPROM o NVRAM); y el interruptor de prueba, si
- * lo tiene, en .servicio. juegos/xmen/driver.c es el ejemplo de lo primero y juegos/snowbros/driver.c, de lo segundo */
+/* La placa no conserva nada al apagarse: el récord se pierde, como en la máquina */
 static void encender(void *p, const uint8_t *nv, size_t n)
 {
     (void)nv; (void)n;
@@ -58,18 +57,17 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 
 static void reiniciar(void *p) { pengo_reiniciar(&((Maquina *)p)->g); }
 
+/* La ventana hace de mueble vertical: los dos jugadores se turnan con el mismo mando, y aquí lo mueve cualquiera de los dos */
 static void controles(Maquina *m, const ArcadeEntradas *e)
 {
-    static const unsigned BITS[] = {
-        ARCADE_ARR, ARCADE_ABA, ARCADE_IZQ, ARCADE_DER, ARCADE_B1, ARCADE_B2, ARCADE_B3, ARCADE_B4,
-    };
-    u8 mando[4] = {0}, start = 0;
-    for (int j = 0; j < 4; j++) {
+    static const unsigned BITS[] = { ARCADE_ARR, ARCADE_ABA, ARCADE_IZQ, ARCADE_DER, ARCADE_B1 };
+    u8 mando = 0, start = 0;
+    for (int j = 0; j < 2; j++) {
         for (size_t b = 0; b < sizeof BITS / sizeof BITS[0]; b++)
-            if (e->jugador[j] & BITS[b]) mando[j] |= (u8)(1u << b);
+            if (e->jugador[j] & BITS[b]) mando |= (u8)(1u << b);
         if (e->jugador[j] & ARCADE_START) start |= (u8)(1u << j);
     }
-    pengo_entradas(&m->g, mando, e->monedas, start);
+    pengo_entradas(&m->g, mando, 0, e->monedas & 3, start);
 }
 
 static void cuadro(void *p, const ArcadeEntradas *e)
@@ -114,6 +112,14 @@ static int estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size_
     return estado_placa_leer(&e, src, n, err, errn);
 }
 
+/* F2: el interruptor de prueba */
+static int servicio(void *p)
+{
+    Pengo *g = &((Maquina *)p)->g;
+    g->servicio = !g->servicio;
+    return g->servicio;
+}
+
 static void resumen(const void *p, char *dst, size_t n)
 {
     snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
@@ -122,5 +128,5 @@ static void resumen(const void *p, char *dst, size_t n)
 const ArcadeJuego arcade_juego = {
     &pengo_roms, PENGO_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .paginas = NULL                 /* lo que sigue en el contrato (ancho, opciones, servicio...) es opcional */
+    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
 };
