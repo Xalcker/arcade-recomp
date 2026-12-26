@@ -31,10 +31,13 @@ static int sin_entrada, pila, describir, ayuda;
 static int comprobar, todos;
 static long instrucciones;
 static const char *volcar, *lecturas;
+static const char *partida, *ajeno;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
     { "--imagen", RUN_TEXTO, &op.imagen, 0, "ARCHIVO", "una imagen cruda del programa del " CPU_NOMBRE " en vez de CARPETA" },
+    { "--programa", RUN_TEXTO, &ajeno, 0, "ARCHIVO", "ese programa del " CPU_NOMBRE " en lugar del que trae el set, con sus gráficos y su sonido, "
+                                                     "como placas/comun/mame/programa.lua" },
     { "--mode", RUN_TEXTO, &modo, 0, "MODO", "interp (el intérprete, por omisión), recomp (el código recompilado, con su métrica) o "
                                              "validate (los dos, comparados fotograma a fotograma)" },
     { "--frames", RUN_NUM, &frames, 0, "N", "hasta qué fotograma corre" },
@@ -70,7 +73,10 @@ static const RunOpcion DE_NVRAM[] = {
     { "--nvram", RUN_TEXTO, &nvram_entra, 0, "ARCHIVO", "enciende con esta EEPROM en vez de la de fábrica" },
     { "--nvram-salida", RUN_TEXTO, &nvram_sale, 0, "ARCHIVO", "la EEPROM al terminar" },
 };
-enum { GRUPOS = 4 };
+static const RunOpcion DE_PARTIDA[] = {
+    { "--partida", RUN_TEXTO, &partida, 0, "ARCHIVO", "una partida grabada: una letra cada 8 fotogramas, para la entrada que la usa" },
+};
+enum { GRUPOS = 5 };
 
 /* Las opciones que tiene este programa, por grupos: cuántas hay en el grupo i */
 static int grupo(int i, const RunOpcion **t)
@@ -83,6 +89,7 @@ static int grupo(int i, const RunOpcion **t)
         return m->perro_ms || m->perro_cuadros ? ROM_N(DE_WATCHDOG) : 0;
     }
     case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
+    case 3: *t = DE_PARTIDA; return run_placa.letras ? ROM_N(DE_PARTIDA) : 0;
     default: *t = run_placa.opciones; return run_placa.n_opciones;
     }
 }
@@ -169,7 +176,7 @@ static int leer_opcion(const RunOpcion *t, int n, int argc, char **argv, int *i)
 }
 
 /* Lee la línea de comandos y la comprueba. 0 si va bien; si no, el código de salida */
-static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
+static int leer_argumentos(int argc, char **argv, const RunEntrada **cual)
 {
     for (int i = 1; i < argc; i++) {
         int r = 0;
@@ -184,8 +191,8 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         for (int j = 1; j < run_placa.n_entradas; j++)
             if (!strcmp(argv[i], run_placa.entradas[j].opcion)) e = &run_placa.entradas[j];
         if (e) {
-            if (*entrada != run_placa.entradas) return uso("%s y %s son dos entradas distintas", (*entrada)->opcion, e->opcion);
-            *entrada = e;
+            if (*cual != run_placa.entradas) return uso("%s y %s son dos entradas distintas", (*cual)->opcion, e->opcion);
+            *cual = e;
         } else if (argv[i][0] == '-') return uso("opción desconocida: %s", argv[i]);
         else if (op.carpeta) return uso("argumento de más: %s", argv[i]);
         else op.carpeta = argv[i];
@@ -218,12 +225,13 @@ static int leer_argumentos(int argc, char **argv, const RunEntrada **entrada)
         if (muestras && 4 * muestras + 1000 > frames) frames = 4 * muestras + 1000;     /* al arrancar hay fotogramas sin IRQ */
     }
     if (jugadores < 1 || jugadores > fila->jugadores) return uso("--jugadores va de 1 a %d en %s", fila->jugadores, op.set);
-    if (jugadores > 1 && !(*entrada)->varios) return uso("la entrada de la ficha es de un jugador: --jugadores necesita otra");
-    if (sin_entrada && *entrada != run_placa.entradas) return uso("--sin-entrada y %s se contradicen", (*entrada)->opcion);
+    if (jugadores > 1 && !(*cual)->varios) return uso("la entrada de la ficha es de un jugador: --jugadores necesita otra");
+    if (sin_entrada && *cual != run_placa.entradas) return uso("--sin-entrada y %s se contradicen", (*cual)->opcion);
     op.seed = (unsigned)seed;
     op.jugadores = (int)jugadores;
 
     if (binarios && !volcado) return uso("--binarios va con --dump-frames");
+    if (ajeno && (op.imagen || run_modo != RUN_INTERP)) return uso("--programa es del intérprete (--mode interp) y no va con --imagen");
     if (run_modo != RUN_INTERP && (traza || pila)) return uso("--trace y --pila son del intérprete (--mode interp)");
     if (run_modo == RUN_VALIDATE && (volcado || medida_irq || medida_wd || op.wav || op.png))
         return uso("--mode validate corre dos placas: el volcado, las medidas, --wav y --png van con interp y recomp por separado");
@@ -251,6 +259,28 @@ static int guardar(const char *ruta, const void *datos, size_t n)
     int mal = !f || fwrite(datos, 1, n, f) != n;
     if (f) mal |= fclose(f) != 0;
     return mal ? falla("no se pudo escribir %s", ruta) : 0;
+}
+
+static uint8_t letras[16384];
+static long n_letras;
+
+int run_letra(long k) { return k / RUN_LETRA < n_letras ? letras[k / RUN_LETRA] : -1; }
+
+static int leer_partida(void)
+{
+    FILE *f = fopen(partida, "rb");
+    if (!f) return falla("no se pudo abrir %s", partida);
+    int c;
+    for (n_letras = 0; (c = fgetc(f)) != EOF;) {
+        if (c == ' ' || c == '\n' || c == '\r') continue;
+        const char *l = c ? strchr(run_placa.letras, c) : NULL;
+        if (!l || n_letras == (long)sizeof letras) break;
+        letras[n_letras++] = (uint8_t)(l - run_placa.letras);
+    }
+    fclose(f);
+    if (c == EOF) return 0;
+    if (n_letras == (long)sizeof letras) return falla("%s tiene más de %ld letras", partida, n_letras);
+    return falla("%s: la letra %ld no es una de «%s»", partida, n_letras + 1, run_placa.letras);
 }
 
 static int leer_nvram(uint8_t *nvram)
@@ -432,9 +462,18 @@ static unsigned long resumen(long k)
     return raras;
 }
 
-static void preparar(Placa *p, long k, const RunEntrada *entrada)
+/* Las entradas del fotograma k, si no las adelantó ya una lectura que cruzó el fin del anterior (plan_mandos) */
+static const RunEntrada *entrada;
+static long siguiente;
+static void adelantar(Placa *p) { entrada->poner(p, siguiente, &op); }
+
+static void preparar(Placa *p, long k)
 {
-    if (!sin_entrada) entrada->poner(p, k, &op);
+    if (!sin_entrada) {
+        if (!p->plan.cruzado) entrada->poner(p, k, &op);
+        siguiente = k + 1;
+        p->plan.fijo.al_cruzar = adelantar;
+    }
     if (run_placa.antes) run_placa.antes(p, k);
 }
 
@@ -443,6 +482,11 @@ static int cargar(Placa *p, const uint8_t *nvram)
 {
     char err[1200] = "";
     if (run_placa.cargar(p, &op, nvram, err, sizeof err)) return falla("%s", err);
+    if (ajeno) {
+        const RomRegion rom = { p->rom, sizeof p->rom };
+        if (roms_imagen(ajeno, rom.tam, &rom, 1, err, sizeof err)) return falla("%s", err);
+        plan_encender(p, maquina);      /* otra vez: el 68000 saca del programa su primer PC */
+    }
     if (!estado_cargar) return 0;
     EstadoPlaca e;
     run_placa.estado(p, &e);
@@ -519,7 +563,7 @@ static int comprobar_roms(void)
 
 int main(int argc, char **argv)
 {
-    const RunEntrada *entrada = run_placa.entradas;
+    entrada = run_placa.entradas;
     const int mal = leer_argumentos(argc, argv, &entrada);
     if (mal) return mal;
     if (ayuda) return imprimir_ayuda();
@@ -531,6 +575,7 @@ int main(int argc, char **argv)
 
     char err[1200] = "";
     uint8_t *nvram = NULL;
+    if (partida && leer_partida()) return 1;
     if (nvram_entra) {
         nvram = malloc(run_placa.nvram_tam);
         if (!nvram) return falla("sin memoria");
@@ -559,7 +604,7 @@ int main(int argc, char **argv)
     long k;
     for (int i = 0; i < CPU_PILAS; i++) pila_min[i] = 0xFFFFFFFFu;
     for (k = desde; k < frames && !cpu_detenida(&g) && !(volcado && oraculo_hecho()); k++) {
-        preparar(&g, k, entrada);
+        preparar(&g, k);
         if (run_modo == RUN_RECOMP) run_placa.cuadro_nativo(&g);
         else if (pila) {
             plan_cuadro_inicio(&g);
@@ -567,7 +612,7 @@ int main(int argc, char **argv)
             g.cuadros++;
         } else plan_cuadro(&g);
         if (run_modo == RUN_VALIDATE) {
-            preparar(&g2, k, entrada);
+            preparar(&g2, k);
             run_placa.cuadro_nativo(&g2);
             const char *d = comparar(&g, &g2);
             if (d) {

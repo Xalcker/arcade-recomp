@@ -18,6 +18,8 @@ typedef struct PLACA Placa;
 
 /* --- De líneas a ciclos --- */
 
+#define SEGUNDO 1000000000000000000u    /* en attosegundos */
+
 static uint64_t mcd(uint64_t a, uint64_t b)
 {
     while (b) {
@@ -26,6 +28,24 @@ static uint64_t mcd(uint64_t a, uint64_t b)
         b = r;
     }
     return a;
+}
+
+/* La línea n cae justo en el ciclo c, menos una pizca: ¿detiene MAME a la CPU un ciclo antes? Con varias CPU, siempre. Con una sola, no
+ * al principio: para saber cuántos ciclos corre hasta ahí desde el corte anterior, MAME divide con los 31 bits altos del periodo, y
+ * mientras la pizca es menor que lo que eso redondea, le salen todos. Crece en cada cuadro: en Pac-Man y en Pengo, el empate se
+ * deshace entre los cuadros 11 y 45, según de dónde venga el tramo (medido en los 400 primeros, uno por uno). El corte anterior es el
+ * fin del vblank o la mezcla del sonido, 50 veces por segundo */
+static int una_pizca_antes(const Planificador *p, uint64_t n, uint64_t c)
+{
+    if (!plan_placa.una_cpu) return 1;
+    const ArcadePantalla *t = &p->fijo.maquina->pantalla;
+    const uint64_t mezcla = p->fijo.maquina->chip[0].hz / 50u;
+    const uint64_t vblank = n > t->vblank ? (n - t->vblank) * p->fijo.ciclos / p->fijo.entre : 0, sonido = (c - 1u) / mezcla * mezcla;
+    const uint64_t tramo = c - (vblank > sonido ? vblank : sonido);
+    const uint64_t pizca = c * p->fijo.as_ciclo - n * p->fijo.as_linea;         /* módulo 2^64: la diferencia es pequeña */
+    int s = 0;
+    while (p->fijo.as_ciclo >> s >> 31) s++;
+    return ((tramo * p->fijo.as_ciclo - pizca) >> s) / (p->fijo.as_ciclo >> s) < tramo;
 }
 
 /* El ciclo de la CPU en que empieza la línea n, contada desde el encendido. Hacia abajo: MAME corre la CPU hasta el ciclo entero
@@ -37,7 +57,7 @@ static uint64_t ciclo_de_la_linea(const Planificador *p, uint64_t n)
 {
     const uint64_t x = n * p->fijo.ciclos;
     const uint64_t c = x / p->fijo.entre;
-    return c - (p->fijo.pizca && c && x % p->fijo.entre == 0);
+    return c - (p->fijo.pizca && c && x % p->fijo.entre == 0 && una_pizca_antes(p, n, c));
 }
 
 uint64_t plan_ciclo(const Planificador *p, uint64_t k, uint32_t n)
@@ -61,7 +81,9 @@ static void tomar_la_maquina(Planificador *p, const ArcadeMaquina *m)
     p->fijo.maquina = m;
     p->fijo.ciclos = hz * t->pixeles / d;
     p->fijo.entre = t->pixel_hz / d;
-    p->fijo.pizca = 1000000000000000000u % t->pixel_hz != 0;
+    p->fijo.pizca = SEGUNDO % t->pixel_hz != 0;
+    p->fijo.as_ciclo = SEGUNDO / hz;
+    p->fijo.as_linea = SEGUNDO / t->pixel_hz * t->pixeles;
     p->fijo.primera = (t->cuadro + t->lineas - t->vblank) % t->lineas;
     p->fijo.perro = hz * m->perro_ms / 1000u;
     p->fijo.eventos = 0;
@@ -169,6 +191,7 @@ void plan_cuadro_inicio(Placa *g)
     p->inicio = plan_ciclo(p, g->cuadros, 0);
     p->fin = plan_ciclo(p, (uint64_t)g->cuadros + 1u, 0);
     p->evento = 0;
+    p->cruzado = 0;
     /* En el encendido no hay vblank: el cuadro 0 que empieza ahí se salta lo de esa línea */
     if (!g->cuadros && !p->fijo.primera) while (p->evento < p->fijo.eventos && !p->fijo.evento[p->evento].linea) p->evento++;
     siguiente_evento(g);
@@ -205,6 +228,7 @@ void plan_encender(Placa *g, const ArcadeMaquina *maquina)
     memset(&limpio, 0, sizeof limpio);
     limpio.fijo.al_tocar_perro = p->fijo.al_tocar_perro;
     limpio.fijo.al_atender = p->fijo.al_atender;
+    limpio.fijo.al_cruzar = p->fijo.al_cruzar;
     limpio.evento_ciclo = UINT64_MAX;       /* hasta que empiece el primer cuadro no pasa nada */
     *p = limpio;
     tomar_la_maquina(p, maquina);
@@ -235,6 +259,15 @@ void plan_irq_soltar(Placa *g, int nivel)
     g->plan.proximo = 0;
 }
 
+int plan_mandos(Placa *g)
+{
+    Planificador *p = &g->plan;
+    if (!p->fijo.al_cruzar || cpu_ciclo_lectura(g) < p->fin) return 0;
+    if (!p->cruzado) p->fijo.al_cruzar(g);
+    p->cruzado = 1;
+    return 1;
+}
+
 /* La CPU atiende la IRQ (la llama su núcleo) */
 void CPU_AL_ATENDER(Placa *g, int nivel)
 {
@@ -254,7 +287,7 @@ const char *plan_comparar(const Placa *a, const Placa *b)
 {
     const Planificador *x = &a->plan, *y = &b->plan;
     if (cpu_tiempo_distinto(a, b)) return "tiempo o punto de la IRQ";
-    if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento) return "cuadro";
+    if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento || x->cruzado != y->cruzado) return "cuadro";
     if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo)) return "IRQ pedidas";
     if (memcmp(x->pedidas, y->pedidas, sizeof x->pedidas) || memcmp(x->atendidas, y->atendidas, sizeof x->atendidas))
         return "cuenta de IRQ pedidas o atendidas";

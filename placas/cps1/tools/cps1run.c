@@ -88,19 +88,8 @@ static void avanzar(Cps1 *g, long k, const RunOpciones *o)
 }
 
 /* MAME pone la entrada al terminar un fotograma y se ve desde el vblank siguiente: el cuadro k, que empieza en ese vblank, lleva
- * la del fotograma k - 1. Una lectura que ya cruzó al cuadro siguiente (Cps1.al_cruzar_cuadro) ve la del k */
-static struct { Regla *regla; long k; const RunOpciones *o; } siguiente;
-
-static void poner_la_siguiente(Cps1 *g) { siguiente.regla(g, siguiente.k, siguiente.o); }
-
-static void poner(Regla *regla, Cps1 *g, long k, const RunOpciones *o)
-{
-    siguiente.regla = regla;
-    siguiente.k = k;
-    siguiente.o = o;
-    g->al_cruzar_cuadro = poner_la_siguiente;
-    if (k > 0) regla(g, k - 1, o);
-}
+ * la del fotograma k - 1 */
+static void poner(Regla *regla, Cps1 *g, long k, const RunOpciones *o) { if (k > 0) regla(g, k - 1, o); }
 
 static void poner_ficha(Cps1 *g, long k, const RunOpciones *o) { poner(ficha, g, k, o); }
 static void poner_pelear(Cps1 *g, long k, const RunOpciones *o) { poner(pelear, g, k, o); }

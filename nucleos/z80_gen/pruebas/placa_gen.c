@@ -48,12 +48,23 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
     return 0;
 }
 
+/* La rutina que el programa modifica cada vez: add a,n / ret, con un 0 o un 1. La otra que copia a la RAM no se dice, y esa la hace el
+ * intérprete */
+static int copias(const uint8_t *rom, size_t tam, Z80GenCopia *c)
+{
+    (void)rom;
+    (void)tam;
+    c[0] = (Z80GenCopia){ 0x4120, 3, { 0xC6, 0x00, 0xC9 } };
+    c[1] = (Z80GenCopia){ 0x4120, 3, { 0xC6, 0x01, 0xC9 } };
+    return 2;
+}
+
 int main(int argc, char **argv)
 {
     static const uint16_t VECTORES[] = { 0x00F0, 0x00F2 };      /* el segundo no apunta a código: no es una semilla */
     static const Z80GenPlaca placa = {
         .programa = "pruebagen", .prefijo = "prueba", .set_padre = "prueba", .mapa = &z80_mapa, .vectores = VECTORES,
-        .n_vectores = 2, .cargar = cargar,
+        .n_vectores = 2, .cargar = cargar, .copias = copias,
     };
     return z80_gen(argc, argv, &placa);
 }
@@ -111,7 +122,7 @@ int main(int argc, char **argv)
     printf("ciclos %llu irq %u nativas %llu interpretadas %llu falta %llu ram %llu espera %llu entrada %llu\nmarcas", (unsigned long long)b.cyc,
            atendidas[1], metrica.ins_nat, metrica.ins_int, metrica.motivo[MOTIVO_FALTA], metrica.motivo[MOTIVO_RAM], metrica.espera,
            metrica.irq);
-    for (int i = 0; i < 14; i++) printf(" %02X", b.ram[i]);
+    for (int i = 0; i < 17; i++) printf(" %02X", b.ram[i]);
     printf("\ntraza");
     for (u32 i = 0; i < sizeof a.rom; i++) if (traza[i]) printf(" %04X", (unsigned)(traza[i] & 0xFFFF));
     puts("");

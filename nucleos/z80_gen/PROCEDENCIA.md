@@ -24,6 +24,11 @@ Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.
 - **Datos detrás de una llamada:** en Pac-Man, `RST 20` salta por la tabla que tiene escrita detrás, y `RST 28` y `RST 30` se saltan los
   bytes que siguen. En la llamada no se ve, así que el generador corre un momento cada subrutina con el intérprete, con la RAM en cero,
   y mira a dónde vuelve. No lleva ninguna dirección fija.
+- **Una tabla en un registro:** en Pengo, `LD DE,tabla / CALL subrutina` salta a la entrada que dice A. Se le pregunta a la subrutina
+  del mismo modo.
+- **Rutinas que el programa arma en RAM** (`copias`): la placa las reconoce y se traducen en su dirección de RAM. El despachador solo las
+  usa mientras la memoria tenga esos bytes, y cada instrucción los vuelve a mirar. Si el programa la modifica al correr, va una por cada
+  forma: Pengo arma un `BIT`, `SET` o `RES b,(HL)` y un `RET`, y son 24.
 - **Un `RET` que salta:** `LD HL,nn / PUSH HL / ... / RET` sin un `POP` en medio lleva a `nn`. Y un `JP (IY)`, a lo que
   digan `LD IYL,n / LD IYH,n` si van justo antes.
 - Lo que no está en el código generado lo hace el intérprete, instrucción por instrucción. Un error del análisis cuesta velocidad,
@@ -32,7 +37,7 @@ Todo es del mismo titular, con licencia **MIT**. No contiene código de MAME.
 
 ## Lo que no hace
 
-- **Código en RAM:** lo corre el intérprete. `z80_recomp.h` trae guardas para traducirlo, y aquí no se usan.
+- **Código en RAM que la placa no dice:** lo corre el intérprete.
 - **Bancos:** el mapa es constante. Los 41 sets de Pac-Man tienen todo su código en ROM fija.
 
 ## Pruebas

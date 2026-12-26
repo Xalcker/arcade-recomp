@@ -18,7 +18,8 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 2. **MAME 0.289 es referencia de datos y comportamiento.** No se copia su código. Cada componente (CPU, chip, cargador) anota su
    procedencia y licencia en la ficha. Código de otro proyecto solo entra con su aviso de licencia.
 3. **Finales de línea LF** (CRLF solo en `.bat`, `.cmd` y `.ps1`). Commits con el correo noreply de la cuenta.
-4. **Dos PR por juego:** el de G0 y el de G1 a G7, con un commit por compuerta. En ramas aparte, nunca en `main`. Lo que haya que agregar
+4. **Dos PR por juego:** el de G0 y el de G1 a G7, con un commit por compuerta (o por las que comparten archivos, si por separado no
+   compilan). En ramas aparte, nunca en `main`. Lo que haya que agregar
    a lo común (`nucleos/`, `placas/`, `frontal/`) va antes, en el suyo.
 5. **Cada compuerta se cierra con evidencia:** un comando y su resultado, guardados en `ESTADO.md`. «Se ve bien» no cuenta.
 6. **Si una compuerta no se cumple, se acota y se explica** (qué difiere, desde cuándo, por qué) y se anota. Se sigue solo con una
@@ -85,7 +86,7 @@ En el camino B, esto es lo que se escribe a mano y cuándo:
 | `src/<id>_bus.c`, `src/<id>.h` | El mapa de la CPU principal, una fila por zona, y las funciones de sus chips; las memorias de la placa | G1, G2 |
 | `src/<id>_maquina.c`, `src/<id>_placa.c` | Relojes, chips, líneas de la pantalla, IRQ y perro guardián; qué pasa en el vblank | G2 |
 | `src/<id>_oraculo.c`, `mame/*.lua` | Las regiones que se comparan, iguales en los dos lados; los controles | G2 |
-| `tools/<id>recomp.c` | Con un 68000, nada, salvo que el juego copie código a la RAM. Con un Z80, la tabla de IM 2 y la NMI | G3 |
+| `tools/<id>recomp.c` | Nada, salvo que el juego arme código en la RAM (`copias`). Con un Z80, además, la tabla de IM 2 y la NMI | G3 |
 | `src/<id>_video.c` | El dibujo de la imagen, sobre los chips de `nucleos/` | G4 |
 | `src/<id>_sonido.c` (nuevo) | La CPU de sonido, sus chips y la mezcla | G5 |
 | `tools/<id>run.c` | La entrada que juega una partida | G6 |
@@ -147,7 +148,8 @@ lo mismo.)
 
    `SST_M68K` es la carpeta de las SingleStepTests. En CPS1, las comparaciones con MAME están en `placas/cps1/tests/` y toman el juego
    solas, con `CPS1_ROMS` (la carpeta que contiene la de cada juego); en `juegos/<id>/tests/` queda su partida (G6), como en `ffight`.
-4. Un commit con esa compuerta. Su fila sigue `en curso`, y se empieza la siguiente.
+4. Un commit con esa compuerta. Su fila sigue `en curso`, y se empieza la siguiente. Si algo de una anterior no cuadra con MAME, se arregla
+   antes de seguir: en Pengo, lo que faltaba en G2 (tres ciclos en una IRQ) dejaba mal todo lo demás.
 
 ### Las pruebas, después de G7
 

@@ -13,6 +13,7 @@
 
 #include "bus_z80.h"
 #include "z80_correr.h"
+#include "z80_escritura.h"
 
 #define CPU_NOMBRE "Z80"
 
@@ -29,6 +30,13 @@ static inline void cpu_tiempo_seguir(struct PLACA *g) { (void)g; }
 static inline void cpu_tiempo_anotar(struct PLACA *g, int entrada) { (void)g; (void)entrada; }
 static inline int cpu_ve_irq(const struct PLACA *g, uint64_t ciclo) { (void)g; (void)ciclo; return 1; }
 static inline uint64_t cpu_reconocer(struct PLACA *g) { return g->cyc; }
+
+/* El ciclo en que empieza la lectura de un dato que está en curso */
+static inline uint64_t cpu_ciclo_lectura(const struct PLACA *g)
+{
+    const uint16_t pc = g->cpu.pc;
+    return g->cyc + (uint64_t)z80_ciclo_lectura(bus_z80_ver(g, pc), bus_z80_ver(g, (uint16_t)(pc + 1)));
+}
 
 /* El reset del chip pone en 0 el PC, I, R y lo de las IRQ. Los demás registros siguen como estaban, también en MAME (medido) */
 static inline void cpu_reiniciar(struct PLACA *g)

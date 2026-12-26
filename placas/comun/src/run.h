@@ -96,6 +96,7 @@ typedef struct {
     void (*medir_irq)(struct PLACA *g);
     uint8_t *(*nvram)(struct PLACA *g);                 /* la memoria que se conserva al apagar */
     uint32_t nvram_tam;
+    const char *letras;         /* con qué letras se escribe una partida grabada (--partida): "abid" si solo hay palanca */
     const RunOpcion *opciones;
     int n_opciones;
     const RunRegion *regiones;                          /* las ROM que no son de la CPU principal, para --volcar */
@@ -103,6 +104,12 @@ typedef struct {
 } RunPlaca;
 
 extern const RunPlaca run_placa;
+
+/* La partida grabada de --partida, para una entrada (RunEntrada.poner): qué letra le toca al fotograma k, como su posición en
+ * run_placa.letras. Cada una dura RUN_LETRA fotogramas. -1 si ya se acabó o si no se dio ninguna. La misma regla, para MAME, está en
+ * placas/comun/mame/entrada.lua (E.partida) */
+#define RUN_LETRA 8
+int run_letra(long k);
 
 /* Lo que medir_irq engancha: la CPU leyó el vector de la IRQ, así que el PC de la instrucción que no corrió ya está en la pila.
  * Anota una línea «n ciclo pc», con el nivel detrás de n si el juego usa más de uno */

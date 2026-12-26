@@ -1,6 +1,8 @@
 # Generador de sonido de Namco (WSG) común: procedencia
 
-El generador de tres voces de Pac-Man, escrito el 25 de diciembre de 2026 al hacer G5 de `puckman`, que es quien lo usa.
+El generador de tres voces de Pac-Man (`namco_wsg.c`) y su paso a la salida de 48 kHz, para las placas donde es el único chip de sonido
+(`wsg_salida.c`, que usa [`nucleos/remuestreo`](../remuestreo/PROCEDENCIA.md)). Escritos el 25 de diciembre de 2026 al hacer G5 de
+`puckman`, que es quien los usa.
 
 ## De dónde sale
 
@@ -29,5 +31,6 @@ python -m unittest discover -s nucleos/namco_wsg -p "test_*.py"
 ```
 
 - `test_namco_wsg.c`, con formas de onda inventadas: cada registro, los contadores, la suma y el encendido.
+- `test_wsg_salida.c`: en qué instante se mezcla, desde qué muestra vale una escritura y qué pasa con lo que nadie lee.
 - Con MAME, en `juegos/puckman/tests/test_puckman.py`: un programa que escribe al azar en los registros, con todas las instrucciones que
   pueden hacerlo, y los 41 sets, muestra a muestra.

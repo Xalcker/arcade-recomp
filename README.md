@@ -230,6 +230,8 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 
 [`nucleos/namco_wsg/`](nucleos/namco_wsg/PROCEDENCIA.md): el generador de sonido de Namco (tres voces de tabla de onda) de Pac-Man, escrito aquí.
 
+[`nucleos/pacman_video/`](nucleos/pacman_video/PROCEDENCIA.md): el circuito de vídeo de Pac-Man, que también lleva Pengo, escrito aquí.
+
 [`nucleos/remuestreo/`](nucleos/remuestreo/PROCEDENCIA.md): el remuestreador con el que MAME mezcla los chips, port a C (BSD-3-Clause).
 
 [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md): en qué momento el 68000 decide si atiende una interrupción, instrucción por instrucción, como MAME (datos de su microcódigo, BSD-3-Clause). Lo usa CPS1; el núcleo `m68k` no cambia.

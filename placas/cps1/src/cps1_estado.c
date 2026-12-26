@@ -46,5 +46,4 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
     ESTADO_APARTE(e, g->video);
     ESTADO_APARTE(e, g->son);
     ESTADO_APARTE(e, g->plan.fijo);
-    ESTADO_APARTE(e, g->al_cruzar_cuadro);
 }

@@ -12,10 +12,12 @@ static void perro_escribir(Mijuego *g, u16 a, u8 dato)
 }
 
 /* POR COMPLETAR (G2): los puertos, bit a bit y como los lee el Z80. Aquí, un byte por jugador (activo bajo) y las monedas y los Start
- * en el quinto. Si la IRQ la suelta el juego, su reconocimiento llama a plan_irq_soltar */
+ * en el quinto. Leer cualquiera que cambie con los mandos avisa con plan_mandos. Si la IRQ la suelta el juego, su reconocimiento llama a
+ * plan_irq_soltar */
 static u8 puerto_leer(Mijuego *g, u16 a)
 {
     const unsigned n = a & 7u;
+    plan_mandos(g);
     return (u8)~(n < 4 ? g->mando[n] : g->monedas | g->start << 4);
 }
 

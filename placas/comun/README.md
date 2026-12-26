@@ -20,10 +20,12 @@ oráculos, cuatro estados y cinco programas `run`).
 | `mame/medir_tiempos.lua` | En qué ciclo cae cada IRQ y cada toque del perro guardián, como `<id>run --medir-irq` y `--medir-wd` | Los niveles de sus IRQ (o la rutina, en un Z80) y la dirección del perro |
 | `mame/volcado_cuadros.lua` | El mismo volcado, escrito por MAME. Lo usan todos los juegos, también Simpsons | La misma tabla, en Lua |
 | `mame/captura.lua` | Las capturas de MAME que se comparan con las de `<id>run --png` | Nada |
-| `mame/entrada.lua` | La regla de la ficha y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
+| `mame/entrada.lua` | La regla de la ficha, la partida grabada y lo que comparten las entradas de prueba en MAME | Los puertos de sus controles y sus reglas |
+| `mame/programa.lua` | Un programa inventado en lugar del que trae el set, como `<id>run --programa` | Nada |
 | `comun.cmake` | `arcade_chasis`, `arcade_descripcion` y `arcade_run` | — |
 | `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
 | `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
+| `tests/programa_al_azar.py` | Un programa del Z80 que escribe al azar en todo lo que se ve y se oye, comparado con MAME en G4 y G5 | Sus zonas, el perro guardián y la dirección que enciende el sonido |
 | `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana | Nada |
 | `plantilla/`, `plantilla_68000/`, `plantilla_z80/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py`: lo común y lo que cambia con su CPU principal | Lo que diga `POR COMPLETAR (Gn)` |
 
@@ -69,8 +71,11 @@ cuadro.
   entonces el bus de la placa llama a `plan_irq_soltar`. Si el juego puede apagarla en un chip, la placa pone `irq_abierta`.
 - **El perro guardián** es `perro_ms`, un tiempo desde su primer toque, o `perro_cuadros`, unos vblanks desde el reset: son los dos que
   hay en MAME. El bus avisa cada toque con `plan_perro_tocar`, y al caducar se llama a `reiniciar`.
+- **Los mandos** cambian justo al terminar el cuadro. El bus avisa con `plan_mandos` cada vez que el juego los lee: si a la instrucción que
+  cruza el fin le tocaba leerlos después, ve ya los del cuadro siguiente, como en MAME. `run.c` los pone solo.
 - **Lo que es de la placa** va en `plan_placa`: qué hace al empezar el vblank (guardar los sprites, por ejemplo), al empezar y al
-  terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL.
+  terminar el cuadro, y con un volcado abierto. Lo que no necesite queda en NULL. Si no tiene más CPU que la principal ni más IRQ que la del
+  vblank, pone `una_cpu`.
 - **La CPU principal** está aparte, en `cpu_68000.h` y `cpu_z80.h`: cómo se corre, cuándo ve una IRQ y qué ciclo queda al atenderla. El
   planificador no la nombra. Para otra CPU se escribe otro `cpu_<nombre>.h` con las mismas funciones.
 - **En el Z80** la línea INT es el nivel 1. En IM 2, el byte del vector lo da la placa con `Z80_INT_BUS(g)`, en su `z80_host.h`.

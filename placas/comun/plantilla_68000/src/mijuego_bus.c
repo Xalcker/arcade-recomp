@@ -20,11 +20,13 @@ static void perro_escribir(Mijuego *g, u32 a, u16 dato, u16 mascara)
 }
 
 /* POR COMPLETAR (G2): los puertos, bit a bit y como los lee el 68000. Aquí, una palabra por jugador (activa baja) y las monedas y
- * los Start en la quinta. Si una IRQ la suelta el juego, su reconocimiento llama a plan_irq_soltar */
+ * los Start en la quinta. Leer cualquiera que cambie con los mandos avisa con plan_mandos. Si una IRQ la suelta el juego, su
+ * reconocimiento llama a plan_irq_soltar */
 static u16 puerto_leer(Mijuego *g, u32 a, u16 mascara)
 {
     (void)mascara;
     const unsigned n = (a & 0xEu) >> 1;
+    plan_mandos(g);
     return (u16)~(n < 4 ? g->mando[n] : g->monedas | g->start << 4);
 }
 

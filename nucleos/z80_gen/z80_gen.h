@@ -20,6 +20,16 @@
 
 #include "bus_z80.h"
 
+#define Z80_GEN_COPIAS 32
+#define Z80_GEN_COPIA_MAX 32
+
+/* Una rutina que el programa arma en la RAM y ejecuta ahí: dónde queda y con qué bytes. Si la modifica al correr, va una por cada forma
+ * que puede tomar */
+typedef struct {
+    uint16_t destino;
+    uint8_t  largo, bytes[Z80_GEN_COPIA_MAX];
+} Z80GenCopia;
+
 typedef struct {
     const char *programa;       /* nombre del ejecutable, para los mensajes ("puckmanrecomp") */
     const char *prefijo;        /* el código escribe <prefijo>_gen.h e incluye <prefijo>_recomp.h */
@@ -35,6 +45,9 @@ typedef struct {
      * de la dirección a está en rom[a], y lo que no es ROM no se mira. El puntero vale hasta que el programa termina */
     int (*cargar)(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err,
                   size_t errn);
+    /* Las rutinas que el programa arma en RAM, reconocidas en él (hasta Z80_GEN_COPIAS; devuelve cuántas). NULL si la placa no conoce
+     * ninguna. El código generado solo las usa mientras la memoria tenga esos bytes */
+    int (*copias)(const uint8_t *rom, size_t tam, Z80GenCopia *c);
 } Z80GenPlaca;
 
 /* El main del recompilador de una placa */

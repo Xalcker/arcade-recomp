@@ -228,7 +228,11 @@ static const char *revisar(const RunOpciones *o) { return o->seed == 13 ? "con l
 static void resumen(const Prueba *g, const char *set) { printf("%s: interruptor %02X\n", set, g->interruptor); }
 
 static void ficha(Prueba *g, long k, const RunOpciones *o) { g->mando = (u16)(k + 0x100 * o->seed); }
-static void jugar(Prueba *g, long k, const RunOpciones *o) { g->mando = (u16)(0x8000 + k + 0x100 * o->jugadores); }
+static void jugar(Prueba *g, long k, const RunOpciones *o)
+{
+    const int letra = run_letra(k);
+    g->mando = (u16)(letra < 0 ? 0x8000 + k + 0x100 * o->jugadores : 0x4000 + 0x100 * letra + k);
+}
 
 static const RunRegion REGIONES[] = { RUN_REGION("nvram", nv) };
 
@@ -254,5 +258,5 @@ const RunPlaca run_placa = {
     .frames = 20, .ram_base = DIR_RAM, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar,
     .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar, .nvram = nvram, .nvram_tam = 4,
-    .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
+    .regiones = REGIONES, .n_regiones = ROM_N(REGIONES), .letras = "ab.",
 };

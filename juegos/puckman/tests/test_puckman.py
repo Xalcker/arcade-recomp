@@ -7,16 +7,14 @@ import glob
 import os
 import sys
 import unittest
-from unittest import mock
 
 JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(JUEGO)), "placas", "comun", "tests"))
 import compuertas  # noqa: E402
-import oraculo  # noqa: E402
 import programa_al_azar  # noqa: E402
 
 
-class PuckMan(compuertas.Compuertas, unittest.TestCase):
+class PuckMan(programa_al_azar.AlAzar, compuertas.Compuertas, unittest.TestCase):
     JUEGO = JUEGO
     # Donde no hay ningún chip (0x4800), los puertos y los interruptores, y los espejos de todo eso
     LECTURAS = "004800,004bfe,006800,00c900,00e800,005000,005040,005080,0050c0,005100,007fc0,00ff80,00bffe"
@@ -26,6 +24,10 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
     # El programa inventado: la IRQ se abre y se reconoce en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
     PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), reconoce=((0x5000, 0), (0x5000, 1)), perro=0x50C0,
                     antes=((0x5000, 1),), vacio=0x4800)
+    # El que escribe al azar: en las losetas, los sprites, dónde van y el volteo, y en los registros del WSG
+    SE_VE = ((0x4000, 0x800, 6), (0x4FF0, 0x10, 2), (0x5060, 0x10, 2), (0x5003, 1, 1))
+    SE_OYE = ((0x5040, 0x20, 16), (0x5001, 1, 1))
+    PERRO, SONIDO = 0x50C0, 0x5001
     # Lo que hace la palanca en la primera partida está grabado: pasa los dos primeros niveles sin perder una vida, y sigue el primer
     # intermedio. Al acabarse, y en las otras dos, la mueve la regla de la ficha. En la mesa, la pantalla se voltea para el jugador 2
     PARTIDA = os.path.join(JUEGO, "tests", "partida.txt")
@@ -52,42 +54,6 @@ class PuckMan(compuertas.Compuertas, unittest.TestCase):
                 for a in archivos:
                     with open(a, "rb") as f, open(de_mame + a[len(nuestro):], "rb") as g:
                         self.assertEqual(f.read(), g.read(), os.path.basename(a))
-
-    def programa_como_en_mame(self, programa, cuadros, cada):
-        """Corre un programa inventado en MAME y aquí, con los gráficos y las ondas del padre: las capturas y el WAV de cada uno."""
-        self.con_mame()
-        tmp = self.tmp()
-        ruta, nuestras = os.path.join(tmp, "programa.bin"), os.path.join(tmp, "nuestras")
-        with open(ruta, "wb") as f:
-            f.write(programa)
-        os.mkdir(nuestras)
-        if not hasattr(type(self), "con_programa"):
-            type(self).con_programa = self.compilador.programa(
-                "con_programa", [self.juego.en("tools", "puckmanrun.c"), compuertas.chasis.RUN, self.juego.en("tests", "programa.c")],
-                ["-Dpuckman_cargar_set=cargar_con_programa"])
-        self.mame("puckman", "programa.lua", tmp, "-norotate", "-wavwrite", os.path.join(tmp, "mame.wav"), MAME_PROGRAMA=ruta,
-                  MAME_CADA=cada, MAME_CUADROS=cuadros - 1)
-        with mock.patch.dict(os.environ, MAME_PROGRAMA=ruta):
-            self.correr(self.roms(), "--sin-entrada", "--frames", cuadros, "--png", nuestras, "--cada", cada, "--wav", os.path.join(tmp, "nuestro.wav"),
-                        exe=self.con_programa)
-        return oraculo.imagenes(os.path.join(tmp, "snap", "puckman"), nuestras, cada), os.path.join(tmp, "mame.wav"), os.path.join(tmp, "nuestro.wav")
-
-    @compuertas.compuerta(4)
-    def test_g4_un_programa_que_escribe_al_azar_se_ve_como_en_mame(self):
-        """Sprites en cualquier sitio, el volteo, y escrituras a uno y otro lado del corte del cuadro.
-
-        Con otra semilla puede salir algún cuadro distinto en una sola loseta: si la escritura cae en el mismo ciclo del corte, el
-        redondeo de los tiempos de MAME decide si se ve (pasó en 4 de los 19 empates que se miraron). Aquí nunca se ve."""
-        r, _, _ = self.programa_como_en_mame(programa_al_azar.programa(1, programa_al_azar.VIDEO), 200, 1)
-        self.assertEqual(len(r["capturas"]), 200)
-        self.assertTrue(r["iguales"], [(c["archivo"], c["distintos"], c["caja"]) for c in r["capturas"] if c["distintos"]][:8])
-
-    @compuertas.compuerta(5)
-    def test_g5_un_programa_que_escribe_al_azar_suena_como_en_mame(self):
-        for semilla in (1, 2, 3):
-            with self.subTest(semilla=semilla):
-                _, a, b = self.programa_como_en_mame(programa_al_azar.programa(semilla, programa_al_azar.SONIDO), 1500, 500)
-                self.audios_iguales(a, b)
 
     @compuertas.compuerta(6)
     def test_g6_la_partida_grabada_pasa_dos_niveles_sin_perder_una_vida(self):

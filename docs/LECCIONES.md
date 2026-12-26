@@ -85,6 +85,12 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   arriba, algunas IRQ entraban una instrucción más tarde que en MAME. Y cuando la línea cae en un ciclo exacto, es el ciclo
   anterior: MAME trunca el periodo del cuadro en attosegundos y queda una pizca antes. En Snow Bros pasa cada 23 fotogramas y solo
   se vio en una partida larga, en el fotograma 13524.
+- *Pengo.* **Con una sola CPU, esa pizca tarda en notarse.** En los primeros 41 cuadros, MAME detiene la CPU unas veces en el ciclo justo y
+  otras en el anterior, y si una instrucción acaba ahí la IRQ entra una más tarde o no. No depende de la instrucción (se midieron las del
+  Z80 una por una), sino de cómo redondea MAME el tramo que corre hasta el vblank. La cuenta está en `una_pizca_antes`
+  (`placas/comun/src/planificador.c`) y la placa la pide con `una_cpu`. Pac-Man tiene los mismos relojes y nunca cayó en el empate.
+- *Pengo.* **Una entrada mantenida no siempre es una entrada larga:** en MAME la moneda es un pulso de dos cuadros por mucho que se apriete
+  (`PORT_IMPULSE`). El juego espera a que pase sin hacer nada más, y con la tecla mantenida se quedaba parado.
 - *Snow Bros.* **Lo que MAME arma tarde:** el perro guardián de esta placa no cuenta hasta el primer toque.
 - *TMNT2.* **El indicador de vblank de un puerto incluye el final:** el bit NVBLK de TMNT2 vale 0 desde la línea de inicio del
   vblank (`vbstart`) hasta la línea `vbend` del cuadro siguiente. Con solo la parte de arriba, 9 de las 64 primeras lecturas del
@@ -152,6 +158,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   partida (el noticiero, «SCENE 1» y el nivel 1), y esas instrucciones incluyen su comienzo. Lo que sigue sin ejercitarse es lo que
   el nivel 1 no ejecuta (otros niveles, jefes y pantallas): el criterio se repite en G6. Las pruebas del generador necesitaban la
   ROM; la imagen sintética para correrlas sin ella llegó en G7.
+- *Pengo.* **Código que se modifica solo:** el juego arma en la RAM un `BIT`, `SET` o `RES b,(HL)` y un `RET`, y salta ahí. Son 24 formas:
+  la placa se las dice al generador (`copias`) y cada una se usa mientras la memoria tenga esos bytes. Y un salto por una tabla que se pasa
+  en `DE` a una subrutina no se ve en la llamada: se le pregunta a la subrutina, como con los datos de detrás.
 - *Pac-Man.* **Los datos que van detrás de una llamada** engañan al análisis de un Z80: la rutina los lee por la dirección de vuelta y
   regresa más allá. El generador corre un momento cada rutina llamada con el intérprete y mira a dónde vuelve
   (`nucleos/z80_gen`). Para saber si falta código no basta la partida del padre: se corrieron los 41 sets y se listó lo interpretado.
@@ -212,7 +221,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   noticiero de April hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
 - *Pac-Man.* **MAME corta el cuadro a media instrucción,** y lo que esa instrucción escribe después no sale en su imagen. Se vio en 4
   píxeles de un cuadro de 600. Para encontrar el resto de los casos sin esperarlos en el juego, un programa inventado escribe al azar
-  en todo lo que se ve, con todas las instrucciones que escriben, y corre en los dos lados (`tests/programa_al_azar.py`).
+  en todo lo que se ve, con todas las instrucciones que escriben, y corre en los dos lados. Ya es parte del chasis: la clase `AlAzar` de
+  `placas/comun/tests/programa_al_azar.py`, para cualquier juego con un Z80.
 
 ## Sonido (G5)
 
@@ -320,17 +330,21 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *CPS1.* **La entrada cambia justo en el vblank, no al terminar la instrucción:** la placa cierra el cuadro después de la
   instrucción que cruza el vblank, y una lectura de los controles cuyo ciclo de bus caía detrás todavía veía las del cuadro
   anterior. En una partida de `sf2hf` se notaba en 4 fotogramas de 36 000, siempre en el bit de un botón y corregido al siguiente.
-  Ahora la lectura que cruza el fin del cuadro pide las entradas nuevas (`Cps1.al_cruzar_cuadro`).
+  Ahora la lectura que cruza el fin del cuadro pide las entradas nuevas. *Pengo* espera la moneda en un bucle que casi no hace otra
+  cosa, y ahí le tocó a los 46 s: `plan_mandos` (`placas/comun/src/planificador.h`) sirve a cualquier placa.
 - *TMNT2.* **Los récords:** se comprueba si el juego escribe en la EEPROM, contando sus operaciones y comparando la que deja MAME al
   salir (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
 - *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
   puntajes se pierde al apagar, como en la placa. No hay nada que persistir.
 - *Pac-Man.* **Una partida grabada, sin escribir una IA a los dos lados:** si el juego es determinista, basta un archivo con lo que hace
-  la palanca (`tests/partida.txt`, una letra cada 8 fotogramas), que leen igual `<id>run --partida` y el Lua de MAME. La encontró un
+  la palanca (`tests/partida.txt`, una letra cada 8 fotogramas). Lo lee el chasis de los dos lados: `RunPlaca.letras` y `run_letra` en
+  `<id>run --partida`, y `E.partida` en el Lua de MAME; el juego solo dice qué pulsa cada letra. La encontró un
   programa de un solo uso que corre la placa: prueba cada dirección desde una copia de la máquina, se queda con la que come más sin
   morir y, si con todas muere, vuelve unos segundos atrás. Pasó el primer nivel en 20 segundos de búsqueda.
 - *Pac-Man.* **Los interruptores del operador también prueban:** con la prueba de tableros se recorren los 256 niveles sin jugarlos, y
   con el mueble de mesa, la pantalla volteada del jugador 2.
+- *Pengo.* **Un interruptor puesto desde un guion de MAME llega tarde:** se ve desde el cuadro 1, y este juego los lee en el 0. Las pruebas
+  lo ponen en el `cfg` de MAME antes de encender (`MAME_DIP`, en `placas/comun/tests/compuertas.py`).
 
 ## Cierre (G7)
 

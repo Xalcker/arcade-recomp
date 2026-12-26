@@ -20,7 +20,7 @@ static int reinicios;
 
 static void al_atender(Prueba *p, int nivel) { OK(nivel == 1); atendida = p->cyc; }
 static void reiniciar(Prueba *p) { reinicios++; reinicio = p->cyc; plan_reiniciar(p); }
-const PlanPlaca plan_placa = { .reiniciar = reiniciar };
+const PlanPlaca plan_placa = { .reiniciar = reiniciar, .una_cpu = 1 };
 
 unsigned char prueba_vector(const Prueba *p) { return p->vector; }
 static void tocar(Prueba *p, u16 a, u8 d) { (void)a; (void)d; plan_perro_tocar(p); }
@@ -132,6 +132,49 @@ static void el_perro(void)
     OK(reinicios == 1 && reinicio >= 10000 && reinicio < 10012);
 }
 
+/* Los mandos cambian justo al terminar el cuadro, aunque a la instrucción que lo cruza le falte leerlos */
+static int puestos;
+static void poner_los_siguientes(Prueba *p) { (void)p; puestos++; }
+static void los_mandos(void)
+{
+    PREPARAR(SUELTA_LA_CPU, PROGRAMA);
+    correr(3);
+    g.rom[0x100] = 0x3A;                                        /* ld a,(nn): lee 10 ciclos después de empezar */
+    g.cpu.pc = 0x100;
+    puestos = 0;
+    g.cyc = g.plan.fin - 10;
+    OK(!plan_mandos(&g) && !puestos);                           /* nadie los pone */
+    g.plan.fijo.al_cruzar = poner_los_siguientes;
+    g.cyc--;
+    OK(!plan_mandos(&g) && !puestos);
+    g.cyc++;
+    OK(plan_mandos(&g) && plan_mandos(&g) && puestos == 1);     /* una sola vez */
+    plan_cuadro_inicio(&g);
+    OK(!plan_mandos(&g));
+    g.cyc = g.plan.fin;
+    OK(plan_mandos(&g) && puestos == 2);
+}
+
+/* Con los relojes de Pac-Man y de Pengo, el vblank cae una pizca antes de un ciclo justo, y MAME detiene la CPU en ese o en el
+ * anterior. Medido en MAME, cuadro por cuadro, del 3 al 400: en estos, en el justo */
+static void una_sola_cpu(void)
+{
+    static const ArcadeMaquina PACMAN = {
+        .chip = { { "maincpu", "Zilog Z80", 3072000 } }, .ancho = 1, .alto = 1, .audio_hz = 1000,
+        .pantalla = { .pixel_hz = 6144000, .pixeles = 384, .lineas = 264, .vblank = 224, .cuadro = 224 }, .irq = { { 224, 1, ARCADE_ASSERT_LINE } }
+    };
+    static const int JUSTO[] = { 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 18, 19, 20, 23, 24, 25, 26, 29, 30, 31, 35, 36, 40, 41, 0 };
+    PREPARAR(PACMAN, PROGRAMA);
+    int mal = 0;
+    for (int k = 3, i = 0; k <= 400; k++) {
+        const int justo = JUSTO[i] == k;
+        i += justo;
+        mal += plan_ciclo(&g.plan, (u64)k, 0) != 50688u * (u64)k - !justo;
+    }
+    OK(mal == 0);
+    OK(plan_ciclo(&g.plan, 0, 0) == 0 && plan_ciclo(&g.plan, 1, 0) == 50688 && plan_ciclo(&g.plan, 5000000, 0) == (u64)50688 * 5000000u - 1u);
+}
+
 /* Lo que nucleos/z80_gen escribiría para el bucle de PROGRAMA */
 static int nativas;
 static int f_0006(Prueba *g, uint64_t target)
@@ -169,6 +212,7 @@ L_0007: /* 18 FD */
     goto top;
 }
 Z80RecompFn recomp_lookup(uint16_t pc) { return pc == 6 || pc == 7 ? f_0006 : 0; }
+Z80RecompFn recomp_copia(const Prueba *p, uint16_t pc) { (void)p; (void)pc; return 0; }
 
 /* Da lo mismo cuadro por cuadro que el intérprete, también cuando el perro guardián reinicia en medio del código recompilado */
 static void el_codigo_recompilado(void)
@@ -209,6 +253,8 @@ int main(int argc, char **argv)
     la_irq();
     ei_y_halt();
     el_perro();
+    los_mandos();
+    una_sola_cpu();
     el_codigo_recompilado();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos != 0;

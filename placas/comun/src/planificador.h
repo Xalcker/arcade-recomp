@@ -36,6 +36,7 @@ typedef struct Planificador {
         const ArcadeMaquina *maquina;
         uint64_t ciclos, entre;     /* una línea dura ciclos / entre ciclos de la CPU */
         int pizca;                  /* 1: en MAME las líneas caen una pizca antes de su hora exacta (ver ciclo_de_la_linea) */
+        uint64_t as_ciclo, as_linea;        /* los attosegundos que duran en MAME un ciclo de la CPU y una línea */
         uint32_t primera;           /* las líneas que hay del encendido al primer cuadro */
         struct { uint32_t linea; uint8_t nivel; } evento[ARCADE_IRQS + 1];     /* por orden, contadas desde que empieza el cuadro.
                                                                                 * Nivel 0: el vblank */
@@ -46,6 +47,8 @@ typedef struct Planificador {
         /* Para medir (NULL si no se usan) */
         void (*al_tocar_perro)(struct PLACA *g);
         void (*al_atender)(struct PLACA *g, int nivel);
+        /* Pone las entradas del cuadro siguiente (ver plan_mandos). NULL: solo cambian entre cuadro y cuadro */
+        void (*al_cruzar)(struct PLACA *g);
     } fijo;
 
     uint64_t proximo;               /* antes de este ciclo no hay nada que decidir: es lo único que se mira en casi todas las
@@ -58,6 +61,7 @@ typedef struct Planificador {
     uint8_t irq_pend;               /* bit n = la línea de nivel n está pedida */
     uint8_t entrada;                /* 1 si el paso que acaba de terminar fue la entrada a una IRQ */
     uint8_t reinicio;               /* 1 si el último plan_despues reinició la placa: el código recompilado salta al PC nuevo */
+    uint8_t cruzado;                /* 1 si este cuadro ya tiene puestas las entradas del siguiente */
     uint8_t perro_armado;
     uint32_t perro_vblanks;         /* los que van desde el último toque o el reset: con perro_cuadros */
     uint64_t perro_ciclo;           /* el del último toque */
@@ -76,6 +80,9 @@ typedef struct {
     /* ¿Se pide la IRQ de ese nivel? Es para las placas en las que el juego las apaga en un chip. NULL: siempre */
     int (*irq_abierta)(const struct PLACA *g, int nivel);
     void (*fin)(struct PLACA *g);               /* al terminar el cuadro: lo que la placa lleva con retraso */
+    /* 1: la placa no tiene más CPU que la principal ni más IRQ que la del vblank, como Pac-Man. MAME la corre entonces en tramos largos,
+     * y en los primeros cuadros eso cambia en qué ciclo la detiene (ver una_pizca_antes) */
+    int una_cpu;
     /* Con un volcado abierto (oraculo.h): tras cada instrucción, y al reconocer una IRQ, con el ciclo en que termina */
     void (*volcado)(struct PLACA *g);
     void (*volcado_iack)(struct PLACA *g, uint64_t fin_iack);
@@ -102,6 +109,10 @@ int plan_despues(struct PLACA *g);
 /* Lo que avisa el bus */
 void plan_perro_tocar(struct PLACA *g);
 void plan_irq_soltar(struct PLACA *g, int nivel);
+
+/* El juego está leyendo los mandos. En MAME cambian justo al terminar el cuadro, y aquí la instrucción que cruza el fin acaba en este:
+ * si los lee después, ya ve los del siguiente. Devuelve 1 si es así */
+int plan_mandos(struct PLACA *g);
 
 /* El ciclo en que empieza la línea n del cuadro k (los dos desde 0; n, contada desde que empieza el cuadro) */
 uint64_t plan_ciclo(const Planificador *p, uint64_t k, uint32_t n);

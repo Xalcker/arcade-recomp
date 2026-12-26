@@ -18,8 +18,9 @@
 
 static const Z80GenPlaca *placa;
 static const uint8_t *rom;          /* rom[a]: el byte de la dirección a */
-static Z80Rc *tramo[TRAMOS];
-static int n_tramos;
+static Z80Rc *tramo[TRAMOS + Z80_GEN_COPIAS];        /* los de la ROM y, detrás, uno por cada rutina en RAM */
+static int n_tramos, n_copias;
+static Z80GenCopia copia[Z80_GEN_COPIAS];
 static unsigned de_traza;           /* entradas de la traza que no se habían descubierto */
 
 /* --- Los tramos de ROM --- */
@@ -29,6 +30,14 @@ static Z80Rc *tramo_de(uint32_t a)
     for (int i = 0; i < n_tramos; i++)
         if (z80rc_in(tramo[i], a)) return tramo[i];
     return NULL;
+}
+
+static Z80Rc *nuevo_tramo(const char *prefijo, uint16_t lo, uint16_t hi, const uint8_t *bytes)
+{
+    Z80Rc *r = malloc(sizeof *r);
+    if (!r) gen_morir("sin memoria");
+    z80rc_init(r, prefijo, lo, hi, bytes);
+    return r;
 }
 
 /* Las filas de ROM del mapa, juntas las que van seguidas: una instrucción puede quedar entre dos */
@@ -43,10 +52,7 @@ static void armar_tramos(size_t tam)
             continue;
         }
         if (n_tramos == TRAMOS) gen_morir("el mapa tiene más de %d tramos de ROM", TRAMOS);
-        Z80Rc *r = malloc(sizeof *r);
-        if (!r) gen_morir("sin memoria");
-        z80rc_init(r, "f_", f->ini, hi, rom + f->ini);
-        tramo[n_tramos++] = r;
+        tramo[n_tramos++] = nuevo_tramo("f_", f->ini, hi, rom + f->ini);
     }
     if (!n_tramos) gen_morir("el mapa de la placa no tiene ROM");
 }
@@ -96,7 +102,7 @@ enum { SALTO_MAX = 16, PASOS_MAX = 4000 };
 static uint8_t tras_llamada[0x10000];           /* lo que hace la subrutina de cada dirección */
 static struct Z80_HOST *prueba, *en_cero;       /* la placa donde se prueban, y como estaba al empezar */
 static uint16_t pila;                           /* donde termina su última RAM */
-static unsigned con_datos, tablas_en_linea, apiladas;
+static unsigned con_datos, tablas_en_linea, en_registro, apiladas;
 
 static void preparar_prueba(size_t tam)
 {
@@ -140,6 +146,28 @@ static int probar(uint16_t subrutina, uint16_t vuelta)
     if (!pila || (unsigned)subrutina - vuelta <= SALTO_MAX) return NO_SIGUE_AHI;
     const int con_0 = llamar(subrutina, vuelta, 0), con_1 = llamar(subrutina, vuelta, 1);
     return con_0 == con_1 ? con_0 : NO_SIGUE_AHI;
+}
+
+/* La tabla también puede ir en un registro, que se carga justo antes de la llamada: LD rr,tabla / CALL subrutina, y ella salta a la
+ * entrada que dice A. Se le pregunta igual, con las dos primeras */
+static int salta_por(uint16_t subrutina, uint8_t carga, uint16_t base)
+{
+    for (unsigned a = 0; a < 2; a++) {
+        const uint16_t destino = palabra(base + 2u * a);
+        *prueba = *en_cero;
+        Z80 *z = &prueba->cpu;
+        z80_reset(z);
+        z->a = (uint8_t)a;
+        z->sp = (uint16_t)(pila - 2u);
+        if (carga == 0x01) { z->b = (uint8_t)(base >> 8); z->c = (uint8_t)base; }
+        else if (carga == 0x11) { z->d = (uint8_t)(base >> 8); z->e = (uint8_t)base; }
+        else { z->h = (uint8_t)(base >> 8); z->l = (uint8_t)base; }
+        z->pc = subrutina;
+        int pasos = 0;
+        while (z->pc != destino && pasos++ < 32) z80_step(prueba, z);
+        if (pasos > 32 || !destino) return 0;
+    }
+    return 1;
 }
 
 static int que_hace(uint16_t subrutina, uint16_t vuelta)
@@ -233,6 +261,12 @@ static int datos_tras_llamada(const Z80Rc *r)
         if (in.kind == Z80_INS_JP_IND && a_codigo(por_mitades(a))) nuevas += sembrar(por_mitades(a), Z80H_CONST);
         if ((in.kind != Z80_INS_CALL && in.kind != Z80_INS_RST) || !tramo_de(in.target)) continue;
         const int que = que_hace(in.target, vuelta);
+        const uint8_t carga = a >= r->lo + 3u && r->ins[a - 3u] ? rom[a - 3u] : 0;
+        if (pila && (carga == 0x01 || carga == 0x11 || carga == 0x21) && salta_por(in.target, carga, palabra(a - 2u))) {
+            if (gen_op.detalles) printf("tabla en $%04X para la llamada a $%04X\n", palabra(a - 2u), in.target);
+            en_registro++;
+            nuevas += sembrar_tabla(palabra(a - 2u));
+        }
         if (que == HAY_TABLA) {
             tablas_en_linea++;
             nuevas += sembrar_tabla(vuelta);
@@ -278,6 +312,24 @@ static void semillas(void)
     }
 }
 
+/* Las rutinas que el programa arma en RAM. Cada instrucción comprueba sus bytes (la guarda de z80_recomp.h), y a dónde salen es
+ * código de la ROM */
+static void poner_copias(size_t tam)
+{
+    n_copias = placa->copias ? placa->copias(rom, tam, copia) : 0;
+    for (int i = 0; i < n_copias; i++) {
+        char prefijo[8];
+        snprintf(prefijo, sizeof prefijo, "c%02d_", i);
+        Z80Rc *r = nuevo_tramo(prefijo, copia[i].destino, (uint16_t)(copia[i].destino + copia[i].largo - 1u), copia[i].bytes);
+        r->guard = 1;
+        z80rc_seed(r, copia[i].destino, Z80RC_SEED);
+        z80rc_discover(r);
+        cruces(r);
+        tramo[n_tramos + i] = r;
+    }
+    if (n_copias) printf("código que el programa arma en RAM: %d rutina%s\n", n_copias, n_copias > 1 ? "s" : "");
+}
+
 static void de_la_traza(uint32_t a) { if (a <= 0xFFFF) de_traza += (unsigned)sembrar(a, Z80RC_TRACE); }
 
 static unsigned instrucciones(void)
@@ -292,7 +344,7 @@ static unsigned instrucciones(void)
 static unsigned funciones(void)
 {
     unsigned n = 0;
-    for (int i = 0; i < n_tramos; i++) n += tramo[i]->nfuncs;
+    for (int i = 0; i < n_tramos + n_copias; i++) n += tramo[i]->nfuncs;
     return n;
 }
 
@@ -336,6 +388,35 @@ static void escribir_codigo(void)
     }
 }
 
+/* El despachador de las rutinas en RAM: la función que tiene esa dirección, si la memoria es la de una de las copias */
+static void escribir_copias(FILE *f, unsigned antes)
+{
+    fprintf(f, "\nZ80RecompFn recomp_copia(const struct Z80_HOST *g, uint16_t pc)\n{\n");
+    if (!n_copias) {
+        fprintf(f, "    (void)g;\n    (void)pc;\n    return 0;\n}\n");
+        return;
+    }
+    fprintf(f, "    static const struct { uint16_t desde; uint8_t largo, bytes[%d]; uint16_t funcion[%d]; } copia[%d] = {", Z80_GEN_COPIA_MAX,
+            Z80_GEN_COPIA_MAX, n_copias);
+    for (int i = 0; i < n_copias; i++) {
+        const Z80Rc *r = tramo[n_tramos + i];
+        fprintf(f, "\n        { 0x%04X, %u, {", copia[i].destino, copia[i].largo);
+        for (int k = 0; k < copia[i].largo; k++) fprintf(f, " 0x%02X,", copia[i].bytes[k]);
+        fprintf(f, " }, {");
+        for (int k = 0; k < copia[i].largo; k++) fprintf(f, " %u,", r->fn_of[r->lo + k] ? antes + r->fn_of[r->lo + k] : 0u);
+        fprintf(f, " } },");
+        antes += r->nfuncs;
+    }
+    fprintf(f, "\n    };\n"
+               "    for (unsigned i = 0; i < %du; i++) {\n"
+               "        const unsigned en = (unsigned)pc - copia[i].desde;\n"
+               "        unsigned k = 0;\n"
+               "        if (en >= copia[i].largo || !copia[i].funcion[en]) continue;\n"
+               "        while (k < copia[i].largo && Z80RC_BYTE(copia[i].desde + k) == copia[i].bytes[k]) k++;\n"
+               "        if (k == copia[i].largo) return f_fn[copia[i].funcion[en] - 1];\n"
+               "    }\n    return 0;\n}\n", n_copias);
+}
+
 /* El despachador: por cada dirección de la ROM, la función de la instrucción que empieza ahí */
 static void escribir_despachador(void)
 {
@@ -363,6 +444,7 @@ static void escribir_despachador(void)
         fprintf(s.f, "    if ((unsigned)pc - 0x%04Xu <= 0x%04Xu) f = en_%04X[pc - 0x%04X];\n", tramo[i]->lo,
                 (unsigned)(tramo[i]->hi - tramo[i]->lo), tramo[i]->lo, tramo[i]->lo);
     fprintf(s.f, "    return f ? f_fn[f - 1] : 0;\n}\n");
+    escribir_copias(s.f, antes);
     gen_cerrar(&s);
 }
 
@@ -389,6 +471,7 @@ int z80_gen(int argc, char **argv, const Z80GenPlaca *p)
 
     /* Primero sin traza, y después con las trazas que se le pasen */
     semillas();
+    poner_copias(tam);
     descubrir();
     const unsigned antes = instrucciones();
     for (int i = 0; i < gen_op.n_trazas; i++) gen_leer_traza(gen_op.trazas[i], de_la_traza);
@@ -399,10 +482,10 @@ int z80_gen(int argc, char **argv, const Z80GenPlaca *p)
     printf("\n");
     if (gen_op.detalles)
         printf("tablas: %u (%u entradas), direcciones apiladas: %u, JP (HL) constantes: %u, tablas sueltas: %u, "
-               "llamadas con una tabla detrás: %u, con datos: %u, RET a una dirección apilada: %u\n", host.tables, host.table_entries,
-               host.pushed, host.consts, host.loose, tablas_en_linea, con_datos, apiladas);
+               "llamadas con una tabla detrás: %u, en un registro: %u, con datos: %u, RET a una dirección apilada: %u\n", host.tables,
+               host.table_entries, host.pushed, host.consts, host.loose, tablas_en_linea, en_registro, con_datos, apiladas);
 
-    for (int i = 0; i < n_tramos; i++)
+    for (int i = 0; i < n_tramos + n_copias; i++)
         if (!z80rc_partition(tramo[i])) gen_morir("sin memoria");
     gen_crear_carpeta();
     escribir_cabecera();
