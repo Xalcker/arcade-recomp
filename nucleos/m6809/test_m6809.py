@@ -35,16 +35,18 @@ HUELLAS = {
 }
 
 
-# LDA #, ORCC, LDA <, LDA ,X, 5,X, ,X++, n16,X, D,X y n16,PC, EXG, TFR, PSHS A, PULS A, BSR, LBSR y MUL: en qué ciclo se para cada una si su tramo
-# se acaba en el primero, en el segundo... Se sacó de cuándo mira MAME si se acabó, y el volcado de Double Dragon lo confirma
+# LDA #, ORCC, LDA <, LDA ,X, 5,X, ,X+, n16,X, D,X, n16,PC y [,X], EXG, TFR, PSHS A, PULS A, BSR, LBSR y MUL: en qué ciclo se para cada una si su tramo
+# se acaba en el primero, en el segundo... Se sacó de cuándo mira MAME si se acabó. Lo confirman el volcado de Double Dragon y, en la principal, los
+# ciclos de las interrupciones de Double Dragon II (PROCEDENCIA.md)
 PARADAS = {
     "principal": [
-        "8611 2 2", "1A00 2 2 3", "9610 1 2 3 4", "A684 1 3 3 4", "A605 1 4 4 4 5", "A681 1 6 6 6 6 6 7", "A6890010 1 2 3 7 7 7 7 8",
-        "A68B 1 7 7 7 7 7 7 8", "A68D0010 1 2 3 8 8 8 8 8 9", "1E12 8 8 8 8 8 8 8 8", "1F12 6 6 6 6 6 6", "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
+        "8611 1 2", "1A00 1 2 3", "9610 1 2 3 4", "A684 1 2 3 4", "A605 1 2 4 4 5", "A681 1 2 6 6 6 6 7", "A6890010 1 2 3 4 7 7 7 8",
+        "A68B 1 2 7 7 7 7 7 8", "A68D0010 1 2 3 4 8 8 8 8 9", "A694 1 2 4 4 5 6 7", "1E12 1 2 8 8 8 8 8 8", "1F12 1 2 6 6 6 6",
+        "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
         "8D10 1 2 5 5 5 6 7", "170010 1 2 3 7 7 7 7 8 9", "3D 1 2 11 11 11 11 11 11 11 11 11"],
     "sonido": [
         "8611 2 2", "1A00 2 2 3", "9610 1 2 3 4", "A684 1 2 3 4", "A605 1 2 3 4 5", "A681 1 2 3 6 6 6 7", "A6890010 1 2 3 4 7 7 7 8",
-        "A68B 1 2 3 4 7 7 7 8", "A68D0010 1 2 3 4 8 8 8 8 9", "1E12 2 2 8 8 8 8 8 8", "1F12 2 2 6 6 6 6", "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
+        "A68B 1 2 3 4 7 7 7 8", "A68D0010 1 2 3 4 8 8 8 8 9", "A694 1 2 3 4 5 6 7", "1E12 2 2 8 8 8 8 8 8", "1F12 2 2 6 6 6 6", "3402 1 2 4 4 5 6", "3502 1 2 4 4 5 6",
         "8D10 1 2 5 5 5 6 7", "170010 1 2 3 7 7 7 7 8 9", "3D 1 2 11 11 11 11 11 11 11 11 11"],
 }
 

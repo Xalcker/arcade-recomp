@@ -27,7 +27,7 @@
     OP((n) + 0x20, nombre, EXT, sigue, __VA_ARGS__)
 /* Las de 8 bits: el código y un inmediato se leen de golpe */
 #define M9_OCHO(OP, n, nombre, ...) \
-    OP(n, nombre, IMM8, SIGUE, JUNTOS(2); __VA_ARGS__) \
+    OP(n, nombre, IMM8, SIGUE, M9_JUNTOS_IMM(); __VA_ARGS__) \
     M9_TRES(OP, (n) + 0x10, nombre, SIGUE, __VA_ARGS__)
 /* Las que cambian un byte: en A, en B y en la memoria */
 #define M9_UNARIA(OP, n, nombre, que) \
@@ -82,8 +82,8 @@
     OP(0x16, "LBRA", REL16, SALTO, ESPERA(2); k->pc = DESTINO) \
     OP(0x17, "LBSR", REL16, LLAMADA, ESPERA(4); JUNTOS(4); m9_llamar(g, DESTINO)) \
     OP(0x19, "DAA", INH, SIGUE, m9_daa(k); ESPERA(1)) \
-    OP(0x1A, "ORCC", IMM8, SIGUE, JUNTOS(2); k->cc |= V8; ESPERA(1)) \
-    OP(0x1C, "ANDCC", IMM8, SIGUE, JUNTOS(2); k->cc &= V8; ESPERA(1)) \
+    OP(0x1A, "ORCC", IMM8, SIGUE, M9_JUNTOS_IMM(); k->cc |= V8; ESPERA(1)) \
+    OP(0x1C, "ANDCC", IMM8, SIGUE, M9_JUNTOS_IMM(); k->cc &= V8; ESPERA(1)) \
     OP(0x1D, "SEX", INH, SIGUE, m9_sex(k); ESPERA(1)) \
     OP(0x1E, "EXG", PB, PILA, m9_exg(g, PB)) \
     OP(0x1F, "TFR", PB, PILA, m9_tfr(g, PB)) \

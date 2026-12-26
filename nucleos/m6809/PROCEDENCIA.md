@@ -33,9 +33,12 @@ Medido en MAME 0.289, en las dos CPU de Double Dragon:
 - **El reset:** la primera instrucción se lee en el ciclo 5.
 - **Las interrupciones:** la FIRQ (en la principal) y la IRQ (en la de sonido), entre dos instrucciones, desde `SYNC` y desde `CWAI`.
 - **Los ciclos que van de golpe.** MAME mira antes de cada acceso si se acabó el tramo de la CPU, pero no entre dos ciclos internos seguidos: los
-  termina y se pasa. En el HD6309 van además pegados al último byte de la instrucción. `m6809_se_para_en` dice en qué ciclo se para de verdad, que
-  es lo que necesita el [reparto](../../placas/comun/src/reparto.h) entre varias CPU: sin eso, en 6000 cuadros de Double Dragon, dos interrupciones
-  de 97 737 caían una instrucción antes. El código de cada instrucción se lo dice con `JUNTOS(n)`.
+  termina y se pasa. `m6809_se_para_en` dice en qué ciclo se para de verdad, que es lo que necesita el
+  [reparto](../../placas/comun/src/reparto.h) entre varias CPU: sin eso, en 6000 cuadros de Double Dragon, dos interrupciones de 97 737 caían una
+  instrucción antes. El código de cada instrucción se lo dice con `JUNTOS(n)`. En el HD6309 hay dos cosas más, que Double Dragon no distingue y se
+  midieron con Double Dragon II, probando variantes contra las 101 361 interrupciones de 6000 cuadros: mira también antes de los ciclos internos
+  (juntarlos con el byte anterior deja 37 en otro ciclo, y un inmediato con su código, 61), y en un modo indirecto no mira antes del primer byte
+  del puntero (sin eso, 5). Así quedan en 0. `PSHS`, `PULS`, `BSR`, `LBSR` y `MUL` salen igual de las dos formas: ahí la regla no está medida.
 
 ## En qué difieren las dos
 
