@@ -3,7 +3,7 @@
 
     python tools/pruebas.py
 
-Necesita Python 3, cmake, ninja y clang (con clang++). Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
+Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
 TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
 (ver placas/comun/tests/compuertas.py y placas/cps1/tests/test_cps1.py). Con SDL3_DIR (o SDL3 donde CMake lo encuentre) se
 compila y prueba también la ventana común (frontal/README.md). Compila en build/pruebas/<juego>, aparte de tus otros builds.
@@ -11,7 +11,6 @@ Sale con 0 si todo pasa y con 1 si algo falla.
 """
 import glob
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -62,9 +61,6 @@ def compilaciones(entorno, fallos):
         configurar = ["cmake", "-S", fuente, "-B", build, "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_BUILD_TYPE=Release"]
         with open(os.path.join(RAIZ, lista), encoding="utf-8") as f:
             cmake = f.read()
-        if re.search(r"^project\([^)]*\bCXX\b", cmake, re.MULTILINE):
-            # El C y el C++ con el mismo compilador, o los objetos pueden no enlazar entre sí
-            configurar.append("-DCMAKE_CXX_COMPILER=clang++")
         # Siempre se pasa, también vacía: CMake la guarda en su caché y si no, quedaría la de la corrida anterior
         configurar.append("-DARCADE_ROMS=%s" % roms_de(juego, cmake, entorno))
         print("\n== compilación de %s" % juego, flush=True)

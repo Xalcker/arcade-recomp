@@ -73,7 +73,6 @@ static int lanzar(Preparacion *p, const char *const *args)
     SDL_Environment *entorno = SDL_CreateEnvironment(true);
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetEnvironmentVariable(entorno, "CC", programa(ARCADE_CC, "clang"), true);
-    SDL_SetEnvironmentVariable(entorno, "CXX", programa(ARCADE_CXX, "clang++"), true);
     SDL_SetEnvironmentVariable(entorno, "NINJA_STATUS", "[%f/%t] ", true);       /* de aquí sale el progreso */
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, entorno);
