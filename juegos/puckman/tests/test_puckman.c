@@ -9,6 +9,7 @@
 #include "bus_z80.h"
 #include "puckman_load.h"
 #include "puckman_placa.h"
+#include "puckman_video.h"
 
 static Puckman g;
 
@@ -205,6 +206,73 @@ static void t_perro(void)
     CHECK(g.plan.reinicios == 2, "%u reinicios", (unsigned)g.plan.reinicios);
 }
 
+/* La imagen con gráficos inventados: la loseta n es toda del color n & 3, y con la paleta p, el color de la PROM es p & 15 */
+static u8 rgb[PM_ALTO * PM_ANCHO * 3];
+static u8 rojo(int x, int y) { return rgb[3 * (y * PM_ANCHO + x)]; }
+
+static void t_video(void)
+{
+    memset(g.rom, 0, sizeof g.rom);
+    puckman_encender(&g);
+    memset(g.gfx, 0, sizeof g.gfx);
+    memset(g.gfx + 16, 0xFF, 16);                                       /* la loseta 1, toda del color 3 */
+    memset(g.gfx + 0x1000 + 64, 0xFF, 64);                              /* y el sprite 1 */
+    memset(g.proms, 0, sizeof g.proms);
+    g.proms[1] = 0x07;                                                  /* el color 1, rojo entero; el 2, a medias */
+    g.proms[2] = 0x01;
+    g.proms[0x20 + 4 * 1 + 3] = 1;                                      /* la paleta 1 da el 1 y la 2, el 2 */
+    g.proms[0x20 + 4 * 2 + 3] = 2;
+    plan_cuadro_inicio(&g);
+    static const struct { u16 dir; int col, fila; } SITIOS[] = {        /* medido en MAME */
+        { 0x4040, 2, 0 }, { 0x405F, 33, 0 }, { 0x43A0, 2, 27 }, { 0x43C2, 0, 0 }, { 0x43DD, 0, 27 }, { 0x4002, 34, 0 }, { 0x403D, 35, 27 },
+    };
+    for (size_t i = 0; i < sizeof SITIOS / sizeof *SITIOS; i++) {
+        const int x = 8 * SITIOS[i].col, y = 8 * SITIOS[i].fila;
+        z80_write(&g, SITIOS[i].dir, 1);
+        z80_write(&g, (u16)(SITIOS[i].dir + 0x400), 1);
+        puckman_video_dibujar(&g, rgb);
+        CHECK(rojo(x, y) == 0xFF && rojo(x + 7, y + 7) == 0xFF, "la loseta %04X va en la columna %d y la fila %d", SITIOS[i].dir, SITIOS[i].col,
+              SITIOS[i].fila);
+        z80_write(&g, 0x5003, 1);
+        puckman_video_dibujar(&g, rgb);
+        CHECK(rojo(PM_ANCHO - 1 - x, PM_ALTO - 1 - y) == 0xFF, "y con el volteo, en la esquina contraria");
+        z80_write(&g, 0x5003, 0);
+        z80_write(&g, SITIOS[i].dir, 0);
+    }
+    /* El sprite 3 en x = 272 - 172, y = 131 - 31. El 0 va un píxel más abajo y encima */
+    z80_write(&g, 0x4FF6, 1 << 2);
+    z80_write(&g, 0x4FF7, 1);
+    z80_write(&g, 0x5066, 131);
+    z80_write(&g, 0x5067, 172);
+    puckman_video_dibujar(&g, rgb);
+    CHECK(rojo(100, 100) == 0xFF && rojo(115, 115) == 0xFF && !rojo(99, 100) && !rojo(100, 99) && !rojo(116, 115) && !rojo(115, 116), "el sprite 3");
+    z80_write(&g, 0x4FF0, 1 << 2);
+    z80_write(&g, 0x4FF1, 2);
+    z80_write(&g, 0x5060, 131);
+    z80_write(&g, 0x5061, 172);
+    puckman_video_dibujar(&g, rgb);
+    CHECK(rojo(100, 100) == 0xFF && rojo(100, 101) == 0x21 && rojo(115, 116) == 0x21, "el sprite 0 tapa al 3, un píxel más abajo");
+}
+
+/* Lo que se escribe después del corte del cuadro, en la misma instrucción, no sale en su imagen */
+static void t_corte(void)
+{
+    static const u8 LD_NN_A[] = { 0x32, 0x40, 0x40 };                   /* ld (4040),a: escribe en su ciclo 10 */
+    memset(g.rom, 0, sizeof g.rom);
+    memcpy(g.rom, LD_NN_A, sizeof LD_NN_A);
+    for (int tarde = 0; tarde < 2; tarde++) {
+        puckman_encender(&g);
+        plan_cuadro_inicio(&g);
+        z80_write(&g, 0x4440, 1);
+        g.cpu.a = 1;
+        g.cyc = g.plan.fin - 11u + (unsigned)tarde;
+        z80_step(&g, &g.cpu);
+        puckman_video_dibujar(&g, rgb);
+        CHECK(g.ram[0x40] == 1 && g.tardes == tarde && rojo(16, 0) == (tarde ? 0 : 0xFF), "escribir %s: %d, %02X",
+              tarde ? "en el corte" : "un ciclo antes", g.tardes, rojo(16, 0));
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
@@ -215,6 +283,8 @@ int main(int argc, char **argv)
     t_entradas();
     t_irq();
     t_perro();
+    t_video();
+    t_corte();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

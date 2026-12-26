@@ -69,6 +69,12 @@ typedef struct Puckman {
     u8   start;                 /* bits 0-1 = Start 1 y 2 */
     u8   servicio;              /* 1: el interruptor de prueba */
 
+    /* La escritura en curso, y lo que la imagen de este cuadro todavía no ve (puckman_bus.c y puckman_video.c) */
+    u64  escribe_cyc;           /* cuándo empezó la última instrucción que escribió en el vídeo */
+    u8   escribe_n;             /* y cuántas veces */
+    u8   tardes;
+    struct { u16 donde; u8 antes; } tarde[2];
+
     /* El tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */
     Planificador plan;          /* el cuadro, la IRQ y el perro guardián (placas/comun) */

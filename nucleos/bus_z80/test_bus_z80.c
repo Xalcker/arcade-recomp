@@ -102,8 +102,10 @@ static void t_todas_las_direcciones(void)
 static void t_funciones(void)
 {
     vaciar();
+    g.color[0x12] = 0x21;
     z80_write(&g, 0x4812, 0x34);
-    CHECK(n_ll == 1 && fue(0, 'c', 0x4812, 0x34) && color_visto == 0x34, "la RAM se escribe y después se avisa");
+    CHECK(n_ll == 1 && fue(0, 'c', 0x4812, 0x34) && color_visto == 0x21 && g.color[0x12] == 0x34,
+          "se avisa y después se escribe la RAM: %02X, %02X", color_visto, g.color[0x12]);
     n_ll = 0;
     z80_write(&g, 0x8001, 0x56);
     CHECK(n_ll == 1 && fue(0, 'r', 0x8001, 0x56) && g.rom[0x8001] == 0, "una escritura en la ROM avisa y no la cambia");

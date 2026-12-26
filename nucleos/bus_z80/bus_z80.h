@@ -40,7 +40,7 @@ typedef struct {
 } BusZ80Rango;
 
 /* Memoria de la placa. `campo` es el arreglo donde empieza, o uno de sus elementos (rom[0x100]). Se lee directo; la ROM no cambia y
- * la RAM se escribe directo, y en las dos después se llama a `escribir` si lo hay */
+ * la RAM se escribe directo. Si hay `escribir`, se llama en las dos, y en la RAM antes de guardar el dato: ahí se ve el que había */
 #define BUS_Z80_ROM(ini, fin, espejo, campo, escribir) \
     { ini, fin, espejo, BUS_Z80_TIPO_ROM, offsetof(struct Z80_HOST, campo), NULL, escribir }
 #define BUS_Z80_RAM(ini, fin, espejo, campo, escribir) \
