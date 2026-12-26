@@ -215,19 +215,36 @@ The Simpsons (4 Players World, set 3)
 - Modelo según MAME: KONAMI CPU (`maincpu`).
 - Reloj del dispositivo en MAME: 12000000 Hz. Puede ser un múltiplo del reloj efectivo del bus.
 - Reloj efectivo del bus: 3 000 000 Hz (192 ciclos por línea, 264 líneas por cuadro). El 053248 es un derivado del 6809.
-- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones), según `src/machine/simpsons.c`:
+- Mapa de memoria (ROM, RAM, E/S y chips, con direcciones), en `src/simpsons_bus.c`:
 
   | Direcciones | Qué hay |
   |---|---|
-  | 0x0000-0x0FFF | K052109, o la RAM de paleta (bit 0 de la ventana de vídeo) |
+  | 0x0000-0x0FFF | K052109, o la RAM de paleta (bit 0 de 0x1FC2) |
   | 0x1000-0x1FFF | K052109, con la E/S en 0x1F80-0x1FCF |
-  | 0x2000-0x3FFF | K052109, o la RAM de sprites y RAM (bit 1 de la ventana de vídeo) |
+  | 0x2000-0x3FFF | K052109, o la RAM de sprites (0x2000) y otra RAM (0x3000), con el bit 1 de 0x1FC2 |
   | 0x4000-0x5FFF | RAM de trabajo, 8 KB |
   | 0x6000-0x7FFF | ROM con banco (`SETLN` & 0x3F) |
   | 0x8000-0xFFFF | ROM fija (desde 0x78000 de la región) |
 
-  E/S: monedas (0x1F80, lectura), servicio y EEPROM (0x1F81), jugadores (0x1F90-0x1F93), K053246 (0x1FA0-0x1FA7 y 0x1FC8-0x1FC9), K053251 (0x1FB0-0x1FBF), control de vídeo (0x1FC0), EEPROM, ventana de vídeo y FIRQ (0x1FC2), IRQ del Z80 (lectura de 0x1FC4), puertos del K053260 (0x1FC6-0x1FC7) y vigilancia (0x1FCA, que solo se lee: la placa no la hace caducar).
-- Vector y nivel de la IRQ de vídeo: IRQ (vector 0xFFF8), la pide el K052109 en el vblank; la FIRQ (vector 0xFFF6) la pide el K053246 al copiar los sprites.
+  | E/S | Qué hay |
+  |---|---|
+  | 0x1F80 | Lectura: las cuatro monedas, activas en bajo |
+  | 0x1F81 | Lectura: el interruptor de prueba (bit 0), y de la EEPROM, el dato (4) y si está lista (5) |
+  | 0x1F90-0x1F93 | Lectura: los mandos 1 a 4 |
+  | 0x1FA0-0x1FA7 | Escritura: K053246 |
+  | 0x1FB0-0x1FBF | Escritura: K053251 |
+  | 0x1FC0 | Escritura: los contadores de monedas (0 y 1), leer las ROM del K052109 (3) y las del K053246 (5, en bajo) |
+  | 0x1FC2 | Escritura: las dos ventanas (0 y 1), dejar pasar la FIRQ (2) y la EEPROM: CS (3), reloj (4) y dato (7). 0xFF no cambia nada |
+  | 0x1FC4 | Leerlo pide la INT del Z80 |
+  | 0x1FC6-0x1FC7 | Los puertos del K053260 |
+  | 0x1FC8-0x1FC9 | Lectura: las ROM de sprites |
+  | 0x1FCA | Leerlo toca el perro guardián |
+
+  Cada registro solo se lee o solo se escribe; en el otro sentido, y en los huecos, responde el K052109.
+- Vector y nivel de la IRQ de vídeo: IRQ (vector 0xFFF8), la pide el K052109 en el vblank si su registro 0x1D00 la deja pasar; la FIRQ
+  (vector 0xFFF6) la pide el K053246 después de copiar los sprites.
+- **Los ciclos**, medidos en MAME 0.289 (cómo, en [`nucleos/konami`](../../nucleos/konami/PROCEDENCIA.md)): la primera instrucción empieza en
+  el ciclo 5; entrar en una interrupción son 7 más lo que apila (12 bytes la IRQ y 3 la FIRQ). El perro guardián corre desde su primer toque.
 
 ## CPU de sonido y chips
 
@@ -247,32 +264,53 @@ The Simpsons (4 Players World, set 3)
   | 0xFC00-0xFC2F | K053260 |
   | 0xFE00 | Banco de ROM |
 
-- La INT la pide la CPU principal al leer 0x1FC4 y el NMI, el K053260 cada 64 ciclos después del rearme; la IRQ del YM2151 no está conectada. Mezcla de la placa: YM2151 a 0,5 (solo su salida izquierda, que llega a los dos lados) y K053260 a 0,5 por lado; 55 930 muestras por segundo.
+- La INT la pide la CPU principal al leer 0x1FC4 y el NMI, el K053260; la IRQ del YM2151 no está conectada. Los bancos 0 a 2 del registro
+  0xFE00 son el mismo (0x10000 de la región); el 3 empieza en 0x14000 y el 7, en 0x24000.
+- **El sonido (G5)** es el de la placa de TMNT2 y Sunset Riders ([`nucleos/konami_sonido`](../../nucleos/konami_sonido/PROCEDENCIA.md)), con otra
+  mezcla: del YM2151 solo sale el canal izquierdo, por los dos lados.
 
 ## Vídeo
 
 - Pantalla `screen`: raster, 320x224 visibles, rotación 0, 59.185606 Hz.
 - Reloj de píxel 6000000 Hz; total 384x264; horizontal visible 0 a 320, vertical visible 16 a 240.
-- Línea en la que se pide la IRQ de vídeo: la 240, al empezar el vblank. El primer vblank cae a un periodo de cuadro del reinicio.
-- La placa entrega 288x224, que se muestra a 4:3 (con la pantalla ancha, 384x224 a 16:9). No coincide con las 320 columnas que da `-listxml`, y en este repo no se compararon capturas contra MAME.
-- Chips: K052109 y K051962 (tiles), K053246 y K053247 (sprites con zoom) y K053251 (prioridad), en `src/video/`.
+- IRQ de nivel 1 en la línea 240, hasta que el juego la reconoce.
+- IRQ de nivel 2, que pide un chip de la placa.
+- Perro guardián de 3 s.
+- Línea en la que se pide la IRQ de vídeo: la 240, al empezar el vblank. El primer vblank cae a un periodo de cuadro del reinicio. La de nivel
+  2 es la FIRQ: sale 128 ciclos después del vblank, si el K053246 copió los sprites y el bit 2 de 0x1FC2 la deja pasar, y se suelta 1024
+  ciclos más tarde o al cerrar ese bit (medido en MAME 0.289).
+- **La imagen (G4)** se dibuja entera al terminar el vblank, en la línea 16 (`VIDEO_UPDATE_AFTER_VBLANK` en MAME), con las losetas, el
+  desplazamiento y la paleta de ese momento y los sprites que se copiaron al empezarlo. Ahí empieza el cuadro de `simpsonsrun` y ahí se leen
+  los mandos. Las 16 columnas de cada lado casi siempre son negras: en el monitor quedaban tapadas.
+- Chips: K052109 y K051962 (tiles), K053246 y K053247 (sprites con zoom) y K053251 (prioridad), en `nucleos/`.
 
 ## Almacenamiento
 
 - Según MAME: `er5911_8`.
 - Imagen de fábrica que trae el set: `simpsons.12c.nv`.
-- Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen).
+- Interruptores DIP: ninguno según MAME. Los ajustes del operador están en la EEPROM; qué byte es cada uno, en `src/simpsons_ajustes.c`.
 
 ## Entradas
 
 - Jugadores: 4; monedas: 4; servicio: sí.
 - Control `joy`, 8 vías, 2 botones: jugadores 1, 2, 3, 4.
-- Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro): ninguna. Se comparan el arranque y la demostración, sin monedas ni botones (`mame/volcado_cuadros.lua` no inyecta entradas).
+- MAME le da a `simpsons2p2` los controles de cuatro jugadores, aunque su título dice dos. La placa le pone dos.
+- Entrada de prueba del oráculo: la misma en `mame/entrada.lua` y en `simpsonsrun`, por fotograma. Moneda 1 en los fotogramas 300-302 de cada
+  500, Start 1 en los 330-332, y el mando 1 con un control distinto cada 40 fotogramas, los 8 primeros: `((k / 40) * 7 + semilla) mod 6`
+  (izquierda, derecha, arriba, abajo y los dos botones).
+- **La partida (G6):** `simpsonsrun --avanzar --jugadores N` y, en MAME, `MAME_ENTRADA=avanzar` y `MAME_JUGADORES=N`: cada jugador camina a la
+  derecha, golpea y salta, y mete otra moneda cada 600 fotogramas. Con cuatro, vencen al primer jefe hacia el fotograma 12 000 y al segundo hacia
+  el 29 000. El nivel está en 0x4867 (0, el primero).
+- **El modo de prueba:** `simpsonsrun --prueba` y `MAME_PRUEBA=1` pulsan el interruptor en los fotogramas 600-609 y recorren sus menús. Si está
+  puesto al encender, el juego repone la EEPROM y espera a que se suelte sin tocar el perro guardián, que reinicia la placa; en MAME pasa
+  lo mismo.
 
 ## Cuadro del oráculo
 
-- IRQ de la CPU principal que cuenta como cuadro: la del K052109 (vector 0xFFF8). Un cuadro es una entrada a ella; los fotogramas sin IRQ no cuentan.
-- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): en MAME, la lectura del vector; en `simpsons-cli`, al atender la IRQ (`k_irq_taken`). El intérprete acepta la IRQ entre dos instrucciones y el código recompilado, entre dos bloques.
+- IRQ de la CPU principal que cuenta como cuadro: la del K052109 (vector 0xFFF8). Un cuadro es una entrada a ella; los fotogramas sin IRQ no
+  cuentan. El juego la abre después de comprobar sus ROM: la primera cae en el fotograma 609.
+- Punto de muestra: con el contexto ya apilado, antes de la primera instrucción del manejador. En MAME, la lectura del vector; en
+  `simpsonsrun`, al atenderla (`konami_int_ack`).
 
 ## Regiones del oráculo
 
@@ -284,15 +322,22 @@ Si la pila queda en medio de la RAM, un tramo por cada lado (por ejemplo `ram_ba
 - zram audio f000 800
 - ram_sin_pila main 4000 1db0
 
-La pila está al final de la RAM de trabajo: se deja fuera 0x5DB0-0x5FFF. Por qué hace falta, en [`docs/SIMPSONS-DIVERGENCIA.md`](../../docs/SIMPSONS-DIVERGENCIA.md).
+La pila está al final de la RAM de trabajo: 0x5DB0-0x5FFF. Tampoco ahí hay diferencias con MAME.
 
 ## Procedencia
 
 | Componente | Origen | Licencia | Versión fijada |
 |---|---|---|---|
-| CPU principal (KONAMI CPU) | Código propio (`src/cpu/` y el recompilador, `tools/recomp/`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | `simpsons-arcade-recomp` `d75fee6` |
+| CPU principal (KONAMI CPU) | Código propio, [`nucleos/konami`](../../nucleos/konami/PROCEDENCIA.md) | MIT (este repo) | MAME 0.289 como referencia |
+| Recompilador de la CPU Konami | Código propio, [`nucleos/konami_gen`](../../nucleos/konami_gen/PROCEDENCIA.md) | MIT (este repo) | Este repo |
 | Zilog Z80 | [`nucleos/z80`](../../nucleos/z80/PROCEDENCIA.md): copia sin cambios de `shared/` de retrorecomp | MIT (retrorecomp, mismo titular) | retrorecomp `e6ec57a29983ef8dedec2348b8579d193115470e` |
-| YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm; el adaptador de la placa es `src/sound/ym2151.c` | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
-| Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME; los puertos con la CPU principal son `src/sound/k053260.c` | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
-| Chips de vídeo y de E/S | Código propio (`src/video/`, `src/machine/simpsons.c`), con MAME 0.289 solo como referencia de datos y comportamiento | MIT | `simpsons-arcade-recomp` `d75fee6` |
-| Cargador de sets y EEPROM | Código propio (`src/machine/romsets.*`, `eeprom.*`). La EEPROM es la de este juego, no [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) | MIT | `simpsons-arcade-recomp` `d75fee6` |
+| YM2151 OPM | [`nucleos/ym2151`](../../nucleos/ym2151/PROCEDENCIA.md): port a C de ymfm | BSD-3-Clause (ymfm, Aaron Giles), con su aviso completo | ymfm de MAME 0.289 |
+| Konami 053260 KDSC | [`nucleos/k053260`](../../nucleos/k053260/PROCEDENCIA.md): port a C de `k053260.cpp` de MAME | BSD-3-Clause (Ernesto Corvi, Alex W. Jackson), con su aviso completo | MAME 0.289 |
+| Chips de vídeo y de E/S | [`k052109`](../../nucleos/k052109/PROCEDENCIA.md), [`k053247`](../../nucleos/k053247/PROCEDENCIA.md) y [`k053251`](../../nucleos/k053251/PROCEDENCIA.md) de `nucleos/`, y el mapa en `src/simpsons_bus.c`, código propio | Las de cada uno; el mapa, MIT (este repo) | MAME 0.289 como referencia |
+| Placa de sonido | [`nucleos/konami_sonido`](../../nucleos/konami_sonido/PROCEDENCIA.md), código propio | MIT (este repo) | MAME 0.289 como referencia |
+| Mezcla del audio | [`nucleos/remuestreo`](../../nucleos/remuestreo/PROCEDENCIA.md) de este repo, port a C del remuestreador de MAME | BSD-3-Clause | MAME 0.289 |
+| Cargador de sets y EEPROM | El común ([`placas/comun`](../../placas/comun/README.md)) y [`nucleos/er5911`](../../nucleos/er5911/PROCEDENCIA.md) | MIT (este repo) | Este repo |
+
+**Búsqueda de código con licencia MIT (2026-12-25).** No hay un núcleo ni un recompilador de la CPU Konami con licencia MIT: el de MAME es
+BSD-3-Clause y está escrito para su marco. [`vs-sr-dev/pc-mikie`](https://github.com/vs-sr-dev/pc-mikie) (MIT) recompila el MC6809 normal, que
+tiene otros códigos y otros ciclos. Los dos se escribieron aquí.

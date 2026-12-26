@@ -43,6 +43,7 @@ void simpsons_encender(Simpsons *g, const u8 *nv)
 {
     memset(g->ram, 0, sizeof g->ram);
     memset(g->pal, 0, sizeof g->pal);
+    memset(g->pal_escrita, 0, sizeof g->pal_escrita);
     memset(g->spr, 0, sizeof g->spr);
     memset(g->ram3000, 0, sizeof g->ram3000);
     memset(g->mando, 0, sizeof g->mando);

@@ -7,6 +7,7 @@
 
 #define PRIMERA 16              /* la primera línea que se ve, en la trama: donde termina el vblank */
 #define ULTIMA  (PRIMERA + SI_ALTO)
+#define SIN_ESCRIBIR 0x8000u
 
 typedef struct {
     int base;
@@ -52,17 +53,18 @@ void simpsons_video_dibujar(Simpsons *g)
     Sprites s = { .base = k053251_base_de_color(p51, K053251_CI1) };
     memcpy(s.layerpri, pri, sizeof s.layerpri);
     k053247_draw(&g->k053247, v->pen, v->pri, SI_ANCHO, 0, SI_ANCHO, PRIMERA, ULTIMA, sprite, &s, 0);
-    memcpy(v->pal, g->pal, sizeof v->pal);
+    for (int i = 0; i < 0x800; i++)
+        v->pal[i] = (u16)((g->pal[2 * i] & 0x7F) << 8 | g->pal[2 * i + 1] | (g->pal_escrita[i] ? 0 : SIN_ESCRIBIR));
 }
 
 void simpsons_video_imagen(const SimpsonsVideo *v, u8 *rgb)
 {
     for (int i = 0; i < SI_ANCHO * SI_ALTO; i++) {
         const u16 px = v->pen[PRIMERA * SI_ANCHO + i];
-        const int pen = px & 0x7FF;
-        const unsigned w = (unsigned)(v->pal[2 * pen] << 8 | v->pal[2 * pen + 1]);
+        const unsigned pen = px & 0x7FFu, w = v->pal[pen];
         for (int c = 0; c < 3; c++) {
-            const int c5 = (int)(w >> 5 * c & 31u), c8 = c5 << 3 | c5 >> 2;
+            /* Un color que el juego todavía no escribe es el de fábrica de MAME: sus tres bits bajos son rojo, verde y azul */
+            const int c5 = (int)(w & SIN_ESCRIBIR ? (pen >> c & 1u) * 31u : w >> 5 * c & 31u), c8 = c5 << 3 | c5 >> 2;
             rgb[3 * i + c] = (u8)(px & PEN_SHADOW ? (int)((float)c8 * 0.6f) : c8);     /* la sombra de MAME */
         }
     }

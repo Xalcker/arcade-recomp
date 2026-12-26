@@ -60,6 +60,7 @@ typedef struct Simpsons {
 
     u8   ram[SI_RAM_TAM];
     u8   pal[0x1000];           /* paleta xBGR555, big-endian */
+    u8   pal_escrita[0x800];    /* 1 si el juego ya escribió ese color desde el encendido (simpsons_video.c) */
     u8   spr[0x1000];           /* RAM de sprites: el K053246 la copia en el vblank */
     u8   ram3000[0x1000];       /* la RAM que hay a su lado */
     u8   banco;                 /* el de 0x6000-0x7FFF (SETLN) */

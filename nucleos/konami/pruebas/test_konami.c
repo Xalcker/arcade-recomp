@@ -1,50 +1,29 @@
 /*
- * Corre un programa inventado (sonda.py) con el intérprete y anota sus accesos a 4000-5FFF con el formato de sonda.lua: «R|W dir dato ciclo».
+ * Corre un programa inventado (programa_konami.py) en el banco de pruebas, que anota sus accesos como programa_konami.lua en MAME. Con el
+ * intérprete o, compilado con CON_GENERADO, con lo que escribió nucleos/konami_gen, y el intérprete para lo que falte.
  *
- *   test_konami PROGRAMA.bin SALIDA
+ *   test_konami PROGRAMA.bin SALIDA [TRAZA]
+ *
+ * TRAZA: las instrucciones de la ROM que corrió el intérprete, para el recompilador (como <id>run --trace).
  */
 #include <stdio.h>
-#include <string.h>
 
 #include "banco.h"
+#include "konami_correr.h"
+#ifdef CON_GENERADO
+#include "prueba_recomp.h"
+#endif
 
 /* El ciclo en que MAME lee la primera instrucción: antes busca el vector del reset */
 #define ARRANQUE 5u
 
 static Banco g;
-
-static const uint8_t *donde(const Banco *b, uint16_t a)
-{
-    if (a < 0x6000) return &b->ram[a];
-    return a < 0x8000 ? &b->rom[b->banco + (a - 0x6000u)] : &b->rom[BANCO_ROM - 0x10000u + a];
-}
-
-static void anotar(const Banco *b, char que, uint16_t a, uint8_t v)
-{
-    if (a >= 0x4000 && a < 0x6000 && !b->fin) fprintf(b->anota, "%c %04x %02x %llu\n", que, a, v, (unsigned long long)b->cyc);
-}
-
-uint8_t konami_ver(const Banco *b, uint16_t a) { return *donde(b, a); }
-void konami_lineas(Banco *b, uint8_t v) { b->banco = (v & 0x3Fu) * 0x2000u; }
-
-uint8_t konami_leer(Banco *b, uint16_t a)
-{
-    const uint8_t v = *donde(b, a);
-    anotar(b, 'R', a, v);
-    return v;
-}
-
-void konami_escribir(Banco *b, uint16_t a, uint8_t v)
-{
-    anotar(b, 'W', a, v);
-    if (a < 0x6000) b->ram[a] = v;
-    if (a == 0x5FFA) b->fin = 1;
-}
+static uint32_t traza[BANCO_ROM];
 
 int main(int argc, char **argv)
 {
-    if (argc != 3) {
-        fprintf(stderr, "uso: test_konami PROGRAMA.bin SALIDA\n");
+    if (argc != 3 && argc != 4) {
+        fprintf(stderr, "uso: test_konami PROGRAMA.bin SALIDA [TRAZA]\n");
         return 2;
     }
     FILE *f = fopen(argv[1], "rb");
@@ -56,19 +35,23 @@ int main(int argc, char **argv)
     }
     g.anota = fopen(argv[2], "wb");
     if (!g.anota) return 1;
+    g.trace = traza;
     konami_reiniciar(&g);
     g.cyc = ARRANQUE;
-    long instrucciones = 0;
-    int mal = 0;
-    while (!g.fin && !mal && instrucciones < 100000000) {
-        const uint16_t pc = g.cpu.pc;
-        instrucciones++;
-        if (!konami_interpretar(&g)) {
-            printf("código ilegal %02X en %04X\n", konami_ver(&g, pc), pc);
-            mal = 1;
-        }
-    }
+    metrica_de = &g;
+#ifdef CON_GENERADO
+    konami_correr(&g, banco_despues, konami_nativo);
+#else
+    konami_correr(&g, banco_despues, NULL);
+#endif
     fclose(g.anota);
-    printf("%ld instrucciones, %llu ciclos\n", instrucciones, (unsigned long long)g.cyc);
-    return mal || !g.fin;
+    if (argc == 4) {
+        f = fopen(argv[3], "wb");
+        if (!f) return 1;
+        for (uint32_t o = 0; o < BANCO_ROM; o++) if (traza[o]) fprintf(f, "00:%06X\n", (unsigned)o);
+        fclose(f);
+    }
+    printf("%llu ciclos; instrucciones: %llu nativas y %llu interpretadas\n", (unsigned long long)g.cyc, (unsigned long long)metrica.ins_nat,
+           (unsigned long long)metrica.ins_int);
+    return !g.fin;
 }

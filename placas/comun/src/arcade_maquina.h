@@ -47,7 +47,8 @@ typedef struct {
 /* Una IRQ que la placa pide en una línea de cada cuadro, y quién la suelta. Los nombres son los de MAME */
 enum {
     ARCADE_HOLD_LINE,               /* la CPU, al atenderla */
-    ARCADE_ASSERT_LINE              /* el juego, al reconocerla en la placa: hasta entonces sigue pedida */
+    ARCADE_ASSERT_LINE,             /* el juego, al reconocerla en la placa: hasta entonces sigue pedida */
+    ARCADE_DE_UN_CHIP               /* no sale en una línea fija: la pide un chip de la placa, que hace las dos cosas (plan_irq_pedir) */
 };
 typedef struct {
     uint16_t linea;

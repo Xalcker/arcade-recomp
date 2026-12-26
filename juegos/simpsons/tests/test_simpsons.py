@@ -1,89 +1,54 @@
-"""Pruebas de The Simpsons que no necesitan ni ROM ni compilador: la tabla del cargador y los archivos de la carpeta.
+"""Las pruebas de The Simpsons: las de cada compuerta (placas/comun/tests/compuertas.py, que dice qué variables de entorno las activan) y lo
+que solo tiene este juego.
 
     python -m unittest discover -s juegos/simpsons/tests -p "test_*.py"
 
-Las pruebas en C (test_driver.c, con y sin ROM) las corre ctest desde el CMakeLists.txt del juego.
+Las comprobaciones en C de la placa están en test_simpsons.c.
 """
 import os
-import re
 import sys
 import unittest
 
-AQUI = os.path.dirname(os.path.abspath(__file__))
-JUEGO = os.path.dirname(AQUI)
-RAIZ = os.path.dirname(os.path.dirname(JUEGO))
-sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
-import comun  # noqa: E402
+JUEGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(JUEGO)), "placas", "comun", "tests"))
+import compuertas  # noqa: E402
 
-# En romsets.def, cada archivo propio de un set: R("nombre", 0xCRC)
-PROPIO = re.compile(r'R\("([^"]+)",\s*0x([0-9a-f]{8})\)')
-# En romsets.c, cada archivo común: { "nombre", tamaño, 0xCRC }
-COMUN = re.compile(r'\{\s*"([^"]+)",\s*(0x[0-9A-Fa-f]+),\s*0x([0-9a-f]{8})\s*\}')
-PROPIAS = ("maincpu", "audiocpu", "eeprom")     # cambian de un set a otro; el resto es común
-TAMANOS = (0x20000,) * 5 + (128,)               # cuatro del programa, el del Z80 y la EEPROM (romsets.h)
+CUATRO = (("--avanzar", "--jugadores", "4"), {"MAME_ENTRADA": "avanzar", "MAME_JUGADORES": "4"})
+PRUEBA = (("--prueba",), {"MAME_PRUEBA": "1"})
 
 
-def leer(*ruta):
-    with open(os.path.join(JUEGO, *ruta), encoding="utf-8") as f:
-        return f.read()
+class Simpsons(compuertas.Compuertas, unittest.TestCase):
+    JUEGO = JUEGO
+    # Los puertos y sus orillas, lo que solo se escribe, las dos ventanas, la RAM, el banco y la parte fija
+    LECTURAS = ("000000,000800,001000,001800,001f7f,001f80,001f81,001f82,001f8f,001f90,001f91,001f92,001f93,001f94,001fa0,001fb0,001fc0,"
+                "001fc2,001fc5,001fcb,001fd0,001fff,002000,003000,003fff,004000,005fff,006000,007fff,008000,00fffe")
+    # Comprueba sus ROM antes de abrir la IRQ: la primera cae en el fotograma 609
+    ARRANQUE = 700
+    # MAME anota la lectura del vector y aquí, el final de la entrada
+    CICLOS_IRQ, CICLOS_PERRO = {3}, {0}
+    PARTIDAS = {"cuatro jugadores": CUATRO}
+    # El programa inventado: el K052109 deja pasar la IRQ, y el K053246 y 0x1FC2, la FIRQ
+    PROGRAMA = dict(ram=0x4000, pila=0x5F00, irqs={1: [(0x1D00, 0), (0x1D00, 4)], 2: [(0x1FC2, 0), (0x1FC2, 4)]}, perro=0x1FCA,
+                    antes=[(0x1D00, 4), (0x1FA5, 0x10), (0x1FC2, 4)], vacio=0x1FD0)
 
+    @compuertas.compuerta(6)
+    def test_g6_el_modo_de_prueba_es_el_de_mame(self):
+        """Sus menús, sin una nota."""
+        self.con_mame()
+        self.como_mame(self.juego.padre, 5000, *PRUEBA, sonido=False)
+        self.capturas_como_mame(self.juego.padre, 6000, 100, *PRUEBA)
 
-def cargador():
-    """(sets con sus seis archivos propios, archivos comunes) como (nombre, tamaño, crc)."""
-    sets = {}
-    for trozo in leer("src", "machine", "romsets.def").split("\nROMSET(")[1:]:
-        nombre = trozo.split(",", 1)[0].strip()
-        sets[nombre] = [(n, t, c) for (n, c), t in zip(PROPIO.findall(trozo), TAMANOS)]
-    tabla = leer("src", "machine", "romsets.c").split("k_common[] = {", 1)[1].split("};", 1)[0]
-    comunes = [(n, int(t, 16), c) for n, t, c in COMUN.findall(tabla)]
-    return sets, comunes
-
-
-class TablaDeSets(unittest.TestCase):
-    """Las tablas del cargador son las de la ficha (la ficha es la fuente única; el cargador es C)."""
-
-    @classmethod
-    def setUpClass(cls):
-        _, _, cls.ficha, errores = comun.parsear_ficha(leer("ficha.md"))
-        assert not errores, errores
-        cls.sets_c, cls.comunes_c = cargador()
-
-    def test_los_mismos_9_sets(self):
-        self.assertEqual(len(self.sets_c), 9)
-        self.assertEqual(sorted(self.sets_c), sorted(self.ficha))
-
-    def test_el_programa_el_z80_y_la_eeprom_de_cada_set_son_los_de_la_ficha(self):
-        for nombre, (_, roms) in self.ficha.items():
-            propios = [(r.nombre, r.tam, r.crc) for r in roms if r.region in PROPIAS]
-            self.assertEqual(len(propios), 6, nombre)
-            self.assertEqual(sorted(self.sets_c[nombre]), sorted(propios), nombre)
-
-    def test_los_archivos_comunes_son_los_de_la_ficha_en_todos_los_sets(self):
-        self.assertEqual(len(self.comunes_c), 8)
-        for nombre, (_, roms) in self.ficha.items():
-            comunes = [(r.nombre, r.tam, r.crc) for r in roms if r.region not in PROPIAS]
-            self.assertEqual(sorted(comunes), sorted(self.comunes_c), nombre)
-
-    def test_la_placa_carga_los_comunes_con_su_tamano_y_su_crc(self):
-        """machine_load_set repite nombres, tamaños y CRC de los comunes: que no se separen de la tabla."""
-        placa = leer("src", "machine", "simpsons.c")
-        for nombre, tam, crc in self.comunes_c:
-            fila = re.search(r'"%s",\s*(?:(0x[0-9A-Fa-f]+),\s*)?0x%s\b' % (re.escape(nombre), crc), placa)
-            self.assertIsNotNone(fila, nombre)
-            if fila.group(1):   # los sprites comparten el tamaño fuera de su tabla
-                self.assertEqual(int(fila.group(1), 16), tam, nombre)
-
-
-class Archivos(unittest.TestCase):
-    def test_no_hay_capas_de_sistema_propias(self):
-        """La ventana, el sonido y los mandos son de frontal/: la placa y el driver no los tienen."""
-        for carpeta in ("src/platform", "src/app", "src/nucleos"):
-            self.assertFalse(os.path.exists(os.path.join(JUEGO, *carpeta.split("/"))), carpeta)
-        for raiz, _, archivos in os.walk(os.path.join(JUEGO, "src")):
-            for a in archivos:
-                if a.endswith((".c", ".h")):
-                    texto = leer(os.path.relpath(os.path.join(raiz, a), JUEGO))
-                    self.assertNotRegex(texto, r"#include\s*[<\"](windows\.h|SDL3?/)", a)
+    @compuertas.compuerta(6)
+    def test_g6_cada_set_completa_el_primer_nivel(self):
+        """0x4867 es el nivel: 0 el primero, con su jefe, y 1 el segundo."""
+        roms = self.roms()
+        for s in self.sets():
+            for cuadros, nivel in (9000, 0), (18000, 1):
+                with self.subTest(set=s, cuadros=cuadros):
+                    ram = os.path.join(self.tmp(), "ram.bin")
+                    self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, *self.partida(s, "cuatro jugadores"), "--ram-final", ram))
+                    with open(ram, "rb") as f:
+                        self.assertEqual(f.read()[0x867], nivel)
 
 
 if __name__ == "__main__":

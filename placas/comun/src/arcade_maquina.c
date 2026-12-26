@@ -32,9 +32,11 @@ void arcade_describir(const ArcadeSets *t, FILE *f)
     for (int i = 0; i < ARCADE_CHIPS && m->chip[i].etiqueta; i++)
         fprintf(f, "  %-10s %9lu Hz  %s\n", m->chip[i].etiqueta, (unsigned long)m->chip[i].hz, m->chip[i].nombre);
     fprintf(f, "  %lu líneas por cuadro, vblank en la %lu\n", (unsigned long)m->pantalla.lineas, (unsigned long)m->pantalla.vblank);
-    for (int i = 0; i < ARCADE_IRQS && m->irq[i].nivel; i++)
-        fprintf(f, "  IRQ de nivel %d en la línea %d, hasta que %s\n", m->irq[i].nivel, m->irq[i].linea,
-                m->irq[i].modo == ARCADE_HOLD_LINE ? "la CPU la atiende" : "el juego la reconoce");
+    for (int i = 0; i < ARCADE_IRQS && m->irq[i].nivel; i++) {
+        fprintf(f, "  IRQ de nivel %d", m->irq[i].nivel);
+        if (m->irq[i].modo == ARCADE_DE_UN_CHIP) fprintf(f, ", que pide un chip de la placa\n");
+        else fprintf(f, " en la línea %d, hasta que %s\n", m->irq[i].linea, m->irq[i].modo == ARCADE_HOLD_LINE ? "la CPU la atiende" : "el juego la reconoce");
+    }
     if (m->perro_ms) fprintf(f, "  perro guardián de %g s\n", m->perro_ms / 1000.0);
     if (m->perro_cuadros) fprintf(f, "  perro guardián de %lu cuadros\n", (unsigned long)m->perro_cuadros);
     fprintf(f, "%d sets:\n", t->n);

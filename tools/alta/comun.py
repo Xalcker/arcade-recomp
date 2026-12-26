@@ -298,14 +298,16 @@ def tabla_de_sets(cuerpo):
 
 
 # Las IRQ y el perro guardián, en «Vídeo»: una línea por cada uno, con las mismas palabras que escribe <id>run --describir
-_RE_IRQ = re.compile(r"^- IRQ de nivel ([1-7]) en la línea (\d+), hasta que (la CPU la atiende|el juego la reconoce)\.", re.MULTILINE)
+_RE_IRQ = re.compile(r"^- IRQ de nivel ([1-7])(?: en la línea (\d+), hasta que (la CPU la atiende|el juego la reconoce)|, que (pide un chip de la placa))\.",
+                     re.MULTILINE)
 _RE_PERRO = re.compile(r"^- Perro guardián de ([\d.]+ (?:s|cuadros))\.", re.MULTILINE)
 
 
 def tiempo_de_ficha(cuerpo):
-    """({nivel: (línea, quién suelta la IRQ)}, el plazo del perro guardián («3 s» o «16 cuadros») o None) del campo «Vídeo»."""
+    """({nivel: (línea, quién suelta la IRQ)}, el plazo del perro guardián («3 s» o «16 cuadros») o None) del campo «Vídeo». La que pide un
+    chip no tiene línea: (None, «pide un chip de la placa»)."""
     perro = _RE_PERRO.search(cuerpo)
-    return {int(n): (int(li), quien) for n, li, quien in _RE_IRQ.findall(cuerpo)}, perro.group(1) if perro else None
+    return {int(n): (int(li) if li else None, quien or chip) for n, li, quien, chip in _RE_IRQ.findall(cuerpo)}, perro.group(1) if perro else None
 
 
 _RE_REGION = re.compile(r"^- (?P<nombre>[a-z][a-z0-9_]*) (?P<fuente>[a-z][a-z0-9_]*) (?P<dir>[0-9a-fA-F]+) (?P<tam>[0-9a-fA-F]+)\s*$")

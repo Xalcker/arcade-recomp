@@ -46,14 +46,15 @@ static void avanzar(Simpsons *g, long k, const RunOpciones *o)
     }
 }
 
-/* El modo de prueba, con su interruptor puesto: abajo en los fotogramas 100-103 de cada 300 y el botón 1 en los 200-203 */
+/* El modo de prueba: su interruptor, pulsado en los fotogramas 600-609; después, abajo en los 100-103 de cada 300 y el botón 1 en los
+ * 200-203 */
 static void prueba(Simpsons *g, long k, const RunOpciones *o)
 {
     (void)o;
     memset(g->mando, 0, sizeof g->mando);
     g->mando[0] = k % 300 >= 100 && k % 300 < 104 ? SI_ABA : k % 300 >= 200 && k % 300 < 204 ? SI_B1 : 0;
     g->monedas = 0;
-    g->prueba = 1;
+    g->prueba = k >= 600 && k < 610;
 }
 
 static const RunEntrada ENTRADAS[] = {
@@ -76,7 +77,7 @@ static int cargar(Simpsons *g, const RunOpciones *o, const uint8_t *nvram, char 
 
 static const char *comparar(const Simpsons *a, const Simpsons *b)
 {
-    if (memcmp(a->pal, b->pal, sizeof a->pal)) return "paleta";
+    if (memcmp(a->pal, b->pal, sizeof a->pal) || memcmp(a->pal_escrita, b->pal_escrita, sizeof a->pal_escrita)) return "paleta";
     if (memcmp(a->spr, b->spr, sizeof a->spr)) return "RAM de sprites";
     if (memcmp(a->ram3000, b->ram3000, sizeof a->ram3000)) return "RAM de 0x3000";
     if (a->banco != b->banco || a->ventana != b->ventana) return "bancos";

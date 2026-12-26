@@ -17,6 +17,6 @@ const ArcadeMaquina simpsons_maquina = {
     },
     .ancho = SI_ANCHO, .alto = SI_ALTO, .audio_hz = KS_AUD_HZ,
     .pantalla = { .pixel_hz = 6000000, .pixeles = 384, .lineas = 264, .vblank = 240, .cuadro = 16 },
-    .irq = { { 240, KON_LA_IRQ, ARCADE_ASSERT_LINE } },
+    .irq = { { 240, KON_LA_IRQ, ARCADE_ASSERT_LINE }, { 0, KON_LA_FIRQ, ARCADE_DE_UN_CHIP } },
     .perro_ms = 3000,                                           /* lo que da MAME por omisión */
 };

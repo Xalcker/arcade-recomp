@@ -17,7 +17,7 @@
 typedef struct SimpsonsVideo {
     u16 pen[SI_ANCHO * 256];    /* los números de color de cada línea de la trama */
     u8  pri[SI_ANCHO * 256];
-    u8  pal[0x1000];            /* la paleta de esa imagen */
+    u16 pal[0x800];             /* la paleta de esa imagen; el bit 15, los colores sin escribir */
 } SimpsonsVideo;
 
 /* La placa la llama al terminar el vblank si g->fijo.video no es NULL. También sirve para ver la imagen después de cargar un estado, que

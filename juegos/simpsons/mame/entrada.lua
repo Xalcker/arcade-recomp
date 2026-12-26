@@ -2,8 +2,8 @@
 -- tools/simpsonsrun.c). Lo que tienen todas (MAME_JUGADORES, MAME_SEMILLA y MAME_SIN_ENTRADA), en placas/comun/mame/entrada.lua.
 --
 --   MAME_ENTRADA   ficha (la de la ficha, P1 solo) o avanzar (la de `simpsonsrun --avanzar`, para pasar el nivel)
---   MAME_PRUEBA    1 = en vez de la partida, el interruptor de prueba puesto desde el arranque, abajo en los fotogramas 100-103 de
---                  cada 300 y B1 en los 200-203, como `simpsonsrun --prueba` (0)
+--   MAME_PRUEBA    1 = en vez de la partida, el modo de prueba: su interruptor pulsado en los fotogramas 600-609 y después, abajo en los
+--                  100-103 de cada 300 y B1 en los 200-203, como `simpsonsrun --prueba` (0)
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
 local E = dofile(aqui .. "../../../placas/comun/mame/entrada.lua")
 
@@ -20,11 +20,11 @@ local p1 = jugadores[0]
 -- El fotograma k de `simpsonsrun` es el que ve lo que se pone al terminar el k - 1
 if (os.getenv("MAME_PRUEBA") or "0") == "1" then
   local interruptor = E.campo(":TEST", 1)
-  interruptor:set_value(1)          -- ya puesto en el primer fotograma
-  return { texto = "modo de prueba: abajo en los fotogramas 100-103 de cada 300 y B1 en los 200-203",
+  return { texto = "modo de prueba: el interruptor en los fotogramas 600-609, abajo en los 100-103 de cada 300 y B1 en los 200-203",
            poner = function(k)
-             interruptor:set_value(1)
-             E.pulsar(p1.mando, (E.cae(k + 1, 300, 100, 4) and 0x08 or 0) | (E.cae(k + 1, 300, 200, 4) and 0x10 or 0))
+             k = k + 1
+             E.pon(interruptor, k >= 600 and k < 610)
+             E.pulsar(p1.mando, (E.cae(k, 300, 100, 4) and 0x08 or 0) | (E.cae(k, 300, 200, 4) and 0x10 or 0))
            end }
 end
 

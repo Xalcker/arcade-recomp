@@ -101,6 +101,7 @@ static void tomar_la_maquina(Planificador *p, const ArcadeMaquina *m)
     p->fijo.sueltas = 0;
     agregar(p, (t->vblank + t->lineas - t->cuadro) % t->lineas, 0);
     for (int i = 0; i < ARCADE_IRQS && m->irq[i].nivel; i++) {
+        if (m->irq[i].modo == ARCADE_DE_UN_CHIP) continue;
         agregar(p, (m->irq[i].linea + t->lineas - t->cuadro) % t->lineas, m->irq[i].nivel);
         if (m->irq[i].modo == ARCADE_HOLD_LINE) p->fijo.sueltas |= (uint8_t)(1u << m->irq[i].nivel);
     }

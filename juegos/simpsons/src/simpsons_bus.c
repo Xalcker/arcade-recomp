@@ -127,7 +127,11 @@ void konami_escribir(Simpsons *g, uint16_t a, uint8_t v)
         else g->ram3000[a - 0x3000u] = v;
         return;
     }
-    if (a < 0x1000u && g->ventana & 1u) { g->pal[a] = v; return; }
+    if (a < 0x1000u && g->ventana & 1u) {
+        g->pal[a] = v;
+        g->pal_escrita[a >> 1] = 1;
+        return;
+    }
     if (a < 0x1F80u || a >= 0x2000u) { k052109_escribir(g, a, v); return; }
     if (oraculo_activo) oraculo_escritura8(g, a, v);
     escribir_es(g, a, v);
