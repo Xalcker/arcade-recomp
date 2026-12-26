@@ -88,6 +88,7 @@ class Informe(unittest.TestCase):
                 ("konami/tmnt2.cpp", (M68K, Z80), "konami-tmnt2", "no tiene plantilla"),
                 ("kaneko/snowbros.cpp", (M68K, Z80), "de otro juego", "la tiene snowbros en su carpeta"),
                 ("konami/vendetta.cpp", (("cpu", "maincpu", "KONAMI CPU", "12000000"),), "ninguna", "juegos/simpsons"),
+                ("demo/demo.cpp", (("cpu", "maincpu", "Motorola MC6809E", "1500000"),), "ninguna", "juegos/ddragon"),
                 ("sega/shinobi.cpp", (("cpu", "maincpu", "Motorola MC68010", "10000000"),), "ninguna", "sin esqueleto")):
             with self.subTest(driver=driver):
                 i = self.informe(maquina("demo", ROMS, chips=chips, driver=driver))

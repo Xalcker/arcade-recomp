@@ -51,7 +51,7 @@ CPU principal y del driver de MAME:
 | **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2` |
 | **B. Placa propia** | Un 68000 o un Z80 de un driver que el repo no tiene | La placa: su mapa, sus chips, su vídeo y su mezcla. Lo demás es el chasis | Con un 68000, `juegos/snowbros`; `juegos/xmen` si trae chips de Konami. Con un Z80, `juegos/puckman` |
 | **C. La placa está en otro juego** | Un juego la tiene en su propia carpeta | Nada todavía: antes se lleva a `placas/`, en su propio PR ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)), y luego es el camino A | `placas/konami-tmnt2`, que se juntó así |
-| **D. Sin esqueleto** | La CPU principal es otra | Con una CPU Konami o un 6809, la placa entera sobre el chasis, que ya los admite. Con cualquier otra, antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, con una CPU Konami |
+| **D. Sin esqueleto** | La CPU principal es otra | Con una CPU Konami o un 6809, la placa entera sobre el chasis, que ya los admite. Con cualquier otra, antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, con una CPU Konami; `juegos/ddragon`, con un 6809 |
 
 Si el informe se equivoca (dos placas distintas que comparten archivo en MAME), el camino se elige con `--placa`.
 

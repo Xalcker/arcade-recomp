@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (26 de diciembre de 2026):** en este repo viven doce juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)).
+**Estado (26 de diciembre de 2026):** en este repo viven trece juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)).
 
 ## Jugar
 
@@ -213,6 +213,8 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 
 [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md): el OKI MSM6295 (cuatro voces ADPCM), port a C de MAME (BSD-3-Clause).
 
+[`nucleos/msm5205/`](nucleos/msm5205/PROCEDENCIA.md): el OKI MSM5205 (una voz ADPCM a la que la placa le pone cada nibble), escrito aquí. La cuenta del ADPCM, que comparte con el MSM6295, está en [`nucleos/oki_adpcm/`](nucleos/oki_adpcm/PROCEDENCIA.md), port a C de MAME (BSD-3-Clause).
+
 [`nucleos/namco_wsg/`](nucleos/namco_wsg/PROCEDENCIA.md): el generador de sonido de Namco (tres voces de tabla de onda) de Pac-Man, escrito aquí.
 
 [`nucleos/pacman_video/`](nucleos/pacman_video/PROCEDENCIA.md): el circuito de vídeo de Pac-Man, que también lleva Pengo, escrito aquí.
@@ -271,11 +273,13 @@ python -m unittest discover -s nucleos/hd6301 -p "test_*.py"
 
 [`nucleos/konami_sonido/`](nucleos/konami_sonido/PROCEDENCIA.md): la placa de sonido de TMNT2, Sunset Riders y The Simpsons (Z80, YM2151 y K053260), con su mezcla.
 
-[`placas/comun/`](placas/comun/README.md): el chasis de las placas con un 68000, un Z80 o una CPU Konami. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos. Pruebas:
+[`placas/comun/`](placas/comun/README.md): el chasis de las placas con un 68000, un Z80, una CPU Konami o un 6809. El cargador de sets por regiones, el planificador (cuadros, IRQ y perro guardián), el volcado del oráculo, el estado guardado y el programa sin ventana (`<juego>run`; `--ayuda` dice sus opciones). Cada placa solo se describe. Lo usan todos los juegos. Pruebas:
 
 ```powershell
 python -m unittest discover -s placas/comun/tests -p "test_*.py"
 ```
+
+`placas/technos-ddragon/`: la placa de Technos de Double Dragon, que es también la de Double Dragon II: su CPU principal, su mapa, su vídeo y el reparto del tiempo entre sus tres CPU. Cada juego pone la segunda CPU, el sonido y sus sets.
 
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego.
 
