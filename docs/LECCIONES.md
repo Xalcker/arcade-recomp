@@ -331,6 +331,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   final. Se nota solo si el último cuadro del volcado acaba justo después de empezar una (4 de 41 sets).
 - *Double Dragon.* **Un clon puede tardar más en sonar:** los sets japoneses no tocan nada hasta el cuadro 786, y con los 600 cuadros de costumbre la
   prueba comparaba silencio con silencio. Por eso falla si MAME no grabó nada; se alarga la corrida de los clones (`CUADROS_CLON`).
+- *Double Dragon.* **Para saber en qué muestra cae una hora hay que usar todos sus dígitos.** Al multiplicar los attosegundos por la frecuencia se
+  tiraban los nueve últimos para que cupiera en 64 bits, y una escritura al YM2151 que caía a 6 millonésimas del borde iba a la muestra anterior:
+  908 muestras distintas en casi 9 minutos, todas en el segundo 485. Se multiplica en dos partes y se suma lo que lleva la segunda. Las partidas de
+  12 000 cuadros no lo veían.
 
 ## Partida (G6)
 

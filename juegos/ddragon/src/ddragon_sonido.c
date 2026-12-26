@@ -37,7 +37,7 @@ enum { A_MODO = DD_A_JUEGO };
 static u64 muestras_en(const DdSonido *s, u64 hora, u32 hz)
 {
     const u64 x = s->mezclas % MEZCLAS_HZ * ENTRE_MEZCLAS + (hora - s->origen);
-    return s->mezclas / MEZCLAS_HZ * hz + x / 1000000000u * hz / 1000000000u + 1u;
+    return s->mezclas / MEZCLAS_HZ * hz + (x / 1000000000u * hz + x % 1000000000u * hz / 1000000000u) / 1000000000u + 1u;
 }
 
 static void ym_hasta(DdSonido *s, u64 hora)

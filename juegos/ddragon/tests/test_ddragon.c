@@ -10,6 +10,7 @@
 #include "dd_estado.h"
 #include "dd_load.h"
 #include "dd_placa.h"
+#include "ddragon_sonido.h"
 #include "m6809_correr.h"
 
 static Dd g, otra;      /* más de 1 MB: no caben en la pila */
@@ -210,6 +211,14 @@ static void t_sonido(void)
     for (int i = 0; i < 8; i++) plan_cuadro(&g);
     CHECK(g.son.voz[0].parada && g.son.voz[0].pos == 0x200, "1024 muestras a 7812,5 Hz son 131 ms, y al terminar se para solo");
     CHECK(!g.son.ajenos && !g.son.cpu.ilegal, "sin nada raro");
+
+    /* Una escritura a los 485,061523332848271810 s, 6 millonésimas después de que empieza la muestra 27129491 del YM2151: ya cuenta en ella. Salió
+     * de una partida de casi 9 minutos contra MAME; sin los últimos dígitos de la hora caía en la anterior */
+    g.son.mezclas = 485 * 50 + 3;
+    g.son.ym_n = 27129480;
+    g.rep.ahora = g.son.origen + 1523332848271810u;
+    ddragon_sonido_escribir(&g, 0x2800, 0x08);
+    CHECK(g.son.ym_n == 27129492, "la muestra de una hora se cuenta con todos sus dígitos: %llu", (unsigned long long)g.son.ym_n);
 }
 
 /* --- El estado guardado --- */
