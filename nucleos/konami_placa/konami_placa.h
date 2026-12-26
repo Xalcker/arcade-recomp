@@ -44,11 +44,6 @@ static inline int konami_tras_instruccion(struct KONAMI_HOST *g, uint64_t antes)
 #define KONAMI_INI(largo, sig) antes = g->cyc; k->pc = (sig); g->cyc += k->bloque ? 0u : (largo)
 #define KONAMI_FIN do { const int r_ = konami_tras_instruccion(g, antes); if (KON_RARO(r_)) return r_; } while (0)
 
-/* ¿Hay que saltarse la instrucción que está en ese lugar de la ROM? Es para los trucos de un juego (vidas, energía). El código generado
- * solo pregunta en los lugares que diga la placa (KonamiGenPlaca, ganchos) y ella define la función si dice alguno; konami_correr
- * pregunta en todos si la placa define KONAMI_OMITIR en su konami_host.h */
-int konami_omitir(struct KONAMI_HOST *g, uint32_t donde);
-
 /* Generado (dispatch.c): la función que tiene ese lugar de la ROM, o 0 */
 KonamiRecompFn recomp_lookup(uint32_t donde);
 

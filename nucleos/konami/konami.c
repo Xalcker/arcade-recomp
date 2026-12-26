@@ -156,16 +156,12 @@ int konami_interpretar(KonHost *g)
     return 1;
 }
 
-void konami_saltar(KonHost *g)
-{
-    KonamiIns in;
-    uint8_t b[KON_LARGO];
-    for (unsigned i = 0; i < KON_LARGO; i++) b[i] = konami_ver(g, (uint16_t)(g->cpu.pc + i));
-    g->cpu.pc = (uint16_t)(g->cpu.pc + konami_decodificar(b, g->cpu.pc, &in));
-    ESPERA(in.largo);
-}
-
 /* --- Las interrupciones --- */
+
+/* La entrada, en ciclos: relee dos veces la instrucción que ya no hace, uno en blanco, lo que apila, otro en blanco, el vector y uno más.
+ * Medido en MAME, acceso por acceso */
+#define ANTES   1u              /* y los dos que ya cuenta kon_pshs */
+#define DESPUES 4u
 
 int konami_entrar(KonHost *g)
 {
@@ -174,26 +170,29 @@ int konami_entrar(KonHost *g)
     if (k->nmi && k->lds) {
         k->nmi = 0;
         k->cc |= KON_E;
+        ESPERA(ANTES);
         kon_pshs(g, 0xFF);
         k->cc |= KON_I | KON_F;
         k->pc = vector(g, 0xFFFC);
-        ESPERA(3);
+        ESPERA(DESPUES);
         return KON_LA_NMI;
     }
     if (k->firq && !(k->cc & KON_F)) {
         k->cc &= (uint8_t)~KON_E;
+        ESPERA(ANTES);
         kon_pshs(g, 0x81);
         k->cc |= KON_I | KON_F;
         k->pc = vector(g, 0xFFF6);
-        ESPERA(3);
+        ESPERA(DESPUES);
         return KON_LA_FIRQ;
     }
     if (k->irq && !(k->cc & KON_I)) {
         k->cc |= KON_E;
+        ESPERA(ANTES);
         kon_pshs(g, 0xFF);
         k->cc |= KON_I;
         k->pc = vector(g, 0xFFF8);
-        ESPERA(3);
+        ESPERA(DESPUES);
         return KON_LA_IRQ;
     }
     return 0;

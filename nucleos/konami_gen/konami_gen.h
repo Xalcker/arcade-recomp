@@ -30,9 +30,6 @@ typedef struct {
     /* Carga el programa de un set, o una imagen cruda si `imagen` no es NULL. 0 si va bien, y deja la ROM y su tamaño. El puntero vale
      * hasta que el programa termina */
     int (*cargar)(const char *carpeta, const char *set, const char *imagen, const uint8_t **rom, size_t *tam, char *err, size_t errn);
-    /* Los lugares de la ROM de ese set donde la placa puede pedir que una instrucción no se haga (konami_omitir, en konami_placa.h).
-     * Devuelve cuántos. NULL si no usa ninguno */
-    int (*ganchos)(const char *set, const uint32_t **donde);
 } KonamiGenPlaca;
 
 /* El main del recompilador de una placa */

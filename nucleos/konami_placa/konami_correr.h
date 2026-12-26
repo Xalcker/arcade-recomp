@@ -19,10 +19,6 @@
 /* Dónde está en rom el código que la CPU ve en esa dirección, con el banco de ahora; KON_SIN_ROM si no es ROM. La define la placa */
 uint32_t konami_en_rom(const struct KONAMI_HOST *g, uint16_t pc);
 
-#ifdef KONAMI_OMITIR
-int konami_omitir(struct KONAMI_HOST *g, uint32_t donde);       /* ver konami_placa.h */
-#endif
-
 /* La CPU acaba de atender una IRQ: el PC de vuelta ya está en la pila, cpu.pc es el del manejador y cyc cuenta la entrada. La define el
  * chasis (placas/comun/src/planificador.c). nivel: KON_LA_IRQ o KON_LA_FIRQ */
 void konami_int_ack(struct KONAMI_HOST *g, int nivel);
@@ -51,10 +47,6 @@ static inline void konami_paso(struct KONAMI_HOST *g)
     const uint64_t antes = g->cyc;
     const int empieza = !g->cpu.bloque;
     if (g->trace && donde != KON_SIN_ROM && !g->trace[donde]) g->trace[donde] = 0x80000000u | donde;
-#ifdef KONAMI_OMITIR
-    if (KON_RARO(konami_omitir(g, donde))) konami_saltar(g);
-    else
-#endif
     konami_interpretar(g);
     if ((const void *)g != metrica_de) return;
     metrica.ins_int += (unsigned)empieza;

@@ -223,10 +223,12 @@ static void k_z80_wr(Placa *g, u16 off, u8 v, u64 t)
 
 /* Un disparo del temporizador (MAME: update_state_outputs, con 4 estados). Solo el estado 0 (SH1 sube) llega al Z80. Si el
  * Z80 no bloqueó la línea, se pone pendiente un NMI; pero una línea ya alta no vuelve a generar flanco hasta que el Z80
- * escriba en KS_NMI_DIR (como MAME: set_input_line(NMI, ASSERT) solo crea flanco si la línea estaba baja). */
+ * escriba en KS_NMI_DIR (como MAME: set_input_line(NMI, ASSERT) solo crea flanco si la línea estaba baja).
+ * Si las 4 T se acaban justo en el disparo, todavía está bloqueada (medido en The Simpsons: 8 de 8). El instante del disparo va truncado
+ * a unidades, así que con KS_CHIP_DEN mayor que 1 el de verdad es posterior y no hay empate */
 static void disparo(Placa *g)
 {
-    if ((g->k_disparo & 3u) == 0u && g->k_proximo >= g->nmi_fin) {
+    if ((g->k_disparo & 3u) == 0u && g->k_proximo + (KS_CHIP_DEN > 1u) > g->nmi_fin) {
         if (!g->nmi_linea) {
             g->z80.nmi = 1;
             g->est_z80_nmi++;

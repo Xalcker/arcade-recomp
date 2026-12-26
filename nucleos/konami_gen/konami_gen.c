@@ -371,13 +371,7 @@ static void escribir_ir(FILE *f, uint32_t desde, uint16_t a, uint32_t caida)
     else fprintf(f, " return 1;");
 }
 
-static int con_gancho(uint32_t o, const uint32_t *ganchos, int n)
-{
-    for (int i = 0; i < n; i++) if (ganchos[i] == o) return 1;
-    return 0;
-}
-
-static void escribir_instruccion(FILE *f, uint32_t o, uint32_t caida, int gancho)
+static void escribir_instruccion(FILE *f, uint32_t o, uint32_t caida)
 {
     KonamiIns in;
     char texto[48];
@@ -386,7 +380,6 @@ static void escribir_instruccion(FILE *f, uint32_t o, uint32_t caida, int gancho
     const uint16_t sig = (uint16_t)(in.pc + in.largo);
     const int sigue = konami_op[in.op].sigue;
     fprintf(f, "    case 0x%04X: L_%04X: /* %s */\n        KONAMI_INI(%uu, 0x%04X);", in.pc, in.pc, texto, in.largo, sig);
-    if (gancho) fprintf(f, " if (KON_RARO(konami_omitir(g, 0x%05X))) { KONAMI_FIN;", (unsigned)o), escribir_ir(f, o, sig, NINGUNO), fprintf(f, " }");
     if (in.modo == KON_IDX)
         fprintf(f, " ea = kon_direccion(g, %u, %u, %u, 0x%04X, 0x%04X);", in.forma, in.reg, in.indirecto, in.dato, (uint16_t)(in.pc + 2u));
     fprintf(f, " { ");
@@ -426,7 +419,7 @@ static void escribir_instruccion(FILE *f, uint32_t o, uint32_t caida, int gancho
     fputc('\n', f);
 }
 
-static void escribir_funcion(FILE *f, unsigned n, const uint32_t *ganchos, int n_ganchos)
+static void escribir_funcion(FILE *f, unsigned n)
 {
     const Funcion *fn = &funcion[n];
     fprintf(f, "int f_%05X(struct KONAMI_HOST *g)\n{\n    Konami *const k = &g->cpu;\n    uint64_t antes;\n    uint16_t ea;\n"
@@ -434,7 +427,7 @@ static void escribir_funcion(FILE *f, unsigned n, const uint32_t *ganchos, int n
     for (uint32_t o = fn->desde; o <= fn->hasta; ) {
         uint32_t s = o + 1;
         while (s <= fn->hasta && !inicio[s]) s++;
-        escribir_instruccion(f, o, s <= fn->hasta ? s : NINGUNO, con_gancho(o, ganchos, n_ganchos));
+        escribir_instruccion(f, o, s <= fn->hasta ? s : NINGUNO);
         o = s;
     }
     fprintf(f, "    }\n    return 0;\n}\n\n");
@@ -443,8 +436,6 @@ static void escribir_funcion(FILE *f, unsigned n, const uint32_t *ganchos, int n
 static void escribir_archivos(void)
 {
     char nombre[64];
-    const uint32_t *ganchos = NULL;
-    const int n_ganchos = placa->ganchos && !gen_op.imagen ? placa->ganchos(gen_op.set, &ganchos) : 0;
     snprintf(nombre, sizeof nombre, "%s_gen.h", placa->prefijo);
     GenSalida s = gen_abrir(nombre);
     fprintf(s.f, "/* Generado por %s: no editar. */\n#ifndef KONAMI_GEN_SALIDA_H\n#define KONAMI_GEN_SALIDA_H\n"
@@ -461,7 +452,7 @@ static void escribir_archivos(void)
         s = gen_abrir(nombre);
         fprintf(s.f, "/* Generado por %s: no editar. */\n#include \"%s_gen.h\"\n\n", placa->programa, placa->prefijo);
         for (; n < n_funciones && (parte == GEN_ARCHIVOS - 1 || hechas < (uint64_t)total * (parte + 1) / GEN_ARCHIVOS); n++) {
-            escribir_funcion(s.f, n, ganchos, n_ganchos);
+            escribir_funcion(s.f, n);
             for (uint32_t o = funcion[n].desde; o <= funcion[n].hasta; o++) hechas += inicio[o];
         }
         gen_cerrar(&s);

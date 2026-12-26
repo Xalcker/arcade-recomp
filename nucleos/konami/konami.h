@@ -110,9 +110,6 @@ void konami_reiniciar(struct KONAMI_HOST *g);
 /* Una instrucción con el intérprete, sin mirar las IRQ; de un bloque, un elemento. 0 si es ilegal (se la salta) */
 int konami_interpretar(struct KONAMI_HOST *g);
 
-/* Pasa la instrucción sin hacerla: solo cuesta leerla */
-void konami_saltar(struct KONAMI_HOST *g);
-
 /* Entra en la NMI, la FIRQ o la IRQ si toca. Devuelve cuál (KON_LA_IRQ...), o 0 */
 enum { KON_LA_IRQ = 1, KON_LA_FIRQ = 2, KON_LA_NMI = 3 };
 int konami_entrar(struct KONAMI_HOST *g);

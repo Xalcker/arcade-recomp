@@ -14,6 +14,15 @@
 CPU_DEFINIR     /* lo que esa CPU no define en su núcleo */
 #endif
 
+/* MAME da el reloj que entra al chip: cuántos de sus ciclos hacen uno de la CPU */
+#ifndef CPU_RELOJ_ENTRE
+#define CPU_RELOJ_ENTRE 1u
+#endif
+/* 1 en la CPU cuyo cyc, en cada acceso, dice cuándo termina ese ciclo y no cuándo empieza */
+#ifndef CPU_HORA_AL_TERMINAR
+#define CPU_HORA_AL_TERMINAR 0
+#endif
+
 typedef struct PLACA Placa;
 
 /* --- De líneas a ciclos --- */
@@ -39,7 +48,7 @@ static int una_pizca_antes(const Planificador *p, uint64_t n, uint64_t c)
 {
     if (!plan_placa.una_cpu) return 1;
     const ArcadePantalla *t = &p->fijo.maquina->pantalla;
-    const uint64_t mezcla = p->fijo.maquina->chip[0].hz / 50u;
+    const uint64_t mezcla = p->fijo.maquina->chip[0].hz / CPU_RELOJ_ENTRE / 50u;
     const uint64_t vblank = n > t->vblank ? (n - t->vblank) * p->fijo.ciclos / p->fijo.entre : 0, sonido = (c - 1u) / mezcla * mezcla;
     const uint64_t tramo = c - (vblank > sonido ? vblank : sonido);
     const uint64_t pizca = c * p->fijo.as_ciclo - n * p->fijo.as_linea;         /* módulo 2^64: la diferencia es pequeña */
@@ -52,10 +61,12 @@ static int una_pizca_antes(const Planificador *p, uint64_t n, uint64_t c)
  * anterior a la hora de la línea, y ahí lo que pasa en ella ya pasó (medido: hacia arriba, algunas IRQ se atienden una
  * instrucción más tarde que en MAME). `pizca`: MAME cuenta el tiempo en attosegundos enteros; si el periodo del reloj de los
  * píxeles no lo es, lo trunca, y la línea que caería justo en un ciclo cae una pizca antes, o sea en el anterior (medido en
- * partidas de Snow Bros y de X-Men; en CPS1, cuyo periodo es exacto, no pasa) */
+ * partidas de Snow Bros y de X-Men; en CPS1, cuyo periodo es exacto, no pasa). Si cyc dice cuándo termina cada ciclo, es el primero que
+ * ya no cabe antes de la línea (medido en The Simpsons) */
 static uint64_t ciclo_de_la_linea(const Planificador *p, uint64_t n)
 {
     const uint64_t x = n * p->fijo.ciclos;
+    if (CPU_HORA_AL_TERMINAR) return (x + p->fijo.entre - 1u) / p->fijo.entre;
     const uint64_t c = x / p->fijo.entre;
     return c - (p->fijo.pizca && c && x % p->fijo.entre == 0 && una_pizca_antes(p, n, c));
 }
@@ -77,7 +88,7 @@ static void agregar(Planificador *p, uint32_t linea, uint8_t nivel)
 static void tomar_la_maquina(Planificador *p, const ArcadeMaquina *m)
 {
     const ArcadePantalla *t = &m->pantalla;
-    const uint64_t hz = m->chip[0].hz, d = mcd(hz * t->pixeles, t->pixel_hz);
+    const uint64_t hz = m->chip[0].hz / CPU_RELOJ_ENTRE, d = mcd(hz * t->pixeles, t->pixel_hz);
     p->fijo.maquina = m;
     p->fijo.ciclos = hz * t->pixeles / d;
     p->fijo.entre = t->pixel_hz / d;
@@ -97,36 +108,65 @@ static void tomar_la_maquina(Planificador *p, const ArcadeMaquina *m)
 
 /* --- Lo que pasa en el cuadro --- */
 
+static void poner_siguiente(Planificador *p)
+{
+    p->siguiente = p->evento_ciclo < p->alarma ? p->evento_ciclo : p->alarma;
+    if (p->fin < p->siguiente) p->siguiente = p->fin;
+}
+
 /* Deja a la vista el siguiente suceso del cuadro */
 static void siguiente_evento(Placa *g)
 {
     Planificador *p = &g->plan;
     p->evento_ciclo = p->evento < p->fijo.eventos ? plan_ciclo(p, g->cuadros, p->fijo.evento[p->evento].linea) : UINT64_MAX;
+    poner_siguiente(p);
 }
 
-static void pedir(Placa *g, int nivel, uint64_t ciclo)
+void plan_irq_pedir(Placa *g, int nivel, uint64_t ciclo)
 {
     Planificador *p = &g->plan;
     if (plan_placa.irq_abierta && !plan_placa.irq_abierta(g, nivel)) return;
     if (!(p->irq_pend >> nivel & 1u)) p->irq_ciclo[nivel] = ciclo;
     p->irq_pend |= (uint8_t)(1u << nivel);
     p->pedidas[nivel]++;
+    p->proximo = 0;
+}
+
+/* Un suceso del cuadro, en su ciclo */
+static void hacer(Placa *g, int evento, uint64_t ciclo)
+{
+    Planificador *p = &g->plan;
+    const int nivel = p->fijo.evento[evento].nivel;
+    if (nivel) plan_irq_pedir(g, nivel, ciclo);
+    else {
+        p->perro_vblanks++;
+        if (plan_placa.vblank) plan_placa.vblank(g);
+    }
 }
 
 /* Lo que ya tocaba en el ciclo en que está la CPU */
 static void hasta_ahora(Placa *g)
 {
     Planificador *p = &g->plan;
-    while (g->cyc >= p->evento_ciclo) {
-        const int nivel = p->fijo.evento[p->evento].nivel;
-        if (nivel) pedir(g, nivel, p->evento_ciclo);
-        else {
-            p->perro_vblanks++;
-            if (plan_placa.vblank) plan_placa.vblank(g);
+    while (g->cyc >= p->evento_ciclo || g->cyc >= p->alarma) {
+        if (p->alarma < p->evento_ciclo) {
+            p->alarma = UINT64_MAX;
+            poner_siguiente(p);
+            plan_placa.alarma(g);
+            continue;
         }
+        hacer(g, p->evento, p->evento_ciclo);
         p->evento++;
         siguiente_evento(g);
     }
+}
+
+void plan_al_dia(Placa *g)
+{
+    Planificador *p = &g->plan;
+    hasta_ahora(g);
+    if (g->cyc < p->fin || !p->fin) return;
+    while (p->adelantados < p->fijo.eventos && !p->fijo.evento[p->adelantados].linea) hacer(g, p->adelantados++, p->fin);
 }
 
 /* La CPU ve la IRQ pedida de nivel más alto, de las que ya puede ver. Y con eso, hasta cuándo no hay nada que decidir */
@@ -143,7 +183,7 @@ static void mirar_irq(Placa *g)
 
     p->proximo = 0;
     if (oraculo_activo || vista != alta) return;
-    p->proximo = p->fin < p->evento_ciclo ? p->fin : p->evento_ciclo;
+    p->proximo = p->siguiente;
     if (p->perro_armado && p->perro_ciclo + p->fijo.perro < p->proximo) p->proximo = p->perro_ciclo + p->fijo.perro;
 }
 
@@ -168,6 +208,7 @@ static int decidir(Placa *g)
     if (oraculo_activo && plan_placa.volcado) plan_placa.volcado(g);
     if (mirar_perro(g)) p->reinicio = 1;
     if (g->cyc < p->fin) return 0;
+    if (plan_placa.exacta) plan_al_dia(g);
     if (plan_placa.fin) plan_placa.fin(g);
     p->proximo = 0;
     return 1;
@@ -187,7 +228,8 @@ void plan_cuadro_inicio(Placa *g)
     Planificador *p = &g->plan;
     p->inicio = plan_ciclo(p, g->cuadros, 0);
     p->fin = plan_ciclo(p, (uint64_t)g->cuadros + 1u, 0);
-    p->evento = 0;
+    p->evento = p->adelantados;
+    p->adelantados = 0;
     p->cruzado = 0;
     /* En el encendido no hay vblank: el cuadro 0 que empieza ahí se salta lo de esa línea */
     if (!g->cuadros && !p->fijo.primera) while (p->evento < p->fijo.eventos && !p->fijo.evento[p->evento].linea) p->evento++;
@@ -215,6 +257,8 @@ void plan_reiniciar(Placa *g)
     p->proximo = 0;
     p->perro_armado = 0;
     p->perro_vblanks = 0;
+    p->alarma = UINT64_MAX;
+    poner_siguiente(p);
     cpu_reiniciar(g);
 }
 
@@ -226,7 +270,7 @@ void plan_encender(Placa *g, const ArcadeMaquina *maquina)
     limpio.fijo.al_tocar_perro = p->fijo.al_tocar_perro;
     limpio.fijo.al_atender = p->fijo.al_atender;
     limpio.fijo.al_cruzar = p->fijo.al_cruzar;
-    limpio.evento_ciclo = UINT64_MAX;       /* hasta que empiece el primer cuadro no pasa nada */
+    limpio.evento_ciclo = limpio.alarma = limpio.siguiente = UINT64_MAX;    /* hasta que empiece el primer cuadro no pasa nada */
     *p = limpio;
     tomar_la_maquina(p, maquina);
     cpu_limpiar(g);
@@ -254,6 +298,13 @@ void plan_irq_soltar(Placa *g, int nivel)
 {
     g->plan.irq_pend &= (uint8_t)~(1u << nivel);
     g->plan.proximo = 0;
+}
+
+void plan_alarma(Placa *g, uint64_t ciclo)
+{
+    g->plan.alarma = ciclo;
+    g->plan.proximo = 0;
+    poner_siguiente(&g->plan);
 }
 
 int plan_mandos(Placa *g)
@@ -284,7 +335,8 @@ const char *plan_comparar(const Placa *a, const Placa *b)
 {
     const Planificador *x = &a->plan, *y = &b->plan;
     if (cpu_tiempo_distinto(a, b)) return "tiempo o punto de la IRQ";
-    if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento || x->cruzado != y->cruzado) return "cuadro";
+    if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento || x->cruzado != y->cruzado || x->alarma != y->alarma)
+        return "cuadro";
     if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo)) return "IRQ pedidas";
     if (memcmp(x->pedidas, y->pedidas, sizeof x->pedidas) || memcmp(x->atendidas, y->atendidas, sizeof x->atendidas))
         return "cuenta de IRQ pedidas o atendidas";

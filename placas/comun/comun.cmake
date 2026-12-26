@@ -1,12 +1,10 @@
-# El chasis que comparten las placas con un 68000 o un Z80 como CPU principal (placas/comun): el cargador de ROM por regiones, el volcado del oráculo, el
-# estado guardado, el planificador y el programa que corre el juego sin ventana. Lo incluye el .cmake de cada placa o el CMakeLists.txt de un
-# juego con placa propia, después de nucleos/nucleos.cmake:
+# El chasis que comparten las placas (placas/comun): el cargador de ROM por regiones, el volcado del oráculo, el estado guardado, el
+# planificador y el programa que corre el juego sin ventana. La CPU principal es un 68000, un Z80 o la CPU Konami. Lo incluye el .cmake
+# de cada placa o el CMakeLists.txt de un juego con placa propia, después de nucleos/nucleos.cmake:
 #
 #   include("${RAIZ}/placas/comun/comun.cmake")
 #   arcade_chasis(mijuego_core)
 #   arcade_run(mijuegorun mijuego_core tools/mijuegorun.c)
-#
-# Un juego con otra CPU (Simpsons) toma solo la descripción de su máquina y de sus sets: arcade_descripcion(mijuego_core).
 include_guard(GLOBAL)
 
 # Lo que se le dice a CMake para preparar un juego, igual en todos: es lo que pasa el programa `arcade` (arcade/). La carpeta de
@@ -36,13 +34,14 @@ function(arcade_descripcion objetivo)
 endfunction()
 
 # Agrega el chasis a la biblioteca de una placa, con los núcleos que usa: no hay que repetirlos en su arcade_nucleos. La CPU
-# principal es el 68000; arcade_chasis(mijuego_core Z80) la cambia (src/cpu.h)
+# principal es el 68000; arcade_chasis(mijuego_core Z80), o Konami, la cambia (src/cpu.h)
 function(arcade_chasis objetivo)
   set(carpeta "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src")
   arcade_descripcion(${objetivo})
-  if("Z80" IN_LIST ARGN)
-    target_compile_definitions(${objetivo} PUBLIC PLACA_CPU_Z80)
-    # metrica.h, que es de las dos CPU, está con el 68000
+  if(ARGN)
+    string(TOUPPER "PLACA_CPU_${ARGN}" macro)
+    target_compile_definitions(${objetivo} PUBLIC ${macro})
+    # metrica.h, que es de todas, está con el 68000
     target_include_directories(${objetivo} PUBLIC "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../nucleos/m68k")
   endif()
   target_sources(${objetivo} PRIVATE "${carpeta}/roms.c" "${carpeta}/oraculo.c" "${carpeta}/estado_placa.c"

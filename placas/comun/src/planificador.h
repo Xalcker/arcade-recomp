@@ -8,7 +8,7 @@
  *
  * La placa:
  *   - lleva en su estructura un campo `Planificador plan`, y además cpu, cyc, cuadros (los terminados), unmapped,
- *     ult_sin_dispositivo y los que pide su CPU (cpu_68000.h o cpu_z80.h);
+ *     ult_sin_dispositivo y los que pide su CPU (cpu_68000.h, cpu_z80.h o cpu_konami.h);
  *   - define plan_placa, con lo que solo ella sabe hacer (abajo);
  *   - llama a plan_encender al encender y a plan_reiniciar al reiniciar;
  *   - avisa desde su bus con plan_perro_tocar y, si alguna IRQ la suelta el juego, con plan_irq_soltar.
@@ -51,7 +51,10 @@ typedef struct Planificador {
     uint64_t inicio, fin;           /* los ciclos en que empieza y termina el cuadro. Los de la tabla: la instrucción que los cruza
                                      * acaba después */
     int evento;                     /* el siguiente de este cuadro */
-    uint64_t evento_ciclo;          /* y su ciclo */
+    int adelantados;                /* los del principio del cuadro que viene que ya se hicieron (plan_placa.exacta) */
+    uint64_t evento_ciclo;          /* el ciclo del siguiente */
+    uint64_t alarma;                /* el de plan_alarma; UINT64_MAX: no hay */
+    uint64_t siguiente;             /* el primero de los dos, o el fin del cuadro (ver PLAN_AL_DIA) */
     uint64_t irq_ciclo[8];          /* en qué ciclo se pidió cada nivel */
     uint8_t irq_pend;               /* bit n = la línea de nivel n está pedida */
     uint8_t entrada;                /* 1 si el paso que acaba de terminar fue la entrada a una IRQ */
@@ -75,6 +78,10 @@ typedef struct {
     /* ¿Se pide la IRQ de ese nivel? Es para las placas en las que el juego las apaga en un chip. NULL: siempre */
     int (*irq_abierta)(const struct PLACA *g, int nivel);
     void (*fin)(struct PLACA *g);               /* al terminar el cuadro: lo que la placa lleva con retraso */
+    void (*alarma)(struct PLACA *g);            /* cuando llega el ciclo que se pidió con plan_alarma */
+    /* 1: la CPU cuenta cada acceso en su ciclo y el bus usa PLAN_AL_DIA. Lo de la primera línea de un cuadro se hace al terminar el
+     * anterior, antes de `fin`: la instrucción que cruza de uno a otro ya lo ve hecho */
+    int exacta;
     /* 1: la placa no tiene más CPU que la principal ni más IRQ que la del vblank, como Pac-Man. MAME la corre entonces en tramos largos,
      * y en los primeros cuadros eso cambia en qué ciclo la detiene (ver una_pizca_antes) */
     int una_cpu;
@@ -104,6 +111,16 @@ int plan_despues(struct PLACA *g);
 /* Lo que avisa el bus */
 void plan_perro_tocar(struct PLACA *g);
 void plan_irq_soltar(struct PLACA *g, int nivel);
+
+/* Para una IRQ que no sale en una línea de la tabla: en ese ciclo se llama a plan_placa.alarma, que puede pedirla con plan_irq_pedir. Hay
+ * una sola alarma, y la función puede poner la siguiente */
+void plan_alarma(struct PLACA *g, uint64_t ciclo);
+void plan_irq_pedir(struct PLACA *g, int nivel, uint64_t ciclo);
+
+/* Hace lo que ya tocaba en el ciclo del acceso que está en curso. Con plan_placa.exacta, el bus lo llama antes de tocar algo que cambia
+ * con una línea de la pantalla o con la alarma */
+#define PLAN_AL_DIA(g) do { if ((g)->cyc >= (g)->plan.siguiente) plan_al_dia(g); } while (0)
+void plan_al_dia(struct PLACA *g);
 
 /* El juego está leyendo los mandos. En MAME cambian justo al terminar el cuadro, y aquí la instrucción que cruza el fin acaba en este:
  * si los lee después, ya ve los del siguiente. Devuelve 1 si es así */

@@ -40,7 +40,8 @@ typedef struct {
     uint32_t pixel_hz, pixeles, lineas;
     uint32_t vblank;                /* la línea en que empieza el vblank */
     uint32_t cuadro;                /* la línea en que empieza el cuadro que corre la placa, que es cuando se leen los mandos: la del
-                                     * vblank, como en MAME, o la 0 en la placa que se midió así */
+                                     * vblank, como en MAME; donde MAME dibuja al terminarlo (VIDEO_UPDATE_AFTER_VBLANK), la primera que
+                                     * se ve; o la 0 en la placa que se midió así */
 } ArcadePantalla;
 
 /* Una IRQ que la placa pide en una línea de cada cuadro, y quién la suelta. Los nombres son los de MAME */
@@ -50,7 +51,7 @@ enum {
 };
 typedef struct {
     uint16_t linea;
-    uint8_t nivel;                  /* el del 68000, de 1 a 7 */
+    uint8_t nivel;                  /* el del 68000, de 1 a 7. En un Z80, 1; en la CPU Konami, 1 es su IRQ y 2, su FIRQ */
     uint8_t modo;
 } ArcadeIrq;
 
@@ -63,8 +64,7 @@ typedef struct {
     int rotacion;                   /* los grados que hay que girarla a la derecha para verla, como en MAME: 0, 90, 180 o 270 */
     int audio_hz;                   /* muestras estéreo por segundo */
     ArcadePantalla pantalla;
-    ArcadeIrq irq[ARCADE_IRQS];     /* en cualquier orden; tras la última, una con el nivel 0. Ninguna si la CPU no tiene niveles,
-                                     * como la de Simpsons */
+    ArcadeIrq irq[ARCADE_IRQS];     /* en cualquier orden; tras la última, una con el nivel 0 */
     /* El perro guardián reinicia la placa si el juego no lo toca en este tiempo, contado desde su primer toque... */
     uint32_t perro_ms;
     uint32_t perro_cuadros;         /* ...o en estos vblanks, contados desde el reset. Los dos en 0: no tiene */
@@ -86,7 +86,7 @@ typedef struct {
     unsigned opciones;              /* lo que el set tiene distinto en la placa: los bits son de cada placa */
     const char *fabricante, *titulo;
     int sin_volcado;                /* ROM del programa o de los chips que MAME no tiene volcadas: el set está incompleto */
-    const struct RomTrozo *trozos;  /* sus ROM, o NULL si el juego tiene su propio cargador */
+    const struct RomTrozo *trozos;  /* sus ROM */
     int n;
 } ArcadeSet;
 
@@ -94,7 +94,7 @@ typedef struct {
 #define GAME(anio, set, padre, maquina, jugadores, botones, opciones, fabricante, titulo, sin_volcado) \
     { anio, #set, padre, &maquina, jugadores, botones, opciones, fabricante, titulo, sin_volcado, t_##set, \
       (int)(sizeof t_##set / sizeof t_##set[0]) }
-/* La de un juego que no carga sus ROM con placas/comun/src/roms.h */
+/* La de un set sin ROM propias, para las pruebas */
 #define GAME_SIN_ROMS(anio, set, padre, maquina, jugadores, botones, opciones, fabricante, titulo) \
     { anio, #set, padre, &maquina, jugadores, botones, opciones, fabricante, titulo, 0, NULL, 0 }
 
