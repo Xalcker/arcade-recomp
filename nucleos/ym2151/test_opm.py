@@ -67,8 +67,8 @@ class UnSoloChip(unittest.TestCase):
                         if "opm_temp_vencer(" in texto:
                             vistos.add(nombre)
                         self.assertNotRegex(texto, r"opm\.reg\[0x1[0-2]\]", os.path.join(base, nombre))
-        # konami_sonido es el de TMNT2, Sunset Riders y Simpsons.
-        self.assertEqual(vistos, {"cps1_sonido.c", "ddragon_sonido.c", "konami_sonido.c", "xmen_sonido.c"})
+        # konami_sonido es el de TMNT2, Sunset Riders y Simpsons, y dd_audio, el de los dos Double Dragon
+        self.assertEqual(vistos, {"cps1_sonido.c", "dd_audio.c", "konami_sonido.c", "xmen_sonido.c"})
 
 
 class Licencia(unittest.TestCase):
