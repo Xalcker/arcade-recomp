@@ -102,11 +102,11 @@ class Informe(unittest.TestCase):
             self.informe(maquina("demo", ROMS), placa="cps3")
 
     def test_una_placa_que_ya_esta_no_pide_esqueleto(self):
-        """Con la CPU que sea: es el caso de Double Dragon II."""
+        """Con la CPU que sea: es el caso de Double Dragon II. El YM3812 no lo tiene ningún juego de esa placa."""
         i = self.informe(maquina("demo", ROMS, chips=(("cpu", "maincpu", "Hitachi HD6309E", "3000000"), Z80, ("cpu", "sub", "Zilog Z80", "4000000")),
-                                 dispositivos=("hd6309e", "z80", "okim6295"), driver="technos/ddragon.cpp"))
-        self.assertEqual([n for _, n, _ in i.chips], ["m6809", "okim6295", "z80"])
-        self.assertEqual(i.nuevos, ["okim6295", "z80"])
+                                 dispositivos=("hd6309e", "z80", "ym3812"), driver="technos/ddragon.cpp"))
+        self.assertEqual([n for _, n, _ in i.chips], ["m6809", "ym3812", "z80"])
+        self.assertEqual(i.nuevos, ["ym3812"])
         self.assertEqual(len(i.avisos), 1)
         self.assertIn("2 Z80", i.avisos[0])
 

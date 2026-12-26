@@ -177,7 +177,8 @@ La placa pone `plan_placa.exacta` y `plan_placa.reparto`, agrega la pieza con `a
 que no es la principal. Con ese campo, las líneas del planificador caen en el ciclo en que termina el tramo que llega hasta ellas, contando los
 attosegundos que MAME pierde al redondear. `test_reparto.c` comprueba los tramos con los de Double Dragon, sacados a mano.
 
-Una CPU puede pasarse del tramo, si se le acaba entre dos ciclos internos seguidos. La principal dice en qué ciclo paró de verdad
+Una CPU puede quedarse a media instrucción, y una que no es la principal tiene que guardar por dónde iba: con un Z80 lo hace
+`nucleos/z80_placa/z80_tramos.h`. También puede pasarse del tramo, si se le acaba entre dos ciclos internos seguidos. La principal dice en qué ciclo paró de verdad
 (`m6809_se_para_en`), y las demás, en lo que devuelve `correr`. Pasarse no mueve el final del tramo para las otras; quedarse corta, sí.
 
 No hace falta si la segunda CPU solo recibe órdenes, como la del sonido de casi todas: esa va detrás de la principal y la alcanza cuando alguien

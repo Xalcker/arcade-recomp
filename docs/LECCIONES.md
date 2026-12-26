@@ -131,6 +131,19 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Double Dragon.* **Al acabarse un tramo, la CPU de MAME no para en cualquier ciclo:** mira si le queda tiempo antes de cada acceso, pero no entre
   dos ciclos internos seguidos. Si se le acaba a la mitad de esos, los termina y se pasa. La que se pasa no alarga el tramo de las demás; la que se
   queda corta sí lo acorta. En 6000 cuadros solo cambiaba 2 interrupciones y 4 escrituras.
+- *Double Dragon II.* **Un juego puede salir idéntico con una regla equivocada.** La de dónde se para el HD6309 estaba mal, y los 8 sets de Double
+  Dragon daban lo mismo con ella y sin ella: su programa no pasa por ahí. El segundo juego de la placa la descubrió. Lo que un juego no distingue se
+  escribe como «no medido», no como cierto.
+- *Double Dragon II.* **Con varias CPU, lo primero que difiere no es la causa.** Un tramo que se corta en otro ciclo se vuelve a igualar en la
+  siguiente línea, así que se rastrea hacia atrás hasta el último reloj en que todas iban iguales. Una interrupción que caía mal en un `MUL` venía
+  de un `TFR` anterior, y la regla que parecía explicarla dejaba mal otras 236.
+- *Double Dragon II.* **Una regla de tiempos se elige midiendo sus variantes,** no la primera que arregla el caso: cada una se corre contra los
+  ciclos de todas las interrupciones de MAME (`medir_tiempos.lua` y `--medir-irq`; unas 100 000 por cada 6000 cuadros, 40 s para 15 variantes).
+  Se queda la que da 0 cuando sus vecinas empeoran. Si dos dan lo mismo, falta una corrida que las distinga.
+- *Double Dragon II.* **El orden de dos escrituras de una misma instrucción también cuenta,** si el tramo se acaba entre ellas: `EX (SP),HL` empieza
+  por el byte alto, y eso cambiaba 1 cuadro de 84 000. La prueba de los accesos compara ahora ciclo, dirección y valor.
+- *Double Dragon II.* **Un guion de MAME que pone la entrada con `emu.add_machine_frame_notifier` va un cuadro tarde.** Los del repo usan
+  `emu.register_frame_done`; uno de un solo uso que no lo haga mide otra partida.
 
 ## Recompilación (G3)
 
@@ -335,6 +348,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   tiraban los nueve últimos para que cupiera en 64 bits, y una escritura al YM2151 que caía a 6 millonésimas del borde iba a la muestra anterior:
   908 muestras distintas en casi 9 minutos, todas en el segundo 485. Se multiplica en dos partes y se suma lo que lleva la segunda. Las partidas de
   12 000 cuadros no lo veían.
+- *Double Dragon II.* **Una CPU puede ir hasta un ciclo detrás de la última mezcla.** Lo que escribe entonces tiene una hora anterior, y restar sin
+  signo daba la vuelta: el YM2151 sacaba un millón de muestras de más y luego se quedaba mudo. Pasó en el segundo 48 justo, donde el ciclo del Z80 y
+  la mezcla coinciden salvo por 2,5 billonésimas de segundo.
 
 ## Partida (G6)
 
@@ -381,6 +397,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   lo ponen en el `cfg` de MAME antes de encender (`MAME_DIP`, en `placas/comun/tests/compuertas.py`).
 - *Double Dragon.* **La regla de la entrada se busca barriendo.** Caminar y pegar no bastaba: un programa de un solo uso probó 200 combinaciones de
   golpes, ritmos y subidas y bajadas, y se quedó con la que llega antes al segundo nivel. Lo que se versiona es solo la regla, igual en los dos lados.
+- *Double Dragon II.* **Medir hasta dónde llega la cámara** ahorra ver capturas: el programa del barrido escribe el scroll cada 250 fotogramas, y el
+  cambio de nivel se ve en que vuelve a cero con otra altura. Una hoja con las capturas dice por qué se atora: aquí, contra un helicóptero.
 
 ## Cierre (G7)
 
@@ -425,6 +443,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Double Dragon.* **En qué se va la batería** (26 de diciembre de 2026, 66 carpetas, 14 600 s de trabajo; con tres a la vez, hora y media): el
   95 % son las comparaciones con MAME de los 13 juegos, y el juego nuevo es el 7 %. En una de 6000 cuadros, MAME tarda 13 s, el nuestro 8 y
   compararlos 6. Para ver un cambio mientras se trabaja está `tools/pruebas.py --cambios`.
+- *Double Dragon II.* **Mira cuánto pesa el volcado antes de alargar la partida.** El juego espera soltando la NMI unas 900 veces por cuadro: 18
+  millones de sucesos, 380 MB por lado y más de diez minutos para compararlos. Con las primeras 20 000 (`primeras`, en `DD_OBSERVA_CONTROL`), los 4
+  sets se comparan en minuto y medio; que las interrupciones caen en su ciclo se mide aparte.
 - *Double Dragon.* **Unas ramas apiladas que ya llevan `main` dentro chocan en GitHub** aunque en local se fusionen solas: quedan dos ancestros
   comunes y GitHub no los junta. Antes del PR se trae `main` a la rama y se comprueba que `git rev-parse HEAD^{tree}` no cambió.
 - *Snow Bros.* **No juntes la matriz de partidas con `tools/pruebas.py`** en un equipo de 16 GB: MAME terminó con `std::bad_alloc` y
