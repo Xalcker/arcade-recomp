@@ -22,7 +22,7 @@
  * extremo del destino) */
 #define KT2_VOLTEO_EN_DESTINO 0
 
-#define KT2_AUD_K260_GANANCIA 0.70                  /* YM2151 a 1,0 y K053260 a 0,70 por lado */
+#define KT2_AUD_K260_GANANCIA 0.70f                 /* YM2151 a 1,0 y K053260 a 0,70 por lado */
 
 /* Lo que se lee de una dirección sin dispositivo o que no se puede leer: todo unos */
 #define KT2_BUS_VACIO 0xFFFFu
@@ -53,9 +53,6 @@ struct Kt2 {
     Z80  z80;                   /* registros del Z80 (nucleos/z80) */
     u8   zrom[KT2_ZROM_TAM];    /* programa del Z80 (064e01.2f): se leen 0x0000-0xEFFF */
     KT2_CAMPOS_Z80_YM
-    u8   z80_en_paso;           /* 1 mientras corre una instrucción del Z80 */
-    u8   nmi_rearme;            /* 1 si la instrucción escribió 0xFC00: se aplica al acabar, en el ciclo de la escritura */
-    u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
     KT2_CAMPOS_K260
     u8   kmuestras[KT2_KMUESTRAS_TAM];  /* 064e06.1d: muestras del K053260 */
     KT2_CAMPOS_AUDIO

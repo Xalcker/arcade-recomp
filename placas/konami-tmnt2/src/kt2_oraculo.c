@@ -4,8 +4,9 @@
 #include <string.h>
 
 #include "kt2_oraculo.h"
+#include "kt2_sonido.h"
 
-static u8 zram_vblank[sizeof ((Kt2 *)0)->zram];   /* RAM del Z80 al empezar el último vblank */
+static u8 zram[sizeof ((Kt2 *)0)->zram];     /* la RAM del Z80 cuando el 68000 leyó el vector de la última IRQ */
 
 int kt2_oraculo_abrir(Kt2 *g, const char *ruta, const char *set, uint64_t max_cuadros)
 {
@@ -18,16 +19,17 @@ int kt2_oraculo_abrir(Kt2 *g, const char *ruta, const char *set, uint64_t max_cu
     oraculo_region(&f, "ram", "main", 0x104000, sizeof g->ram, g->ram, 1);
     oraculo_region(&f, "spr", "main", 0x180000, sizeof g->spr, g->spr, 1);
     oraculo_region(&f, "pal", "main", 0x140000, sizeof g->pal, g->pal, 1);
-    oraculo_region(&f, "zram", "audio", 0xF000, sizeof zram_vblank, zram_vblank, 1);
+    oraculo_region(&f, "zram", "audio", 0xF000, sizeof zram, zram, 1);
     for (int i = 0; i < v->n_tramos; i++)
         oraculo_region(&f, v->tramos[i].nombre, "main", 0x104000u + v->tramos[i].desde, v->tramos[i].tam,
                        g->ram + v->tramos[i].desde, 0);
     return oraculo_abrir(ruta, &f, g, max_cuadros);
 }
 
-void kt2_oraculo_vblank(Kt2 *g)
+/* El 68000 lee el vector 17 ciclos después de que termina el reconocimiento (medido en MAME) */
+void kt2_oraculo_iack(Kt2 *g, uint64_t fin_iack)
 {
-    if (oraculo_anota(g)) memcpy(zram_vblank, g->zram, sizeof zram_vblank);
+    if (oraculo_anota(g)) kt2_sonido_foto(g, fin_iack + 17u, zram);
 }
 
 void kt2_oraculo_despues(Kt2 *g)

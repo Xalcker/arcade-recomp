@@ -187,13 +187,13 @@ u16 kt2_k053260_leer(Kt2 *g, u32 a, u16 mascara)
 {
     (void)mascara;
     g->est_sonido++;
-    return (u16)g->k53260[2 + (((a - 0x5C0600u) >> 1) & 1)];
+    return kt2_sonido_leer(g, (a - 0x5C0600u) >> 1);
 }
 
 void kt2_k053260_escribir(Kt2 *g, u32 a, u16 dato, u16 mascara)
 {
     g->est_sonido++;
-    if (mascara & BUS_IMPAR) g->k53260[((a - 0x5C0600u) >> 1) & 1] = (u8)dato;
+    if (mascara & BUS_IMPAR) kt2_sonido_escribir(g, (a - 0x5C0600u) >> 1, (u8)dato);
 }
 
 /* El «kludge» que pide la IRQ del Z80 */

@@ -25,7 +25,7 @@
  * sentido normal (0). Con una escala que no es exacta (un sprite con zoom) los dos dan píxeles distintos en algún borde */
 #define KT2_VOLTEO_EN_DESTINO 1
 
-#define KT2_AUD_K260_GANANCIA 0.75                  /* YM2151 a 1,0 y K053260 a 0,75 por lado */
+#define KT2_AUD_K260_GANANCIA 0.75f                 /* YM2151 a 1,0 y K053260 a 0,75 por lado */
 
 /* Lo que se lee de una dirección sin dispositivo o que no se puede leer: 0 (medido en MAME) */
 #define KT2_BUS_VACIO 0x0000u
@@ -66,9 +66,6 @@ struct Kt2 {
     KT2_CAMPOS_REG_1C
     Z80  z80;                   /* registros del Z80 (nucleos/z80) */
     KT2_CAMPOS_Z80_YM
-    u64  nmi_fin;               /* hasta cuándo el K053260 no puede pedir NMI (4 T tras escribir 0xFC00) */
-    u8   z80_en_paso;           /* 1 mientras corre una instrucción del Z80 */
-    u8   nmi_rearme;            /* 1 si la instrucción escribió 0xFC00: se aplica al acabar, en el ciclo de la escritura */
     KT2_CAMPOS_K260
     KT2_CAMPOS_AUDIO
     KT2_CAMPOS_ENTRADAS

@@ -76,7 +76,8 @@ const char *kt2_run_comparar(const Kt2 *a, const Kt2 *b)
     if (memcmp(a->ram1c, b->ram1c, sizeof a->ram1c) || a->reg_1c0200 != b->reg_1c0200 || a->reg_1c0300 != b->reg_1c0300)
         return "E/S 0x1C0200-0x1C08FF";
     if (memcmp(&a->eeprom, &b->eeprom, sizeof a->eeprom)) return "EEPROM";
-    if (memcmp(&a->z80, &b->z80, sizeof a->z80) || a->zreloj != b->zreloj || memcmp(a->zram, b->zram, sizeof a->zram)) return "Z80";
+    if (memcmp(&a->z80, &b->z80, sizeof a->z80) || a->zreloj != b->zreloj || a->paso.debe != b->paso.debe ||
+        memcmp(a->zram, b->zram, sizeof a->zram)) return "Z80";
     if (memcmp(&a->opm, &b->opm, sizeof a->opm) || a->ym_dir != b->ym_dir || a->ym_estado != b->ym_estado ||
         a->ym_a_proximo != b->ym_a_proximo || a->ym_b_proximo != b->ym_b_proximo || a->ym_a_resto != b->ym_a_resto ||
         a->ym_b_resto != b->ym_b_resto || a->ym_ocupado_fin != b->ym_ocupado_fin) return "YM2151";
