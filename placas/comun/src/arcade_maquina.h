@@ -100,16 +100,49 @@ typedef struct {
 #define GAME_SIN_ROMS(anio, set, padre, maquina, jugadores, botones, opciones, fabricante, titulo) \
     { anio, #set, padre, &maquina, jugadores, botones, opciones, fabricante, titulo, 0, NULL, 0 }
 
+/* Un interruptor DIP que se puede cambiar: unos bits de un banco, y qué dice cada combinación. Los bits son los que lee el juego */
+#define ARCADE_BANCOS 4
+typedef struct {
+    const char *clave, *nombre;         /* con la que se pide, y el rótulo en el menú */
+    uint8_t banco, mascara;
+    uint8_t fabrica;                    /* sus bits de fábrica */
+    uint8_t si_banco, si_mascara, si_bits;      /* solo existe si en ese banco están así esos bits; con si_mascara en 0, siempre */
+    uint8_t n;                          /* cuántos valores */
+    const char *const *valores;
+    const uint8_t *bits;                /* los de cada valor */
+} ArcadeDip;
+
+/* Los de los sets que se nombran, separados por espacios */
+typedef struct {
+    const char *sets;
+    const ArcadeDip *dip;
+    int n;
+} ArcadeDips;
+
 typedef struct {
     const char *id;                     /* el del juego (juegos/<id>), que es también el de su set padre */
     const ArcadeSet *sets;              /* el padre es el 0 */
     int n;
     const struct RomTrozo *comunes;     /* las ROM que llevan todos los sets, o NULL */
     int n_comunes;
+    const char *const *bancos;          /* cómo se llama cada banco de interruptores en MAME ("DSWA"), en el orden de la placa */
+    int n_bancos;
+    const ArcadeDips *dips;
+    int n_dips;
 } ArcadeSets;
 
 /* El set de ese nombre, o NULL con un mensaje en err (que puede ser NULL si errn es 0) */
 const ArcadeSet *arcade_set(const ArcadeSets *t, const char *set, char *err, size_t errn);
+
+/* Los interruptores de un set, o NULL si no tiene. `banco` son los bytes de sus bancos */
+const ArcadeDips *arcade_dips(const ArcadeSets *t, const char *set);
+int arcade_dip_existe(const ArcadeDip *d, const uint8_t banco[ARCADE_BANCOS]);          /* 1 si se cumple su condición */
+int arcade_dip_puesto(const ArcadeDip *d, const uint8_t banco[ARCADE_BANCOS]);          /* la posición de su valor; -1 si no es ninguno */
+void arcade_dip_poner(const ArcadeDip *d, uint8_t banco[ARCADE_BANCOS], int valor);
+
+/* Un cambio escrito «DSWB:C0:40» (el banco, la máscara y los bits, en hexadecimal): 0 si vale y queda puesto en `banco`; si no, 1. Sirve
+ * para cualquier bit del banco, también los que no salen en el menú. `fin`, si no es NULL, queda donde acaba lo leído */
+int arcade_dip_leer(const ArcadeSets *t, const char *texto, uint8_t banco[ARCADE_BANCOS], const char **fin);
 
 /* Escribe la máquina del padre y una línea por set. Es lo que dice --describir en la ventana y en los programas sin ella */
 void arcade_describir(const ArcadeSets *t, FILE *f);

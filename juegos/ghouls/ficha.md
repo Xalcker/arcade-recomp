@@ -204,23 +204,75 @@ Ghouls'n Ghosts (USA)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFD y C 0xFF en `ghouls`; A 0xFF, B 0xFD y C 0xFF en `daimakai`; A 0xFF, B 0xCD y C 0xFF en `ghoulsu`.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Cabinet (por omisión: Upright 1 Player)
-  - Difficulty (por omisión: 2)
-  - Unused (por omisión: Off)
-  - Bonus Life (por omisión: 30K, 60K and every 70K)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Lives (por omisión: 3)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `ghouls`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | - |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05* 2; 06 3; 07 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | DSWC 80 = 80 |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 30 | Bonus Life | 20 10K, 30K and every 30K; 10 20K, 50K and every 70K; 30* 30K, 60K and every 70K; 00 40K, 70K and every 80K | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 03 | Lives | 03* 3; 02 4; 01 5; 00 6 | - |
+  | DSWC | 04 | Unused | 04* Off; 00 On | - |
+  | DSWC | 08 | Unused | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20* On; 00 Off | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
+
+  `daimakai`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | - |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05* 2; 06 3; 07 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | DSWC 80 = 80 |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 30 | Bonus Life | 20 10K, 30K and every 30K; 10 20K, 50K and every 70K; 30* 30K, 60K and every 70K; 00 40K, 70K and every 80K | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Freeze | 80* Off; 00 On | - |
+  | DSWC | 03 | Lives | 03* 3; 02 4; 01 5; 00 6 | - |
+  | DSWC | 04 | Unused | 04* Off; 00 On | - |
+  | DSWC | 08 | Unused | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20* On; 00 Off | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
+
+  `ghoulsu`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 0F | Starting Level | 0F* Level 1 (1st half); 0E Level 1 (2nd half); 0D Level 2 (1st half); 0C Level 2 (2nd half); 0B Level 3 (1st half); 0A Level 3 (2nd half); 09 Level 4 (1st half); 08 Level 4 (2nd half); 07 Level 5 (1st half); 06 Level 5 (2nd half); 05 Level 6 | DSWC 80 = 00 |
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | DSWC 80 = 80 |
+  | DSWA | 10 | Invulnerability | 10* Off; 00 On | DSWC 80 = 00 |
+  | DSWA | 20 | Slow Motion | 20* Off; 00 On | DSWC 80 = 00 |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | DSWC 80 = 80 |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | - |
+  | DSWB | 07 | Starting Weapon | 07* Spear; 06 Knife; 05 Torch; 04 Sword; 03 Axe; 02 Shield; 01 Super Weapon | DSWC 80 = 00 |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05* 2; 06 3; 07 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | DSWC 80 = 80 |
+  | DSWB | 08 | Unused | 08* Off; 00 On | DSWC 80 = 80 |
+  | DSWB | 38 | Armor on New Life | 18 Golden Armor; 30* Silver Armor; 28 None (young man); 20 None (old man) | DSWC 80 = 00 |
+  | DSWB | 30 | Bonus Life | 20 10K, 30K and every 30K; 10 20K, 50K and every 70K; 30 30K, 60K and every 70K; 00* 40K, 70K and every 80K | DSWC 80 = 80 |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Freeze | 80* Off; 00 On | - |
+  | DSWC | 03 | Lives | 00 2; 03* 3; 02 4; 01 5 | - |
+  | DSWC | 04 | Unused | 04* Off; 00 On | - |
+  | DSWC | 08 | Unused | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20* On; 00 Off | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

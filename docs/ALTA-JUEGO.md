@@ -93,7 +93,7 @@ En el camino B, esto es lo que se escribe a mano y cuándo:
 | `src/<id>_video.c` | El dibujo de la imagen, sobre los chips de `nucleos/` | G4 |
 | `src/<id>_sonido.c` (nuevo) | La CPU de sonido, sus chips y la mezcla | G5 |
 | `tools/<id>run.c` | La entrada que juega una partida | G6 |
-| `src/<id>_estado.c`, `driver.c` | Qué campos no entran en el estado; los botones y las monedas | G7 |
+| `src/<id>_estado.c`, `driver.c` | Qué campos no entran en el estado; los botones, las monedas y dónde están los interruptores DIP | G7 |
 | `tests/test_<id>.py` | Sus números, sus partidas y las pruebas que solo tenga él | En cada una |
 
 El cargador, el planificador, el volcado, el estado guardado, el programa sin ventana, la ventana, el build y las pruebas de cada
@@ -265,7 +265,7 @@ salen los sets con sus ROMs, los chips y sus relojes, la pantalla, las entradas,
 | CPU de sonido y chips | Modelo y reloj de cada uno (Z80, YM2151, K053260…) | G1 |
 | Procedencia | Para cada núcleo o chip: de dónde sale, licencia, versión fijada | G1 |
 | Vídeo | Reloj de píxel, tamaño total y visible, líneas por fotograma, una línea por cada IRQ y el perro guardián | G2 |
-| Almacenamiento | EEPROM o NVRAM (tamaño, imagen de fábrica), interruptores DIP si hay | G2 |
+| Almacenamiento | EEPROM o NVRAM (tamaño, imagen de fábrica) y la tabla de interruptores DIP, que escribe la herramienta desde MAME (`tools/alta/dips.py`): de ella sale la página del menú | G2 |
 | Entradas | Jugadores, monedas, servicio, y qué entrada de prueba usa el oráculo | G2 |
 | Cuadro del oráculo | Qué IRQ es el cuadro y dónde se toma la muestra (ver `ORACULO.md`) | G2 |
 | Regiones del oráculo | RAM de trabajo, RAM sin la cima de la pila (un tramo por lado si la pila queda en medio), RAM del Z80, y las de vídeo que apliquen | G2 |

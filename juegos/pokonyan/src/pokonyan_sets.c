@@ -60,4 +60,38 @@ static const ArcadeSet sets[] = {
     GAME("1994", pokonyan, NULL, cps1_10mhz, 2, 3, 0, "Capcom", "Pokonyan! Balloon (Japan 940322)", 0),
 };
 
-const ArcadeSets cps1_roms = { "pokonyan", sets, 1, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "1 mon = 1 créd" };
+static const uint8_t b0[] = { 0x00, 0x01, 0x03, 0x02 };
+static const char *const v1[] = { "No", "Cada 4", "Cada 2", "Sí" };
+static const uint8_t b1[] = { 0x00, 0x01, 0x02, 0x03 };
+static const char *const v2[] = { "No", "Sí" };
+static const uint8_t b2[] = { 0x00, 0x04 };
+static const uint8_t b3[] = { 0x08, 0x00 };
+static const char *const v3[] = { "2", "3" };
+static const uint8_t b4[] = { 0x00, 0x10 };
+static const uint8_t b5[] = { 0x20, 0x00 };
+static const uint8_t b6[] = { 0x02, 0x00 };
+static const uint8_t b7[] = { 0x10, 0x00 };
+static const uint8_t b8[] = { 0x80, 0x00 };
+
+static const ArcadeDip dips0[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x02, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "sonido_en_atraccion", "Sonido en atracción", 1, 0x03, 0x03, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "modo_de_premios", "Modo de premios", 1, 0x04, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+    { "modo_de_credito", "Modo de crédito", 1, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "etapas", "Etapas", 1, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b4), v3, b4 },
+    { "prueba_de_tarjetas", "Prueba de tarjetas", 1, 0x20, 0x20, 0, 0x00, 0x00, ROM_N(b5), v2, b5 },
+    { "prueba_del_cuerpo", "Prueba del cuerpo", 2, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b6), v2, b6 },
+    { "detener_la_imagen", "Detener la imagen", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b7), v2, b7 },
+    { "modo_de_prueba", "Modo de prueba", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b8), v2, b8 },
+};
+
+static const ArcadeDips dips[] = {
+    { "pokonyan", dips0, ROM_N(dips0) },
+};
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
+
+const ArcadeSets cps1_roms = { "pokonyan", sets, 1, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

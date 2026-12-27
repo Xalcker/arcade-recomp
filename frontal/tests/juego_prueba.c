@@ -2,8 +2,8 @@
  * Un juego de mentira para probar `frontal` sin ROM: la «placa» es un contador de cuadros y unos acumuladores de lo pulsado, la
  * imagen es mitad roja y mitad azul y la memoria no volátil cuenta los encendidos. Al salir escribe lo que contó. Tiene una
  * opción al momento (imagen ancha, con un margen verde a cada lado), otra que se aplica al reiniciar (el nivel, guardado en la
- * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Tiene tres sets, cada uno con su
- * máquina y sus botones.
+ * memoria no volátil), interruptor de prueba y un fallo fatal que provoca el botón 4 del jugador 4. Tiene cuatro sets: tres con su
+ * máquina y sus botones, y uno con interruptores DIP.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +27,7 @@ typedef struct {
     uint32_t pixeles[(ANCHO + 2 * MARGEN) * ALTO];
     size_t muestras;                /* audio pendiente */
     int ancha, prueba, rota;
+    uint8_t dip[2];
 } Maquina;
 
 static void *abrir(const char *roms, const char *set, int interprete, char *err, size_t errn)
@@ -35,7 +36,9 @@ static void *abrir(const char *roms, const char *set, int interprete, char *err,
     (void)set;                      /* un set que no está en la tabla no llega aquí */
     (void)interprete;
     Maquina *m = calloc(1, sizeof *m);
-    if (!m) snprintf(err, errn, "sin memoria");
+    if (!m) { snprintf(err, errn, "sin memoria"); return NULL; }
+    m->dip[0] = 0xFF;
+    m->dip[1] = 0x0F;
     return m;
 }
 
@@ -120,9 +123,9 @@ static void resumen(const void *p, char *dst, size_t n)
 {
     const Maquina *m = p;
     snprintf(dst, n,
-             "contador=%ld b1_j1=%u b6_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u ancha=%d nivel=%u prueba=%d",
+             "contador=%ld b1_j1=%u b6_j1=%u izq_j2=%u moneda_j1=%u reinicios=%u encendidos=%u ancha=%d nivel=%u prueba=%d dip1=%u dip2=%u",
              m->e.contador, m->e.b1_j1, m->e.b6_j1, m->e.izq_j2, m->e.moneda_j1, m->e.reinicios, m->nv[0], m->ancha, m->nv[2],
-             m->prueba);
+             m->prueba, m->dip[0], m->dip[1]);
 }
 
 static int ancho_actual(const void *p) { return ANCHO + (((const Maquina *)p)->ancha ? 2 * MARGEN : 0); }
@@ -163,6 +166,8 @@ static int servicio(void *p)
     return m->prueba;
 }
 
+static uint8_t *interruptor(void *p, int banco) { return &((Maquina *)p)->dip[banco]; }
+
 static const char *error(const void *p) { return ((const Maquina *)p)->rota ? "fallo de prueba" : NULL; }
 
 static const ArcadeMaquina maquina = {
@@ -181,13 +186,27 @@ static const ArcadeMaquina maquina_de_pie = {
 };
 static const ArcadeSet filas[] = {
     GAME_SIN_ROMS("2026", prueba,  NULL,     maquina,      4, 6, 0, "Nadie", "Juego de prueba"),
+    GAME_SIN_ROMS("2026", prueba_dip, "prueba", maquina,   4, 6, 0, "Nadie", "Juego de prueba (con interruptores)"),
     GAME_SIN_ROMS("2026", prueba3, "prueba", maquina_de_pie, 2, 0, 0, "Nadie", "Juego de prueba (de pie, sin botones)"),
     GAME_SIN_ROMS("2026", prueba2, "prueba", otra_maquina, 4, 2, 0, "Nadie", "Juego de prueba (2 botones)"),
 };
-static const ArcadeSets tabla = { "juego_prueba", filas, 3, NULL, 0 };
+
+/* Cuánto da cada moneda lo dicen los mismos bits de dos maneras, según el modo, como en Snow Bros */
+static const char *const vidas[] = { "1", "3", "5" }, *const modos[] = { "Normal", "Generoso" };
+static const char *const tacano[] = { "2 mon = 1 créd", "1 mon = 1 créd" }, *const generoso[] = { "1 mon = 2 créd", "1 mon = 6 créd" };
+static const uint8_t b_vidas[] = { 0x00, 0x03, 0x01 }, b_modos[] = { 0x80, 0x00 }, b_monedas[] = { 0x00, 0x0F };
+static const ArcadeDip interruptores[] = {
+    { "vidas", "Vidas", 0, 0x03, 0x03, 0, 0, 0, 3, vidas, b_vidas },
+    { "modo", "Modo", 0, 0x80, 0x80, 0, 0, 0, 2, modos, b_modos },
+    { "monedas", "Monedas", 1, 0x0F, 0x0F, 0, 0x80, 0x80, 2, tacano, b_monedas },
+    { "monedas", "Monedas", 1, 0x0F, 0x0F, 0, 0x80, 0x00, 2, generoso, b_monedas },
+};
+static const ArcadeDips dips[] = { { "otro prueba_dip", interruptores, 4 } };
+static const char *const bancos[] = { "DSW1", "DSW2" };
+static const ArcadeSets tabla = { "juego_prueba", filas, 4, NULL, 0, bancos, 2, dips, 1 };
 
 const ArcadeJuego arcade_juego = {
     &tabla, "prueba", abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL,
+    ancho_actual, paginas, opcion, poner, servicio, error, NULL, NULL, interruptor,
 };

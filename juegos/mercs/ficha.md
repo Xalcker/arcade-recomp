@@ -227,27 +227,32 @@ Mercs (USA 900302)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFC y C 0x9F.
-- Interruptores DIP:
-  - Coinage (por omisión: 1 Coin/1 Credit)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - 2 Coins to Start, 1 to Continue (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Difficulty (por omisión: 3 (Normal))
-  - Coin Slots (por omisión: 3)
-  - Play Mode (por omisión: 3 Players)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `mercs`, `mercsj`, `mercsu`, `mercsur1`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coinage | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 08 | Unused | 08* Off; 00 On | - |
+  | DSWA | 10 | Unused | 10* Off; 00 On | - |
+  | DSWA | 20 | Unused | 20* Off; 00 On | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Coin Slots | 00 1; 08* 3 | - |
+  | DSWB | 10 | Play Mode | 00 2 Players; 10* 3 Players | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Unused | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Service Mode | 80* Off; 00 On | - |
 
 ## Entradas
 

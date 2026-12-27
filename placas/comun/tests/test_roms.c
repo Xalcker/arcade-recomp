@@ -158,7 +158,7 @@ static void cargador(const char *dir)
         GAME("1990", padre, NULL,    maquina, 2, 3, 0, "Nadie", "Un juego (World)", 0),
         GAME("1991", clon,  "padre", maquina, 4, 6, 5, "Otro",  "Un juego (Japan)", 1),
     };
-    const ArcadeSets juego = { "padre", sets, ROM_N(sets), comunes, ROM_N(comunes) };
+    const ArcadeSets juego = { "padre", sets, ROM_N(sets), comunes, ROM_N(comunes), NULL, 0, NULL, 0 };
     RomRegion r[REGIONES] = { { prog, sizeof prog }, { gfx, sizeof gfx }, { nv, sizeof nv } };
 
     /* La fila de la tabla: cada columna en su campo, y las ROM de t_<set> */
@@ -241,7 +241,7 @@ static void cargador(const char *dir)
         GAME("1990", otro_sha, NULL,       maquina, 1, 1, 0, "Nadie", "Otro SHA-1", 0),
         GAME("1990", mismo,    "otro_sha", maquina, 1, 1, 0, "Nadie", "El mismo nombre", 0),
     };
-    const ArcadeSets juego2 = { "otro_sha", raros, ROM_N(raros), NULL, 0 };
+    const ArcadeSets juego2 = { "otro_sha", raros, ROM_N(raros), NULL, 0, NULL, 0, NULL, 0 };
     char del_otro[1024];
     snprintf(del_otro, sizeof del_otro, "%s/mismo", dir);
     OK(crear_carpeta(del_otro) == 0);
@@ -259,7 +259,7 @@ static void cargador(const char *dir)
         GAME("1990", dos,  "uno", maquina, 1, 1, 0, "Nadie", "Dos", 0),
         GAME("1990", tres, "uno", maquina, 1, 1, 0, "Nadie", "Tres", 0),
     };
-    const ArcadeSets juego3 = { "uno", iguales, ROM_N(iguales), NULL, 0 };
+    const ArcadeSets juego3 = { "uno", iguales, ROM_N(iguales), NULL, 0, NULL, 0, NULL, 0 };
     char del_dos[1024];
     snprintf(del_dos, sizeof del_dos, "%s/dos", dir);
     OK(crear_carpeta(del_dos) == 0);
@@ -335,7 +335,7 @@ static void comprimidos(const char *raiz)
         GAME("1990", clon,  "padre", maquina, 1, 1, 0, "Nadie", "Un clon", 0),
         GAME("1990", otro,  "padre", maquina, 1, 1, 0, "Nadie", "Otro clon", 0),
     };
-    const ArcadeSets juego = { "padre", sets, ROM_N(sets), NULL, 0 };
+    const ArcadeSets juego = { "padre", sets, ROM_N(sets), NULL, 0, NULL, 0, NULL, 0 };
     const RomRegion r[REGIONES] = { { prog, sizeof prog }, { gfx, sizeof gfx }, { nv, sizeof nv } };
 #define CARGA(set) (llenar(0x55), roms_cargar(&juego, dir, set, r, REGIONES, err, sizeof err) == 0)
 #define PADRE_BIEN (CARGA("padre") && !memcmp(prog, bytes_a, TAM) && !memcmp(gfx, bytes_b, TAM))
@@ -378,7 +378,7 @@ static void comprimidos(const char *raiz)
     /* El CRC-32 del índice no basta: el SHA-1 se comprueba igual */
     const RomTrozo t_sha[] = { { "p.bin", 0, TAM, crc_c, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
     const ArcadeSet raro[] = { GAME("1990", sha, NULL, maquina, 1, 1, 0, "Nadie", "Otro SHA-1", 0) };
-    const ArcadeSets juego2 = { "sha", raro, 1, NULL, 0 };
+    const ArcadeSets juego2 = { "sha", raro, 1, NULL, 0, NULL, 0, NULL, 0 };
     CARPETA("otro_sha");
     ZIP(dir, "sha.zip", bytes_c);
     OK(roms_cargar(&juego2, dir, "sha", r, REGIONES, err, sizeof err) == 1 && strstr(err, "p.bin: SHA-1 ") == err);

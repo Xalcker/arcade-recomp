@@ -225,6 +225,7 @@ MenuOrden menu_entrada(Menu *m, unsigned teclas)
 
 /* ---------- dibujo ---------- */
 #define PANEL_W 272
+#define PANEL_ANCHO_MAX 312
 #define PANEL_H 216
 #define PANEL_ALTO_MAX 232
 #define FILA_H  13
@@ -270,6 +271,33 @@ static const char *fila_de(const Menu *m, int i, char *v, size_t n)
     return rotulos[fila];
 }
 
+/* Un rótulo, sin las letras que no caben en `ancho` píxeles */
+static void rotulo_que_quepa(const Lienzo *l, int x, int y, const char *s, int ancho, uint32_t color)
+{
+    char corto[80];
+    int n = 0, letras = 0;
+    for (; s[n] && n < (int)sizeof corto - 1; n++) {
+        if ((s[n] & 0xC0) != 0x80 && ++letras * 8 > ancho) break;       /* los bytes de continuación de UTF-8 no son letras */
+        corto[n] = s[n];
+    }
+    corto[n] = 0;
+    dibujo_texto(l, x, y, corto, color);
+}
+
+/* Lo que pide de ancho la página abierta: el panel de siempre o, si alguna opción con su valor más largo no cabe, lo que haga falta */
+static int ancho_del_panel(const Menu *m)
+{
+    int ancho = PANEL_W;
+    for (int i = 0; m->pagina == 2 && i < m->paginas[m->pag].n; i++) {
+        const ArcadeOpcion *o = &m->paginas[m->pag].opcion[i];
+        for (int v = 0; v < o->n; v++) {
+            const int pide = 22 + dibujo_largo(o->nombre) + dibujo_largo(" <  >") + dibujo_largo(o->valores[v]) + 12;
+            if (pide > ancho) ancho = pide;
+        }
+    }
+    return ancho < PANEL_ANCHO_MAX ? ancho : PANEL_ANCHO_MAX;
+}
+
 /* El mensaje, en una línea o partido en dos por el último espacio que quepa */
 static void mensaje(const Lienzo *l, int y, const char *s, uint32_t color)
 {
@@ -292,15 +320,15 @@ void menu_dibujar(const Menu *m, uint32_t *capa)
     const Lienzo lienzo = { capa, MENU_ANCHO, MENU_ALTO }, *l = &lienzo;
     for (int i = 0; i < MENU_ANCHO * MENU_ALTO; i++) capa[i] = COL_VELO;
     int filas = m->pagina == 2 ? filas_de_pagina(m) : m->pagina ? C_TOTAL(m) : F_TOTAL + propias(m);
-    /* Con muchos controles el panel crece y, si aun así no caben, las filas se juntan (64: lo que no son filas) */
-    int alto = m->pagina == 1 && menu_controles(m) > 8 ? PANEL_ALTO_MAX : PANEL_H;
+    /* Con muchos controles o muchas opciones el panel crece y, si aun así no caben, las filas se juntan (64: lo que no son filas) */
+    int alto = (m->pagina == 1 && menu_controles(m) > 8) || (m->pagina == 2 && filas * FILA_H > PANEL_H - 64) ? PANEL_ALTO_MAX : PANEL_H;
     int fila_h = filas * FILA_H <= alto - 64 ? FILA_H : (alto - 64) / filas;
-    int x = (MENU_ANCHO - PANEL_W) / 2, y = (MENU_ALTO - alto) / 2;
-    dibujo_rectangulo(l, x, y, PANEL_W, alto, COL_PANEL);
-    dibujo_marco(l, x, y, PANEL_W, alto, COL_BORDE);
+    const int ancho = ancho_del_panel(m), x = (MENU_ANCHO - ancho) / 2, y = (MENU_ALTO - alto) / 2;
+    dibujo_rectangulo(l, x, y, ancho, alto, COL_PANEL);
+    dibujo_marco(l, x, y, ancho, alto, COL_BORDE);
     const char *titulo = m->pagina == 2 ? m->paginas[m->pag].titulo : m->pagina ? "Controles" : "Menú del juego";
     dibujo_centrado(l, y + 8, titulo, COL_BORDE);
-    dibujo_rectangulo(l, x + 8, y + 19, PANEL_W - 16, 1, COL_ELEGIDA);
+    dibujo_rectangulo(l, x + 8, y + 19, ancho - 16, 1, COL_ELEGIDA);
 
     int elegida = m->pagina == 2 ? m->fila_op : m->pagina ? m->fila_ctl : m->fila, y0 = y + 26;
     for (int i = 0; i < filas; i++) {
@@ -308,11 +336,12 @@ void menu_dibujar(const Menu *m, uint32_t *capa)
         char v[48];
         const char *rotulo = fila_de(m, i, v, sizeof v);
         if (sel) {
-            dibujo_rectangulo(l, x + 6, yf - 2, PANEL_W - 12, fila_h < FILA_H ? fila_h : FILA_H - 1, COL_ELEGIDA);
+            const int sube = fila_h < 11 ? fila_h - 9 : 2;       /* con las filas juntas, sin tapar las letras de la de arriba */
+            dibujo_rectangulo(l, x + 6, yf - sube, ancho - 12, fila_h < FILA_H ? fila_h : FILA_H - 1, COL_ELEGIDA);
             dibujo_texto(l, x + 10, yf + 1, ">", COL_BLANCO);
         }
-        dibujo_texto(l, x + 22, yf + 1, rotulo, sel ? COL_BLANCO : COL_TEXTO);
-        if (v[0]) dibujo_texto(l, x + PANEL_W - 12 - dibujo_largo(v), yf + 1, v, sel ? COL_BLANCO : COL_VALOR);
+        rotulo_que_quepa(l, x + 22, yf + 1, rotulo, ancho - 34 - (v[0] ? dibujo_largo(v) + 8 : 0), sel ? COL_BLANCO : COL_TEXTO);
+        if (v[0]) dibujo_texto(l, x + ancho - 12 - dibujo_largo(v), yf + 1, v, sel ? COL_BLANCO : COL_VALOR);
     }
     if (m->mensaje[0]) mensaje(l, y + alto - 34, m->mensaje, COL_MENSAJE);
     if (!m->pagina && !m->mensaje[0]) dibujo_centrado(l, y + alto - 34, "Retroceso rebobina  Tab acelera", COL_PISTA);

@@ -413,6 +413,13 @@ def comprobar_contra_mame(campos, sets, args, inf):
     por_nombre = {m.nombre: m for m in maquinas}
     tabla, _ = comun.tabla_de_sets(campos["Sets"])
     diferencias = []
+    try:
+        interruptores = comun.dips.de_ficha(campos.get("Almacenamiento", ""))
+        if interruptores is None:
+            diferencias.append("no trae los interruptores DIP (los escribe tools/alta/dips.py)")
+    except comun.dips.ErrorDips as e:
+        interruptores = None
+        diferencias.append(str(e))
     for nombre, (_, roms) in sets.items():
         m = por_nombre.get(nombre)
         if m is None:
@@ -420,6 +427,8 @@ def comprobar_contra_mame(campos, sets, args, inf):
             continue
         if nombre in tabla and tabla[nombre] != comun.fila_de_set(m):
             diferencias.append("%s: difiere su fila en la tabla de sets" % nombre)
+        if interruptores is not None and interruptores.get(nombre, []) != m.dips:
+            diferencias.append("%s: difieren sus interruptores DIP" % nombre)
         ficha = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in roms]
         mame_ = [(r.nombre, r.tam, r.crc, r.sha1, r.region, r.offset, r.estado, r.merge) for r in m.roms]
         if ficha != mame_:

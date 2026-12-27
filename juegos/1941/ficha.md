@@ -189,24 +189,30 @@ Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFC y C 0x9F.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - 2 Coins to Start, 1 to Continue (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Difficulty (por omisión: 3 (Normal))
-  - Level Up Timer (por omisión: More Slowly)
-  - Bullet's Speed (por omisión: Very Slow)
-  - Initial Vitality (por omisión: 3 Bars)
-  - Throttle Game Speed (por omisión: On)
-  - Unused (por omisión: Off)
-  - Free Play (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
-  - Service Mode (por omisión: Off)
+- **Con «Juego libre» y las monedas A en 3 por 1 el juego se puede caer, también en MAME** (medido el 27 de diciembre de 2026, con esos dos y otros nueve interruptores cambiados; quitar cualquiera de los dos lo evita). Unos 530 fotogramas después de encender, el 68000 escribe en una dirección impar, el juego vuelve de ese error y acaba ejecutando datos. Hasta ahí, todo es idéntico a MAME; después no, porque el marco que apila nuestro 68000 en ese error lleva otro PC. Excepción aceptada por el usuario el 2026-12-27: las pruebas no juntan esos dos valores (`NO_JUNTOS`, en `placas/comun/tests/interruptores.py`), y cada uno se compara en otras partidas.
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `1941`, `1941j`, `1941r1`, `1941u`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 18 | Level Up Timer | 18* More Slowly; 10 Slowly; 08 Quickly; 00 More Quickly | - |
+  | DSWB | 60 | Bullet's Speed | 60* Very Slow; 40 Slow; 20 Fast; 00 Very Fast | - |
+  | DSWB | 80 | Initial Vitality | 80* 3 Bars; 00 4 Bars | - |
+  | DSWC | 01 | Throttle Game Speed | 00 Off; 01* On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

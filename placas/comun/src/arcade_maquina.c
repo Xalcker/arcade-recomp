@@ -1,4 +1,5 @@
 /* La descripción de un juego (ver arcade_maquina.h) */
+#include <stdlib.h>
 #include <string.h>
 
 #include "arcade_maquina.h"
@@ -9,6 +10,56 @@ const ArcadeSet *arcade_set(const ArcadeSets *t, const char *set, char *err, siz
         if (strcmp(t->sets[i].set, set) == 0) return &t->sets[i];
     snprintf(err, errn, "set desconocido: %s (no es un set de %s)", set, t->id);
     return NULL;
+}
+
+const ArcadeDips *arcade_dips(const ArcadeSets *t, const char *set)
+{
+    const size_t n = strlen(set);
+    for (int i = 0; i < t->n_dips; i++)
+        for (const char *p = t->dips[i].sets; *p; p += strspn(p, " ")) {
+            const size_t k = strcspn(p, " ");
+            if (k == n && !memcmp(p, set, n)) return &t->dips[i];
+            p += k;
+        }
+    return NULL;
+}
+
+int arcade_dip_existe(const ArcadeDip *d, const uint8_t banco[ARCADE_BANCOS])
+{
+    return (banco[d->si_banco] & d->si_mascara) == d->si_bits;
+}
+
+int arcade_dip_puesto(const ArcadeDip *d, const uint8_t banco[ARCADE_BANCOS])
+{
+    for (int i = 0; i < d->n; i++)
+        if ((banco[d->banco] & d->mascara) == d->bits[i]) return i;
+    return -1;
+}
+
+void arcade_dip_poner(const ArcadeDip *d, uint8_t banco[ARCADE_BANCOS], int valor)
+{
+    if (valor < 0 || valor >= d->n) return;
+    banco[d->banco] = (uint8_t)((banco[d->banco] & ~d->mascara) | d->bits[valor]);
+}
+
+int arcade_dip_leer(const ArcadeSets *t, const char *texto, uint8_t banco[ARCADE_BANCOS], const char **fin)
+{
+    const size_t n = strcspn(texto, ":");
+    for (int i = 0; i < t->n_bancos; i++) {
+        if (strlen(t->bancos[i]) != n || memcmp(t->bancos[i], texto, n)) continue;
+        const char *p = texto + n;
+        char *f;
+        if (*p++ != ':') return 1;
+        const unsigned long mascara = strtoul(p, &f, 16);
+        if (f == p || *f != ':' || !mascara || mascara > 0xFF) return 1;
+        p = f + 1;
+        const unsigned long bits = strtoul(p, &f, 16);
+        if (f == p || (bits & ~mascara)) return 1;
+        banco[i] = (uint8_t)((banco[i] & ~mascara) | bits);
+        if (fin) *fin = f;
+        return 0;
+    }
+    return 1;
 }
 
 double arcade_cuadros_por_segundo(const ArcadeMaquina *m)

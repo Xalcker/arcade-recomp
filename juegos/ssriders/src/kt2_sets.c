@@ -230,4 +230,4 @@ static const ArcadeSet sets[] = {
     GAME("1991", ssridersuda, "ssriders", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Sunset Riders (4 Players ver UDA)", 0),
 };
 
-const ArcadeSets kt2_roms = { "ssriders", sets, 13, comunes, ROM_N(comunes) };
+const ArcadeSets kt2_roms = { "ssriders", sets, 13, comunes, ROM_N(comunes), NULL, 0, NULL, 0 };

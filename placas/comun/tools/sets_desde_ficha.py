@@ -20,6 +20,7 @@ tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dic
   ARCHIVO      (opcional) el .c, con %s para el id; si no, %s_sets.c
   COMUNES      (opcional) True: los trozos que llevan todos los sets van una sola vez
   JUGADORES    (opcional) {set: cuántos}, donde la placa hace a propósito algo distinto de MAME
+  DIPS_DE_F2   (opcional) los (banco, máscara) de los interruptores que ya mueve F2: no salen en el menú
   opciones(set)        (opcional) los bits de ArcadeSet.opciones, en C
   filas(roms, raro)    (opcional) los trozos de un set, si no basta con REGIONES: [(rom, región, modo, bits07, desde, largo, desp)].
                        `raro` es lo que juegos/<id>/tools/rarezas.py diga de ese set en RAREZAS, o {}
@@ -37,6 +38,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(AQUI)))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 import comun  # noqa: E402
+
+sys.path.insert(0, AQUI)
+import dips_menu  # noqa: E402
 
 YO = "placas/comun/tools/sets_desde_ficha.py"
 
@@ -181,6 +185,47 @@ def generar_json(juego, placa):
         YO, texto(juego), ",\n".join(de_sets))
 
 
+def interruptores_en_c(juego, placa, almacenamiento, nombres):
+    """([líneas de C], los cuatro últimos campos de ArcadeSets) con los interruptores que muestra el menú (dips_menu.py)."""
+    try:
+        por_set = comun.dips.de_ficha(almacenamiento)
+    except comun.dips.ErrorDips as e:
+        raise SystemExit("%s: %s" % (juego, e))
+    if por_set is None:
+        raise SystemExit("%s: la ficha no trae los interruptores (los escribe tools/alta/dips.py)" % juego)
+    bancos = dips_menu.bancos([d for s in nombres for d in por_set.get(s, [])])
+    grupos = {}
+    for s in nombres:
+        suyos = por_set.get(s, []), getattr(placa, "DIPS_DE_F2", ())
+        for aviso in dips_menu.avisos(*suyos):
+            print("aviso: %s, interruptores de %s: %s (placas/comun/tools/dips_menu.py)" % (juego, s, aviso), file=sys.stderr)
+        filas = tuple(dips_menu.filas(*suyos))
+        if filas:
+            grupos.setdefault(filas, []).append(s)
+    if not grupos:
+        return [], "NULL, 0, NULL, 0"
+    listas = {}         # los valores y sus bits, una vez cada uno aunque los usen varios interruptores
+    def lista(tipo, letra, elementos):
+        texto = "static const %s%%s[] = { %s };" % (tipo, ", ".join(elementos))
+        return listas.setdefault(texto, "%s%d" % (letra, sum(1 for x in listas.values() if x[0] == letra)))
+    tablas, renglones = [], []
+    for i, (filas, sets) in enumerate(grupos.items()):
+        tablas.append("static const ArcadeDip dips%d[] = {" % i)
+        for f in filas:
+            valores = lista("char *const ", "v", [cadena(v) for _, v in f.valores])
+            bits = lista("uint8_t ", "b", ["0x%02X" % b for b, _ in f.valores])
+            si = "%d, 0x%02X, 0x%02X" % ((bancos.index(f.solo_si[0]),) + f.solo_si[1:] if f.solo_si else (0, 0, 0))
+            tablas.append("    { %s, %s, %d, 0x%02X, 0x%02X, %s, ROM_N(%s), %s, %s }," % (
+                cadena(f.clave), cadena(f.nombre), bancos.index(f.banco), f.mascara, f.fabrica, si, bits, valores, bits))
+        tablas += ["};", ""]
+        renglones.append("    { %s, dips%d, ROM_N(dips%d) }," % (cadena(" ".join(sets)), i, i))
+    out = ["/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,",
+           " * máscara y bits) y valores */"]
+    out += [texto % nombre for texto, nombre in listas.items()] + [""] + tablas
+    out += ["static const ArcadeDips dips[] = {"] + renglones + ["};", "static const char *const bancos[] = { %s };" % ", ".join(map(cadena, bancos)), ""]
+    return out, "bancos, ROM_N(bancos), dips, ROM_N(dips)"
+
+
 def generar(juego, placa):
     """El <id>_sets.c."""
     campos, tabla, sets, nombres, trozos = leer(juego, placa)
@@ -210,7 +255,9 @@ def generar(juego, placa):
                      cadena(t.fabricante) + ",", cadena(t.titulo) + ",", "%d" % sin_volcado(placa, sets[s][1])])
     out += ["/* Año, set, padre, máquina, jugadores, botones, opciones, fabricante, título y cuántas de sus ROM no tiene volcadas MAME */",
             "static const ArcadeSet sets[] = {"] + tabla_en_c(game) + ["};", ""]
-    cuerpo = "{ %s, sets, %d, %s }" % (cadena(juego), len(nombres), "comunes, ROM_N(comunes)" if comunes else "NULL, 0")
+    tablas, campos_dips = interruptores_en_c(juego, placa, campos["Almacenamiento"], nombres)
+    out += tablas
+    cuerpo = "{ %s, sets, %d, %s, %s }" % (cadena(juego), len(nombres), "comunes, ROM_N(comunes)" if comunes else "NULL, 0", campos_dips)
     out += ["const ArcadeSets %s = %s;" % (placa.NOMBRE, cuerpo), ""]
     return "\n".join(out)
 

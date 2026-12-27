@@ -180,4 +180,40 @@ static const ArcadeSet sets[] = {
     GAME("1988", ddragon2u,  "ddragon2", dd_maquina, 2, 3, 0, "Technos Japan", "Double Dragon II: The Revenge (US)",          0),
 };
 
-const ArcadeSets dd_roms = { "ddragon2", sets, 4, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "1 mon = 1 créd", "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 5 créd" };
+static const uint8_t b0[] = { 0x00, 0x01, 0x02, 0x07, 0x06, 0x05, 0x04, 0x03 };
+static const uint8_t b1[] = { 0x00, 0x08, 0x10, 0x38, 0x30, 0x28, 0x20, 0x18 };
+static const char *const v1[] = { "Vertical", "Mesa" };
+static const uint8_t b2[] = { 0x40, 0x00 };
+static const char *const v2[] = { "No", "Sí" };
+static const uint8_t b3[] = { 0x80, 0x00 };
+static const char *const v3[] = { "Fácil", "Media", "Difícil", "Muy difícil" };
+static const uint8_t b4[] = { 0x01, 0x03, 0x02, 0x00 };
+static const uint8_t b5[] = { 0x00, 0x04 };
+static const char *const v4[] = { "Fácil", "Normal" };
+static const uint8_t b6[] = { 0x00, 0x08 };
+static const char *const v5[] = { "Muy rápido", "Rápido", "Normal", "Lento" };
+static const uint8_t b7[] = { 0x00, 0x10, 0x30, 0x20 };
+static const char *const v6[] = { "1", "2", "3", "4" };
+static const uint8_t b8[] = { 0xC0, 0x80, 0x40, 0x00 };
+
+static const ArcadeDip dips0[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "mueble", "Mueble", 0, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "pantalla_volteada", "Pantalla volteada", 0, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "dificultad", "Dificultad", 1, 0x03, 0x02, 0, 0x00, 0x00, ROM_N(b4), v3, b4 },
+    { "sonido_en_atraccion", "Sonido en atracción", 1, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b5), v2, b5 },
+    { "patada_huracan", "Patada huracán", 1, 0x08, 0x00, 0, 0x00, 0x00, ROM_N(b6), v4, b6 },
+    { "reloj", "Reloj", 1, 0x30, 0x10, 0, 0x00, 0x00, ROM_N(b7), v5, b7 },
+    { "vidas", "Vidas", 1, 0xC0, 0x80, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+};
+
+static const ArcadeDips dips[] = {
+    { "ddragon2 ddragon2bl ddragon2j ddragon2u", dips0, ROM_N(dips0) },
+};
+static const char *const bancos[] = { "DSW0", "DSW1" };
+
+const ArcadeSets dd_roms = { "ddragon2", sets, 4, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

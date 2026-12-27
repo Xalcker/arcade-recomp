@@ -36,6 +36,7 @@ class Pengo(programa_al_azar.AlAzar, compuertas.Compuertas, unittest.TestCase):
         "de nivel en nivel": (("--jugar", "--tableros"), {"MAME_ENTRADA": "jugar", "MAME_DIP": ":DSW1 20 20 00"}),
     }
     CUADROS_PARTIDA = 12000
+    CON_DIPS = ("--jugar", "--jugadores", "2"), {"MAME_ENTRADA": "jugar", "MAME_JUGADORES": "2"}
 
     @compuertas.compuerta(6)
     def test_g6_la_partida_grabada_pasa_dos_niveles_sin_perder_una_vida(self):

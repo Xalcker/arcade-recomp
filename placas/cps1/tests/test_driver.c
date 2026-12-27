@@ -11,6 +11,7 @@
 
 #include "arcade_juego.h"
 #include "crc32.h"
+#include "../../comun/tests/driver_dips.h"
 
 static int fallos;
 #define OK(c) do { if (!(c)) { fallos++; printf("FALLO línea %d: %s\n", __LINE__, #c); } } while (0)
@@ -112,6 +113,7 @@ int main(int argc, char **argv)
     free(despues);
     free(otra);
     arcade_juego.cerrar(m);
+    fallos += interruptores_mal(argv[1]);
     if (fallos) { printf("test_driver: %d fallos\n", fallos); return 1; }
     printf("test_driver: ok\n");
     return 0;

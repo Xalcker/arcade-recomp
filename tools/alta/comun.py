@@ -11,6 +11,9 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import namedtuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dips  # noqa: E402
+
 PENDIENTE = "POR COMPLETAR"
 
 # Campos de la ficha, en el orden del archivo, y la compuerta (0 a 7) en la que ya no puede quedar nada pendiente.
@@ -164,13 +167,10 @@ def leer_xml(texto):
                 (c.get("type", ""), c.get("player", ""), c.get("buttons", ""), c.get("ways", "")) for c in e.findall("control")
             ]
             inp = Entrada(e.get("players", ""), e.get("coins", ""), e.get("service", "no"), controles)
-        dips = []
-        for d in m.findall("dipswitch"):
-            por_omision = ""
-            for v in d.findall("dipvalue"):
-                if v.get("default") == "yes":
-                    por_omision = v.get("name", "")
-            dips.append((d.get("name", ""), por_omision))
+        try:
+            interruptores = dips.de_xml(m)
+        except dips.ErrorDips as e:
+            raise ErrorHerramienta("%s: %s" % (m.get("name", ""), e))
         devices = [d.get("name", "") for d in m.findall("device_ref")]
         drv = m.find("driver")
         descripcion = m.findtext("description") or ""
@@ -187,7 +187,7 @@ def leer_xml(texto):
                 chips,
                 displays,
                 inp,
-                dips,
+                interruptores,
                 devices,
                 len(m.findall("disk")),
             )

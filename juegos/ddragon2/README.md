@@ -32,8 +32,7 @@ Con `ARCADE_ROMS`, el build escribe el C del programa de tu set dentro de `build
 
 `ddragon2` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en [`frontal/README.md`](../../frontal/README.md). Los datos
 van a `arcade_datos/ddragon2/`. Juegan dos, con moneda y Start, y tres botones: el 1 pega hacia la izquierda, el 2 salta y el 3 pega hacia la derecha.
-De frente es un puñetazo y de espaldas, una patada. Los interruptores DIP quedan como de fábrica: todavía no están en el menú (en `ddragon2run`,
-`--dsw0` y `--dsw1`).
+De frente es un puñetazo y de espaldas, una patada. Los interruptores DIP se cambian en el menú (en `ddragon2run`, con `--dip`).
 
 La placa no guarda nada al apagar: los récords se pierden, como en el arcade. El estado guardado sirve para la misma versión del programa y el
 mismo set; si cambia cualquiera de los dos, se rechaza.

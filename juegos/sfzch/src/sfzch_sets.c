@@ -164,4 +164,4 @@ static const ArcadeSet sets[] = {
     GAME("1995", sfzbch, "sfzch", cps1_12mhz, 2, 6, 0, "Capcom", "Street Fighter Zero (CPS Changer, Brazil 950727)",                           0),
 };
 
-const ArcadeSets cps1_roms = { "sfzch", sets, 3, NULL, 0 };
+const ArcadeSets cps1_roms = { "sfzch", sets, 3, NULL, 0, NULL, 0, NULL, 0 };

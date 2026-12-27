@@ -20,4 +20,7 @@ int pengo_cargar_set(Pengo *g, const char *carpeta, const char *set, char *err, 
  * recompilador sin las ROM de ningún juego */
 int pengo_cargar_imagen(Pengo *g, const char *ruta, char *err, size_t errn);
 
+/* El byte de ese banco de interruptores (ArcadeSets.bancos): encender la placa no lo mueve */
+u8 *pengo_interruptor(Pengo *g, int banco);
+
 #endif

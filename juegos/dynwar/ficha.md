@@ -213,26 +213,31 @@ Tenchi wo Kurau (Japan)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFF y C 0xFF.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Unused (por omisión: Off)
-  - Free Play (por omisión: Off)
-  - Difficulty (por omisión: 4 (Normal))
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Turbo Mode (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `dynwar`, `dynwara`, `dynwarj`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 01 4 Coins/1 Credit; 02 3 Coins/1 Credit; 03 2 Coins/1 Credit; 00 2 Coins/1 Credit (1 to continue); 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits | - |
+  | DSWA | 38 | Coin B | 08 4 Coins/1 Credit; 10 3 Coins/1 Credit; 18 2 Coins/1 Credit; 00 2 Coins/1 Credit (1 to continue); 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits | - |
+  | DSWA | 40 | Unused | 40* Off; 00 On | - |
+  | DSWA | 80 | Free Play | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05 2; 06 3; 07* 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 10 | Unused | 10* Off; 00 On | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Freeze | 01* Off; 00 On | - |
+  | DSWC | 02 | Turbo Mode | 02* Off; 00 On | - |
+  | DSWC | 04 | Unused | 04* Off; 00 On | - |
+  | DSWC | 08 | Unused | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 00 Off; 20* On | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

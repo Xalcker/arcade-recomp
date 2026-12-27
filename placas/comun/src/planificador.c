@@ -29,6 +29,15 @@ typedef struct PLACA Placa;
 
 #define SEGUNDO 1000000000000000000u    /* en attosegundos */
 
+/* MAME guarda lo que dura un ciclo en attosegundos enteros, así que sus horas van una pizca por detrás de las exactas: un acceso que cae
+ * justo al empezar una muestra es todavía de la anterior (medido en una partida de 10 minutos de knights: a 1,4 millonésimas del borde) */
+uint64_t plan_muestra(uint64_t t, uint32_t hz, uint32_t reloj)
+{
+    const uint64_t entera = t * hz / reloj, resto = t * hz % reloj;
+    const double atraso = (double)t * hz * (double)(SEGUNDO % reloj) / 1e18;        /* en 1/reloj de muestra */
+    return entera && (double)resto < atraso ? entera - 1u : entera;
+}
+
 static uint64_t mcd(uint64_t a, uint64_t b)
 {
     while (b) {

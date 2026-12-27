@@ -498,23 +498,28 @@ Final Fight (USA 900613)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E): A 0xFF, B 0xF4 y C 0x9F, los mismos en los 13 sets.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - 2 Coins to Start, 1 to Continue (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Difficulty Level 1 (por omisión: Normal)
-  - Difficulty Level 2 (por omisión: Normal)
-  - Bonus Life (por omisión: 100k)
-  - Unused (por omisión: Off)
-  - Lives (por omisión: 2)
-  - Free Play (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `ffight`, `ffighta`, `ffightj`, `ffightj1`, `ffightj2`, `ffightj3`, `ffightj4`, `ffightjh`, `ffightu`, `ffightu1`, `ffightua`, `ffightub`, `ffightuc`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty Level 1 | 07 Easiest; 06 Easier; 05 Easy; 04* Normal; 03 Medium; 02 Hard; 01 Harder; 00 Hardest | - |
+  | DSWB | 18 | Difficulty Level 2 | 18 Easy; 10* Normal; 08 Hard; 00 Hardest | - |
+  | DSWB | 60 | Bonus Life | 60* 100k; 40 200k; 20 100k and every 200k; 00 None | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 03 | Lives | 00 1; 03* 2; 02 3; 01 4 | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

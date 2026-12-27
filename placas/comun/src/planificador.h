@@ -133,6 +133,9 @@ int plan_mandos(struct PLACA *g);
 /* El ciclo en que empieza la línea n del cuadro k (los dos desde 0; n, contada desde que empieza el cuadro) */
 uint64_t plan_ciclo(const Planificador *p, uint64_t k, uint32_t n);
 
+/* En qué muestra de un chip que las da a `hz` cae el ciclo t de una CPU que va a `reloj`, según la hora que le pone MAME */
+uint64_t plan_muestra(uint64_t t, uint32_t hz, uint32_t reloj);
+
 /* ¿Llevan el tiempo igual las dos placas? NULL si es así; si no, qué difiere (es de --mode validate) */
 const char *plan_comparar(const struct PLACA *a, const struct PLACA *b);
 

@@ -111,5 +111,6 @@ const RunPlaca run_placa = {
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = snowbros_oraculo_abrir,
     .estado = snowbros_estado, .audio = snowbros_sonido_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
+    .interruptor = snowbros_interruptor,
     .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES), .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
 };

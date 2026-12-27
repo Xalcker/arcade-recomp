@@ -20,7 +20,7 @@
 
 /* Los perfiles de los juegos, juntos: cada archivo define los mismos nombres, así que aquí se le cambian. La tabla de sets no hace
  * falta */
-const ArcadeSets cps1_roms = { "", 0, 0, 0, 0 };
+const ArcadeSets cps1_roms = { "", 0, 0, 0, 0, 0, 0, 0, 0 };
 #define cps1_juego juego_ffight
 #define PERFILES PERFILES_FFIGHT
 #include "../../../juegos/ffight/src/ffight_juego.c"
@@ -89,7 +89,7 @@ static void cargador(const char *dir)
         GAME_SIN_ROMS("1990", juegob, "juego", cps1_10mhz, 2, 6, 0, "Nadie", "Un clon"),
         GAME_SIN_ROMS("1990", nuevo,  "juego", cps1_12mhz, 2, 6, 0, "Nadie", "Otro clon"),
     };
-    const ArcadeSets roms = { "juego", sets, ROM_N(sets), todas, ROM_N(todas) };
+    const ArcadeSets roms = { "juego", sets, ROM_N(sets), todas, ROM_N(todas), NULL, 0, NULL, 0 };
     const Cps1Perfil perfiles[] = {
         { .sets = "juegoa juego", .es = { CPS1_ES_6_BOTONES_B21 }, .video = { .cpsb = &cps1_b21, .mapa = &cps1_stf29 } },
         { .sets = "juegob", .es = { CPS1_ES_3_BOTONES(0x20, 4) }, .video = { .cpsb = &cps1_b04, .mapa = &cps1_stf29 }, .ram_extra = 1 },
@@ -206,6 +206,7 @@ static void placa_de(const char *set)
     OK(p != NULL);
     if (!p) return;
     g.placa = &p->es;
+    memcpy(g.dip, p->es.dip, sizeof g.dip);
     g.video = &p->video;
 }
 
@@ -274,6 +275,9 @@ static void entradas_y_registros(void)
     OK(es(0x18) == 0xBFFF);
     g.prueba = 0;
     OK(es(0x1A) == 0xFFFF && es(0x1C) == 0xFCFF && es(0x1E) == 0x9FFF);      /* interruptores A, B y C */
+    *cps1_interruptor(&g, 1) = 0x3C;
+    OK(es(0x1A) == 0xFFFF && es(0x1C) == 0x3CFF && es(0x1E) == 0x9FFF);
+    *cps1_interruptor(&g, 1) = 0xFC;
     OK(es(0x172) == 0x0401);                    /* identificación del CPS-B de sf2 */
     m68k_wr16(&g, 0x800140, 7);
     OK(es(0x140) == 49);                        /* sin multiplicador, MAME contesta el cuadrado */

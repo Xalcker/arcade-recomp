@@ -90,6 +90,7 @@ typedef struct Cps1 {
     u16  pulsado[CPS1_JUGADORES];   /* CPS1_DER... */
     u8   monedas;               /* bit j: la moneda j está entrando */
     u8   servicio, prueba;
+    u8   dip[3];                /* los interruptores A, B y C, como se leen. Los de fábrica los pone el cargador */
     u8   ctl_monedas;           /* byte alto de 0x800030: contadores (bits 0-1) y entrada de monedas abierta (bits 2-3) */
     u8   monedas_abiertas;      /* ctl_monedas en el último vblank: ahí decide MAME si la moneda que entra se ve */
     u8   ctl_extra, extra_abiertas;     /* lo mismo para las monedas 3 y 4 (Cps1Placa.extra_cierre) */

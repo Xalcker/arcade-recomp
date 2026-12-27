@@ -164,7 +164,7 @@ Con el mismo comando entraron después otros catorce, y tampoco los ha jugado na
 | Juego | Jugadores | De particular |
 |---|---|---|
 | [1941: Counter Attack](juegos/1941/README.md) | 2 | Pantalla de pie |
-| [Captain Commando](juegos/captcomm/README.md) | 4 (de fábrica, 2) | |
+| [Captain Commando](juegos/captcomm/README.md) | 4 (de fábrica, 2: se cambia en el menú, en Interruptores) | |
 | [Carrier Air Wing](juegos/cawing/README.md) | 2 | |
 | [Dynasty Wars](juegos/dynwar/README.md) | 2 | |
 | [Ghouls'n Ghosts](juegos/ghouls/README.md) | 2 | |

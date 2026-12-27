@@ -52,7 +52,8 @@ static const ArcadeSet SETS[] = {
     GAME_SIN_ROMS("1990",  prueba,  NULL,     MAQUINA,   2, 1, 0, "Prueba", "Una prueba (World)"),
     GAME_SIN_ROMS("1991?", pruebaj, "prueba", MAQUINA_J, 4, 3, 0, "Prueba", "Una prueba (Japan)"),
 };
-static const ArcadeSets JUEGO = { "prueba", SETS, 2, COMUNES, 1 };
+static const char *const BANCOS[] = { "DSWA" };
+static const ArcadeSets JUEGO = { "prueba", SETS, 2, COMUNES, 1, BANCOS, 1, NULL, 0 };
 
 /* --- La placa --- */
 
@@ -222,6 +223,7 @@ static const uint8_t *dibujar(Prueba *g, long k)
 }
 
 static uint8_t *nvram(Prueba *g) { return g->nv; }
+static uint8_t *interruptor(Prueba *g, int banco) { (void)banco; return &g->interruptor; }
 static void antes(Prueba *g, long k) { if (k == 3) g->nv[0] = 0x33; }
 static void terminar(Prueba *g) { g->aud_n += 10; }
 static const char *revisar(const RunOpciones *o) { return o->seed == 13 ? "con la semilla 13 no" : NULL; }
@@ -258,5 +260,5 @@ const RunPlaca run_placa = {
     .frames = 20, .ram_base = DIR_RAM, .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar, .estado = estado, .audio = audio, .dibujar = dibujar,
     .resumen = resumen, .revisar = revisar, .video = video, .antes = antes, .terminar = terminar, .nvram = nvram, .nvram_tam = 4,
-    .regiones = REGIONES, .n_regiones = ROM_N(REGIONES), .letras = "ab.",
+    .regiones = REGIONES, .n_regiones = ROM_N(REGIONES), .letras = "ab.", .interruptor = interruptor,
 };

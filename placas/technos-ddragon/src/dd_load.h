@@ -29,4 +29,7 @@ int dd_cargar_set(Dd *g, const char *carpeta, const char *set, char *err, size_t
  * recompilador sin las ROM de ningún juego */
 int dd_cargar_imagen(Dd *g, const char *ruta, char *err, size_t errn);
 
+/* El byte de ese banco de interruptores (ArcadeSets.bancos): encender la placa no lo mueve */
+uint8_t *dd_interruptor(Dd *g, int banco);
+
 #endif

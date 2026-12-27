@@ -58,3 +58,5 @@ int puckman_cargar_imagen(Puckman *g, const char *ruta, char *err, size_t errn)
     g->dsw1 = PM_DSW1(puckman_roms.sets[0].opciones);
     return 0;
 }
+
+u8 *puckman_interruptor(Puckman *g, int banco) { (void)banco; return &g->dsw1; }

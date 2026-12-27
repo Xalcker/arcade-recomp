@@ -12,13 +12,18 @@ import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "oraculo"))
 import comun  # noqa: E402
+import dips  # noqa: E402
 import ficha_desde_mame  # noqa: E402
 import validar_juego  # noqa: E402
+
+sys.path.insert(0, os.path.join(dips.RAIZ, "placas", "comun", "tools"))
+import dips_menu  # noqa: E402
 
 # Contenido inventado de las "ROMs" del juego de prueba
 ROMS = {
@@ -212,6 +217,72 @@ class PruebasFicha(Base):
         rc, _, error = ejecutar(ficha_desde_mame, ["demo"])
         self.assertEqual(rc, 2)
         self.assertIn("MAME", error)
+
+
+DIPS_XML = '''<machine name="demo">
+<dipswitch name="Lives" tag="DSW1" mask="3">
+  <dipvalue name="3" value="3" default="yes"/><dipvalue name="5" value="1"/><dipvalue name="Infinite (Cheat)" value="0"/>
+</dipswitch>
+<dipswitch name="Game Mode" tag="DSW1" mask="128"><dipvalue name="Game" value="128" default="yes"/><dipvalue name="Test" value="0"/></dipswitch>
+<dipswitch name="Coin A" tag="DSW2" mask="15">
+  <dipvalue name="2 Coins/1 Credit" value="0"><condition tag="DSW1" mask="64" relation="eq" value="64"/></dipvalue>
+  <dipvalue name="1 Coin/1 Credit" value="15" default="yes"><condition tag="DSW1" mask="64" relation="eq" value="64"/></dipvalue>
+  <dipvalue name="1 Coin/6 Credits" value="15" default="yes"><condition tag="DSW1" mask="64" relation="eq" value="0"/></dipvalue>
+</dipswitch>
+<dipswitch name="Stage Select" tag="DSW1" mask="4">
+  <condition tag="DSW1" mask="128" relation="eq" value="0"/><dipvalue name="Off" value="4" default="yes"/><dipvalue name="On" value="0"/>
+</dipswitch>
+<dipswitch name="Invulnerability" tag="DSW1" mask="8"><dipvalue name="Off" value="8" default="yes"/><dipvalue name="On" value="0"/></dipswitch>
+<dipswitch name="Unused" tag="DSW1" mask="16"><dipvalue name="Off" value="16" default="yes"/><dipvalue name="On" value="0"/></dipswitch>
+<dipswitch name="Service Mode" tag="IN0" mask="4"><dipvalue name="Off" value="4" default="yes"/><dipvalue name="On" value="0"/></dipswitch>
+<dipswitch name="Turbo Lasers" tag="DSW2" mask="16"><dipvalue name="Off" value="16" default="yes"/><dipvalue name="On" value="0"/></dipswitch>
+</machine>'''
+
+
+class PruebasDips(unittest.TestCase):
+    """De los <dipswitch> de MAME a la tabla de la ficha, de vuelta, y de ahí al menú."""
+
+    def setUp(self):
+        self.dips = dips.de_xml(ET.fromstring(DIPS_XML))
+
+    def test_ida_y_vuelta(self):
+        self.assertEqual([d.nombre for d in self.dips].count("Coin A"), 2)         # una fila por cada caso
+        por_set = {"demo": self.dips, "demoa": self.dips, "demob": self.dips[:1], "democ": []}
+        ficha = "- Antes.\n%s\n- Después." % dips.a_texto(por_set)
+        self.assertEqual(dips.de_ficha(ficha), por_set)
+        self.assertEqual(dips.poner_en_ficha(ficha, por_set), ficha)
+        self.assertEqual(dips.poner_en_ficha("- Antes.\n- Interruptores DIP según MAME: Lives, Coin A.\n- Después.", por_set), ficha)
+
+    def test_ninguno(self):
+        self.assertEqual(dips.a_texto({"demo": []}), dips.NINGUNO)
+        a_mano = "- Interruptores DIP: ninguno según MAME. Los ajustes están en la EEPROM."
+        self.assertEqual(dips.de_ficha(a_mano), {})
+        self.assertEqual(dips.poner_en_ficha(a_mano, {"demo": []}), a_mano)       # lo que se agregó se respeta
+        self.assertIsNone(dips.de_ficha("- Interruptores DIP según MAME: Lives."))
+
+    def test_una_fila_mal_formada(self):
+        texto = dips.a_texto({"demo": self.dips})
+        for viejo, nuevo in (("| DSW1 | 03 |", "| DSW1 | 3 |"), ("03* 3", "3"), ("`demo`:", "demo:")):
+            with self.subTest(viejo=viejo), self.assertRaises(dips.ErrorDips):
+                dips.de_ficha(texto.replace(viejo, nuevo))
+
+    def test_lo_que_sale_en_el_menu(self):
+        filas = dips_menu.filas(self.dips)
+        self.assertEqual([(f.clave, f.nombre, f.solo_si) for f in filas], [
+            ("vidas", "Vidas", None), ("monedas_a", "Monedas A", ("DSW1", 0x40, 0x40)),
+            ("monedas_a", "Monedas A", ("DSW1", 0x40, 0)), ("turbo_lasers", "Turbo Lasers", None)])
+        self.assertEqual(filas[0].valores, ((3, "3"), (1, "5")))                    # sin el truco
+        self.assertEqual(filas[1].valores, ((0, "2 mon = 1 créd"), (15, "1 mon = 1 créd")))
+        self.assertEqual(dips_menu.avisos(self.dips), ["sin traducir: Turbo Lasers"])
+        self.assertEqual(dips_menu.bancos(self.dips), ["DSW1", "DSW2"])
+        self.assertNotIn("vidas", [f.clave for f in dips_menu.filas(self.dips, (("DSW1", 3),))])      # lo que ya mueve F2
+
+    def test_el_modo_de_prueba_no_sale_si_enciende_ayudas(self):
+        ayuda = next(d for d in self.dips if d.nombre == "Stage Select")       # solo vale en modo de prueba
+        sin = [d for d in self.dips if d is not ayuda]
+        for dips_, sale in ((self.dips, False), (sin, True), (sin + [ayuda._replace(nombre="Unused")], True)):
+            with self.subTest(dips=[d.nombre for d in dips_]):
+                self.assertEqual("modo" in [f.clave for f in dips_menu.filas(dips_)], sale)
 
 
 class PruebasValidar(Base):

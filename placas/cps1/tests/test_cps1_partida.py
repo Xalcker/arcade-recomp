@@ -24,6 +24,7 @@ import wave
 from test_cps1 import JUEGOS as TODOS
 from test_cps1 import (CPS1CHECK, CPS1RUN, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, SOLO, audio_distinto, compilador, compilar,
                        del_juego, ejecutar, mame_guardado, oraculo, sin_girar)
+import interruptores  # va después: test_cps1 es quien dice dónde está
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
@@ -178,17 +179,26 @@ class Comparador(Base):
     def mame_con(self, juego, s, carpeta, script, env, *extra):
         cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
+        env = dict(env)
+        dips = env.pop("MAME_DIP", None)
+        if dips:
+            interruptores.poner_en_mame(carpeta, s, dips)
         return mame_guardado.correr(cmd + list(extra), carpeta, dict(os.environ, **env), {s, juego}, 3600)
 
-    def comparar(self, juego, s, fotogramas, jugadores, capturas=False, modo="pelear"):
-        """'' si la partida (volcado, audio y, si se piden, capturas) es la de MAME; si no, qué difiere"""
+    def comparar(self, juego, s, fotogramas, jugadores, capturas=False, modo="pelear", dips=None):
+        """'' si la partida (volcado, audio y, si se piden, capturas) es la de MAME; si no, qué difiere. `dips` es una
+        interruptores.Partida"""
         semilla = str(semilla_de(juego))
         entrada = {"MAME_ENTRADA": modo, "MAME_JUGADORES": str(jugadores), "MAME_SEMILLA": semilla}
+        if dips:
+            entrada["MAME_DIP"] = dips.mame
         with tempfile.TemporaryDirectory() as d:
             nuestro, suyo, fotos, sus_fotos = (os.path.join(d, n) for n in ("nuestro", "mame", "fotos", "sus_fotos"))
             os.mkdir(fotos)
             os.mkdir(sus_fotos)
             args = ["--jugadores", str(jugadores), "--dump-frames", nuestro + ".txt", "--wav", nuestro + ".wav"]
+            if dips:
+                args += ["--dip", dips.dip]
             if capturas:
                 args += ["--png", fotos, "--cada", str(CADA)]
             r = self.jugar(juego, s, fotogramas, *args, entrada=modo)

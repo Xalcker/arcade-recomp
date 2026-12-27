@@ -209,6 +209,66 @@ class Ventana(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("opción no válida", r.stderr)
 
+    # De la partida al menú, a la página de los interruptores (tras la opción suelta y los ajustes) y `pasos` dentro de ella
+    def en_los_interruptores(self, *pasos):
+        todos = ["menu"] + ["m_aba"] * 8 + ["m_aceptar"] + list(pasos)
+        return "".join("%d %d %s\n" % (5 + 2 * i, 6 + 2 * i, a) for i, a in enumerate(todos))
+
+    def test_interruptores_dip(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        dip = os.path.join(d, "prueba_dip.dip")
+        _, c = self.jugar(self.en_los_interruptores("m_der", "m_atras"), 40, "--set", "prueba_dip", datos=d)
+        self.assertEqual((c["dip1"], c["dip2"], c["reinicios"]), (0xFF, 0x0F, 0))      # salir sin guardar no cambia nada
+        self.assertFalse(os.path.exists(dip))
+
+        guion = self.en_los_interruptores("m_der", "m_aba", "m_der", "m_aba", "m_aba", "m_aceptar")
+        r, c = self.jugar(guion, 50, "--set", "prueba_dip", datos=d)                   # cinco vidas y el otro modo
+        self.assertEqual((c["dip1"], c["dip2"], c["reinicios"]), (0x7D, 0x0F, 1), r.stderr)
+        with open(dip, encoding="utf-8") as f:
+            self.assertEqual(f.read().splitlines()[1:], ["DSW1:03:01   # Vidas: 5", "DSW1:80:00   # Modo: Generoso"])
+
+        r, c = self.jugar("", 3, "--set", "prueba_dip", datos=d)                       # la siguiente vez ya están así
+        self.assertEqual((c["dip1"], c["dip2"], c["reinicios"]), (0x7D, 0x0F, 0))
+        self.assertNotIn("no se entiende", r.stderr)
+
+        # Las monedas son ahora las del otro modo; y al volver todo a como viene, el archivo se queda sin ninguno
+        guion = self.en_los_interruptores("m_aba", "m_aba", "m_der", "m_aba", "m_aceptar")
+        _, c = self.jugar(guion, 50, "--set", "prueba_dip", datos=d)
+        self.assertEqual((c["dip1"], c["dip2"]), (0x7D, 0x00))
+        with open(dip, encoding="utf-8") as f:
+            self.assertIn("DSW2:0F:00   # Monedas: 1 mon = 2 créd\n", f.read())
+        guion = self.en_los_interruptores("m_izq", "m_aba", "m_izq", "m_aba", "m_izq", "m_aba", "m_aceptar")
+        _, c = self.jugar(guion, 50, "--set", "prueba_dip", datos=d)
+        self.assertEqual((c["dip1"], c["dip2"]), (0xFF, 0x0F))
+        with open(dip, encoding="utf-8") as f:
+            self.assertEqual(len(f.read().splitlines()), 1)
+
+    def test_interruptores_dip_con_lineas_malas(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        with open(os.path.join(d, "prueba_dip.dip"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("# mío\n\nDSW1:03:01\nDSW1:03:02\nDSW9:01:00\nDSW2:0F\nDSW2:0F:10\nDSW2:0F:00 x\n")
+        r, c = self.jugar("", 3, "--set", "prueba_dip", datos=d)
+        self.assertEqual((c["dip1"], c["dip2"]), (0xFD, 0x0F))
+        for linea in range(4, 9):
+            self.assertIn("no se entiende la línea %d" % linea, r.stderr)
+        self.assertNotIn("línea 3", r.stderr)
+        r, _ = self.jugar("", 3, datos=d)               # el set que no tiene interruptores no mira ese archivo
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_interruptores_dip_en_la_linea_de_ordenes(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        _, c = self.jugar("", 3, "--set", "prueba_dip", "--opcion", "vidas=1", "--opcion", "modo=Generoso", "--opcion", "monedas=0", datos=d)
+        self.assertEqual((c["dip1"], c["dip2"], c["reinicios"]), (0x7C, 0x00, 1))
+        self.assertFalse(os.path.exists(os.path.join(d, "prueba_dip.dip")))            # vale solo para esa vez
+        r, _ = self.jugar("", 3, "--opcion", "vidas=1")
+        self.assertIn("opción no válida", r.stderr)
+
+    def test_cargar_un_estado_no_mueve_los_interruptores(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        self.jugar("5 6 guardar\n", 10, "--set", "prueba_dip", datos=d)
+        r, c = self.jugar("5 6 cargar\n", 10, "--set", "prueba_dip", "--opcion", "vidas=5", datos=d)
+        self.assertEqual(c["dip1"], 0xFD, r.stderr)
+
     def test_interruptor_de_prueba(self):
         _, c = self.jugar("5 6 servicio\n", 10)
         self.assertEqual(c["prueba"], 1)

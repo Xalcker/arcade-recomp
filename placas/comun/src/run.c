@@ -31,7 +31,7 @@ static int sin_entrada, pila, describir, ayuda;
 static int comprobar, todos;
 static long instrucciones;
 static const char *volcar, *lecturas;
-static const char *partida, *ajeno;
+static const char *partida, *ajeno, *dips;
 
 static const RunOpcion COMUNES[] = {
     { "--set", RUN_TEXTO, &op.set, 0, "NOMBRE", "el set (por omisión, el padre)" },
@@ -76,7 +76,10 @@ static const RunOpcion DE_NVRAM[] = {
 static const RunOpcion DE_PARTIDA[] = {
     { "--partida", RUN_TEXTO, &partida, 0, "ARCHIVO", "una partida grabada: una letra cada 8 fotogramas, para la entrada que la usa" },
 };
-enum { GRUPOS = 5 };
+static const RunOpcion DE_DIP[] = {
+    { "--dip", RUN_TEXTO, &dips, 0, "BANCO:MM:VV,...", "pone esos bits de un banco de interruptores (la máscara y los bits, en hexadecimal)" },
+};
+enum { GRUPOS = 6 };
 
 /* Las opciones que tiene este programa, por grupos: cuántas hay en el grupo i */
 static int grupo(int i, const RunOpcion **t)
@@ -90,6 +93,7 @@ static int grupo(int i, const RunOpcion **t)
     }
     case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
     case 3: *t = DE_PARTIDA; return run_placa.letras ? ROM_N(DE_PARTIDA) : 0;
+    case 4: *t = DE_DIP; return run_placa.interruptor && run_placa.sets->n_bancos ? ROM_N(DE_DIP) : 0;
     default: *t = run_placa.opciones; return run_placa.n_opciones;
     }
 }
@@ -477,6 +481,18 @@ static void preparar(Placa *p, long k)
     if (run_placa.antes) run_placa.antes(p, k);
 }
 
+/* Los interruptores de --dip. Encender la placa no los mueve, así que valen puestos después. 0 si va bien */
+static int poner_dips(Placa *p)
+{
+    uint8_t banco[ARCADE_BANCOS] = { 0 };
+    const char *fin = dips;
+    for (int i = 0; i < run_placa.sets->n_bancos; i++) banco[i] = *run_placa.interruptor(p, i);
+    for (const char *t = dips; *fin; t = fin + 1)
+        if (arcade_dip_leer(run_placa.sets, t, banco, &fin) || (*fin && *fin != ',')) return falla("--dip no entiende «%s»", t);
+    for (int i = 0; i < run_placa.sets->n_bancos; i++) *run_placa.interruptor(p, i) = banco[i];
+    return 0;
+}
+
 /* Carga una de las dos placas, con el estado de --estado-cargar. 0 si va bien */
 static int cargar(Placa *p, const uint8_t *nvram)
 {
@@ -487,6 +503,7 @@ static int cargar(Placa *p, const uint8_t *nvram)
         if (roms_imagen(ajeno, rom.tam, &rom, 1, err, sizeof err)) return falla("%s", err);
         plan_encender(p, maquina);      /* otra vez: el 68000 saca del programa su primer PC */
     }
+    if (dips && poner_dips(p)) return 1;
     if (!estado_cargar) return 0;
     EstadoPlaca e;
     run_placa.estado(p, &e);

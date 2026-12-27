@@ -8,9 +8,9 @@
  *
  * La memoria no volátil y los estados van a la carpeta de datos (arcade_datos/<juego> por omisión), un archivo por set: <set>.nv,
  * <set>.sav (la ranura 0) y <set>.1.sav a <set>.9.sav. Las opciones del juego que no viven en la memoria no volátil van en
- * opciones.ini, en la misma carpeta. La configuración común (teclas, volumen, pantalla completa y filtro) va en
- * arcade_datos/arcade.ini; con --datos, en esa carpeta. El audio marca el ritmo: la emulación espera cuando hay cuatro cuadros de
- * audio sin reproducir; sin audio, al rebobinar y en el avance rápido se usa el reloj.
+ * opciones.ini, en la misma carpeta, y los interruptores DIP, en <set>.dip. La configuración común (teclas, volumen, pantalla
+ * completa y filtro) va en arcade_datos/arcade.ini; con --datos, en esa carpeta. El audio marca el ritmo: la emulación espera cuando
+ * hay cuatro cuadros de audio sin reproducir; sin audio, al rebobinar y en el avance rápido se usa el reloj.
  *
  * Para probar sin tocar nada: --cuadros N sale tras N vueltas y no abre avisos; --guion ARCHIVO sustituye al teclado y a los
  * mandos (logica.h); --sin-ritmo corre tan rápido como pueda; --foto guarda al salir lo que se ve en la ventana. Una vuelta es un
@@ -34,6 +34,7 @@
 #include "config.h"
 #include "controles.h"
 #include "foto.h"
+#include "interruptores.h"
 #include "logica.h"
 #include "menu.h"
 #include "rebobinado.h"
@@ -71,8 +72,10 @@ static struct {
     Rebobinado *rebobinado;
     uint8_t *instantanea;
     size_t instantanea_max;
-    const ArcadePagina *paginas;    /* las opciones propias del juego */
+    ArcadePagina paginas[ARCADE_PAGINAS];   /* las opciones propias del juego y, al final, sus interruptores DIP */
     int n_paginas;
+    Interruptores dips;
+    int pag_dips;                   /* cuál es la de los interruptores, o -1 */
     int ancho;                  /* el de la textura: el de la imagen del juego ahora */
     int prueba;                 /* el interruptor de prueba de la placa */
 } p;
@@ -165,8 +168,45 @@ static void encender(void)
 /* ---------- opciones del juego ---------- */
 static void opciones_pedir(void)
 {
-    p.n_paginas = p.j->paginas ? p.j->paginas(p.m, &p.paginas) : 0;
+    const ArcadePagina *suyas = NULL;
+    p.n_paginas = p.j->paginas ? p.j->paginas(p.m, &suyas) : 0;
     if (p.n_paginas > ARCADE_PAGINAS) p.n_paginas = ARCADE_PAGINAS;
+    for (int i = 0; i < p.n_paginas; i++) p.paginas[i] = suyas[i];
+    p.pag_dips = -1;
+    interruptores_mirar(&p.dips);
+    if (!p.dips.pagina.n || p.n_paginas == ARCADE_PAGINAS) return;
+    p.pag_dips = p.n_paginas++;
+    p.paginas[p.pag_dips] = p.dips.pagina;
+}
+
+static int opcion_puesta(int pag, int op) { return pag == p.pag_dips ? interruptores_puesto(&p.dips, op) : p.j->opcion(p.m, pag, op); }
+
+static void opcion_poner(int pag, int op, int valor)
+{
+    if (pag == p.pag_dips) interruptores_poner(&p.dips, op, valor);
+    else p.j->poner(p.m, pag, op, valor);
+}
+
+/* <set>.dip: los interruptores que no están como de fábrica (interruptores.h) */
+static void dips_leer(void)
+{
+    char ruta[600], linea[256];
+    snprintf(ruta, sizeof ruta, "%s/%s.dip", p.datos, p.fila->set);
+    FILE *f = fopen(ruta, "r");
+    if (!f) return;
+    for (int numero = 1; fgets(linea, sizeof linea, f); numero++) {
+        linea[strcspn(linea, "\r\n")] = 0;
+        if (interruptores_linea(&p.dips, linea)) fprintf(stderr, "%s: no se entiende la línea %d\n", ruta, numero);
+    }
+    fclose(f);
+}
+
+static void dips_guardar(void)
+{
+    char ruta[600], texto[2048];
+    const size_t n = interruptores_texto(&p.dips, texto, sizeof texto);
+    snprintf(ruta, sizeof ruta, "%s/%s.dip", p.datos, p.fila->set);
+    if (escribir_archivo(ruta, (const uint8_t *)texto, n)) fprintf(stderr, "no se pudo guardar %s\n", ruta);
 }
 
 /* 0 si hay una opción con esa clave */
@@ -220,7 +260,7 @@ static void opciones_leer(void)
             long v = strtol(valor, &fin, 10);
             if (*valor && !*fin && !opcion_buscar(linea, &pag, &op) && !p.paginas[pag].reinicia &&
                 v >= 0 && v < p.paginas[pag].opcion[op].n) {
-                p.j->poner(p.m, pag, op, (int)v);
+                opcion_poner(pag, op, (int)v);
                 bien = 1;
             }
         }
@@ -238,7 +278,7 @@ static void opciones_guardar(void)
         for (int op = 0; !p.paginas[pag].reinicia && op < p.paginas[pag].n; op++)
             if (n < sizeof texto)
                 n += (size_t)snprintf(texto + n, sizeof texto - n, "%s=%d\n", p.paginas[pag].opcion[op].clave,
-                                      p.j->opcion(p.m, pag, op));
+                                      opcion_puesta(pag, op));
     if (n >= sizeof texto) n = sizeof texto - 1;
     snprintf(ruta, sizeof ruta, "%s/opciones.ini", p.datos);
     if (escribir_archivo(ruta, (const uint8_t *)texto, n)) fprintf(stderr, "no se pudo guardar %s\n", ruta);
@@ -257,8 +297,9 @@ static int opciones_pedidas(const char *const *pedidas, int n)
             if (!opcion_buscar(clave, &pag, &op)) v = opcion_valor(&p.paginas[pag].opcion[op], valor + 1);
         }
         if (v < 0) { fprintf(stderr, "opción no válida: %s\n", pedidas[i]); return 1; }
-        p.j->poner(p.m, pag, op, v);
+        opcion_poner(pag, op, v);
         reiniciar_luego |= p.paginas[pag].reinicia;
+        if (pag == p.pag_dips) opciones_pedir();    /* qué interruptores hay puede depender de este */
     }
     if (reiniciar_luego) p.j->reiniciar(p.m);       /* la placa las lee al arrancar */
     return 0;
@@ -354,13 +395,14 @@ static void volumen(void)
 /* ---------- menú ---------- */
 static void abrir_menu(void)
 {
+    opciones_pedir();
     menu_abrir(&p.menu, p.ranura, p.cfg.volumen, (SDL_GetWindowFlags(p.ventana) & SDL_WINDOW_FULLSCREEN) != 0,
                ranuras_ocupadas());
     menu_botones(&p.menu, p.fila->botones);
     menu_opciones(&p.menu, p.paginas, p.n_paginas);
     for (int pag = 0; pag < p.n_paginas; pag++)
         for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++)
-            p.menu.valor[pag][op] = p.j->opcion(p.m, pag, op);
+            p.menu.valor[pag][op] = opcion_puesta(pag, op);
     p.en_menu = 1;
     p.nota_hasta = 0;
 }
@@ -385,18 +427,19 @@ static void refrescar_imagen(void);
 static void cambiar_opcion(void)
 {
     int pag = p.menu.pag, op = p.menu.op;
-    p.j->poner(p.m, pag, op, p.menu.valor[pag][op]);
-    p.menu.valor[pag][op] = p.j->opcion(p.m, pag, op);
+    opcion_poner(pag, op, p.menu.valor[pag][op]);
+    p.menu.valor[pag][op] = opcion_puesta(pag, op);
     opciones_guardar();
     if (p.rebobinado) rebobinado_olvidar(p.rebobinado);
     refrescar_imagen();
 }
 
-/* «Guardar y reiniciar»: las opciones de la memoria no volátil */
+/* «Guardar y reiniciar»: las opciones de la memoria no volátil, o los interruptores */
 static void aplicar_pagina(void)
 {
     int pag = p.menu.pag;
-    for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++) p.j->poner(p.m, pag, op, p.menu.valor[pag][op]);
+    for (int op = 0; op < p.paginas[pag].n && op < ARCADE_OPCIONES; op++) opcion_poner(pag, op, p.menu.valor[pag][op]);
+    if (pag == p.pag_dips) dips_guardar();
     p.j->reiniciar(p.m);
     guardar_nv();
     if (p.audio) SDL_ClearAudioStream(p.audio);
@@ -694,6 +737,8 @@ int main(int argc, char **argv)
     }
     CREAR_CARPETA(p.datos);
     encender();
+    interruptores_iniciar(&p.dips, p.j, p.m, p.fila->set);
+    dips_leer();
     opciones_pedir();
     opciones_leer();
     if (opciones_pedidas(pedidas, n_pedidas)) { p.j->cerrar(p.m); return 2; }

@@ -142,4 +142,4 @@ static const ArcadeSet sets[] = {
     GAME("1992", xmenua,  "xmen", xmen_maquina, 4, 3, 0, "Konami", "X-Men (4 Players ver UEB)", 0),
 };
 
-const ArcadeSets xmen_roms = { "xmen", sets, 11, comunes, ROM_N(comunes) };
+const ArcadeSets xmen_roms = { "xmen", sets, 11, comunes, ROM_N(comunes), NULL, 0, NULL, 0 };

@@ -155,18 +155,43 @@ Snow Bros. - Nick & Tom (Japan)
 - Imagen de fábrica: ninguna (el set no trae). Los récords no sobreviven a apagar la máquina.
 - **Estado guardado (G7):** `src/snowbros_estado.c` guarda toda la placa (68000, Z80, YM3812, memorias, sprites y el audio pendiente) sin las ROM ni los DIP, con el CRC-32 del programa: el estado de otro set o dañado se rechaza sin tocar la placa. Cargarlo y seguir da la misma imagen, el mismo audio y el mismo estado que no haber cortado (`placas/comun/tests/test_driver.c`, con ROM, y `test_snowbros.c`, sin ella).
 - Byte bajo de DSW1 de fábrica: 0xFE en `snowbros`, `snowbrosa`, `snowbrosb` y `snowbrosc`; 0xFF en `snowbrosd` y `snowbrosj`, cuyo bit 0 no es la región sino «Unknown» (de fábrica en 1). DSW2: 0xFF en todos.
-- Interruptores DIP:
-  - Region (por omisión: Europe)
-  - Flip Screen (por omisión: Off)
-  - Service Mode (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/2 Credits)
-  - Difficulty (por omisión: Normal)
-  - Bonus Life (por omisión: 100k Only)
-  - Lives (por omisión: 3)
-  - Invulnerability (por omisión: Off)
-  - Allow Continue (por omisión: Yes)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `snowbros`, `snowbrosa`, `snowbrosb`, `snowbrosc`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 01 | Region | 00* Europe; 01 America (Romstar license) | - |
+  | DSW1 | 02 | Flip Screen | 02* Off; 00 On | - |
+  | DSW1 | 04 | Service Mode | 04* Off; 00 On | - |
+  | DSW1 | 08 | Demo Sounds | 00 Off; 08* On | - |
+  | DSW1 | 30 | Coin A | 00 4 Coins/1 Credit; 10 3 Coins/1 Credit; 20 2 Coins/1 Credit; 30* 1 Coin/1 Credit | DSW1 01 = 00 |
+  | DSW1 | 30 | Coin A | 10 2 Coins/1 Credit; 30* 1 Coin/1 Credit; 00 2 Coins/3 Credits; 20 1 Coin/2 Credits | DSW1 01 = 01 |
+  | DSW1 | C0 | Coin B | 40 2 Coins/1 Credit; C0* 1 Coin/1 Credit; 00 2 Coins/3 Credits; 80 1 Coin/2 Credits | DSW1 01 = 01 |
+  | DSW1 | C0 | Coin B | C0* 1 Coin/2 Credits; 80 1 Coin/3 Credits; 40 1 Coin/4 Credits; 00 1 Coin/6 Credits | DSW1 01 = 00 |
+  | DSW2 | 03 | Difficulty | 02 Easy; 03* Normal; 01 Hard; 00 Hardest | - |
+  | DSW2 | 0C | Bonus Life | 04 100k and every 200k; 0C* 100k Only; 08 200k Only; 00 None | - |
+  | DSW2 | 30 | Lives | 20 1; 00 2; 30* 3; 10 4 | - |
+  | DSW2 | 40 | Invulnerability | 40* Off; 00 On | - |
+  | DSW2 | 80 | Allow Continue | 00 No; 80* Yes | - |
+
+  `snowbrosd`, `snowbrosj`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 01 | Unknown | 00 Off; 01* On | - |
+  | DSW1 | 02 | Flip Screen | 02* Off; 00 On | - |
+  | DSW1 | 04 | Service Mode | 04* Off; 00 On | - |
+  | DSW1 | 08 | Demo Sounds | 00 Off; 08* On | - |
+  | DSW1 | 30 | Coin A | 00 4 Coins/1 Credit; 10 3 Coins/1 Credit; 20 2 Coins/1 Credit; 30* 1 Coin/1 Credit | DSW1 01 = 00 |
+  | DSW1 | 30 | Coin A | 10 2 Coins/1 Credit; 30* 1 Coin/1 Credit; 00 2 Coins/3 Credits; 20 1 Coin/2 Credits | DSW1 01 = 01 |
+  | DSW1 | C0 | Coin B | 40 2 Coins/1 Credit; C0* 1 Coin/1 Credit; 00 2 Coins/3 Credits; 80 1 Coin/2 Credits | DSW1 01 = 01 |
+  | DSW1 | C0 | Coin B | C0* 1 Coin/2 Credits; 80 1 Coin/3 Credits; 40 1 Coin/4 Credits; 00 1 Coin/6 Credits | DSW1 01 = 00 |
+  | DSW2 | 03 | Difficulty | 02 Easy; 03* Normal; 01 Hard; 00 Hardest | - |
+  | DSW2 | 0C | Bonus Life | 04 100k and every 200k; 0C* 100k Only; 08 200k Only; 00 None | - |
+  | DSW2 | 30 | Lives | 20 1; 00 2; 30* 3; 10 4 | - |
+  | DSW2 | 40 | Invulnerability | 40* Off; 00 On | - |
+  | DSW2 | 80 | Allow Continue | 00 No; 80* Yes | - |
 
 ## Entradas
 
@@ -176,7 +201,7 @@ Snow Bros. - Nick & Tom (Japan)
 - Entrada de prueba del oráculo: la misma en `mame/volcado_cuadros.lua` y en `snowbrosrun`, por fotograma k contado desde 0. **Moneda 1:** pulsada los fotogramas k con k mod 500 entre 300 y 302. **Start 1:** los de 330 a 332. **P1:** el mando `((k / 40) * 7 + 1) mod 8` (bits 0-6: arriba, abajo, izquierda, derecha, B1, B2 y B3; el 7 no pulsa nada), pulsado los fotogramas con k mod 40 menor que 8. P2, sin tocar. Con la semilla 1 (la de la ficha) la partida arranca.
 - **Entrada de partida (G6):** `snowbrosrun --avanzar [--jugadores N]` y, en MAME, `MAME_ENTRADA=avanzar` y `MAME_JUGADORES` (`mame/entrada.lua`, que cargan el volcado y las capturas). Cada jugador mete su moneda y su Start cada 500 fotogramas (fotograma 300 y 330; el segundo, 12 después) y, sin parar, camina 90 fotogramas a cada lado, salta cada 48 (6 pulsado) y dispara 4 de cada 8. La invulnerabilidad es el bit 6 de DSW2 en 0 (`--dsw2 BF`, `MAME_DSW2=BF`).
 - **Partidas comparadas con MAME (G6):** 12 partidas de dos jugadores y 30 000 fotogramas (522 s), los 6 sets invulnerables (`--dsw2 BF`) y de fábrica: sin excepciones ni reinicios del perro guardián. En las 12 la RAM, la paleta, la RAM de sprites, la RAM sin la pila, los eventos (de 6,0 a 6,2 millones por partida) y las 300 capturas (una cada 100) son idénticos a MAME. Quedan dos diferencias, medidas:
-  - **Audio, en 8 de las 12:** unos pocos miles de muestras (la que más, 75 814 de 25,2 millones) en tramos de milisegundos. MAME trunca el periodo del reloj del Z80 a 166 666 666 666 as y en 500 s su reloj se adelanta una fracción de ciclo, con lo que una escritura al YM3812 puede caer en la muestra vecina. Compilado con ese reloj truncado, el WAV sale idéntico en las 8. Se conserva el reloj exacto, como en CPS1.
+  - **Audio, en 8 de las 12:** unos pocos miles de muestras (la que más, 75 814 de 25,2 millones) en tramos de milisegundos. MAME trunca el periodo del reloj del Z80 a 166 666 666 666 as y en 500 s su reloj se adelanta una fracción de ciclo, con lo que una escritura al YM3812 puede caer en la muestra vecina. Compilado con ese reloj truncado, el WAV sale idéntico en las 8. Desde el 27 de diciembre de 2026 la hora de cada escritura se cuenta así (`plan_muestra`, la misma cuenta que CPS1).
   - **RAM del Z80, en 2 cuadros (8280 y 9675) de las de fábrica de `snowbrosa`, `b`, `c` y `d`:** un byte de una pila ya abandonada. De las 53 122 interrupciones del Z80 de la partida de `snowbrosa`, solo 2 difieren: una NMI que MAME atiende una instrucción (`EX (SP),HL`) después. En las dos la escritura del latch cae 0,75 T después de una frontera de instrucción, igual que en otras 383 en las que MAME sí la atiende en esa frontera: depende de cómo MAME reparte el tiempo entre las dos CPU y no se reproduce con una regla.
 - **Hasta dónde llega la entrada automática:** con un jugador invulnerable supera varios pisos en 30 000 fotogramas; con dos se queda casi siempre en el primero. Los jefes no se han comparado.
 

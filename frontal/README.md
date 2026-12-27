@@ -33,7 +33,8 @@ misma medida). La memoria no volátil, los estados guardados y las opciones van 
 que lo ejecutes); la memoria y los estados, un archivo por set.
 
 `--opcion` pone una de las [opciones propias del juego](#opciones-propias-de-un-juego) al arrancar, con su valor como sale en el
-menú o por su posición desde 0: `--opcion invencible=1`. Las de la memoria no volátil reinician la placa antes de empezar.
+menú o por su posición desde 0: `--opcion invencible=1`. Las de la memoria no volátil reinician la placa antes de empezar. También pone
+los [interruptores DIP](#los-interruptores-dip), solo por esa vez: `--opcion jugadores=4`.
 
 ### Teclas
 
@@ -67,8 +68,8 @@ Las del programa son fijas y no se le pueden dar a un jugador:
 ### Menú
 
 Pausa el juego y sirve para continuar, guardar y cargar en las diez ranuras, reiniciar, subir o bajar el volumen, poner pantalla
-completa, las opciones propias del juego, cambiar las teclas y salir. Se mueve con las flechas (izquierda y derecha cambian la ranura, el volumen y el jugador),
-Enter o Espacio aceptan y Esc vuelve.
+completa, las opciones propias del juego y sus interruptores DIP, cambiar las teclas y salir. Se mueve con las flechas (izquierda y
+derecha cambian la ranura, el volumen y el jugador), Enter o Espacio aceptan y Esc vuelve.
 
 Para cambiar una tecla: **Controles**, elige el jugador y el control, Enter, y pulsa la tecla nueva. Si otro control ya la usaba,
 se intercambian.
@@ -84,6 +85,24 @@ El juego las declara y el menú común las muestra; hoy solo Simpsons tiene. Las
 - Las que se aplican al momento se guardan en `arcade_datos/<juego>/opciones.ini`. Hoy ningún juego tiene de estas.
 - Las que la placa lee al arrancar (los ajustes del juego, que viven en su EEPROM) se cambian en su página y se aplican juntas con
   **Guardar y reiniciar**, que reinicia la partida y borra la historia del rebobinado. **Volver** las descarta.
+
+### Los interruptores DIP
+
+Los que tenía la placa del arcade para el operador: la dificultad, las vidas, cuánto da cada moneda, el sonido en la atracción, la
+pantalla volteada... Los tienen todos los juegos menos los que guardan sus ajustes en una EEPROM (Simpsons, Sunset Riders, TMNT2 y
+X-Men) y Street Fighter Alpha, que en MAME solo trae uno que no se sabe qué hace. Están en el menú, en **Interruptores (DIP)**.
+
+- Se eligen juntos y se aplican con **Guardar y reiniciar**, porque los juegos los leen al arrancar. **Volver** los descarta.
+- Se guardan en `arcade_datos/<juego>/<set>.dip`, solo los que no están como de fábrica, y la próxima vez el juego ya arranca con ellos.
+  Es un texto con una línea por interruptor (`DSWB:C0:00   # Jugadores: 4`: el banco, la máscara y los bits que lee el juego). Bórralo
+  para volver a los de fábrica.
+- Cargar un estado no los mueve, como no los movería apagar la máquina.
+- El de prueba es **F2** en los juegos que lo tienen aparte.
+- No salen los que MAME llama «Unused» o «Unknown», las ayudas de depuración que solo valen en el modo de prueba (ni ese modo en Willow y
+  en `ghoulsu`, donde las encendería), ni los trucos (vidas infinitas, invulnerabilidad): aquí, por ahora, no hay trucos.
+
+Un juego no programa nada de esto. La tabla sale de su ficha, que `tools/alta/dips.py` llena desde MAME, con los nombres en español de
+`placas/comun/tools/dips_menu.py`; su driver solo dice dónde está el byte de cada banco (`interruptor`, en `arcade_juego.h`).
 
 ### Mandos
 

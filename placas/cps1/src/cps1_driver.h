@@ -26,12 +26,14 @@ int cps1_drv_estado_cargar(void *m, const uint8_t *src, size_t n, char *err, siz
 size_t cps1_drv_nv(const void *m, uint8_t *dst, size_t max);
 int cps1_drv_servicio(void *m);
 const char *cps1_drv_error(const void *m);
+uint8_t *cps1_drv_interruptor(void *m, int banco);
 
 #define CPS1_ARCADE_(servicio_) \
     const ArcadeJuego arcade_juego = { \
         &cps1_roms, CPS1_SET_RECOMP, cps1_drv_abrir, cps1_drv_cerrar, cps1_drv_recompilado, cps1_drv_encender, \
         cps1_drv_reiniciar, cps1_drv_cuadro, cps1_drv_imagen, cps1_drv_audio, cps1_drv_estado_tam, cps1_drv_estado_guardar, \
-        cps1_drv_estado_cargar, cps1_drv_nv, .servicio = servicio_, .error = cps1_drv_error }
+        cps1_drv_estado_cargar, cps1_drv_nv, .servicio = servicio_, .error = cps1_drv_error, \
+        .interruptor = cps1_drv_interruptor }
 
 #define CPS1_ARCADE_JUEGO CPS1_ARCADE_(cps1_drv_servicio)
 

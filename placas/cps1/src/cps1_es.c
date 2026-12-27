@@ -118,7 +118,7 @@ u16 cps1_es_leer(const Cps1 *g, u32 desp)
     if (!p) return 0;
     if (desp >= p->in1 && desp < p->in1 + (p->in1 ? 2u : 8u)) return in1(g);
     if (desp == p->in0) return in0(g);
-    if (desp > p->in0 && desp <= p->in0 + 6u) return palabra(p, p->dip[(desp - p->in0) / 2 - 1]);
+    if (desp > p->in0 && desp <= p->in0 + 6u) return palabra(p, g->dip[(desp - p->in0) / 2 - 1]);
     int reg = en_cpsb(p, desp);
     if (reg >= 0) return cpsb_leer(g, reg);
     if (p->in2_forma != CPS1_IN2_NADA && desp == p->in2) return in2(g);      /* IN2 fuera del CPS-B */

@@ -202,16 +202,21 @@ Double Dragon II: The Revenge (US)
 
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: ninguna. La placa no guarda nada al apagarse.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Cabinet (por omisión: Upright)
-  - Flip Screen (por omisión: Off)
-  - Difficulty (por omisión: Hard)
-  - Demo Sounds (por omisión: On)
-  - Hurricane Kick (por omisión: Easy)
-  - Timer (por omisión: Fast)
-  - Lives (por omisión: 2)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `ddragon2`, `ddragon2bl`, `ddragon2j`, `ddragon2u`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW0 | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/5 Credits | - |
+  | DSW0 | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/5 Credits | - |
+  | DSW0 | 40 | Cabinet | 40* Upright; 00 Cocktail | - |
+  | DSW0 | 80 | Flip Screen | 80* Off; 00 On | - |
+  | DSW1 | 03 | Difficulty | 01 Easy; 03 Medium; 02* Hard; 00 Hardest | - |
+  | DSW1 | 04 | Demo Sounds | 00 Off; 04* On | - |
+  | DSW1 | 08 | Hurricane Kick | 00* Easy; 08 Normal | - |
+  | DSW1 | 30 | Timer | 00 Very Fast; 10* Fast; 30 Normal; 20 Slow | - |
+  | DSW1 | C0 | Lives | C0 1; 80* 2; 40 3; 00 4 | - |
 
 ## Entradas
 

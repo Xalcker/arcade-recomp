@@ -127,8 +127,10 @@ static void resumen(const void *p, char *dst, size_t n)
     snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
 }
 
+static uint8_t *interruptor(void *p, int banco) { return puckman_interruptor(&((Maquina *)p)->g, banco); }
+
 const ArcadeJuego arcade_juego = {
     &puckman_roms, PUCKMAN_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
+    .servicio = servicio, .interruptor = interruptor        /* de lo demás opcional no usa nada: queda en NULL */
 };

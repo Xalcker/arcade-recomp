@@ -1010,12 +1010,69 @@ Titan (hack of Pac-Man)
 - `DSW1` de fábrica: 0xC9 en 39 sets, 0xC8 en `pacuman` y 0xCC en `pacmanpe`. Los bits, según MAME: 0-1 monedas, 2-3 vidas, 4-5 vida
   extra, 6 dificultad y 7 nombres de los fantasmas. `pacuman` y `pacmanpe` tienen otra tabla de monedas, `pacmanpe` da las vidas con un
   solo bit (el 2), y los 6 sets de la placa pirata y `piranhah` no tienen el de los nombres.
-- Interruptores DIP:
-  - Coinage (por omisión: 1 Coin/1 Credit)
-  - Lives (por omisión: 3)
-  - Bonus Life (por omisión: 10000)
-  - Rack Test (Cheat) (por omisión: Off)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `puckman`, `abscam`, `baracuda`, `bucaner`, `bucanera`, `crockman`, `crockmnf`, `ctrpllrp`, `hangly`, `hangly2`, `hangly3`, `joyman`, `mspacmab3`, `mspacmab5`, `newpuckx`, `pacheart`, `pacman`, `pacmanf`, `pacmanfm`, `pacmanjpm`, `pacmanmr`, `pacmanso`, `pacmanug`, `pacmanvg`, `pacmod`, `piranha`, `piranhah`, `piranhao`, `popeyeman`, `puckmana`, `puckmanb`, `puckmanb3`, `puckmanf`, `puckmanh`, `puckmod`, `titanpac`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 2 Coins/1 Credit; 01* 1 Coin/1 Credit; 02 1 Coin/2 Credits; 00 Free Play | - |
+  | DSW1 | 0C | Lives | 00 1; 04 2; 08* 3; 0C 5 | - |
+  | DSW1 | 30 | Bonus Life | 00* 10000; 10 15000; 20 20000; 30 None | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
+
+  `newpuc2`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 2 Coins/1 Credit; 01* 1 Coin/1 Credit; 02 1 Coin/2 Credits; 00 Free Play | - |
+  | DSW1 | 0C | Lives | 00 1; 04 2; 08* 3; 0C 5 | - |
+  | DSW1 | 30 | Bonus Life | 00* 20000; 10 25000; 20 30000 | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
+
+  `newpuc2b`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 2 Coins/1 Credit; 01* 1 Coin/1 Credit; 02 1 Coin/2 Credits; 00 Free Play | - |
+  | DSW1 | 0C | Lives | 00 1; 04 2; 08* 3; 0C 5 | - |
+  | DSW1 | 30 | Bonus Life | 00* 30000; 10 60000; 20 90000 | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
+
+  `pacmanpe`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 2C/1C, 1C/1C; 01 1C/2C, 1C/3C; 02 1C/1C, 1C/3C; 00* 1C/1C, 1C/2C | - |
+  | DSW1 | 04 | Lives | 00 2; 04* 3 | - |
+  | DSW1 | 08 | Unknown | 00 Off; 08* On | - |
+  | DSW1 | 30 | Bonus Life | 00* 10000; 10 15000; 20 20000; 30 None | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
+
+  `pacmansp`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 2 Coins/1 Credit; 01* 1 Coin/1 Credit; 02 1 Coin/2 Credits; 00 Free Play | - |
+  | DSW1 | 0C | Lives | 00 1; 04 2; 08* 3; 0C 5 | - |
+  | DSW1 | 30 | Bonus Life | 00* 10000; 10 15000; 20 20000; 30 None | - |
+  | DSW1 | 40 | Difficulty | 40* Normal; 00 Hard (Invalid) | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
+
+  `pacuman`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 03 | Coinage | 03 1C/2C, 1C/5C; 01 1C/2C, 1C/4C; 02 1C/2C, 1C/4C; 00* 1C/1C, 1C/2C | - |
+  | DSW1 | 0C | Lives | 00 1; 04 2; 08* 3; 0C 5 | - |
+  | DSW1 | 30 | Bonus Life | 00* 10000; 10 15000; 20 20000; 30 None | - |
+  | IN0 | 10 | Rack Test (Cheat) | 10* Off; 00 On | - |
+  | IN1 | 10 | Service Mode | 10* Off; 00 On | - |
 
 ## Entradas
 

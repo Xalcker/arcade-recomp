@@ -105,5 +105,6 @@ const RunPlaca run_placa = {
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = puckman_oraculo_abrir,
     .estado = puckman_estado, .audio = puckman_audio, .dibujar = dibujar, .medir_irq = medir_irq, .resumen = resumen,
+    .interruptor = puckman_interruptor,
     .letras = "abid", .opciones = OPCIONES, .n_opciones = ROM_N(OPCIONES), .regiones = REGIONES, .n_regiones = ROM_N(REGIONES),
 };

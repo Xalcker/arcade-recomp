@@ -34,7 +34,7 @@ otro set (`--set pacman`), corre el intérprete, a la misma velocidad de juego. 
 `puckman` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/puckman/`. El juego no tiene botones, solo la palanca.
 Juegan dos por turnos, como en el mueble vertical: cualquiera de los dos mandos mueve al que le toca. F2 pone o quita el interruptor
-de prueba. Los demás interruptores DIP quedan como de fábrica: todavía no están en el menú (en `puckmanrun`, `--dsw1`).
+de prueba. Los demás interruptores DIP se cambian en el menú (en `puckmanrun`, con `--dip`).
 
 La placa no guarda nada al apagar: el récord se pierde, como en el arcade. El estado guardado sirve para la misma versión del
 programa y el mismo set; si cambia cualquiera de los dos, se rechaza.

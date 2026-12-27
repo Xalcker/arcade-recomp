@@ -118,15 +118,20 @@ Pengo (Japan, not encrypted)
 - De fábrica, `DSW1` = 0xB0 y `DSW2` = 0xCC en los dos sets. Los bits de `DSW1`, según MAME: 0 vida extra, 1 sonido en la demostración, 2
   tipo de mueble (1: de mesa), 3 y 4 vidas, 5 prueba de tableros (0: encendida), 6 y 7 dificultad. En `DSW2`, los cuatro bajos son las
   monedas de la ranura 1 y los altos, los de la 2.
-- Interruptores DIP:
-  - Bonus Life (por omisión: 30000)
-  - Demo Sounds (por omisión: On)
-  - Cabinet (por omisión: Upright)
-  - Lives (por omisión: 3)
-  - Rack Test (Cheat) (por omisión: Off)
-  - Difficulty (por omisión: Medium)
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `pengo`, `pengoj`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW1 | 01 | Bonus Life | 00* 30000; 01 50000 | - |
+  | DSW1 | 02 | Demo Sounds | 02 Off; 00* On | - |
+  | DSW1 | 04 | Cabinet | 00* Upright; 04 Cocktail | - |
+  | DSW1 | 18 | Lives | 18 2; 10* 3; 08 4; 00 5 | - |
+  | DSW1 | 20 | Rack Test (Cheat) | 20* Off; 00 On | - |
+  | DSW1 | C0 | Difficulty | C0 Easy; 80* Medium; 40 Hard; 00 Hardest | - |
+  | DSW2 | 0F | Coin A | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 04 2 Coins/1 Credit; 09 2 Coins/1 Credit 5/3; 05 2 Coins/1 Credit 4/3; 0C* 1 Coin/1 Credit; 0D 1 Coin/1 Credit 5/6; 03 1 Coin/1 Credit 4/5; 0B 1 Coin/1 Credit 2/3; 02 1 Coin/2 Credits; 07 1 Coin/2 Credits 5/11; 0F 1 Coin/2 Credits 4/9; 0A 1 Coin/3 Credits; 06 1 Coin/4 Credits; 0E 1 Coin/5 Credits; 01 1 Coin/6 Credits | - |
+  | DSW2 | F0 | Coin B | 00 4 Coins/1 Credit; 80 3 Coins/1 Credit; 40 2 Coins/1 Credit; 90 2 Coins/1 Credit 5/3; 50 2 Coins/1 Credit 4/3; C0* 1 Coin/1 Credit; D0 1 Coin/1 Credit 5/6; 30 1 Coin/1 Credit 4/5; B0 1 Coin/1 Credit 2/3; 20 1 Coin/2 Credits; 70 1 Coin/2 Credits 5/11; F0 1 Coin/2 Credits 4/9; A0 1 Coin/3 Credits; 60 1 Coin/4 Credits; E0 1 Coin/5 Credits; 10 1 Coin/6 Credits | - |
 
 ## Entradas
 

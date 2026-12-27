@@ -96,6 +96,7 @@ typedef struct {
     void (*medir_irq)(struct PLACA *g);
     uint8_t *(*nvram)(struct PLACA *g);                 /* la memoria que se conserva al apagar */
     uint32_t nvram_tam;
+    uint8_t *(*interruptor)(struct PLACA *g, int banco);        /* el byte de ese banco de interruptores (ArcadeSets.bancos) */
     const char *letras;         /* con qué letras se escribe una partida grabada (--partida): "abid" si solo hay palanca */
     const RunOpcion *opciones;
     int n_opciones;

@@ -42,8 +42,9 @@ static void *abrir(const char *roms, const char *set, int interprete, char *err,
 
 static int recompilado(const void *p) { return ((const Maquina *)p)->usar_recomp; }
 
-/* POR COMPLETAR (G7): `nv` es lo que se guardó al apagar, si la placa conserva algo (EEPROM o NVRAM); y el interruptor de prueba, si
- * lo tiene, en .servicio. juegos/xmen/driver.c es el ejemplo de lo primero y juegos/snowbros/driver.c, de lo segundo */
+/* POR COMPLETAR (G7): `nv` es lo que se guardó al apagar, si la placa conserva algo (EEPROM o NVRAM); el interruptor de prueba, si lo
+ * tiene, en .servicio; y si hay más interruptores DIP, dónde está el byte de cada banco, en .interruptor. juegos/xmen/driver.c es el
+ * ejemplo de lo primero y juegos/snowbros/driver.c, de los otros dos */
 static void encender(void *p, const uint8_t *nv, size_t n)
 {
     (void)nv; (void)n;
