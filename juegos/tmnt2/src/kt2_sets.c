@@ -126,4 +126,4 @@ static const ArcadeSet sets[] = {
     GAME("1991", tmnt2o,   "tmnt2", kt2_maquina, 4, 2, KT2_CON_START, "Konami", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)", 0),
 };
 
-const ArcadeSets kt2_roms = { "tmnt2", sets, 7, comunes, ROM_N(comunes) };
+const ArcadeSets kt2_roms = { "tmnt2", sets, 7, comunes, ROM_N(comunes), NULL, 0, NULL, 0 };

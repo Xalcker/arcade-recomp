@@ -34,3 +34,5 @@ int pengo_cargar_imagen(Pengo *g, const char *ruta, char *err, size_t errn)
     interruptores(g);
     return 0;
 }
+
+u8 *pengo_interruptor(Pengo *g, int banco) { return banco ? &g->dsw2 : &g->dsw1; }

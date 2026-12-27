@@ -63,7 +63,9 @@ archivos que pide su cargador (nombre, tamaño y CRC-32). Lo escribe `placas/com
 desde la misma ficha, y no se edita.
 
 Las **opciones propias de un juego** (hoy, los ajustes de la EEPROM de Simpsons) se declaran en el contrato
-como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. **Cuántos botones** tiene el set (de uno a
+como filas y páginas de valores, y las muestra el menú común; el driver no dibuja nada. Los **interruptores DIP** son iguales en todos: la
+tabla va en la de sets y sale de la ficha, y `frontal` arma la página, los guarda en `<set>.dip` y reinicia; el driver solo dice dónde está
+el byte de cada banco (`interruptor`). **Cuántos botones** tiene el set (de uno a
 seis, en el orden de MAME) lo dice su fila: el menú lista esos y de ahí sale cómo se reparten en un mando. También son optativos la imagen de ancho
 variable, el interruptor de prueba, el aviso de un fallo de la placa y una instantánea más corta que el estado para el rebobinado.
 Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando haga falta.

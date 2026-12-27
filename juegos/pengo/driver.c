@@ -57,17 +57,19 @@ static size_t nv(const void *p, uint8_t *dst, size_t max)
 
 static void reiniciar(void *p) { pengo_reiniciar(&((Maquina *)p)->g); }
 
-/* La ventana hace de mueble vertical: los dos jugadores se turnan con el mismo mando, y aquí lo mueve cualquiera de los dos */
+/* En el mueble vertical los dos jugadores se turnan con el mismo mando, y aquí lo mueve cualquiera de los dos; en la mesa cada uno tiene el
+ * suyo */
 static void controles(Maquina *m, const ArcadeEntradas *e)
 {
     static const unsigned BITS[] = { ARCADE_ARR, ARCADE_ABA, ARCADE_IZQ, ARCADE_DER, ARCADE_B1 };
-    u8 mando = 0, start = 0;
+    const int mesa = (m->g.dsw1 & PENGO_DSW1_MESA) != 0;
+    u8 mando[2] = { 0, 0 }, start = 0;
     for (int j = 0; j < 2; j++) {
         for (size_t b = 0; b < sizeof BITS / sizeof BITS[0]; b++)
-            if (e->jugador[j] & BITS[b]) mando |= (u8)(1u << b);
+            if (e->jugador[j] & BITS[b]) mando[mesa ? j : 0] |= (u8)(1u << b);
         if (e->jugador[j] & ARCADE_START) start |= (u8)(1u << j);
     }
-    pengo_entradas(&m->g, mando, 0, e->monedas & 3, start);
+    pengo_entradas(&m->g, mando[0], mando[1], e->monedas & 3, start);
 }
 
 static void cuadro(void *p, const ArcadeEntradas *e)
@@ -125,8 +127,10 @@ static void resumen(const void *p, char *dst, size_t n)
     snprintf(dst, n, "reinicios por watchdog: %lu", (unsigned long)((const Maquina *)p)->g.plan.reinicios);
 }
 
+static uint8_t *interruptor(void *p, int banco) { return pengo_interruptor(&((Maquina *)p)->g, banco); }
+
 const ArcadeJuego arcade_juego = {
     &pengo_roms, PENGO_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
+    .servicio = servicio, .interruptor = interruptor        /* de lo demás opcional no usa nada: queda en NULL */
 };

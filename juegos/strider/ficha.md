@@ -215,22 +215,47 @@ Strider (USA, B-Board 90629B-3, buggy Street Fighter II conversion)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0x8D y C 0xFF en `strider`, `striderj`, `striderua`; A 0xFF, B 0x8D y C 0xFF en `strideruc`.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Cabinet (por omisión: Upright 1 Player)
-  - Difficulty (por omisión: 2)
-  - Unused (por omisión: Off)
-  - Bonus Life (por omisión: 30K & 60K only)
-  - Internal Diff. on Life Loss (por omisión: Default)
-  - Lives (por omisión: 3)
-  - Freeze (por omisión: Off)
-  - Free Play (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `strider`, `striderj`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | - |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05* 2; 06 3; 07 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 30 | Bonus Life | 30 20K, 40K then every 60K; 20 30K, 50K then every 70K; 10 20K & 60K only; 00* 30K & 60K only | - |
+  | DSWB | C0 | Internal Diff. on Life Loss | C0 -3; 00 -1; 80* Default | - |
+  | DSWC | 03 | Lives | 00 2; 03* 3; 02 4; 01 5 | - |
+  | DSWC | 04 | Freeze | 04* Off; 00 On | - |
+  | DSWC | 08 | Free Play | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 00 Off; 20* On | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
+
+  `striderua`, `strideruc`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | - |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05* 2; 06 3; 07 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | - |
+  | DSWB | 08 | 2 Coins to Start, 1 to Continue | 08* Off; 00 On | - |
+  | DSWB | 30 | Bonus Life | 30 20K, 40K then every 60K; 20 30K, 50K then every 70K; 10 20K & 60K only; 00* 30K & 60K only | - |
+  | DSWB | C0 | Internal Diff. on Life Loss | C0 -3; 00 -1; 80* Default | - |
+  | DSWC | 03 | Lives | 00 2; 03* 3; 02 4; 01 5 | - |
+  | DSWC | 04 | Freeze | 04* Off; 00 On | - |
+  | DSWC | 08 | Free Play | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 00 Off; 20* On | - |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

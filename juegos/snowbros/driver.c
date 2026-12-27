@@ -136,8 +136,10 @@ static int servicio(void *p)
     return !(m->g.dip_a & DIP_SERVICIO);
 }
 
+static uint8_t *interruptor(void *p, int banco) { return snowbros_interruptor(&((Maquina *)p)->g, banco); }
+
 const ArcadeJuego arcade_juego = {
     &snowbros_roms, SNOWBROS_SET_RECOMP, abrir, cerrar, recompilado, encender, reiniciar, cuadro, imagen, audio,
     estado_tam, estado_guardar, estado_cargar, nv, resumen,
-    .servicio = servicio            /* de lo demás opcional no usa nada: queda en NULL */
+    .servicio = servicio, .interruptor = interruptor        /* de lo demás opcional no usa nada: queda en NULL */
 };

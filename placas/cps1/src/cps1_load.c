@@ -40,6 +40,7 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
         return 1;
     }
     g->placa = &p->es;
+    memcpy(g->dip, p->es.dip, sizeof g->dip);
     g->video = &p->video;
     g->maquina = s->maquina;
     g->gfx = malloc(j->gfx_tam);
@@ -61,6 +62,8 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     if (!roms_fin(j->roms, s, CPS1_REG_OKI)) memset(g->oki, 0xFF, sizeof g->oki);
     return 0;
 }
+
+u8 *cps1_interruptor(Cps1 *g, int banco) { return &g->dip[banco]; }
 
 int cps1_cargar_imagen(Cps1 *g, const char *ruta, char *err, size_t errn)
 {

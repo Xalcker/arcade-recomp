@@ -364,11 +364,12 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   ciclos» después del reconocimiento de la IRQ, por lo visto en `sf2`; en `willow` lo parte a 17,998 (un cuadro de 35 885). Antes de mover
   un número así, busca en las partidas que ya salen iguales los cuadros que distinguen un valor de otro: a 19,37 y a 21,36 ya no lo parte.
 - *Snow Bros.* **MAME trunca los relojes a attosegundos enteros.** Un Z80 a 6 MHz tarda 166 666 666 666 as por ciclo y en 500 s una
-  muestra de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico) y se
-  conserva la emulación exacta.
+  muestra de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico). Al
+  principio se acotó; hoy la hora de cada escritura se cuenta como MAME (`plan_muestra`, en `placas/comun/src/planificador.h`) y no hace
+  falta: con otros interruptores salía ya a los 46 s.
 - *Knights of the Round.* **En esa cuenta solo se trunca el ciclo de la CPU, no la muestra:** MAME multiplica la hora por la frecuencia.
   Truncando los dos, los errores se anulan, el WAV sale igual de mal y parece que la causa es otra (7 muestras de 29 millones, por una
-  escritura al YM2151 a 1,4 millonésimas del borde). La placa CPS1 ya hace esa cuenta (`muestra_de`), así que su audio no necesita acotarse.
+  escritura al YM2151 a 1,4 millonésimas del borde). La cuenta de `plan_muestra` es esa, así que ese audio no necesita acotarse.
 - *Pac-Man.* **Para medir un chip de sonido en MAME,** se graba con `-samplerate` a la frecuencia del propio chip: sin el remuestreador de
   por medio, cada muestra del WAV es una del chip, y se ve en qué ciclo vale cada escritura.
 - *Pac-Man.* **La última mezcla de la grabación no se compara:** al cerrarse, MAME la hace con lo que lleva, aunque le falte emular su
@@ -426,6 +427,18 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   con el mueble de mesa, la pantalla volteada del jugador 2.
 - *Pengo.* **Un interruptor puesto desde un guion de MAME llega tarde:** se ve desde el cuadro 1, y este juego los lee en el 0. Las pruebas
   lo ponen en el `cfg` de MAME antes de encender (`MAME_DIP`, en `placas/comun/tests/compuertas.py`).
+- *Todos.* **Los valores de un interruptor pueden depender de otro** (`<condition>` en `-listxml`): en Snow Bros las monedas dan una cosa
+  u otra según la región, y en Ghouls'n Ghosts la dificultad solo existe fuera del modo de prueba. En la ficha son filas distintas con su
+  «Solo si». Para probarlos todos no hace falta una partida por valor: `placas/comun/tests/interruptores.py` los mezcla y bastan tantas como
+  valores tenga el que más tiene; los que dejan el juego quieto (congelar la imagen, el modo de prueba) van solos. Un interruptor que deja
+  de valer se lee como 0 en MAME, aunque en la placa siga puesto donde estaba: para comparar, se pone en 0 en los dos lados.
+- *Willow.* **Un interruptor inocente puede encender trucos.** Con «Game Mode» en prueba, los bits de las vidas y la vitalidad pasan a ser el
+  turbo y la cámara lenta, y con los valores de fábrica se encienden los dos. Donde MAME lista ayudas que solo valen en ese modo, el modo no
+  sale en el menú.
+- *1941.* **Si el juego se cae solo aquí, mira si en MAME también.** Con juego libre y las monedas A en 3 por 1 lo hace en los dos lados,
+  pero en MAME sigue corriendo y parece que no. Lo delata comparar las excepciones de la CPU, no la imagen. Nuestro 68000 apila en el error de
+  dirección otro PC que MAME (el manual de Motorola dice que va de 2 a 10 bytes por delante de la instrucción, y las SingleStepTests lo
+  dejan en 0), así que después de la caída ya no son idénticos.
 - *Double Dragon.* **La regla de la entrada se busca barriendo.** Caminar y pegar no bastaba: un programa de un solo uso probó 200 combinaciones de
   golpes, ritmos y subidas y bajadas, y se quedó con la que llega antes al segundo nivel. Lo que se versiona es solo la regla, igual en los dos lados.
 - *Double Dragon II.* **Medir hasta dónde llega la cámara** ahorra ver capturas: el programa del barrido escribe el scroll cada 250 fotogramas, y el

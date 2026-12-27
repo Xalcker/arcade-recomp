@@ -58,20 +58,8 @@ static void ym_muestras(Cps1Sonido *s, u64 n)
     }
 }
 
-/*
- * En qué muestra de un chip cae el ciclo t del Z80. MAME guarda lo que dura un ciclo en attosegundos enteros, así que sus horas van una
- * pizca por detrás de las exactas: un acceso que cae justo al empezar una muestra es todavía de la anterior (medido en una partida de 10
- * minutos de knights: a 1,4 millonésimas del borde)
- */
-static u64 muestra_de(u64 t, u32 hz)
-{
-    u64 entera = t * hz / CPS1_Z80_HZ, resto = t * hz % CPS1_Z80_HZ;
-    double atraso = (double)t * hz * (double)(1000000000000000000ull % CPS1_Z80_HZ) / 1e18;    /* en 1/CPS1_Z80_HZ de muestra */
-    return entera && (double)resto < atraso ? entera - 1u : entera;
-}
-
 /* La del instante t inclusive, como MAME */
-static void ym_hasta(Cps1Sonido *s, u64 t) { ym_muestras(s, muestra_de(t, CPS1_YM_HZ) + 1u); }
+static void ym_hasta(Cps1Sonido *s, u64 t) { ym_muestras(s, plan_muestra(t, CPS1_YM_HZ, CPS1_Z80_HZ) + 1u); }
 
 static u32 oki_hz(const Cps1Sonido *s) { return CPS1_OKI_RELOJ / (s->pin7 ? 132u : 165u); }
 
@@ -83,7 +71,7 @@ static void oki_muestras(const Cps1 *g, Cps1Sonido *s, u64 n)
     }
 }
 
-static void oki_hasta(const Cps1 *g, Cps1Sonido *s, u64 t) { oki_muestras(g, s, muestra_de(t, oki_hz(s)) + 1u); }
+static void oki_hasta(const Cps1 *g, Cps1Sonido *s, u64 t) { oki_muestras(g, s, plan_muestra(t, oki_hz(s), CPS1_Z80_HZ) + 1u); }
 
 /* --- Mezcla --- */
 
@@ -208,7 +196,7 @@ static void chips_escribir(Cps1 *g, u16 a, u8 v)
         if ((v & 1u) != s->pin7) {              /* cambia la frecuencia del OKI: ninguno de los sets lo baja */
             oki_hasta(g, s, t);
             s->pin7 = v & 1u;
-            s->oki_n = muestra_de(t, oki_hz(s)) + 1u;
+            s->oki_n = plan_muestra(t, oki_hz(s), CPS1_Z80_HZ) + 1u;
             lofi_iniciar(&s->rs_oki, oki_hz(s), CPS1_AUD_HZ);
         }
         break;

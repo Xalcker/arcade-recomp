@@ -230,4 +230,38 @@ static const ArcadeSet sets[] = {
     GAME("1989", dynwarj, "dynwar", cps1_10mhz, 2, 3, 0, "Capcom", "Tenchi wo Kurau (Japan)",              0),
 };
 
-const ArcadeSets cps1_roms = { "dynwar", sets, 3, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "2 = 1 créd, sigue 1", "1 mon = 1 créd", "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd" };
+static const uint8_t b0[] = { 0x01, 0x02, 0x03, 0x00, 0x07, 0x06, 0x05, 0x04 };
+static const uint8_t b1[] = { 0x08, 0x10, 0x18, 0x00, 0x38, 0x30, 0x28, 0x20 };
+static const char *const v1[] = { "No", "Sí" };
+static const uint8_t b2[] = { 0x80, 0x00 };
+static const char *const v2[] = { "1 (fácil)", "2", "3", "4 (normal)", "5", "6", "7", "8 (difícil)" };
+static const uint8_t b3[] = { 0x04, 0x05, 0x06, 0x07, 0x03, 0x02, 0x01, 0x00 };
+static const uint8_t b4[] = { 0x01, 0x00 };
+static const uint8_t b5[] = { 0x02, 0x00 };
+static const uint8_t b6[] = { 0x10, 0x00 };
+static const uint8_t b7[] = { 0x00, 0x20 };
+static const uint8_t b8[] = { 0x00, 0x40 };
+static const char *const v3[] = { "Juego", "Prueba" };
+
+static const ArcadeDip dips0[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "juego_libre", "Juego libre", 0, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "dificultad", "Dificultad", 1, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x01, 0x01, 0, 0x00, 0x00, ROM_N(b4), v1, b4 },
+    { "turbo", "Turbo", 2, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b5), v1, b5 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b6), v1, b6 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x20, 0x20, 0, 0x00, 0x00, ROM_N(b7), v1, b7 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b8), v1, b8 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b2), v3, b2 },
+};
+
+static const ArcadeDips dips[] = {
+    { "dynwar dynwara dynwarj", dips0, ROM_N(dips0) },
+};
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
+
+const ArcadeSets cps1_roms = { "dynwar", sets, 3, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

@@ -36,8 +36,8 @@ Usa la ventana común a todos los juegos: sus opciones, teclas y mandos están e
 Son 4 jugadores y 2 botones por jugador. Qué hace cada botón no está anotado: el juego se dio de alta solo (`tools/alta/auto.py`). F2 es el
 interruptor de prueba, que abre el menú de servicio del arcade si el juego lo tiene.
 
-**De fábrica juegan dos.** La placa admite cuatro, pero el juego lo decide con su interruptor «Play Mode» (banco B), que en MAME viene en 2
-jugadores, y la ventana común todavía no deja cambiar interruptores.
+**De fábrica juegan dos.** La placa admite cuatro, pero el juego lo decide con uno de sus interruptores. Para jugar de tres o de cuatro, en el
+menú (Esc): **Interruptores (DIP)**, **Jugadores**, y **Guardar y reiniciar**. Se queda guardado; para una sola vez, `--opcion jugadores=4`.
 
 La placa no tiene memoria no volátil: los récords se pierden al cerrar, como en el arcade al apagarlo. El estado guardado sirve
 para la misma versión del programa y el mismo set; si cambia cualquiera de los dos, se rechaza.

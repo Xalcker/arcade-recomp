@@ -178,5 +178,5 @@ const RunPlaca run_placa = {
     .entradas = ENTRADAS, .n_entradas = ROM_N(ENTRADAS),
     .cargar = cargar, .comparar = comparar, .oraculo = volcar,
     .estado = cps1_estado, .audio = cps1_sonido_audio, .dibujar = dibujar, .resumen = resumen,
-    .revisar = revisar, .video = video, .terminar = terminar,
+    .revisar = revisar, .video = video, .terminar = terminar, .interruptor = cps1_interruptor,
 };

@@ -7,6 +7,7 @@ CABECERA = "snowbros_load.h"
 NOMBRE = "snowbros_roms"
 MAQUINA = "snowbros_maquina"
 COMUNES = True
+DIPS_DE_F2 = (("DSW1", 0x04),)
 REGIONES = {
     "maincpu": ("SB_REG_PROG", "ROM_BYTE"),
     "soundcpu": ("SB_REG_Z80", "ROM_LINEAL"),

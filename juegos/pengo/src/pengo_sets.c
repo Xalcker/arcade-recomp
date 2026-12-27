@@ -68,4 +68,35 @@ static const ArcadeSet sets[] = {
     GAME("1982", pengoj, "pengo", pengo_maquina, 2, 1, 0, "Sega", "Pengo (Japan, not encrypted)",        0),
 };
 
-const ArcadeSets pengo_roms = { "pengo", sets, 2, comunes, ROM_N(comunes) };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "30000", "50000" };
+static const uint8_t b0[] = { 0x00, 0x01 };
+static const char *const v1[] = { "No", "Sí" };
+static const uint8_t b1[] = { 0x02, 0x00 };
+static const char *const v2[] = { "Vertical", "Mesa" };
+static const uint8_t b2[] = { 0x00, 0x04 };
+static const char *const v3[] = { "2", "3", "4", "5" };
+static const uint8_t b3[] = { 0x18, 0x10, 0x08, 0x00 };
+static const char *const v4[] = { "Fácil", "Media", "Difícil", "Muy difícil" };
+static const uint8_t b4[] = { 0xC0, 0x80, 0x40, 0x00 };
+static const char *const v5[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "2 = 1 créd, 5 = 3", "2 = 1 créd, 4 = 3", "1 mon = 1 créd", "1 = 1 créd, 5 = 6", "1 = 1 créd, 4 = 5", "1 = 1 créd, 2 = 3", "1 mon = 2 créd", "1 = 2 créd, 5 = 11", "1 = 2 créd, 4 = 9", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 5 créd", "1 mon = 6 créd" };
+static const uint8_t b5[] = { 0x00, 0x08, 0x04, 0x09, 0x05, 0x0C, 0x0D, 0x03, 0x0B, 0x02, 0x07, 0x0F, 0x0A, 0x06, 0x0E, 0x01 };
+static const uint8_t b6[] = { 0x00, 0x80, 0x40, 0x90, 0x50, 0xC0, 0xD0, 0x30, 0xB0, 0x20, 0x70, 0xF0, 0xA0, 0x60, 0xE0, 0x10 };
+
+static const ArcadeDip dips0[] = {
+    { "vida_extra", "Vida extra", 0, 0x01, 0x00, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "sonido_en_atraccion", "Sonido en atracción", 0, 0x02, 0x00, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "mueble", "Mueble", 0, 0x04, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+    { "vidas", "Vidas", 0, 0x18, 0x10, 0, 0x00, 0x00, ROM_N(b3), v3, b3 },
+    { "dificultad", "Dificultad", 0, 0xC0, 0x80, 0, 0x00, 0x00, ROM_N(b4), v4, b4 },
+    { "monedas_a", "Monedas A", 1, 0x0F, 0x0C, 0, 0x00, 0x00, ROM_N(b5), v5, b5 },
+    { "monedas_b", "Monedas B", 1, 0xF0, 0xC0, 0, 0x00, 0x00, ROM_N(b6), v5, b6 },
+};
+
+static const ArcadeDips dips[] = {
+    { "pengo pengoj", dips0, ROM_N(dips0) },
+};
+static const char *const bancos[] = { "DSW1", "DSW2" };
+
+const ArcadeSets pengo_roms = { "pengo", sets, 2, comunes, ROM_N(comunes), bancos, ROM_N(bancos), dips, ROM_N(dips) };

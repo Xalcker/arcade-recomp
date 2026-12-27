@@ -34,3 +34,5 @@ int snowbros_cargar_imagen(Snowbros *g, const char *ruta, char *err, size_t errn
     dips_de_fabrica(g, 0);
     return 0;
 }
+
+u8 *snowbros_interruptor(Snowbros *g, int banco) { return banco ? &g->dip_b : &g->dip_a; }

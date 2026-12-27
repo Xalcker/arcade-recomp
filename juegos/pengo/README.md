@@ -35,7 +35,7 @@ Usa la ventana común a todos los juegos: sus opciones, teclas y mandos están e
 
 Juegan dos por turnos, como en el mueble vertical: cualquiera de los dos mandos mueve al que le toca. La palanca mueve a Pengo y el
 primer botón empuja el bloque que tiene delante o, si no se puede mover, lo rompe. F2 pone o quita el interruptor de prueba, que comprueba la
-RAM y las ROM. Los interruptores DIP quedan como de fábrica: todavía no están en el menú (en `pengorun`, `--dsw1` y `--dsw2`).
+RAM y las ROM. Los interruptores DIP se cambian en el menú (en `pengorun`, con `--dip`).
 
 La placa no guarda nada al apagar: el récord se pierde, como en el arcade. El estado guardado sirve para la misma versión del
 programa y el mismo set; si cambia cualquiera de los dos, se rechaza.

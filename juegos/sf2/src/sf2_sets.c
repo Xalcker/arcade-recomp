@@ -1916,4 +1916,54 @@ static const ArcadeSet sets[] = {
     GAME("1991", sf2um,     "sf2", cps1_10mhz, 2, 6, 0, "Capcom",  "Street Fighter II: The World Warrior (USA 920312)",                      0),
 };
 
-const ArcadeSets cps1_roms = { "sf2", sets, 36, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "1 mon = 1 créd", "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 6 créd" };
+static const uint8_t b0[] = { 0x00, 0x01, 0x02, 0x07, 0x06, 0x05, 0x04, 0x03 };
+static const uint8_t b1[] = { 0x00, 0x08, 0x10, 0x38, 0x30, 0x28, 0x20, 0x18 };
+static const char *const v1[] = { "No", "Sí" };
+static const uint8_t b2[] = { 0x40, 0x00 };
+static const char *const v2[] = { "0 (fácil)", "1", "2", "3 (normal)", "4", "5", "6", "7 (difícil)" };
+static const uint8_t b3[] = { 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00 };
+static const uint8_t b4[] = { 0x04, 0x00 };
+static const uint8_t b5[] = { 0x08, 0x00 };
+static const uint8_t b6[] = { 0x10, 0x00 };
+static const uint8_t b7[] = { 0x20, 0x00 };
+static const char *const v3[] = { "Juego", "Prueba" };
+static const uint8_t b8[] = { 0x80, 0x00 };
+static const char *const v4[] = { "1 créd, sin seguir", "2 créd, gana sigue" };
+
+static const ArcadeDip dips0[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "inicio_2_mon_seguir_1", "Inicio 2 mon, seguir 1", 0, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "dificultad", "Dificultad", 1, 0x07, 0x04, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "juego_libre", "Juego libre", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b4), v1, b4 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b5), v1, b5 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b6), v1, b6 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x20, 0x00, 0, 0x00, 0x00, ROM_N(b7), v1, b7 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x40, 0x00, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b8), v3, b8 },
+};
+
+static const ArcadeDip dips1[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "inicio_2_mon_seguir_1", "Inicio 2 mon, seguir 1", 0, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "dificultad", "Dificultad", 1, 0x07, 0x04, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "duelo", "Duelo", 1, 0x08, 0x00, 0, 0x00, 0x00, ROM_N(b5), v4, b5 },
+    { "juego_libre", "Juego libre", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b4), v1, b4 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b5), v1, b5 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b6), v1, b6 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x20, 0x00, 0, 0x00, 0x00, ROM_N(b7), v1, b7 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x40, 0x00, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b8), v3, b8 },
+};
+
+static const ArcadeDips dips[] = {
+    { "sf2 sf2ea sf2eb sf2ebbl sf2ebbl2 sf2ebbl3 sf2ed sf2ee sf2ef sf2em sf2en sf2qp1 sf2qp2 sf2rk sf2rules sf2stt sf2thndr sf2thndr2 sf2ua sf2ub sf2uc sf2ud sf2ue sf2uf sf2ug sf2uh sf2ui sf2uk sf2um", dips0, ROM_N(dips0) },
+    { "sf2j sf2j17 sf2ja sf2jc sf2jf sf2jh sf2jl", dips1, ROM_N(dips1) },
+};
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
+
+const ArcadeSets cps1_roms = { "sf2", sets, 36, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

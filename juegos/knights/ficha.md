@@ -221,24 +221,29 @@ Knights of the Round (USA 911127)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFC y C 0x9F en `knights`, `knightsj`, `knightsu`; A 0xFF, B 0xFC y C 0x9F en `knightsja`.
-- Interruptores DIP:
-  - Coinage (por omisión: 1 Coin/1 Credit)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - 2 Coins to Start, 1 to Continue (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Enemy's attack frequency (por omisión: 4 (Normal))
-  - Enemy's attack power (por omisión: 4 (Normal))
-  - Coin Slots (por omisión: 3)
-  - Play Mode (por omisión: 3 Players)
-  - Lives (por omisión: 2)
-  - Free Play (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `knights`, `knightsj`, `knightsja`, `knightsu`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coinage | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 08 | Unused | 08* Off; 00 On | - |
+  | DSWA | 10 | Unused | 10* Off; 00 On | - |
+  | DSWA | 20 | Unused | 20* Off; 00 On | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Enemy's attack frequency | 07 1 (Easiest); 06 2; 05 3; 04* 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | - |
+  | DSWB | 38 | Enemy's attack power | 00 1 (Easiest); 08 2; 10 3; 38* 4 (Normal); 30 5; 28 6; 20 7; 18 8 (Hardest) | - |
+  | DSWB | 40 | Coin Slots | 00 1; 40* 3 | - |
+  | DSWB | 80 | Play Mode | 00 2 Players; 80* 3 Players | - |
+  | DSWC | 03 | Lives | 00 1; 03* 2; 02 3; 01 4 | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
 
 ## Entradas
 

@@ -64,4 +64,59 @@ static const ArcadeSet sets[] = {
     GAME("1990", snowbrosj, "snowbros", snowbros_maquina, 2, 3, SB_DSW1_SIN_REGION, "Toaplan",                   "Snow Bros. - Nick & Tom (Japan)",           0),
 };
 
-const ArcadeSets snowbros_roms = { "snowbros", sets, 6, comunes, ROM_N(comunes) };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "Europa", "América (Romstar)" };
+static const uint8_t b0[] = { 0x00, 0x01 };
+static const char *const v1[] = { "No", "Sí" };
+static const uint8_t b1[] = { 0x02, 0x00 };
+static const uint8_t b2[] = { 0x00, 0x08 };
+static const char *const v2[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "1 mon = 1 créd" };
+static const uint8_t b3[] = { 0x00, 0x10, 0x20, 0x30 };
+static const char *const v3[] = { "2 mon = 1 créd", "1 mon = 1 créd", "2 mon = 3 créd", "1 mon = 2 créd" };
+static const uint8_t b4[] = { 0x10, 0x30, 0x00, 0x20 };
+static const uint8_t b5[] = { 0x40, 0xC0, 0x00, 0x80 };
+static const char *const v4[] = { "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 6 créd" };
+static const uint8_t b6[] = { 0xC0, 0x80, 0x40, 0x00 };
+static const char *const v5[] = { "Fácil", "Normal", "Difícil", "Muy difícil" };
+static const uint8_t b7[] = { 0x02, 0x03, 0x01, 0x00 };
+static const char *const v6[] = { "100k y cada 200k", "Solo 100k", "Solo 200k", "Ninguna" };
+static const uint8_t b8[] = { 0x04, 0x0C, 0x08, 0x00 };
+static const char *const v7[] = { "1", "2", "3", "4" };
+static const uint8_t b9[] = { 0x20, 0x00, 0x30, 0x10 };
+static const uint8_t b10[] = { 0x00, 0x80 };
+
+static const ArcadeDip dips0[] = {
+    { "region", "Región", 0, 0x01, 0x00, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "pantalla_volteada", "Pantalla volteada", 0, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "sonido_en_atraccion", "Sonido en atracción", 0, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "monedas_a", "Monedas A", 0, 0x30, 0x30, 0, 0x01, 0x00, ROM_N(b3), v2, b3 },
+    { "monedas_a", "Monedas A", 0, 0x30, 0x30, 0, 0x01, 0x01, ROM_N(b4), v3, b4 },
+    { "monedas_b", "Monedas B", 0, 0xC0, 0xC0, 0, 0x01, 0x01, ROM_N(b5), v3, b5 },
+    { "monedas_b", "Monedas B", 0, 0xC0, 0xC0, 0, 0x01, 0x00, ROM_N(b6), v4, b6 },
+    { "dificultad", "Dificultad", 1, 0x03, 0x03, 0, 0x00, 0x00, ROM_N(b7), v5, b7 },
+    { "vida_extra", "Vida extra", 1, 0x0C, 0x0C, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+    { "vidas", "Vidas", 1, 0x30, 0x30, 0, 0x00, 0x00, ROM_N(b9), v7, b9 },
+    { "se_puede_continuar", "Se puede continuar", 1, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b10), v1, b10 },
+};
+
+static const ArcadeDip dips1[] = {
+    { "pantalla_volteada", "Pantalla volteada", 0, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "sonido_en_atraccion", "Sonido en atracción", 0, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "monedas_a", "Monedas A", 0, 0x30, 0x30, 0, 0x01, 0x00, ROM_N(b3), v2, b3 },
+    { "monedas_a", "Monedas A", 0, 0x30, 0x30, 0, 0x01, 0x01, ROM_N(b4), v3, b4 },
+    { "monedas_b", "Monedas B", 0, 0xC0, 0xC0, 0, 0x01, 0x01, ROM_N(b5), v3, b5 },
+    { "monedas_b", "Monedas B", 0, 0xC0, 0xC0, 0, 0x01, 0x00, ROM_N(b6), v4, b6 },
+    { "dificultad", "Dificultad", 1, 0x03, 0x03, 0, 0x00, 0x00, ROM_N(b7), v5, b7 },
+    { "vida_extra", "Vida extra", 1, 0x0C, 0x0C, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+    { "vidas", "Vidas", 1, 0x30, 0x30, 0, 0x00, 0x00, ROM_N(b9), v7, b9 },
+    { "se_puede_continuar", "Se puede continuar", 1, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b10), v1, b10 },
+};
+
+static const ArcadeDips dips[] = {
+    { "snowbros snowbrosa snowbrosb snowbrosc", dips0, ROM_N(dips0) },
+    { "snowbrosd snowbrosj", dips1, ROM_N(dips1) },
+};
+static const char *const bancos[] = { "DSW1", "DSW2" };
+
+const ArcadeSets snowbros_roms = { "snowbros", sets, 6, comunes, ROM_N(comunes), bancos, ROM_N(bancos), dips, ROM_N(dips) };

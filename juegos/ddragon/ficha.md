@@ -337,16 +337,21 @@ Double Dragon (US set 3)
 
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: ninguna. La placa no guarda nada al apagarse.
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Cabinet (por omisión: Upright)
-  - Flip Screen (por omisión: Off)
-  - Difficulty (por omisión: Medium)
-  - Demo Sounds (por omisión: On)
-  - Unused (por omisión: Off)
-  - Bonus Life (por omisión: 30k and every 60k)
-  - Lives (por omisión: 2)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `ddragon`, `ddragona`, `ddragonbl2`, `ddragonj`, `ddragonja`, `ddragonu`, `ddragonua`, `ddragonub`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSW0 | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/5 Credits | - |
+  | DSW0 | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/5 Credits | - |
+  | DSW0 | 40 | Cabinet | 40* Upright; 00 Cocktail | - |
+  | DSW0 | 80 | Flip Screen | 80* Off; 00 On | - |
+  | DSW1 | 03 | Difficulty | 01 Easy; 03* Medium; 02 Hard; 00 Hardest | - |
+  | DSW1 | 04 | Demo Sounds | 00 Off; 04* On | - |
+  | DSW1 | 08 | Unused | 08* Off; 00 On | - |
+  | DSW1 | 30 | Bonus Life | 10 20k; 00 40k; 30* 30k and every 60k; 20 40k and every 80k | - |
+  | DSW1 | C0 | Lives | C0* 2; 80 3; 40 4; 00 Infinite (Cheat) | - |
 
 ## Entradas
 

@@ -24,4 +24,7 @@ int snowbros_cargar_set(Snowbros *g, const char *carpeta, const char *set, char 
  * quedan en cero. Es para probar el emulador y el recompilador sin las ROM de ningún juego. */
 int snowbros_cargar_imagen(Snowbros *g, const char *ruta, char *err, size_t errn);
 
+/* El byte de ese banco de interruptores (ArcadeSets.bancos): encender la placa no lo mueve */
+u8 *snowbros_interruptor(Snowbros *g, int banco);
+
 #endif

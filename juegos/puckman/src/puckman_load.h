@@ -25,4 +25,7 @@ int puckman_cargar_set(Puckman *g, const char *carpeta, const char *set, char *e
  * sin las ROM de ningún juego */
 int puckman_cargar_imagen(Puckman *g, const char *ruta, char *err, size_t errn);
 
+/* El byte de ese banco de interruptores (ArcadeSets.bancos): encender la placa no lo mueve */
+u8 *puckman_interruptor(Puckman *g, int banco);
+
 #endif

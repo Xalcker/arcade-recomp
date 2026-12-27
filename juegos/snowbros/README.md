@@ -33,8 +33,8 @@ o con otro set (`--set snowbrosa`), corre el intérprete, a la misma velocidad d
 
 `snowbros` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en
 [`frontal/README.md`](../../frontal/README.md). Los datos van a `arcade_datos/snowbros/`. Juegan dos, con moneda y Start; el botón 1
-dispara y el 2 salta. F2 pone o quita el interruptor de prueba de la placa. Los demás interruptores DIP quedan como de fábrica:
-todavía no están en el menú (en `snowbrosrun`, `--dsw1` y `--dsw2`).
+dispara y el 2 salta. F2 pone o quita el interruptor de prueba de la placa. Los demás interruptores DIP se cambian en el menú (en
+`snowbrosrun`, con `--dip`).
 
 La placa no guarda nada al apagar: los récords se pierden, como en el arcade. El estado guardado sirve para la misma versión del
 programa y el mismo set; si cambia cualquiera de los dos, se rechaza.

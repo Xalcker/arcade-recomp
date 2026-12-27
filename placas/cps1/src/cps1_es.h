@@ -41,7 +41,7 @@ typedef struct Cps1Placa {
     u16 extra_cierre;       /* sus monedas no las cierra 0x800030, sino el byte bajo de este registro, desde 0x800000, */
     u8  extra_abre[2];      /* y las abren estos bits. Hasta que el juego lo escribe están abiertas */
     u8  sin_prueba;         /* 1: MAME no le pone interruptor de prueba, y su bit se lee suelto */
-    u8  dip[3];             /* interruptores A, B y C por omisión */
+    u8  dip[3];             /* interruptores A, B y C de fábrica */
     u16 latch;              /* dónde está el latch de sonido 1, desde 0x800000 (el 2, 8 más allá) */
     const Cps1Fija *fijas;  /* lo que contesta el chip de protección que tienen algunos piratas, o NULL */
     int n_fijas;

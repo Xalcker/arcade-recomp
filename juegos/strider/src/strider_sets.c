@@ -208,4 +208,67 @@ static const ArcadeSet sets[] = {
     GAME("1989", strideruc, "strider", cps1_10mhz, 2, 3, 0, "bootleg (Capcom)", "Strider (USA, B-Board 90629B-3, buggy Street Fighter II conversion)", 0),
 };
 
-const ArcadeSets cps1_roms = { "strider", sets, 4, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "1 mon = 1 créd", "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 6 créd" };
+static const uint8_t b0[] = { 0x00, 0x01, 0x02, 0x07, 0x06, 0x05, 0x04, 0x03 };
+static const uint8_t b1[] = { 0x00, 0x08, 0x10, 0x38, 0x30, 0x28, 0x20, 0x18 };
+static const char *const v1[] = { "De un jugador", "De dos jugadores", "Mesa" };
+static const uint8_t b2[] = { 0xC0, 0x80, 0x00 };
+static const char *const v2[] = { "1 (fácil)", "2", "3", "4 (normal)", "5", "6", "7", "8 (difícil)" };
+static const uint8_t b3[] = { 0x04, 0x05, 0x06, 0x07, 0x03, 0x02, 0x01, 0x00 };
+static const char *const v3[] = { "20K, 40K, cada 60K", "30K, 50K, cada 70K", "20K y 60K", "30K y 60K" };
+static const uint8_t b4[] = { 0x30, 0x20, 0x10, 0x00 };
+static const char *const v4[] = { "-3", "-1", "Normal" };
+static const uint8_t b5[] = { 0xC0, 0x00, 0x80 };
+static const char *const v5[] = { "2", "3", "4", "5" };
+static const uint8_t b6[] = { 0x00, 0x03, 0x02, 0x01 };
+static const char *const v6[] = { "No", "Sí" };
+static const uint8_t b7[] = { 0x04, 0x00 };
+static const uint8_t b8[] = { 0x08, 0x00 };
+static const uint8_t b9[] = { 0x10, 0x00 };
+static const uint8_t b10[] = { 0x00, 0x20 };
+static const uint8_t b11[] = { 0x00, 0x40 };
+static const char *const v7[] = { "Juego", "Prueba" };
+static const uint8_t b12[] = { 0x80, 0x00 };
+
+static const ArcadeDip dips0[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "mueble", "Mueble", 0, 0xC0, 0xC0, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "dificultad", "Dificultad", 1, 0x07, 0x05, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "vida_extra", "Vida extra", 1, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b4), v3, b4 },
+    { "dificultad_al_morir", "Dificultad al morir", 1, 0xC0, 0x80, 0, 0x00, 0x00, ROM_N(b5), v4, b5 },
+    { "vidas", "Vidas", 2, 0x03, 0x03, 0, 0x00, 0x00, ROM_N(b6), v5, b6 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b7), v6, b7 },
+    { "juego_libre", "Juego libre", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b9), v6, b9 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x20, 0x20, 0, 0x00, 0x00, ROM_N(b10), v6, b10 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b11), v6, b11 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b12), v7, b12 },
+};
+
+static const ArcadeDip dips1[] = {
+    { "monedas_a", "Monedas A", 0, 0x07, 0x07, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "monedas_b", "Monedas B", 0, 0x38, 0x38, 0, 0x00, 0x00, ROM_N(b1), v0, b1 },
+    { "mueble", "Mueble", 0, 0xC0, 0xC0, 0, 0x00, 0x00, ROM_N(b2), v1, b2 },
+    { "dificultad", "Dificultad", 1, 0x07, 0x05, 0, 0x00, 0x00, ROM_N(b3), v2, b3 },
+    { "inicio_2_mon_seguir_1", "Inicio 2 mon, seguir 1", 1, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+    { "vida_extra", "Vida extra", 1, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b4), v3, b4 },
+    { "dificultad_al_morir", "Dificultad al morir", 1, 0xC0, 0x80, 0, 0x00, 0x00, ROM_N(b5), v4, b5 },
+    { "vidas", "Vidas", 2, 0x03, 0x03, 0, 0x00, 0x00, ROM_N(b6), v5, b6 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b7), v6, b7 },
+    { "juego_libre", "Juego libre", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b8), v6, b8 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x10, 0x10, 0, 0x00, 0x00, ROM_N(b9), v6, b9 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x20, 0x20, 0, 0x00, 0x00, ROM_N(b10), v6, b10 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b11), v6, b11 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b12), v7, b12 },
+};
+
+static const ArcadeDips dips[] = {
+    { "strider striderj", dips0, ROM_N(dips0) },
+    { "striderua strideruc", dips1, ROM_N(dips1) },
+};
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
+
+const ArcadeSets cps1_roms = { "strider", sets, 4, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

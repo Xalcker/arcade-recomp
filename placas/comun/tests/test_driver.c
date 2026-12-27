@@ -5,7 +5,8 @@
  *   test_driver                    sin ROM: el contrato y que abrir sin ROM falle con su mensaje
  *   test_driver CARPETA [CUADROS]  arranca, mete moneda y Start, juega hasta CUADROS (2100), guarda el estado, sigue, lo carga y
  *                                  comprueba que seguir da lo mismo (imagen, audio y estado); que un estado dañado o de otro programa
- *                                  se rechaza, que lo que se conserva al apagar vuelve al encender y que el reinicio vuelve a arrancar
+ *                                  se rechaza, que lo que se conserva al apagar vuelve al encender y que el reinicio vuelve a arrancar.
+ *                                  Y los interruptores DIP de cada set (driver_dips.h)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,7 @@
 
 #include "arcade_juego.h"
 #include "crc32.h"
+#include "driver_dips.h"
 #include "roms.h"
 
 static int fallos;
@@ -96,6 +98,7 @@ int main(int argc, char **argv)
     OK(arcade_set(arcade_juego.sets, arcade_juego.set, err, sizeof err) != NULL);
     OK(arcade_juego.abrir("no_existe", arcade_juego.set, 0, err, sizeof err) == NULL && err[0]);
     if (argc < 2) {
+        fallos += interruptores_mal("no_existe");
         printf("test_driver (sin ROM): %d fallos\n", fallos);
         return fallos != 0;
     }
@@ -153,6 +156,8 @@ int main(int argc, char **argv)
         const int puesto = arcade_juego.servicio(m);
         OK(arcade_juego.servicio(m) == !puesto);
     }
+
+    fallos += interruptores_mal(argv[1]);
 
     char linea[200] = "";
     if (arcade_juego.resumen) arcade_juego.resumen(m, linea, sizeof linea);

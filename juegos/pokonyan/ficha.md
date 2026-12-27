@@ -97,30 +97,35 @@ Driver en MAME: `capcom/cps1.cpp` (estado `good`).
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xBE, B 0xFB y C 0xFF.
-- Interruptores DIP:
-  - Coinage (por omisión: 1 Coin/1 Credit)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unknown (por omisión: On)
-  - Unused (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Prize Mode (por omisión: Not Used)
-  - Credit Mode (por omisión: Off)
-  - Max Stage (por omisión: 3)
-  - Card Check (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: 1.2 sec)
-  - Unknown (por omisión: Off)
-  - Body Check (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Screen Stop (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Service Mode (por omisión: Off)
-  - Service Mode (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `pokonyan`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 03 | Coinage | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 03 2 Coins/1 Credit; 02* 1 Coin/1 Credit | - |
+  | DSWA | 04 | Unused | 04* Off; 00 On | - |
+  | DSWA | 08 | Unused | 08* Off; 00 On | - |
+  | DSWA | 10 | Unused | 10* Off; 00 On | - |
+  | DSWA | 20 | Unused | 20* Off; 00 On | - |
+  | DSWA | 40 | Unknown | 40 Off; 00* On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 03 | Demo Sounds | 00 Off; 01 Every 4; 02 Every 2; 03* On | - |
+  | DSWB | 04 | Prize Mode | 00* Not Used; 04 Used | - |
+  | DSWB | 08 | Credit Mode | 08* Off; 00 On | - |
+  | DSWB | 10 | Max Stage | 00 2; 10* 3 | - |
+  | DSWB | 20 | Card Check | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 00 1.0 sec; 80* 1.2 sec | - |
+  | DSWC | 01 | Unknown | 01* Off; 00 On | - |
+  | DSWC | 02 | Body Check | 02* Off; 00 On | - |
+  | DSWC | 04 | Unknown | 04* Off; 00 On | - |
+  | DSWC | 08 | Screen Stop | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Unknown | 20* Off; 00 On | - |
+  | DSWC | 40 | Unknown | 40* Off; 00 On | - |
+  | DSWC | 80 | Service Mode | 80* Off; 00 On | - |
+  | IN0 | 40 | Service Mode | 40* Off; 00 On | - |
 
 ## Entradas
 

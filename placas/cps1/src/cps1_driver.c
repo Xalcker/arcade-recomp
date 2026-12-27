@@ -158,6 +158,8 @@ int cps1_drv_servicio(void *p)
     return m->g.prueba;
 }
 
+uint8_t *cps1_drv_interruptor(void *p, int banco) { return cps1_interruptor(&((Maquina *)p)->g, banco); }
+
 const char *cps1_drv_error(const void *p)
 {
     return ((const Maquina *)p)->g.cpu.halted ? "el 68000 se detuvo (doble fallo)" : NULL;

@@ -100,7 +100,7 @@ def _video(p):
     return "\n".join(filas)
 
 
-def _almacenamiento(p):
+def _almacenamiento(p, maquinas):
     filas = []
     almacen = [d for d in p.devices if any(k in d.lower() for k in _ALMACEN)]
     if almacen:
@@ -112,12 +112,7 @@ def _almacenamiento(p):
         filas.append("- Imagen de fábrica que trae el set: %s." % ", ".join("`%s`" % n for n in imagen))
     else:
         filas.append("- Imagen de fábrica: %s (el set no trae ninguna)." % PENDIENTE)
-    if p.dips:
-        filas.append("- Interruptores DIP:")
-        for nombre, defecto in p.dips:
-            filas.append("  - %s (por omisión: %s)" % (nombre, defecto or "?"))
-    else:
-        filas.append("- Interruptores DIP: ninguno según MAME (los ajustes viven en la EEPROM o no existen).")
+    filas.append(comun.dips.a_texto({m.nombre: m.dips for m in maquinas}))
     return "\n".join(filas)
 
 
@@ -163,7 +158,7 @@ def generar_ficha(version, maquinas, padre):
         "CPU principal": cpu,
         "CPU de sonido y chips": _sonido_y_chips(p),
         "Vídeo": _video(p),
-        "Almacenamiento": _almacenamiento(p),
+        "Almacenamiento": _almacenamiento(p, maquinas),
         "Entradas": _entradas(p),
         "Cuadro del oráculo": "- IRQ de la CPU principal que cuenta como cuadro: %s.\n"
         "- Punto de muestra (el contexto ya apilado, antes de la primera instrucción del manejador): %s." % (PENDIENTE, PENDIENTE),

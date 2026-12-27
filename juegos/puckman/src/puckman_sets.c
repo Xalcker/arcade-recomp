@@ -1334,4 +1334,69 @@ static const ArcadeSet sets[] = {
     GAME("1981", titanpac,  "puckman", puckman_maquina, 2, 0, 0x1c9, "hack (NSM)",                        "Titan (hack of Pac-Man)",                                  0),
 };
 
-const ArcadeSets puckman_roms = { "puckman", sets, 41, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "2 mon = 1 créd", "1 mon = 1 créd", "1 mon = 2 créd", "Juego libre" };
+static const uint8_t b0[] = { 0x03, 0x01, 0x02, 0x00 };
+static const char *const v1[] = { "1", "2", "3", "5" };
+static const uint8_t b1[] = { 0x00, 0x04, 0x08, 0x0C };
+static const char *const v2[] = { "10000", "15000", "20000", "Ninguna" };
+static const uint8_t b2[] = { 0x00, 0x10, 0x20, 0x30 };
+static const char *const v3[] = { "20000", "25000", "30000" };
+static const uint8_t b3[] = { 0x00, 0x10, 0x20 };
+static const char *const v4[] = { "30000", "60000", "90000" };
+static const char *const v5[] = { "2 = 1, 1 = 1 créd", "1 = 2, 1 = 3 créd", "1 = 1, 1 = 3 créd", "1 = 1, 1 = 2 créd" };
+static const char *const v6[] = { "2", "3" };
+static const uint8_t b4[] = { 0x00, 0x04 };
+static const char *const v7[] = { "Normal", "Difícil (no vale)" };
+static const uint8_t b5[] = { 0x40, 0x00 };
+static const char *const v8[] = { "1 = 2, 1 = 5 créd", "1 = 2, 1 = 4 créd", "1 = 2, 1 = 4 créd", "1 = 1, 1 = 2 créd" };
+
+static const ArcadeDip dips0[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x01, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "vidas", "Vidas", 0, 0x0C, 0x08, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+};
+
+static const ArcadeDip dips1[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x01, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "vidas", "Vidas", 0, 0x0C, 0x08, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b3), v3, b3 },
+};
+
+static const ArcadeDip dips2[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x01, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "vidas", "Vidas", 0, 0x0C, 0x08, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b3), v4, b3 },
+};
+
+static const ArcadeDip dips3[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x00, 0, 0x00, 0x00, ROM_N(b0), v5, b0 },
+    { "vidas", "Vidas", 0, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b4), v6, b4 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+};
+
+static const ArcadeDip dips4[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x01, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "vidas", "Vidas", 0, 0x0C, 0x08, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+    { "dificultad", "Dificultad", 0, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b5), v7, b5 },
+};
+
+static const ArcadeDip dips5[] = {
+    { "monedas", "Monedas", 0, 0x03, 0x00, 0, 0x00, 0x00, ROM_N(b0), v8, b0 },
+    { "vidas", "Vidas", 0, 0x0C, 0x08, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "vida_extra", "Vida extra", 0, 0x30, 0x00, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+};
+
+static const ArcadeDips dips[] = {
+    { "puckman abscam baracuda bucaner bucanera crockman crockmnf ctrpllrp hangly hangly2 hangly3 joyman mspacmab3 mspacmab5 newpuckx pacheart pacman pacmanf pacmanfm pacmanjpm pacmanmr pacmanso pacmanug pacmanvg pacmod piranha piranhah piranhao popeyeman puckmana puckmanb puckmanb3 puckmanf puckmanh puckmod titanpac", dips0, ROM_N(dips0) },
+    { "newpuc2", dips1, ROM_N(dips1) },
+    { "newpuc2b", dips2, ROM_N(dips2) },
+    { "pacmanpe", dips3, ROM_N(dips3) },
+    { "pacmansp", dips4, ROM_N(dips4) },
+    { "pacuman", dips5, ROM_N(dips5) },
+};
+static const char *const bancos[] = { "DSW1" };
+
+const ArcadeSets puckman_roms = { "puckman", sets, 41, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

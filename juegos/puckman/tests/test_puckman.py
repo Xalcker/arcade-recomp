@@ -38,6 +38,7 @@ class PuckMan(programa_al_azar.AlAzar, compuertas.Compuertas, unittest.TestCase)
         "de nivel en nivel": (("--jugar", "--tableros"), {"MAME_ENTRADA": "jugar", "MAME_TABLEROS": "1"}),
     }
     CUADROS_PARTIDA = 12000
+    CON_DIPS = ("--jugar", "--jugadores", "2"), {"MAME_ENTRADA": "jugar", "MAME_JUGADORES": "2"}
 
     @compuertas.compuerta(1)
     def test_g1_las_demas_regiones_de_cada_clon_son_las_de_mame(self):

@@ -1236,25 +1236,228 @@ Street Fighter II': Champion Edition (YYC, bootleg)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E): A 0xFF, B 0xFC y C 0x9F (`sf2accp2`: 0x7F, 0xE4 y 0x9D).
-- Interruptores DIP:
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - 2 Coins to Start, 1 to Continue (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Difficulty (por omisión: 3 (Normal))
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Unused (por omisión: Off)
-  - Free Play (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `sf2ce`, `sf2acc`, `sf2acca`, `sf2ceea`, `sf2ceec`, `sf2cet`, `sf2ceua`, `sf2ceub`, `sf2ceuc`, `sf2ceupl`, `sf2dkot2`, `sf2dongb`, `sf2koryu`, `sf2m10`, `sf2m3`, `sf2m5`, `sf2m6`, `sf2m7`, `sf2m8`, `sf2re`, `sf2red`, `sf2reda`, `sf2redp2`, `sf2v004`, `sf2yyc`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 10 | Unused | 10* Off; 00 On | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2accp2`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Shot Type | 80 Directional shots curve up or down; 00* 3D wave shots slow-med-fast | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 38 | Game speed | 38 Extremely fast; 30 Very fast; 28 Fast; 20* Normal; 18 Slow; 10 Very slow; 00 Slowest; 08 Speed test mode | - |
+  | DSWB | 40 | Guile special rapid multiple shots | 40* Off; 00 On | - |
+  | DSWB | 80 | Blanka special rapid multiple shots | 80* Off; 00 On | - |
+  | DSWC | 01 | Ken special rapid multiple shots | 01* Off; 00 On | - |
+  | DSWC | 02 | Ryu special rapid multiple shots | 02 Off; 00* On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2amf`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Turbo Mode Switch 1 of 3 | 08* Off; 00 On | - |
+  | DSWB | 10 | Turbo Mode Switch 2 of 3 | 10* Off; 00 On | - |
+  | DSWB | 20 | Turbo Mode Switch 3 of 3 | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2amf2`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 18 | Game Speed | 18* Normal; 10 Fast; 08 Very Fast; 00 Extremely Fast | - |
+  | DSWB | 20 | Turbo Mode Enable | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2bhh`, `sf2cebltw`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 10 | Unused | 10* Off; 00 On | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Turbo Mode | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2ceja`, `sf2cejb`, `sf2cejc`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | 2 Players Game | 08* 2 Credits/Winner Continue; 00 1 Credit/No Continue | - |
+  | DSWB | 10 | Unused | 10* Off; 00 On | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2level`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | F0 | Level | F0* 0; E0 1; D0 2; C0 3; B0 4; A0 5; 90 6; 80 7; 70 8; 60 9; 50 10; 40 11; 30 12; 20 13; 10 14; 00 15 | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2m2`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | 10 | It needs to be High | 10 Low; 00* High | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2m4`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | 2 Players Game | 08 1 Credit/No Continue; 00* 2 Credits/Winner Continue | - |
+  | DSWB | 10 | Unused | 10* Off; 00 On | - |
+  | DSWB | 20 | Unused | 20* Off; 00 On | - |
+  | DSWB | 40 | Unused | 40* Off; 00 On | - |
+  | DSWB | 80 | Unused | 80* Off; 00 On | - |
+  | DSWC | 01 | Unused | 01* Off; 00 On | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `sf2rb`, `sf2rb2`, `sf2rb3`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 07 | Coin A | 00 4 Coins/1 Credit; 01 3 Coins/1 Credit; 02 2 Coins/1 Credit; 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits; 03 1 Coin/6 Credits | - |
+  | DSWA | 38 | Coin B | 00 4 Coins/1 Credit; 08 3 Coins/1 Credit; 10 2 Coins/1 Credit; 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits; 18 1 Coin/6 Credits | - |
+  | DSWA | 40 | 2 Coins to Start, 1 to Continue | 40* Off; 00 On | - |
+  | DSWA | 80 | Unused | 80* Off; 00 On | - |
+  | DSWB | 07 | Difficulty | 07 0 (Easiest); 06 1; 05 2; 04* 3 (Normal); 03 4; 02 5; 01 6; 00 7 (Hardest) | - |
+  | DSWB | 08 | Unused | 08* Off; 00 On | - |
+  | DSWB | F0 | Turbo Vs CPU | F0* Off; E0 Fixed 1; D0 Fixed 2; C0 Fixed 3; B0 Fixed 4; A0 Fixed 5; 90 Fixed 6; 80 Fixed 7; 70 Progressive 1; 60 Progressive 2; 50 Progressive 3; 40 Progressive 4; 30 Progressive 5; 20 Progressive 6; 10 Progressive 7; 00 Progressive 8 | - |
+  | DSWC | 01 | Projectile Path | 01* Homing; 00 Zigzag | - |
+  | DSWC | 02 | Unused | 02* Off; 00 On | - |
+  | DSWC | 04 | Free Play | 04* Off; 00 On | - |
+  | DSWC | 08 | Freeze | 08* Off; 00 On | - |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 20 Off; 00* On | - |
+  | DSWC | 40 | Allow Continue | 40 No; 00* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
 
 ## Entradas
 

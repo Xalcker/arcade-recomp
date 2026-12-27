@@ -23,6 +23,7 @@ class SnowBros(compuertas.Compuertas, unittest.TestCase):
                                         {"MAME_ENTRADA": "avanzar", "MAME_JUGADORES": "2", "MAME_DSW2": "BF"}),
         "dos jugadores": (("--avanzar", "--jugadores", "2"), {"MAME_ENTRADA": "avanzar", "MAME_JUGADORES": "2"}),
     }
+    CON_DIPS = PARTIDAS["dos jugadores"]
     PROGRAMA = dict(ram=0x100000, pila=0x103FFE, desde=0x400, irqs={4: 0x800000, 3: 0x900000, 2: 0xA00000}, perro=0x200000,
                     manejadores={4: 0xC0}, vacio=0xC00000)      # el de nivel 4 está donde lo pone el juego: entre los vectores
 

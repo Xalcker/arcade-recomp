@@ -166,10 +166,15 @@ Street Fighter Zero (CPS Changer, Brazil 950727)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E): A, B y C 0xFF (el CPS Changer no tiene interruptores).
-- Interruptores DIP:
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `sfzch`, `sfach`, `sfzbch`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | FF | Unknown | FF* Off; 00 On | - |
+  | DSWB | FF | Unknown | FF* Off; 00 On | - |
+  | DSWC | FF | Unknown | FF* Off; 00 On | - |
 
 ## Entradas
 

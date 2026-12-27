@@ -125,3 +125,5 @@ size_t dd_drv_nv(const void *p, uint8_t *dst, size_t max)
     (void)max;
     return 0;
 }
+
+uint8_t *dd_drv_interruptor(void *p, int banco) { return dd_interruptor(&((Maquina *)p)->g, banco); }

@@ -7,9 +7,10 @@ oráculos, cuatro estados y cinco programas `run`).
 
 | Archivo | Qué hace | Qué pone la placa |
 |---|---|---|
-| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. | Un `const ArcadeMaquina` |
+| `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina, una fila `GAME()` por set y los interruptores DIP de cada uno. | Un `const ArcadeMaquina` |
 | `src/roms.{h,c}` | Busca los archivos de un set, sueltos o en los `.zip` de MAME, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
+| `tools/dips_menu.py` | Qué interruptores DIP de la ficha salen en el menú de la ventana, y cómo se llaman en español | Dónde está el byte de cada banco (`interruptor`), en `run_placa` y en su driver |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
 | `src/cpu.h`, `src/cpu_68000.h`, `src/cpu_z80.h`, `src/cpu_konami.h` y `src/cpu_m6809.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es. Las dos últimas comparten `src/cpu_familia6809.h` | Nada |
 | `src/reparto.{h,c}` | El reparto del tiempo entre varias CPU que se esperan una a otra, con los mismos tramos que MAME | Una `RepartoPlaca`: cómo corre cada una y qué pasa cuando vence un reloj o cambia una línea |
@@ -27,7 +28,8 @@ oráculos, cuatro estados y cinco programas `run`).
 | `placa_propia.cmake` | Todo el build de un juego con placa propia: sus programas, la ventana y el código recompilado | Una línea: `arcade_placa_propia(id núcleos…)` |
 | `tests/compuertas.py` | Las pruebas de G0 a G7, que se activan cuando la compuerta se empieza en `ESTADO.md` | Una clase con sus números, y las pruebas que solo tenga ese juego |
 | `tests/programa_al_azar.py` | Un programa del Z80 que escribe al azar en todo lo que se ve y se oye, comparado con MAME en G4 y G5 | Sus zonas, el perro guardián y la dirección que enciende el sonido |
-| `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana | Nada |
+| `tests/interruptores.py` | Las partidas con las que cada valor de cada interruptor DIP se compara con MAME, en G6 | Con qué partida (`CON_DIPS`), si no sirve la primera |
+| `tests/test_driver.c` | Las comprobaciones de un `driver.c` contra el contrato de la ventana, y de sus interruptores DIP | Nada |
 | `plantilla/`, `plantilla_68000/`, `plantilla_z80/` | El esqueleto de una placa propia, que escribe `tools/alta/nuevo_juego.py`: lo común y lo que cambia con su CPU principal | Lo que diga `POR COMPLETAR (Gn)` |
 
 Todo es código propio con licencia **MIT**. No contiene código de MAME. Cada cabecera explica sus reglas.

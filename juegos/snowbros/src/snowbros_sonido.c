@@ -63,7 +63,7 @@ static void ym_muestras(Snowbros *g, u64 n)
 }
 
 /* La del instante t (en ciclos T) inclusive, como MAME */
-static void ym_hasta(Snowbros *g, u64 t) { ym_muestras(g, t * SB_YM_HZ / SB_Z80_HZ + 1u); }
+static void ym_hasta(Snowbros *g, u64 t) { ym_muestras(g, plan_muestra(t, SB_YM_HZ, SB_Z80_HZ) + 1u); }
 
 /* Los temporizadores que vencieron antes del instante dado (en ciclos T). El 1, con CSM, pulsa las teclas */
 static void temporizadores_hasta(Snowbros *g, u64 t)

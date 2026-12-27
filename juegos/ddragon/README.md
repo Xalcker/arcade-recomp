@@ -31,8 +31,8 @@ Con `ARCADE_ROMS`, el build escribe el C del programa de tu set dentro de `build
 (`--set ddragonj`), corre el intérprete, a la misma velocidad de juego. Para recompilar un clon: `-DARCADE_SET=ddragonj`.
 
 `ddragon` usa la ventana común a todos los juegos: sus opciones, teclas y mandos están en [`frontal/README.md`](../../frontal/README.md). Los datos van
-a `arcade_datos/ddragon/`. Juegan dos, con moneda y Start, y tres botones: el 1 patea, el 2 salta y el 3 da puñetazos. Los interruptores DIP quedan como de
-fábrica: todavía no están en el menú (en `ddragonrun`, `--dsw0` y `--dsw1`).
+a `arcade_datos/ddragon/`. Juegan dos, con moneda y Start, y tres botones: el 1 patea, el 2 salta y el 3 da puñetazos. Los interruptores
+DIP se cambian en el menú (en `ddragonrun`, con `--dip`).
 
 La placa no guarda nada al apagar: los récords se pierden, como en el arcade. El estado guardado sirve para la misma versión del programa y el
 mismo set; si cambia cualquiera de los dos, se rechaza.

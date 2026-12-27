@@ -17,7 +17,7 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
     e->magia = 0x53315043u;         /* «CP1S» */
-    e->version = 3;                 /* 3: cuatro jugadores */
+    e->version = 4;                 /* 3: cuatro jugadores; 4: los interruptores */
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
 
@@ -35,6 +35,8 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
     tramo(e, g, 0, offsetof(Cps1, rom));
     tramo(e, g, offsetof(Cps1, ram), offsetof(Cps1, zrom));
     tramo(e, g, offsetof(Cps1, gfx), sizeof *g);
+
+    estado_del_gabinete(e, g->dip, sizeof g->dip);
 
     /* Los punteros son de quien usa la placa */
     ESTADO_APARTE(e, g->jb);

@@ -42,7 +42,7 @@ typedef struct {
     const char *aviso;                  /* se muestra al ponerle un valor que no sea el primero; puede ser NULL */
 } ArcadeOpcion;
 
-#define ARCADE_OPCIONES      9          /* las que caben en una página */
+#define ARCADE_OPCIONES      18         /* las que caben en una página */
 #define ARCADE_PAGINAS       8
 #define ARCADE_FILAS_PROPIAS 3          /* filas que las páginas pueden añadir al menú principal, entre todas */
 
@@ -53,7 +53,7 @@ typedef struct {
     const char *no_disponible;          /* si no es NULL, la página no se abre y se muestra esto */
     /* 1: las opciones viven en la memoria no volátil y la placa las lee al arrancar: los cambios se aplican juntos con «Guardar
      * y reiniciar» (la página necesita título). 0: se aplican al momento y `frontal` las guarda en opciones.ini, junto a la
-     * memoria no volátil */
+     * memoria no volátil. La página de los interruptores DIP es de `frontal`: también reinicia, y va en <set>.dip */
     int reinicia;
     int n;
     const ArcadeOpcion *opcion;
@@ -101,6 +101,9 @@ typedef struct ArcadeJuego {
      * Las dos o ninguna */
     size_t (*instantanea_guardar)(void *m, uint8_t *dst, size_t n);
     int (*instantanea_cargar)(void *m, const uint8_t *src, size_t n);    /* 0 si va bien */
+    /* El byte de ese banco de interruptores DIP (sets->bancos), como lo lee el juego. Ni encender ni cargar un estado lo mueven. La página
+     * del menú, el archivo donde se guardan y el reinicio los pone `frontal` con la tabla sets->dips */
+    uint8_t *(*interruptor)(void *m, int banco);
 } ArcadeJuego;
 
 extern const ArcadeJuego arcade_juego;

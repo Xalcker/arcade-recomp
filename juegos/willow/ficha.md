@@ -221,32 +221,37 @@ Willow (USA Old Ver.)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFF y C 0xFA.
-- Interruptores DIP:
-  - Free Play (por omisión: Off)
-  - Coin A (por omisión: 1 Coin/1 Credit)
-  - Coin B (por omisión: 1 Coin/1 Credit)
-  - Cabinet (por omisión: Upright 1 Player)
-  - Maximum magic/sword power (por omisión: Off)
-  - Cabinet (por omisión: Upright 1 Player)
-  - Unused (por omisión: Off)
-  - Slow Motion Delay (por omisión: 2 Frames)
-  - Difficulty (por omisión: 4 (Normal))
-  - Nando Speed (por omisión: Normal)
-  - Unused (por omisión: Off)
-  - Starting Level (por omisión: Level 1)
-  - Unused (por omisión: Off)
-  - Stage Magic Continue (por omisión: Off)
-  - Turbo Mode (por omisión: Off)
-  - Freeze (por omisión: Off)
-  - Lives (por omisión: 1)
-  - Slow Motion (por omisión: Off)
-  - Invulnerability (por omisión: Off)
-  - Vitality (por omisión: 4)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Display Debug Infos (por omisión: No)
-  - Allow Continue (por omisión: Yes)
-  - Game Mode (por omisión: Game)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `willow`, `willowj`, `willowu`, `willowuo`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 3F | Free Play | 3F* Off; 38 On | DSWC 80 = 00 |
+  | DSWA | 07 | Coin A | 01 4 Coins/1 Credit; 02 3 Coins/1 Credit; 03 2 Coins/1 Credit; 00 2 Coins/1 Credit (1 to continue); 07* 1 Coin/1 Credit; 06 1 Coin/2 Credits; 05 1 Coin/3 Credits; 04 1 Coin/4 Credits | DSWC 80 = 80 |
+  | DSWA | 38 | Coin B | 08 4 Coins/1 Credit; 10 3 Coins/1 Credit; 18 2 Coins/1 Credit; 00 2 Coins/1 Credit (1 to continue); 38* 1 Coin/1 Credit; 30 1 Coin/2 Credits; 28 1 Coin/3 Credits; 20 1 Coin/4 Credits | DSWC 80 = 80 |
+  | DSWA | 40 | Cabinet | 40* Upright 1 Player; 00 Upright 2 Players | DSWC 80 = 00 |
+  | DSWA | 80 | Maximum magic/sword power | 80* Off; 00 On | DSWC 80 = 00 |
+  | DSWA | C0 | Cabinet | C0* Upright 1 Player; 80 Upright 2 Players; 00 Cocktail | DSWC 80 = 80 |
+  | DSWB | 01 | Unused | 01* Off; 00 On | DSWC 80 = 00 |
+  | DSWB | 1E | Slow Motion Delay | 1E* 2 Frames; 1C 3 Frames; 1A 4 Frames; 18 5 Frames; 16 6 Frames; 14 7 Frames; 12 8 Frames; 10 9 Frames; 0E 10 Frames; 0C 11 Frames; 0A 12 Frames; 08 13 Frames; 06 14 Frames; 04 15 Frames; 02 16 Frames; 00 17 Frames | DSWC 80 = 00 |
+  | DSWB | 07 | Difficulty | 04 1 (Easiest); 05 2; 06 3; 07* 4 (Normal); 03 5; 02 6; 01 7; 00 8 (Hardest) | DSWC 80 = 80 |
+  | DSWB | 18 | Nando Speed | 10 Slow; 18* Normal; 08 Fast; 00 Very Fast | DSWC 80 = 80 |
+  | DSWB | 20 | Unused | 20* Off; 00 On | DSWC 80 = 80 |
+  | DSWB | E0 | Starting Level | E0* Level 1; C0 Level 2; A0 Level 3; 80 Level 4; 60 Level 5; 40 Level 6 | DSWC 80 = 00 |
+  | DSWB | 40 | Unused | 40* Off; 00 On | DSWC 80 = 80 |
+  | DSWB | 80 | Stage Magic Continue | 80* Off; 00 On | DSWC 80 = 80 |
+  | DSWC | 01 | Turbo Mode | 01* Off; 00 On | DSWC 80 = 00 |
+  | DSWC | 02 | Freeze | 02* Off; 00 On | DSWC 80 = 00 |
+  | DSWC | 03 | Lives | 02* 1; 03 2; 01 3; 00 4 | DSWC 80 = 80 |
+  | DSWC | 04 | Slow Motion | 04* Off; 00 On | DSWC 80 = 00 |
+  | DSWC | 08 | Invulnerability | 08* Off; 00 On | DSWC 80 = 00 |
+  | DSWC | 0C | Vitality | 00 2; 0C 3; 08* 4; 04 5 | DSWC 80 = 80 |
+  | DSWC | 10 | Flip Screen | 10* Off; 00 On | - |
+  | DSWC | 20 | Demo Sounds | 00 Off; 20* On | DSWC 80 = 80 |
+  | DSWC | 20 | Display Debug Infos | 20* No; 00 Yes | DSWC 80 = 00 |
+  | DSWC | 40 | Allow Continue | 00 No; 40* Yes | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
 
 ## Entradas
 

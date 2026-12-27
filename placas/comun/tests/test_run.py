@@ -134,7 +134,7 @@ class Run(unittest.TestCase):
     def test_la_ayuda_dice_todas_las_opciones(self):
         r = self.correr("--ayuda", roms=False)
         for o in ("--set NOMBRE", "--mode MODO", "--estado-cargar ARCHIVO", "--medir-watchdog ARCHIVO", "--pila", "--nvram ARCHIVO",
-                  "--romper K", "--partida ARCHIVO", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA",
+                  "--romper K", "--partida ARCHIVO", "--dip BANCO:MM:VV,...", "--describir", "--jugar", "la de la ficha", "uso: pruebarun CARPETA",
                   "el ciclo y el PC de cada IRQ que atiende el " + self.CPU):
             self.assertIn(o, r.stdout)
         self.assertEqual(r.stderr, "")
@@ -281,6 +281,13 @@ class Run(unittest.TestCase):
         self.correr("--programa", self.en("nada"), "--ram-final", self.en("ajeno"))
         self.assertEqual(self.leer("ajeno"), bytes(0x1000))
         self.assertIn("no se pudo abrir", self.correr("--programa", self.en("no"), codigo=1).stderr)
+
+    def test_los_interruptores(self):
+        for dado, queda in (("DSWA:0F:05", "05"), ("DSWA:0F:05,DSWA:C0:80", "85"), ("DSWA:0F:05,DSWA:03:02", "06")):
+            self.assertIn("prueba: interruptor %s\n" % queda, self.correr("--frames", 1, "--dip", dado).stdout)
+        self.assertIn("sin diferencias", self.correr("--frames", 5, "--mode", "validate", "--dip", "DSWA:0F:05").stdout)
+        for malo in ("DSWB:0F:05", "DSWA:0F", "DSWA:0F:10", "DSWA:00:00", "DSWA:100:00", "DSWA:0F:05;", "DSWA:0F:05,", "x"):
+            self.assertIn("--dip no entiende", self.correr("--dip", malo, codigo=1).stderr)
 
     def test_una_partida_grabada(self):
         """Una letra cada 8 fotogramas, y al acabarse, lo que haga la entrada sin ella."""

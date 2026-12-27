@@ -190,4 +190,4 @@ static const ArcadeSet sets[] = {
     GAME("1991", simpsons4pe2, "simpsons", simpsons_maquina, 4, 2, 0, "Konami", "The Simpsons (4 Players World, set 3)", 0),
 };
 
-const ArcadeSets simpsons_roms = { "simpsons", sets, 9, comunes, ROM_N(comunes) };
+const ArcadeSets simpsons_roms = { "simpsons", sets, 9, comunes, ROM_N(comunes), NULL, 0, NULL, 0 };

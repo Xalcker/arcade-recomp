@@ -13,6 +13,7 @@ add_library(arcade_frontal STATIC
   "${ARCADE_FRONTAL_DIR}/src/controles.c"
   "${ARCADE_FRONTAL_DIR}/src/dibujo.c"
   "${ARCADE_FRONTAL_DIR}/src/foto.c"
+  "${ARCADE_FRONTAL_DIR}/src/interruptores.c"
   "${ARCADE_FRONTAL_DIR}/src/logica.c"
   "${ARCADE_FRONTAL_DIR}/src/menu.c"
   "${ARCADE_FRONTAL_DIR}/src/rebobinado.c")

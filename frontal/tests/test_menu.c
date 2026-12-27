@@ -151,6 +151,31 @@ int main(void)
     CHECK(capa[1] == 0, "el aviso no tapa el juego");
     CHECK(capa[0] == 0x12345678u && capa[MENU_ANCHO * MENU_ALTO + 1] == 0x12345678u, "nada fuera de la capa");
 
+    /* Una página llena, con textos largos: el panel se ensancha y crece, y no se sale de la capa */
+    static ArcadeOpcion muchas[ARCADE_OPCIONES];
+    static const char *const largos[] = { "20K, 40K, cada 60K", "Sí" };
+    for (int i = 0; i < ARCADE_OPCIONES; i++) muchas[i] = (ArcadeOpcion){ "x", "Vida extra", largos, 2, NULL };
+    static const ArcadePagina llena[] = { { "Interruptores (DIP)", NULL, NULL, 1, ARCADE_OPCIONES, muchas } };
+    menu_abrir(&m, 0, 80, 0, 0);
+    menu_opciones(&m, llena, 1);
+    bajar(6);
+    menu_entrada(&m, MI_ACEPTAR);
+    menu_entrada(&m, MI_ARR);
+    CHECK(m.pagina == 2 && m.fila_op == ARCADE_OPCIONES + 1, "la última fila es la de volver");
+    menu_dibujar(&m, capa + 1);
+    CHECK(capa[0] == 0x12345678u && capa[MENU_ANCHO * MENU_ALTO + 1] == 0x12345678u, "la página llena, nada fuera de la capa");
+    /* Con la última fila elegida, las letras de la de arriba siguen enteras: las mismas que con la primera */
+    {
+        static uint32_t otra[MENU_ANCHO * MENU_ALTO];
+        const int paso = (232 - 64) / (ARCADE_OPCIONES + 2), y = 4 + 26 + ARCADE_OPCIONES * paso + 1;
+        int distintos = 0;
+        menu_entrada(&m, MI_ABA);
+        menu_dibujar(&m, otra);
+        for (int i = y * MENU_ANCHO; i < (y + 7) * MENU_ANCHO; i++) distintos += capa[1 + i] != otra[i];
+        CHECK(m.fila_op == 0 && distintos == 0, "la barra no tapa la fila de arriba");
+    }
+    CHECK(capa[1 + 4 * MENU_ANCHO + 160] == 0xFF6F8CFFu && capa[1 + 100 * MENU_ANCHO + 23] != 0x99000000u, "crece a lo alto y a lo ancho");
+
     printf("test_menu: %d comprobaciones, %d fallos\n", total, fallos);
     return fallos != 0;
 }

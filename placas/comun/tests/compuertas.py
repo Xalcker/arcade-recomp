@@ -43,6 +43,7 @@ import unittest
 import wave
 
 import chasis  # pone tools/alta y placas/comun/tools en sys.path
+import interruptores
 import mame_guardado
 import sets_desde_ficha
 
@@ -60,12 +61,6 @@ SEMILLA = 7                             # otra que la de MAME, que es la 1
 A_LA_VEZ = max(1, (os.cpu_count() or 1) // 3)       # la batería corre hasta tres carpetas de pruebas a la vez
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 
-
-CFG = """<?xml version="1.0"?>
-<mameconfig version="10"><system name="%s"><input>
-<port tag="%s" type="DIPSWITCH" mask="%d" defvalue="%d" value="%d" />
-</input></system></mameconfig>
-"""
 
 
 def leer(ruta):
@@ -398,6 +393,8 @@ class Compuertas(chasis.TablaDeLaFicha):
     # Las partidas de G6: {nombre: (opciones de <id>run, variables del guion de MAME)}. La primera es también la de G3
     PARTIDAS = {}
     CUADROS_PARTIDA = 6000          # los que se comparan con MAME
+    CON_DIPS = None                 # la de las partidas con otros interruptores, como las de PARTIDAS. Sin ella, la primera
+    CUADROS_DIPS = 2500             # y sus cuadros
     CUADROS_LARGA = 12000           # y los que corre cada set, sin MAME
     CON_TRAZA = ()                  # los sets que en G3 necesitan la traza de una partida, porque el análisis no ve todo su código
     CUADROS_DRIVER = 2100           # cuando la prueba del driver ya está jugando
@@ -462,16 +459,13 @@ class Compuertas(chasis.TablaDeLaFicha):
         return mame, rompath
 
     def mame(self, s, guion, carpeta, *opciones, **entorno):
-        """Corre MAME con un guion de mame/ (o el de esa ruta) en `carpeta`, donde deja lo suyo. MAME_DIP no es del guion: pone un
-        interruptor antes de encender («puerto máscara de_fábrica valor», en hexadecimal). Lo que pone un guion se ve desde el cuadro 1, y
-        hay juegos que los leen antes."""
+        """Corre MAME con un guion de mame/ (o el de esa ruta) en `carpeta`, donde deja lo suyo. MAME_DIP no es del guion: pone unos
+        interruptores antes de encender («puerto máscara de_fábrica valor», en hexadecimal, separados por comas). Lo que pone un guion se
+        ve desde el cuadro 1, y hay juegos que los leen antes."""
         mame, rompath = self.con_mame()
         dip = entorno.pop("MAME_DIP", None)
         if dip:
-            puerto, *numeros = dip.split()
-            os.makedirs(os.path.join(carpeta, "cfg"), exist_ok=True)
-            with open(os.path.join(carpeta, "cfg", s + ".cfg"), "w", encoding="utf-8", newline="\n") as f:
-                f.write(CFG % (s, puerto, *(int(x, 16) for x in numeros)))
+            interruptores.poner_en_mame(carpeta, s, dip)
         limpio = {c: v for c, v in os.environ.items() if not c.startswith("MAME_")}
         r = mame_guardado.correr([mame, s, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                                   "-autoboot_delay", "0", "-seconds_to_run", "900", "-autoboot_script", self.juego.en("mame", guion), *opciones],
@@ -770,6 +764,20 @@ class Compuertas(chasis.TablaDeLaFicha):
             with self.subTest(partida=p):
                 self.como_mame(self.juego.padre, self.CUADROS_PARTIDA, opciones, entorno)
                 self.capturas_como_mame(self.juego.padre, self.CUADROS_PARTIDA, 100, opciones, entorno)
+
+    @compuerta(6)
+    def test_g6_cada_valor_de_los_interruptores_es_como_en_mame(self):
+        """Los del menú de la ventana (interruptores.py), con el set padre."""
+        casos = interruptores.partidas(self.juego.id)
+        if not casos:
+            self.skipTest("%s no tiene interruptores" % self.juego.id)
+        self.con_mame()
+        opciones, entorno = self.CON_DIPS or next(iter(self.PARTIDAS.values()))
+        for p in casos:
+            with self.subTest(interruptores=str(p)):
+                con = tuple(opciones) + ("--dip", p.dip), dict(entorno, MAME_DIP=p.mame)
+                self.como_mame(self.juego.padre, self.CUADROS_DIPS, *con)
+                self.capturas_como_mame(self.juego.padre, self.CUADROS_DIPS, 100, *con)
 
     # -- G7: el juego -----------------------------------------------------------------------------------------------------------------
     def driver(self):

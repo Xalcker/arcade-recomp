@@ -26,11 +26,12 @@ size_t dd_drv_estado_guardar(const void *m, uint8_t *dst, size_t n);
 int dd_drv_estado_cargar(void *m, const uint8_t *src, size_t n, char *err, size_t errn);
 size_t dd_drv_nv(const void *m, uint8_t *dst, size_t max);
 void dd_drv_resumen(const void *m, char *dst, size_t n);
+uint8_t *dd_drv_interruptor(void *m, int banco);
 
 #define DD_ARCADE_JUEGO                                                                                                           \
     const ArcadeJuego arcade_juego = {                                                                                            \
         &dd_roms, DD_SET_RECOMP, dd_drv_abrir, dd_drv_cerrar, dd_drv_recompilado, dd_drv_encender, dd_drv_reiniciar,              \
         dd_drv_cuadro, dd_drv_imagen, dd_drv_audio, dd_drv_estado_tam, dd_drv_estado_guardar, dd_drv_estado_cargar, dd_drv_nv,    \
-        .resumen = dd_drv_resumen }
+        .resumen = dd_drv_resumen, .interruptor = dd_drv_interruptor }
 
 #endif

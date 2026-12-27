@@ -25,3 +25,5 @@ int dd_cargar_imagen(Dd *g, const char *ruta, char *err, size_t errn)
     regiones(g, r);
     return roms_imagen(ruta, DD_ROM_TAM, r, DD_REGIONES, err, errn);
 }
+
+uint8_t *dd_interruptor(Dd *g, int banco) { return &g->dsw[banco]; }

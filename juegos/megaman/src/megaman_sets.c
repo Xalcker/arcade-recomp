@@ -158,4 +158,51 @@ static const ArcadeSet sets[] = {
     GAME("1995", rockmanj, "megaman", cps1_12mhz, 2, 3, 0, "Capcom", "Rockman: The Power Battle (CPS1, Japan 950922)", 0),
 };
 
-const ArcadeSets cps1_roms = { "megaman", sets, 3, NULL, 0 };
+/* Los interruptores del menú (placas/comun/tools/dips_menu.py dice cuáles): clave, nombre, banco, máscara, bits de fábrica, condición (banco,
+ * máscara y bits) y valores */
+static const char *const v0[] = { "9 mon = 1 créd", "8 mon = 1 créd", "7 mon = 1 créd", "6 mon = 1 créd", "5 mon = 1 créd", "4 mon = 1 créd", "3 mon = 1 créd", "2 mon = 1 créd", "2 = 1, sigue 1", "1 mon = 1 créd", "1 mon = 2 créd", "1 mon = 3 créd", "1 mon = 4 créd", "1 mon = 5 créd", "1 mon = 6 créd", "1 mon = 7 créd", "1 mon = 8 créd", "1 mon = 9 créd", "Juego libre" };
+static const uint8_t b0[] = { 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x0E, 0x1F, 0x1E, 0x1D, 0x1C, 0x1B, 0x1A, 0x19, 0x18, 0x17, 0x0D };
+static const char *const v1[] = { "1 común", "2 comunes", "2 separadas" };
+static const uint8_t b1[] = { 0x20, 0x60, 0x40 };
+static const char *const v2[] = { "Fácil", "Normal", "Difícil", "Muy difícil" };
+static const uint8_t b2[] = { 0x03, 0x02, 0x01, 0x00 };
+static const char *const v3[] = { "100", "90", "70", "60" };
+static const uint8_t b3[] = { 0x0C, 0x08, 0x04, 0x00 };
+static const char *const v4[] = { "No", "Sí" };
+static const uint8_t b4[] = { 0x00, 0x40 };
+static const uint8_t b5[] = { 0x01, 0x00 };
+static const uint8_t b6[] = { 0x00, 0x02 };
+static const uint8_t b7[] = { 0x00, 0x04 };
+static const char *const v5[] = { "Juego", "Prueba" };
+static const uint8_t b8[] = { 0x80, 0x00 };
+
+static const ArcadeDip dips0[] = {
+    { "monedas", "Monedas", 0, 0x1F, 0x1F, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "ranuras", "Ranuras", 0, 0x60, 0x60, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "dificultad", "Dificultad", 1, 0x03, 0x02, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+    { "tiempo", "Tiempo", 1, 0x0C, 0x0C, 0, 0x00, 0x00, ROM_N(b3), v3, b3 },
+    { "voces", "Voces", 1, 0x40, 0x40, 0, 0x00, 0x00, ROM_N(b4), v4, b4 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x01, 0x01, 0, 0x00, 0x00, ROM_N(b5), v4, b5 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b6), v4, b6 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b7), v4, b7 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b8), v5, b8 },
+};
+
+static const ArcadeDip dips1[] = {
+    { "monedas", "Monedas", 0, 0x1F, 0x1F, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "ranuras", "Ranuras", 0, 0x60, 0x60, 0, 0x00, 0x00, ROM_N(b1), v1, b1 },
+    { "dificultad", "Dificultad", 1, 0x03, 0x02, 0, 0x00, 0x00, ROM_N(b2), v2, b2 },
+    { "tiempo", "Tiempo", 1, 0x0C, 0x0C, 0, 0x00, 0x00, ROM_N(b3), v3, b3 },
+    { "pantalla_volteada", "Pantalla volteada", 2, 0x01, 0x01, 0, 0x00, 0x00, ROM_N(b5), v4, b5 },
+    { "sonido_en_atraccion", "Sonido en atracción", 2, 0x02, 0x02, 0, 0x00, 0x00, ROM_N(b6), v4, b6 },
+    { "se_puede_continuar", "Se puede continuar", 2, 0x04, 0x04, 0, 0x00, 0x00, ROM_N(b7), v4, b7 },
+    { "modo", "Modo", 2, 0x80, 0x80, 0, 0x00, 0x00, ROM_N(b8), v5, b8 },
+};
+
+static const ArcadeDips dips[] = {
+    { "megaman megamana", dips0, ROM_N(dips0) },
+    { "rockmanj", dips1, ROM_N(dips1) },
+};
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
+
+const ArcadeSets cps1_roms = { "megaman", sets, 3, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };

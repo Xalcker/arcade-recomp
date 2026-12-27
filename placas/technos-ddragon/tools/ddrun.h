@@ -52,7 +52,7 @@ extern long dd_run_dsw[2];
 
 #define DD_RUN                                                                                                                    \
     .sets = &dd_roms, DD_RUN_RECOMP, .frames = 1500, .ram_base = 0, .cargar = dd_run_cargar, .oraculo = dd_oraculo_abrir,         \
-    .comparar = dd_run_comparar,                                                                                                  \
+    .comparar = dd_run_comparar, .interruptor = dd_interruptor,                                                                   \
     .estado = dd_estado, .audio = dd_audio_leer, .dibujar = dd_run_dibujar
 
 #endif

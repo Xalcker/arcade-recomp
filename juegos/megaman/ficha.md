@@ -186,24 +186,51 @@ Rockman: The Power Battle (CPS1, Japan 950922)
 - Sin EEPROM ni NVRAM según MAME.
 - Imagen de fábrica: no aplica (el set no trae EEPROM ni NVRAM).
 - Interruptores como los lee el 68000 por omisión (byte alto de 0x80001A, 0x80001C y 0x80001E, medidos en MAME): A 0xFF, B 0xFE y C 0xFF.
-- Interruptores DIP:
-  - Coinage (por omisión: 1 Coin/1 Credit)
-  - Coin slots (por omisión: 2, Common)
-  - Unknown (por omisión: Off)
-  - Difficulty (por omisión: Normal)
-  - Time (por omisión: 100)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Voice (por omisión: On)
-  - Unknown (por omisión: Off)
-  - Flip Screen (por omisión: Off)
-  - Demo Sounds (por omisión: On)
-  - Allow Continue (por omisión: Yes)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Unknown (por omisión: Off)
-  - Game Mode (por omisión: Game)
+- Interruptores DIP, como los da MAME (los bits, como los lee el juego en su banco; `*`, el de fábrica):
+
+  `megaman`, `megamana`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 1F | Coinage | 0F 9 Coins/1 Credit; 10 8 Coins/1 Credit; 11 7 Coins/1 Credit; 12 6 Coins/1 Credit; 13 5 Coins/1 Credit; 14 4 Coins/1 Credit; 15 3 Coins/1 Credit; 16 2 Coins/1 Credit; 0E 2 Coins to Start, 1 to Continue; 1F* 1 Coin/1 Credit; 1E 1 Coin/2 Credits; 1D 1 Coin/3 Credits; 1C 1 Coin/4 Credits; 1B 1 Coin/5 Credits; 1A 1 Coin/6 Credits; 19 1 Coin/7 Credits; 18 1 Coin/8 Credits; 17 1 Coin/9 Credits; 0D Free Play | - |
+  | DSWA | 60 | Coin slots | 20 1, Common; 60* 2, Common; 40 2, Individual | - |
+  | DSWA | 80 | Unknown | 80* Off; 00 On | - |
+  | DSWB | 03 | Difficulty | 03 Easy; 02* Normal; 01 Hard; 00 Hardest | - |
+  | DSWB | 0C | Time | 0C* 100; 08 90; 04 70; 00 60 | - |
+  | DSWB | 10 | Unknown | 10* Off; 00 On | - |
+  | DSWB | 20 | Unknown | 20* Off; 00 On | - |
+  | DSWB | 40 | Voice | 00 Off; 40* On | - |
+  | DSWB | 80 | Unknown | 80* Off; 00 On | - |
+  | DSWC | 01 | Flip Screen | 01* Off; 00 On | - |
+  | DSWC | 02 | Demo Sounds | 00 Off; 02* On | - |
+  | DSWC | 04 | Allow Continue | 00 No; 04* Yes | - |
+  | DSWC | 08 | Unknown | 08* Off; 00 On | - |
+  | DSWC | 10 | Unknown | 10* Off; 00 On | - |
+  | DSWC | 20 | Unknown | 20* Off; 00 On | - |
+  | DSWC | 40 | Unknown | 40* Off; 00 On | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
+
+  `rockmanj`:
+
+  | Banco | Máscara | Interruptor | Valores | Solo si |
+  |---|---|---|---|---|
+  | DSWA | 1F | Coinage | 0F 9 Coins/1 Credit; 10 8 Coins/1 Credit; 11 7 Coins/1 Credit; 12 6 Coins/1 Credit; 13 5 Coins/1 Credit; 14 4 Coins/1 Credit; 15 3 Coins/1 Credit; 16 2 Coins/1 Credit; 0E 2 Coins to Start, 1 to Continue; 1F* 1 Coin/1 Credit; 1E 1 Coin/2 Credits; 1D 1 Coin/3 Credits; 1C 1 Coin/4 Credits; 1B 1 Coin/5 Credits; 1A 1 Coin/6 Credits; 19 1 Coin/7 Credits; 18 1 Coin/8 Credits; 17 1 Coin/9 Credits; 0D Free Play | - |
+  | DSWA | 60 | Coin slots | 20 1, Common; 60* 2, Common; 40 2, Individual | - |
+  | DSWA | 80 | Unknown | 80* Off; 00 On | - |
+  | DSWB | 03 | Difficulty | 03 Easy; 02* Normal; 01 Hard; 00 Hardest | - |
+  | DSWB | 0C | Time | 0C* 100; 08 90; 04 70; 00 60 | - |
+  | DSWB | 10 | Unknown | 10* Off; 00 On | - |
+  | DSWB | 20 | Unknown | 20* Off; 00 On | - |
+  | DSWB | 40 | Unknown | 40* Off; 00 On | - |
+  | DSWB | 80 | Unknown | 80* Off; 00 On | - |
+  | DSWC | 01 | Flip Screen | 01* Off; 00 On | - |
+  | DSWC | 02 | Demo Sounds | 00 Off; 02* On | - |
+  | DSWC | 04 | Allow Continue | 00 No; 04* Yes | - |
+  | DSWC | 08 | Unknown | 08* Off; 00 On | - |
+  | DSWC | 10 | Unknown | 10* Off; 00 On | - |
+  | DSWC | 20 | Unknown | 20* Off; 00 On | - |
+  | DSWC | 40 | Unknown | 40* Off; 00 On | - |
+  | DSWC | 80 | Game Mode | 80* Game; 00 Test | - |
 
 ## Entradas
 
