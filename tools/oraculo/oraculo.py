@@ -23,7 +23,7 @@ import re
 import struct
 import sys
 import zlib
-from collections import namedtuple
+from collections import deque, namedtuple
 
 FORMATO = 1
 ALGORITMOS = ("fnv1a32", "adler32")
@@ -283,8 +283,22 @@ def _flujos(v, limite):
     return flujos
 
 
-def comparar(a, b):
-    """Compara dos Volcado. Devuelve un diccionario con el resultado (ver `informe`)."""
+def _comparar_eventos(la, lb):
+    """(cuántos difieren, el primero que difiere: su índice y los dos) de dos listas de eventos del mismo flujo."""
+    primera, distintos = None, 0
+    for i in range(max(len(la), len(lb))):
+        x = la[i] if i < len(la) else None
+        y = lb[i] if i < len(lb) else None
+        if x is None or y is None or not _eventos_iguales(x, y):
+            distintos += 1
+            if primera is None:
+                primera = (i, x, y)
+    return distintos, primera
+
+
+def comparar(a, b, comparados=None):
+    """Compara dos Volcado. Devuelve un diccionario con el resultado (ver `informe`). `comparados`: los flujos que ya se compararon al leerlos,
+    {flujo: (eventos de A, eventos de B, distintos, el primero que difiere)}."""
     r = {"a": a.etiqueta(), "b": b.etiqueta(), "avisos": [], "errores": [], "regiones": [], "flujos": [],
          "cuadros_comunes": 0, "cuadros_iguales": 0, "primer_cuadro_distinto": None, "primera": None}
     if a.juego != b.juego:
@@ -356,23 +370,16 @@ def comparar(a, b):
         if clave not in fa or clave not in fb:
             r["avisos"].append("el flujo %s solo está en %s: no se compara" % (nombre, a.ruta if clave in fa else b.ruta))
             continue
-        la, lb = fa[clave], fb[clave]
-        oa = next(o for o in a.observas if o[:4] == clave)
-        ob = next(o for o in b.observas if o[:4] == clave)
-        lims = [x for x in (oa.primeras, ob.primeras) if x is not None]
-        if lims:
-            la, lb = la[:min(lims)], lb[:min(lims)]
-        n = max(len(la), len(lb))
-        primera = None
-        distintos = 0
-        for i in range(n):
-            x = la[i] if i < len(la) else None
-            y = lb[i] if i < len(lb) else None
-            if x is None or y is None or not _eventos_iguales(x, y):
-                distintos += 1
-                if primera is None:
-                    primera = (i, x, y)
-        flujo = {"flujo": nombre, "eventos_a": len(la), "eventos_b": len(lb), "distintos": distintos,
+        if comparados is not None:
+            na, nb, distintos, primera = comparados[clave]
+        else:
+            la, lb = fa[clave], fb[clave]
+            lims = [o.primeras for v in (a, b) for o in v.observas if o[:4] == clave and o.primeras is not None]
+            if lims:
+                la, lb = la[:min(lims)], lb[:min(lims)]
+            na, nb = len(la), len(lb)
+            distintos, primera = _comparar_eventos(la, lb)
+        flujo = {"flujo": nombre, "eventos_a": na, "eventos_b": nb, "distintos": distintos,
                  "primera": None}
         if primera:
             i, x, y = primera
@@ -389,55 +396,114 @@ def comparar(a, b):
     return r
 
 
-def _comparar_de_paso(ruta_a, ruta_b):
-    """Lo mismo que `comparar` si los registros de los dos archivos son iguales línea a línea, sin guardar los eventos: los de una partida larga, dos
-    veces, no caben en la memoria. None si algo difiere o no se puede hacer así, y entonces se comparan como siempre."""
-    a, b = Volcado(ruta_a), Volcado(ruta_b)
-    cuentas, conocidos = {}, {}         # {flujo: {cuadro: eventos}}; {(tipo, lo que sigue al cuadro): sus cuentas}
-    ultimo = 0
-    with open(ruta_a, encoding="utf-8", errors="replace") as fa, open(ruta_b, encoding="utf-8", errors="replace") as fb:
-        def cabecera(v, f):
-            for n, linea in enumerate(f, 1):
-                if linea[:1] != "#":
-                    return n, linea
-                if n == 1 and linea.split() != ["#", "oraculo", str(FORMATO)]:
-                    return n, None
-                v._meta(n, linea, False)
-            return 0, None
-        (n, la), (_, lb) = cabecera(a, fa), cabecera(b, fb)
-        if la is None or a.regiones != b.regiones or a.observas != b.observas or a.hash != b.hash or a.fin or b.fin:
-            return None
-        while la == lb and la[:1] in ("W", "R", "H"):
-            tipo, _, resto = la.partition(" ")
+class _DePaso(Volcado):
+    """Un volcado que se lee poco a poco y no guarda sus eventos: los de una partida larga no caben en la memoria."""
+
+    def abrir(self, f):
+        """Lee la cabecera y el pie. Falso si no tiene pie: entonces no se sabe hasta qué cuadro comparar."""
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - 400))
+        pie = f.read().decode("utf-8", "replace").rstrip().rpartition("\n")[2]
+        f.seek(0)
+        self.f, self.n, self.pendiente, self.conocidos, self.ultimo, self.ultimo_h = f, 0, None, {}, 0, 0
+        for linea in f:
+            self.n += 1
+            linea = linea.decode("utf-8", "replace")
+            if self.n == 1 and linea.split() != ["#", "oraculo", str(FORMATO)]:
+                return False
+            if linea[:1] != "#":
+                self.pendiente = linea
+                break
+            self._meta(self.n, linea, False)
+        if self.fin or pie.split()[:2] != ["#", "fin"]:
+            return False
+        self._meta(self.n, pie, True)
+        self._comprobar_cabecera()
+        return True
+
+    def cuadro_siguiente(self, limite):
+        """(cuadro, [(flujo, evento)]) del cuadro que toca, o None al acabar. El evento es el de la primera vez que salió: su cuadro puede ser otro.
+        Los hashes se quedan en `hashes`."""
+        res, cuadro = [], None
+        while self.pendiente:
+            linea = self.pendiente
+            tipo, _, resto = linea.partition(" ")
             numero, _, resto = resto.partition(" ")
-            suyas = conocidos.get((tipo, resto))
-            if suyas is None or not _RE_NUM.match(numero):
-                # La primera vez que sale, se valida como al leerlo
-                cuadro = a._registro(n, la.rstrip("\n"))
-                a.registros.clear()
-                if a.eventos:
-                    suyas = conocidos[tipo, resto] = cuentas.setdefault(a._observa_de(a.eventos.pop())[:4], {})
+            if tipo[:1] == "#" or not linea.strip():
+                linea = None
             else:
-                cuadro = int(numero)
-            if cuadro < ultimo or (suyas is None and cuadro in b.hashes):
-                return None
-            ultimo = cuadro
-            if suyas is None:
-                b.hashes[cuadro] = a.hashes[cuadro]
-            else:
-                suyas[cuadro] = suyas.get(cuadro, 0) + 1
-            la, lb, n = next(fa, ""), next(fb, ""), n + 1
-        # Lo que queda tiene que ser el pie de cada uno, y nada más
-        for v, f, linea in ((a, fa, la), (b, fb, lb)):
-            if linea.split()[:2] != ["#", "fin"] or next(f, ""):
-                return None
-            v._meta(n, linea, True)
-    r = comparar(a, b)
-    for clave, flujo in zip(sorted({o[:4] for o in a.observas}), r["flujos"]):
-        hay = sum(cuantos for cuadro, cuantos in cuentas.get(clave, {}).items() if cuadro <= r["limite"])
-        primeras = next(o.primeras for o in a.observas if o[:4] == clave)
-        flujo["eventos_a"] = flujo["eventos_b"] = hay if primeras is None else min(hay, primeras)
-    return r
+                conocido = self.conocidos.get((tipo, resto))
+                if conocido is None or not _RE_NUM.match(numero):
+                    # La primera vez que sale, se valida como al leerlo entero
+                    este = self._registro(self.n, linea.rstrip("\r\n"))
+                    self.registros.clear()
+                    if self.eventos:
+                        e = self.eventos.pop()
+                        conocido = self.conocidos[tipo, resto] = (self._observa_de(e)[:4], e)
+                else:
+                    este = int(numero)
+                if cuadro is None:
+                    cuadro = este
+                elif este != cuadro:
+                    break
+                if este < self.ultimo:
+                    self._err(self.n, "el cuadro %d es menor que el anterior (%d)" % (este, self.ultimo))
+                self.ultimo = este
+                if conocido:
+                    if este <= limite:
+                        res.append(conocido)
+                elif este <= self.ultimo_h:
+                    self._err(self.n, "H del cuadro %d repetido o fuera de orden" % este)
+                else:
+                    self.ultimo_h = este
+            siguiente = self.f.readline().decode("utf-8", "replace")
+            if linea is None and siguiente.strip() and siguiente[0] != "#":
+                self._err(self.n + 1, "hay registros después del pie «# fin»")
+            self.pendiente, self.n = siguiente, self.n + 1
+        return None if cuadro is None else (cuadro, res)
+
+
+def _comparar_de_paso(ruta_a, ruta_b):
+    """Lo mismo que `comparar`, emparejando los eventos de cada flujo al leerlos. None si a alguno le falta el pie: se comparan como siempre."""
+    a, b = _DePaso(ruta_a), _DePaso(ruta_b)
+    with open(ruta_a, "rb") as fa, open(ruta_b, "rb") as fb:
+        if not a.abrir(fa) or not b.abrir(fb):
+            return None
+        if a.observas == b.observas:
+            b.conocidos = a.conocidos           # así, si los dos escriben lo mismo, es el mismo objeto
+        limite = min(a.ultimo_cuadro(), b.ultimo_cuadro())
+        flujos = {}             # {flujo: [los que esperan pareja de A, los de B, cuántos de A, de B, distintos, el primero, primeras]}
+        for o in a.observas + b.observas:
+            x = flujos.setdefault(o[:4], [deque(), deque(), 0, 0, 0, None, None])
+            if o.primeras is not None:
+                x[6] = o.primeras if x[6] is None else min(x[6], o.primeras)
+        quedan = [a, b]
+        while quedan:
+            for v in list(quedan):
+                cuadro, eventos = v.cuadro_siguiente(limite) or (None, None)
+                if eventos is None:
+                    quedan.remove(v)
+                    continue
+                lado = v is b
+                for clave, e in eventos:
+                    x = flujos[clave]
+                    if x[6] is None or x[2 + lado] < x[6]:
+                        x[lado].append((cuadro, e))
+                        x[2 + lado] += 1
+            for x in flujos.values():
+                ea, eb = x[0], x[1]
+                while ea and eb:
+                    (cp, p), (cq, q) = ea.popleft(), eb.popleft()
+                    if cp != cq or (p is not q and not _eventos_iguales(p._replace(cuadro=cp), q._replace(cuadro=cq))):
+                        x[4] += 1
+                        if x[5] is None:
+                            x[5] = (x[2] - len(ea) - 1, p._replace(cuadro=cp), q._replace(cuadro=cq))
+        comparados = {}
+        for clave, (ea, eb, na, nb, distintos, primera, _) in flujos.items():
+            if primera is None and (ea or eb):
+                primera = (min(na, nb), *(x[0][1]._replace(cuadro=x[0][0]) if x else None for x in (ea, eb)))
+            comparados[clave] = (na, nb, distintos + len(ea) + len(eb), primera)
+    return comparar(a, b, comparados)
 
 
 def comparar_archivos(ruta_a, ruta_b):
