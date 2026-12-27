@@ -100,16 +100,17 @@ En el camino B, esto es lo que se escribe a mano y cuándo:
 El cargador, el planificador, el volcado, el estado guardado, el programa sin ventana, la ventana, el build y las pruebas de cada
 compuerta **no se escriben**. Si a la placa le falta algo de eso, se agrega al chasis.
 
-En el camino A con CPS1 solo hay un archivo de C del juego, `src/<id>_juego.c`: la E/S de cada set (G2) y su CPS-B y su mapeador (G4). Lo
-escribe `placas/cps1/tools/medir_juego.py`, midiendo cada set en MAME.
+En el camino A con CPS1 o con la placa de Pac-Man solo hay un archivo de C del juego, `src/<id>_juego.c`: en CPS1, la E/S de cada set (G2) y su
+CPS-B y su mapeador (G4); en `namco-pacman`, sus interruptores, sus mandos, los cables cruzados de sus ROM y el vector de su IRQ (G1 y G2). Lo
+escribe `placas/<placa>/tools/medir_juego.py`, midiendo cada set en MAME.
 
-## Un juego de CPS1, solo
+## Un juego de CPS1 o de la placa de Pac-Man, solo
 
 ```powershell
 python tools/alta/auto.py SET --hilos 2 --roms CARPETA --mame C:\ruta\a\mame.exe
 ```
 
-Hace todo lo anterior, rellena la ficha y el README (`placas/cps1/tools/completar.py`) y corre las pruebas de las ocho compuertas y
+Hace todo lo anterior, rellena la ficha y el README (`placas/<placa>/tools/completar.py`) y corre las pruebas de las ocho compuertas y
 `validar_juego.py`, sin que nadie escriba nada. `CARPETA` contiene la de cada juego. Al terminar da un veredicto por set, como el estado de un
 driver en MAME:
 
@@ -125,11 +126,11 @@ de ahí el alta sigue a mano: las causas, el PR y la revisión final son las de 
 - **Si la partida avanza.** Comprueba que los mandos cambian la imagen y que la partida es la de MAME, no que se pase un nivel. Eso se mira
   jugando.
 - **Los juegos que no caben en la placa.** La placa de CPS1 admite hasta cuatro jugadores, el monitor acostado o de pie y las capas de
-  estrellas. Si el set padre lleva controles, un CPS-B o un mapeador que la placa no tiene, el comando lo dice y se detiene.
-  Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
+  estrellas. La de Pac-Man, una palanca y un botón por jugador, y el mapa de memoria del original, con otros 16 KB de ROM o sin ellos. Si el set
+  padre lleva controles, un mapa, un CPS-B o un mapeador que la placa no tiene, el comando lo dice y se detiene. Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
 
 Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego, cuál rellena su ficha y qué pruebas cierran cada
-compuerta. Cómo se llega a eso, y qué dio el piloto de CPS1, está en [`FAMILIAS.md`](FAMILIAS.md#una-familia-que-se-da-de-alta-sola).
+compuerta. Cómo se llega a eso, y qué dieron los pilotos, está en [`FAMILIAS.md`](FAMILIAS.md#una-familia-que-se-da-de-alta-sola).
 
 ## Las compuertas
 
