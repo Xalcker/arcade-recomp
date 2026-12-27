@@ -10,8 +10,8 @@ retrorecomp por el guardia de `M68K_INL`. Con variables de entorno, además:
   SST_M68K         carpeta con los *.json.gz de las SingleStepTests del 68000 (testroms/680x0/68000/v1 de retrorecomp): corre las
                    1 000 058 pruebas contra el núcleo (unos 5 s por modo) y exige el resultado documentado en PROCEDENCIA.md.
   RETRORECOMP_ROOT raíz del clon de retrorecomp: comprueba que los blobs de origen existen en su historial.
-  SUNSET_ROOT      raíz del repo de Sunset Riders: comprueba que su copia del núcleo (src/nucleos/m68k, o src/cpu/m68k si todavía
-                   no lo adoptó) es idéntica a la de aquí.
+  SUNSET_ROOT      raíz del repo que tenía Sunset Riders: comprueba que su copia del núcleo (src/nucleos/m68k, o src/cpu/m68k si
+                   todavía no lo adoptó) es la versión anterior, sin cambios.
 """
 import hashlib
 import json
@@ -28,6 +28,8 @@ SST = os.path.join(RAIZ, "tools", "inventario", "m68k_sst.py")
 ARCHIVOS = ("m68k.c", "m68k.h", "m68k_ops.h", "m68k_dis.c", "m68k_dis.h", "m68k_recomp.h", "metrica.h")
 PRUEBAS = ("pruebas/m68ktest.c", "pruebas/json.h", "pruebas/console.h")
 OPS = "m68k_ops.h"
+# La versión que se quedó en el repo de antes de Sunset, que hoy vive aquí y compila esta carpeta. Los demás archivos no han cambiado
+ANTERIOR = {OPS: "0de98c619db78016d3dbf31eede6d28ebe12736d"}
 
 # El guardia de M68K_INL: las líneas (desde 1) que m68k_ops.h tiene de más que la de retrorecomp, y su texto exacto
 GUARDIA = {
@@ -142,7 +144,8 @@ class Procedencia(unittest.TestCase):
     def test_la_procedencia_anota_el_commit_y_la_licencia(self):
         with open(os.path.join(AQUI, "PROCEDENCIA.md"), encoding="utf-8") as f:
             texto = f.read()
-        for dato in ("5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f", "463c04d2986fa72876a894e8fb2996f931dd07c3", "MIT", "M68K_INL"):
+        for dato in ("bc7506b92c77347082277409f1113efaef17f469", "5ba5ae2ac22db1c28ff2ba7958d28154b9764b1f",
+                     "463c04d2986fa72876a894e8fb2996f931dd07c3", "MIT", "M68K_INL", ANTERIOR[OPS]):
             self.assertIn(dato, texto)
 
     def test_el_origen_existe(self):
@@ -156,8 +159,8 @@ class Procedencia(unittest.TestCase):
 
 
 class Adopcion(unittest.TestCase):
-    """Los juegos que usan el núcleo común llevan una copia en src/nucleos/m68k (Sunset, antes de adoptarlo con esa ruta, la
-    tiene en src/cpu/m68k)."""
+    """El repo de antes de Sunset lleva una copia sin cambios de la versión anterior, en src/nucleos/m68k (antes de adoptarlo con
+    esa ruta, la tenía en src/cpu/m68k)."""
 
     def test_sunset_tiene_la_copia_exacta(self):
         raiz = os.environ.get("SUNSET_ROOT")
@@ -167,8 +170,8 @@ class Adopcion(unittest.TestCase):
         copia = next((c for c in (os.path.join(raiz, *r) for r in rutas) if os.path.isfile(os.path.join(c, "m68k.c"))), None)
         self.assertIsNotNone(copia, "Sunset no tiene el núcleo en %s" % " ni en ".join("/".join(r) for r in rutas))
         for nombre in ARCHIVOS:
-            self.assertEqual(blob_git(os.path.join(copia, nombre)), blob_git(os.path.join(AQUI, nombre)),
-                             "%s de Sunset ya no es igual al del núcleo común" % nombre)
+            self.assertEqual(blob_git(os.path.join(copia, nombre)), ANTERIOR.get(nombre) or blob_git(os.path.join(AQUI, nombre)),
+                             "%s de Sunset ya no es el del núcleo común" % nombre)
 
 
 class SingleStepTests(unittest.TestCase):
@@ -201,8 +204,8 @@ class SingleStepTests(unittest.TestCase):
 
     def test_con_los_accesos_al_bus_es_lo_que_documenta_retrorecomp(self):
         cuentas, pasan = self.correr("bus")
-        self.assertEqual(pasan, 782189, "78,21 %: lo que documenta retrorecomp con --bus")
-        self.assertEqual(len([n for n, c in cuentas.items() if c["pasan"] != c["pruebas"]]), 56)
+        self.assertEqual(pasan, 968733, "96,87 %: lo que documenta retrorecomp con --bus")
+        self.assertEqual(sorted(n for n, c in cuentas.items() if c["pasan"] != c["pruebas"]), ["CHK", "RTE", "RTR", "TAS", "TRAPV"])
 
 
 if __name__ == "__main__":

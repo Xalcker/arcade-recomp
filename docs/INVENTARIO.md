@@ -16,7 +16,7 @@ El 20 de diciembre de 2026 se resolvió el K053260 leyendo `k053260.cpp` y `k053
 | Pieza | Copias | Diferencia | Decisión que sale de aquí |
 |---|---|---|---|
 | Z80 | Simpsons (propia) y Sunset (núcleo común de `retrorecomp/shared`, idéntico byte a byte) | 1067 de 1786 clases de instrucción idénticas; el resto difiere en R, orden de escrituras, bits 3 y 5 de F, HALT, E/S por bloques y los ciclos de `LD (IX+d),n` y de las cadenas de prefijos. **Con las SingleStepTests (1 604 000 pruebas): el común pasa 99,81 % (todo menos el orden de las escrituras de `EX (SP),HL`); el de Simpsons, 69,31 %** | El común. Cambia en Simpsons los 3 T de `LD (IX+d),n`; hay que decidir qué pasa con su Z80 recompilado |
-| 68000 | Solo Sunset (copia de `retrorecomp/shared`, idéntica salvo un guardia de 7 líneas en `m68k_ops.h`) | **SingleStepTests: 1 000 058 pruebas, 100 % en el intérprete y en el camino del código generado**; con la secuencia de accesos al bus, 78,21 % (lo mismo que dice retrorecomp) | **Ya está en [`nucleos/m68k/`](../nucleos/m68k/PROCEDENCIA.md)** (20 de diciembre de 2026), con el guardia de `M68K_INL` como parche anotado; **Sunset ya lo usa** ([Sunset #9](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/9)) |
+| 68000 | Solo Sunset (copia de `retrorecomp/shared`, idéntica salvo un guardia de 7 líneas en `m68k_ops.h`) | **SingleStepTests: 1 000 058 pruebas, 100 % en el intérprete y en el camino del código generado**; con la secuencia de accesos al bus, 96,87 % desde el 26 de diciembre (antes, 78,21 %), lo mismo que dice retrorecomp | **Ya está en [`nucleos/m68k/`](../nucleos/m68k/PROCEDENCIA.md)** (20 de diciembre de 2026), con el guardia de `M68K_INL` como parche anotado; **Sunset ya lo usa** ([Sunset #9](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/9)) |
 | Konami 053248 | Solo Simpsons (propia) | — | Se queda en el juego hasta que haya un segundo juego con esa CPU |
 | YM2151, síntesis | Simpsons y Sunset (ports de ymfm, BSD-3-Clause) | 22 líneas, sin efecto en el sonido | Una sola copia |
 | YM2151, temporizadores y estado | Simpsons (por muestras, sin bit de ocupado) y Sunset (en ciclos del 68000, con ocupado) | Distinto modelo de tiempo | El de Sunset (ver «Sonido») |
@@ -348,6 +348,7 @@ pruebas con datos malos conocidos, [issue 4](https://github.com/SingleStepTests/
 
 Registros, banderas, ciclos y RAM son exactos por los dos caminos. Lo que el núcleo no modela es el orden exacto de los accesos al bus dentro de una instrucción (si una escritura va antes o después del último prefetch): `RTE` y `RTR` no
 pasan ninguna prueba en ese modo, y `PEA`, `TAS`, `BCLR`, `CLR.b`, `Scc` y `NEG.b` pasan entre el 7 y el 17 %. retrorecomp lo documenta igual («78 % con `m68ktest --bus`»). Solo importaría para un chip que reaccione a una escritura a mitad de instrucción; no se midió si Sunset lo necesita.
+**Desde el 26 de diciembre de 2026** el núcleo hace el prefetch antes de escribir y escribe la palabra baja primero, y en ese modo pasan 968 733 (96,87 %), con 119 de 124 familias sin fallo (ver [`nucleos/m68k`](../nucleos/m68k/PROCEDENCIA.md)).
 El plan midió además el 68000 de retrorecomp contra Musashi (mismo estado final en un bucle y una mezcla de registros; Musashi unas 2,7 veces más rápido en el intérprete).
 
 ### 68000 común en `nucleos/m68k` (20 de diciembre de 2026)
@@ -418,7 +419,7 @@ Orden que sale de las mediciones (cada paso con los dos juegos compilando y sus 
 - El 3 % de nivel que sobra en el audio de Simpsons con la mezcla de MAME (del 2,3 % al 4,1 % según el lado y la mezcla) y 1 dB en 8 kHz; y el cociente por segundo, que sigue entre 0,78 y 1,22 (percentiles 10 y 90), probablemente por la alineación del YM2151 de Simpsons con el de MAME. No se aisló.
 - Qué salidas SH1, SH2 y TIM2 del K053260 usan los juegos.
 - El audio de TMNT2 (su mezcla se leyó y las ROM ya están en el equipo, pero todavía no hay un TMNT2 recompilado con el que compararlo) y el TMNT original de `tmnt.cpp`, que no se leyó; y el ADPCM del K053260 no se ejerce en Sunset, así que solo Simpsons lo usa y solo se comprobó por lectura del código de MAME.
-- El orden de los accesos al bus del 68000 dentro de una instrucción (78 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
+- El orden de los accesos al bus del 68000 dentro de una instrucción, en lo que falta (`RTE`, `RTR`, `CHK`, `TRAPV` y `TAS`; 96,87 % con `--bus`), si el hardware de alguno de los dos juegos lo llega a necesitar; y pruebas del estilo SingleStepTests para el Konami 053248.
 - Un comprobador de procedencia de `nucleos/` contra retrorecomp (hoy cada núcleo comprueba el suyo).
 - La causa de que Simpsons no siga a MAME desde el arranque: el Z80 común no la quita (ver «Z80 común en Simpsons»), así que queda en el modelo de tiempo de la placa (no se probó cada candidato por separado).
 - El comportamiento del vídeo (K052109, K053251, sprites) entre las dos copias, la EEPROM con un arnés y la síntesis del YM2151 contra ymfm.
