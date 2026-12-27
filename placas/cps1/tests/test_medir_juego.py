@@ -3,6 +3,8 @@ salir el mismo reparto.
 
     python -m unittest discover -s placas/cps1/tests -p "test_medir_juego.py"
 """
+import collections
+import hashlib
 import os
 import random
 import sys
@@ -123,6 +125,41 @@ class CpsB(unittest.TestCase):
             medir.cpsb_de(medir.leer_video(VIDEO.replace("prioridad 3 32\n", ""))[0])
 
 
+class Estrellas(unittest.TestCase):
+    """Una sola estrella de cada capa, en la columna y la línea que se le diga."""
+    VALORES = (0x121, 0, 0, 0, 0)       # el fotograma 289: el pen 2 (288 / 16 = 18, y 18 % 16)
+
+    def setUp(self):
+        self.gfx = bytearray(b"\x0f" * 0x8000)
+        self.gfx[8 * (2 * 256 + 16)] = 0x23             # capa 1: x = 67, y = 16
+        self.gfx[8 * (2 * 256 + 19) + 4] = 0xE5         # capa 2: x = 69, y = 19, y con el bit 7 el pen es el 18 % 15
+        self.imagen = bytearray(b"\xff\xff\xbb\x00" * (medir.ANCHO * medir.ALTO))
+        self.pintar(3, 0, 0x812)
+        self.pintar(5, 3, 0xA73)
+
+    def pintar(self, x, y, color):
+        i = 4 * (y * medir.ANCHO + x)
+        self.imagen[i:i + 3] = bytes(17 * (color >> k & 15) for k in (0, 4, 8))
+
+    def test_las_que_dibuja_la_placa(self):
+        otra = ("s1", (0, 0x40))
+        medir.comprobar_estrellas([("estrellas", self.VALORES)], bytes(self.imagen), bytes(self.gfx))
+        medir.comprobar_estrellas([otra, ("estrellas", self.VALORES)], bytes(len(self.imagen)) + bytes(self.imagen), bytes(self.gfx))
+        medir.comprobar_estrellas([otra], b"", b"")
+
+    def test_otras(self):
+        self.pintar(4, 0, 0x812)
+        with self.assertRaisesRegex(ErrorHerramienta, "se ven 3 y tendrían que ser 2"):
+            medir.comprobar_estrellas([("estrellas", self.VALORES)], bytes(self.imagen), bytes(self.gfx))
+
+    def test_van_en_el_perfil_y_no_estorban_a_las_losetas(self):
+        gfx = graficos()
+        lista, imagenes = escenas(gfx)
+        self.assertEqual(medir.mapa_de((("estrellas", self.VALORES),) + lista, bytes(self.imagen) + imagenes, gfx), medir.mapa_de(lista, imagenes, gfx))
+        medidas = {"a": ((), (1, (2, 3, 4, 5), 6, (7, 8, 9)), (0x8000, ((("obj",), 0, 0x7FFF, 0),)), 0x30)}
+        self.assertIn(".mapa = &MAPA, .estrellas = 0x30 } }", medir.archivo("Mi juego", medidas, 0x200000))
+
+
 def perfil(cpsb=None, botones=(), dip=(0xFF, 0xF4, 0x9F)):
     """Un perfil.txt con esos registros del CPS-B: {desplazamiento: (con los primos, con los primos por 257)}."""
     a, b = [0xFFFF] * 32, [0xFFFF] * 32
@@ -130,7 +167,9 @@ def perfil(cpsb=None, botones=(), dip=(0xFF, 0xF4, 0x9F)):
         a[r // 2], b[r // 2] = x, y
     es0 = [0xFFFF] * 4 + [0] * 8 + [0xFFFF] + [d << 8 | 0xFF for d in dip] + [0] * 144
     normales = ["boton p1.der 0c00 800000:ffff>fffe 800002:ffff>fffe", "boton p1.moneda 0000 ", "boton p1.moneda 0c00 800018:ffff>feff",
-                "boton p1.start 0c00 800018:ffff>efff"]
+                "boton p1.start 0c00 800018:ffff>efff", "boton prueba 0c00 800018:ffff>bfff"]
+    if not any(b.startswith("boton p1.b1 ") for b in botones):
+        normales += ["boton p1.b1 0c00 800000:ffff>ffef", "boton p1.b2 0c00 800000:ffff>ffdf", "boton p1.b3 0c00 800000:ffff>ffbf"]
     filas = [("cpsb140_a", a), ("cpsb1c0_a", [0] * 32), ("cpsb140_b", b), ("es0", es0)]
     return "\n".join([n + " " + " ".join("%04x" % v for v in f) for n, f in filas] + normales + list(botones) + ["fin"]) + "\n"
 
@@ -147,10 +186,73 @@ class ES(unittest.TestCase):
         self.assertEqual((es["mul"], es["id_reg"]), ("{ 0x00, 0x02, 0x04, 0x06 }", "CPS1_SIN"))
         self.assertEqual((es["in2"], es["in2_forma"]), ("0x176", "CPS1_IN2_BAJO"))
 
+    def test_un_registro_que_no_se_leyo(self):
+        # sin IN2, el 0x36 del CPS-B sale «----» en las dos ventanas: ni inventa un espejo ni esconde que el CPS-B no contesta
+        def sin_leer(texto):
+            return "\n".join(" ".join(p[:28] + ["----"] + p[29:]) if p[0].startswith("cpsb") else " ".join(p)
+                             for p in (x.split() for x in texto.splitlines())) + "\n"
+        es = medir.es_de(sin_leer(perfil({0x00: (9, 0x1209), 0x20: (4, 4)})))
+        self.assertEqual((es["id_reg"], es["id"]), ("0x20", "0x0004"))
+        self.assertNotIn("cpsb_espejo", es)
+        with self.assertRaisesRegex(ErrorHerramienta, "no contesta"):
+            medir.es_de(sin_leer(perfil({r: (0, 0) for r in range(0, 0x40, 2)})))
+
     def test_lo_que_la_placa_no_tiene(self):
-        for boton, dice in (("boton p3.der 0c00 800176:ffff>fffe", "p3.der"), ("boton ?Dial 0c00 800176:ffff>fffe", "Dial")):
+        for boton, dice in (("boton p5.der 0c00 800176:ffff>fffe", "p5.der"), ("boton ?Dial 0c00 800176:ffff>fffe", "Dial"),
+                            ("boton p3.der 0c00 800176:00ff>00fe", "el jugador 3 no va como la placa sabe")):
             with self.assertRaisesRegex(ErrorHerramienta, dice):
                 medir.es_de(perfil({0x00: (9, 0x1209)}, [boton]))
+
+    def test_tres_y_cuatro_jugadores(self):
+        def jugador(j, dir_):
+            return ["boton p%d.%s 0c00 %x:00ff>%04x" % (j, n, dir_, 0xFF ^ 1 << k)
+                    for k, n in enumerate(("der", "izq", "aba", "arr", "b1", "b2", "moneda", "start"))]
+        # el multiplicador de 7 por 11 no contesta su mitad alta
+        cpsb = {0x02: (0x004D, 0x9A4D), 0x36: (0x00FF, 0x00FF), 0x38: (0x00FF, 0x00FF)}
+        tres = medir.es_de(perfil({k: v for k, v in cpsb.items() if k < 0x38}, jugador(3, 0x800176)))
+        self.assertEqual((tres["extra"], tres["mul"], tres["id_reg"]), ("{ 0x176, 0x0 }", "{ 0x04, 0x06, 0x02, CPS1_SIN }", "CPS1_SIN"))
+        cuatro = medir.es_de(perfil(cpsb, jugador(3, 0x800176) + jugador(4, 0x800178)))
+        self.assertEqual((cuatro["extra"], cuatro["id_reg"]), ("{ 0x176, 0x178 }", "CPS1_SIN"))
+        self.assertNotIn("extra", medir.es_de(perfil({0x00: (9, 0x1209)})))
+
+        # qué cierra sus monedas
+        self.assertNotIn("extra_cierre", cuatro)
+        def cerrar(*lineas):
+            return medir.es_de(perfil(cpsb, jugador(3, 0x800176) + jugador(4, 0x800178) + list(lineas)))
+        es = cerrar("cierra p3.moneda 800174:0002", "cierra p4.moneda 800174:0008")
+        self.assertEqual((es["extra_cierre"], es["extra_abre"]), ("0x174", "{ 0x02, 0x08 }"))
+        self.assertNotIn("extra_cierre", cerrar("cierra p3.moneda ", "cierra p4.moneda "))
+        for otra in ("800172:0008", "800174:0800", "800174:0000", ""):
+            with self.assertRaisesRegex(ErrorHerramienta, "no se cierran como la placa sabe"):
+                cerrar("cierra p3.moneda 800174:0002", "cierra p4.moneda " + otra)
+
+    def test_sin_interruptor_de_prueba(self):
+        texto = perfil({0x00: (9, 0x1209)})
+        self.assertNotIn("sin_prueba", medir.es_de(texto))
+        self.assertEqual(medir.es_de(texto.replace("boton prueba 0c00 800018:ffff>bfff\n", ""))["sin_prueba"], "1")
+
+    def test_menos_de_tres_botones(self):
+        uno, dos, tres = ("boton p1.b%d 0c00 800000:ffff>ff%s" % x for x in ((1, "ef"), (2, "df"), (3, "bf")))
+        self.assertNotIn("botones", medir.es_de(perfil({0x00: (9, 0x1209)}, [uno, dos, tres])))
+        self.assertEqual(medir.es_de(perfil({0x00: (9, 0x1209)}, [uno, dos]))["botones"], "2")
+        with self.assertRaisesRegex(ErrorHerramienta, "primeros de tres: p1.b1, p1.b3"):
+            medir.es_de(perfil({0x00: (9, 0x1209)}, [uno, tres]))
+
+
+class OrdenDeBytes(unittest.TestCase):
+    def test_las_que_entran_derechas(self):
+        Rom = collections.namedtuple("Rom", "nombre tam sha1 region offset estado")
+        datos = [bytes(random.Random(k).randbytes(64)) for k in range(4)]
+        region = bytearray(256)
+        region[0:128:2], region[1:128:2] = datos[0], datos[1]
+        region[128:192] = datos[2]                                              # derecha
+        region[192:256:2], region[193:256:2] = datos[3][1::2], datos[3][0::2]   # intercambiada
+        roms = [Rom("r%d" % k, 64, hashlib.sha1(datos[k]).hexdigest(), "maincpu", "%x" % d, "good") for k, d in enumerate((0, 1, 128, 192))]
+        self.assertEqual([r.nombre for r in medir.sueltas(roms + [roms[0]._replace(region="gfx")])], ["r2", "r3"])
+        self.assertEqual(medir.derechas(roms, bytes(region)), ("r2",))
+        texto = {}
+        exec(medir.rarezas_en_python({"a": ("r2",)}), texto)
+        self.assertEqual(texto["RAREZAS"], {"a": {"sin_intercambio": ("r2",)}})
 
 
 class Archivo(unittest.TestCase):

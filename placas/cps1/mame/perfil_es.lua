@@ -12,9 +12,19 @@ local prog = manager.machine.devices[":maincpu"].spaces["program"]
 local salida = assert(os.getenv("CPS1_SALIDA"))
 local f = assert(io.open(salida .. "/perfil.txt", "wb"))
 
+-- Sin IN2 no se lee el registro del CPS-B donde va en los juegos de seis botones, y sale «----»: con pokonyan, MAME 0.289 busca ahí ese
+-- puerto, que no existe, y se cae
+local sin_in2 = not manager.machine.ioport.ports[":IN2"]
+local function palabra(a)
+  if sin_in2 and (a == 0x800176 or a == 0x8001F6) then return nil end
+  return prog:read_u16(a)
+end
 local function leer(desde, n)
   local t = {}
-  for i = 0, n - 1 do t[#t + 1] = string.format("%04x", prog:read_u16(desde + 2 * i)) end
+  for i = 0, n - 1 do
+    local v = palabra(desde + 2 * i)
+    t[#t + 1] = v and string.format("%04x", v) or "----"
+  end
   return table.concat(t, " ")
 end
 
@@ -49,8 +59,9 @@ local golpes = { ["Jab Punch"] = "b1", ["Strong Punch"] = "b2", ["Fierce Punch"]
                  ["Forward Kick"] = "b5", ["Roundhouse Kick"] = "b6", Right = "der", Left = "izq", Down = "aba", Up = "arr",
                  Select = "moneda", ["Button 1"] = "b1", ["Button 2"] = "b2", ["Button 3"] = "b3", ["Button 4"] = "b4",
                  ["Button 5"] = "b5", ["Button 6"] = "b6" }
-local otros = { ["Coin 1"] = "p1.moneda", ["Coin 2"] = "p2.moneda", ["1 Player Start"] = "p1.start",
-                ["2 Players Start"] = "p2.start", ["Service 1"] = "servicio", ["Service Mode"] = "prueba" }
+local otros = { ["Coin 1"] = "p1.moneda", ["Coin 2"] = "p2.moneda", ["Coin 3"] = "p3.moneda", ["Coin 4"] = "p4.moneda",
+                ["1 Player Start"] = "p1.start", ["2 Players Start"] = "p2.start", ["3 Players Start"] = "p3.start",
+                ["4 Players Start"] = "p4.start", ["Service 1"] = "servicio", ["Service Mode"] = "prueba" }
 local campos = {}
 for _, tag in ipairs({ ":IN0", ":IN1", ":IN2", ":IN3" }) do
   local puerto = manager.machine.ioport.ports[tag]
@@ -61,7 +72,7 @@ for _, tag in ipairs({ ":IN0", ":IN1", ":IN2", ":IN3" }) do
         local jugador, que = nombre:match("^P(%d) (.+)$")
         if jugador and golpes[que] then propio = "p" .. jugador .. "." .. golpes[que] end
       end
-      campos[#campos + 1] = { nombre = propio or ("?" .. nombre), c = c }
+      campos[#campos + 1] = { nombre = propio or ("?" .. nombre), c = c, puerto = puerto }
     end
   end
 end
@@ -78,8 +89,59 @@ end
 
 local function foto()
   local t = {}
-  for i = 0, 255 do t[i] = prog:read_u16(0x800000 + 2 * i) end
+  for i = 0, 255 do t[i] = palabra(0x800000 + 2 * i) end
   return t
+end
+
+-- Las monedas 3 y 4 las cierra un registro del CPS-B. Cuál se ve poniendo cada uno en cero con los demás en FFFF; qué bit, con ese
+-- registro en FFFF menos uno. El 68000 se queda en un salto a sí mismo, sin interrupciones, para que el juego no escriba encima
+local extras, pruebas = {}, {}
+for _, x in ipairs(campos) do
+  if x.nombre:match("^p[34]%.moneda$") then extras[#extras + 1] = { x = x, cierra = {} } end
+end
+for r = 0, 31 do pruebas[#pruebas + 1] = { r = r, valor = 0 } end
+local kp, espera, por_bits = 1, 0, false
+
+-- Un fotograma de esas pruebas. Al terminar escribe «cierra <moneda> <registro>:<bits>...» y devuelve true
+local function sondear()
+  manager.machine.memory.regions[":maincpu"]:write_u16(0x400, 0x60FE)
+  local estado = manager.machine.devices[":maincpu"].state
+  estado["SR"].value = 0x2700
+  estado["PC"].value = 0x400
+  if not pruebas[kp] and not por_bits then
+    por_bits = true
+    for r = 0, 31 do
+      for _, e in ipairs(extras) do
+        if e.cierra[r] then
+          for b = 0, 15 do pruebas[#pruebas + 1] = { r = r, valor = 0xFFFF ~ (1 << b), bit = 1 << b } end
+          break
+        end
+      end
+    end
+  end
+  local p = pruebas[kp]
+  if not p then
+    for _, e in ipairs(extras) do
+      local t = {}
+      for r = 0, 31 do
+        if e.cierra[r] then t[#t + 1] = string.format("%06x:%04x", 0x800140 + 2 * r, e.cierra[r]) end
+      end
+      f:write("cierra " .. e.x.nombre .. " " .. table.concat(t, " ") .. "\n")
+    end
+    return true
+  end
+  if espera == 0 then
+    for r = 0, 31 do prog:write_u16(0x800140 + 2 * r, r == p.r and p.valor or 0xFFFF) end
+    for _, e in ipairs(extras) do e.x.c:set_value(0) end
+  elseif espera == 3 then
+    for _, e in ipairs(extras) do e.x.c:set_value(1) end
+  elseif espera == 6 then
+    for _, e in ipairs(extras) do
+      if e.x.puerto:read() & e.x.c.mask ~= 0 then e.cierra[p.r] = (e.cierra[p.r] or 0) | (p.bit or 0) end
+    end
+    kp, espera = kp + 1, -1
+  end
+  espera = espera + 1
 end
 
 local n, k, reposo = 0, 1, nil
@@ -92,6 +154,7 @@ emu.register_frame_done(function()
   local ok, e = pcall(function()
     local paso = pasos[k]
     if not paso then
+      if #extras > 0 and not sondear() then return end
       f:write("fin\n")
       fin()
       return

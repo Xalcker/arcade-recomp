@@ -57,6 +57,8 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
         cps1_liberar(g);
         return 1;
     }
+    /* sin ROM de voces, MAME deja la región en FF */
+    if (!roms_fin(j->roms, s, CPS1_REG_OKI)) memset(g->oki, 0xFF, sizeof g->oki);
     return 0;
 }
 

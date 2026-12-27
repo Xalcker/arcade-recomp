@@ -22,9 +22,9 @@ REGIONES = {"maincpu": ("CPS1_REG_PROG", None), "gfx": ("CPS1_REG_GFX", None), "
             "oki": ("CPS1_REG_OKI", None)}
 
 
-def maquina(hz):
-    """Las placas de CPS1 solo se distinguen por el reloj del 68000 (placas/cps1/src/cps1_maquina.c)."""
-    return "cps1_%dmhz" % (hz // 1000000)
+def maquina(hz, giro):
+    """Las placas de CPS1 solo se distinguen por el reloj del 68000 y por cómo va el monitor (placas/cps1/src/cps1_maquina.c)."""
+    return "cps1_%dmhz%s" % (hz // 1000000, "_%d" % giro if giro else "")
 
 
 def modo(rom, de_la_region, raro):

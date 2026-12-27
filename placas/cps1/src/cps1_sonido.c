@@ -58,8 +58,20 @@ static void ym_muestras(Cps1Sonido *s, u64 n)
     }
 }
 
+/*
+ * En qué muestra de un chip cae el ciclo t del Z80. MAME guarda lo que dura un ciclo en attosegundos enteros, así que sus horas van una
+ * pizca por detrás de las exactas: un acceso que cae justo al empezar una muestra es todavía de la anterior (medido en una partida de 10
+ * minutos de knights: a 1,4 millonésimas del borde)
+ */
+static u64 muestra_de(u64 t, u32 hz)
+{
+    u64 entera = t * hz / CPS1_Z80_HZ, resto = t * hz % CPS1_Z80_HZ;
+    double atraso = (double)t * hz * (double)(1000000000000000000ull % CPS1_Z80_HZ) / 1e18;    /* en 1/CPS1_Z80_HZ de muestra */
+    return entera && (double)resto < atraso ? entera - 1u : entera;
+}
+
 /* La del instante t inclusive, como MAME */
-static void ym_hasta(Cps1Sonido *s, u64 t) { ym_muestras(s, t * CPS1_YM_HZ / CPS1_Z80_HZ + 1u); }
+static void ym_hasta(Cps1Sonido *s, u64 t) { ym_muestras(s, muestra_de(t, CPS1_YM_HZ) + 1u); }
 
 static u32 oki_hz(const Cps1Sonido *s) { return CPS1_OKI_RELOJ / (s->pin7 ? 132u : 165u); }
 
@@ -71,7 +83,7 @@ static void oki_muestras(const Cps1 *g, Cps1Sonido *s, u64 n)
     }
 }
 
-static void oki_hasta(const Cps1 *g, Cps1Sonido *s, u64 t) { oki_muestras(g, s, t * oki_hz(s) / CPS1_Z80_HZ + 1u); }
+static void oki_hasta(const Cps1 *g, Cps1Sonido *s, u64 t) { oki_muestras(g, s, muestra_de(t, oki_hz(s)) + 1u); }
 
 /* --- Mezcla --- */
 
@@ -196,7 +208,7 @@ static void chips_escribir(Cps1 *g, u16 a, u8 v)
         if ((v & 1u) != s->pin7) {              /* cambia la frecuencia del OKI: ninguno de los sets lo baja */
             oki_hasta(g, s, t);
             s->pin7 = v & 1u;
-            s->oki_n = t * oki_hz(s) / CPS1_Z80_HZ + 1u;
+            s->oki_n = muestra_de(t, oki_hz(s)) + 1u;
             lofi_iniciar(&s->rs_oki, oki_hz(s), CPS1_AUD_HZ);
         }
         break;
@@ -322,10 +334,11 @@ void cps1_sonido_foto(Cps1 *g, u64 ciclo)
     /* MAME para al Z80 ahí aunque esté a media instrucción: en la foto no van las escrituras que empiezan después, y en el
      * volcado las de los chips son ya del cuadro siguiente. Las de la RAM son ciclos M de 3 ciclos, seguidos */
     s->corte = corte_de_mame(s, ciclo);
-    /* El vector se lee 17 ciclos del 68000 después. Si entre tanto vence un temporizador del YM2151, MAME parte ahí su turno
-     * y lleva el Z80 hasta él antes de la muestra (medido en una partida de sf2) */
+    /* El vector se lee unos ciclos del 68000 después. Si entre tanto vence un temporizador del YM2151, MAME parte ahí su turno y
+     * lleva el Z80 hasta él antes de la muestra. Medido en partidas de catorce juegos: a 17,998 ciclos lo parte (willow) y a 21,36 ya
+     * no (dynwar); 18 es el menor que lo cumple */
     u64 vence = opm_temp_siguiente(&s->temp);
-    if (vence > s->corte && vence <= corte_de_mame(s, ciclo + 17u)) s->corte = vence;
+    if (vence > s->corte && vence <= corte_de_mame(s, ciclo + 18u)) s->corte = vence;
     correr(g, s->corte);
     memcpy(s->zram_foto, s->zram, sizeof s->zram_foto);
     for (int i = s->ram_escritas - 1; i >= 0; i--)

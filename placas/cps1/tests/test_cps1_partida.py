@@ -23,7 +23,7 @@ import wave
 
 from test_cps1 import JUEGOS as TODOS
 from test_cps1 import (CPS1CHECK, CPS1RUN, NO_ARRANCA, PLACA, RAIZ, RELLENO_DE_MAME, SOLO, audio_distinto, compilador, compilar,
-                       del_juego, ejecutar, mame_guardado, oraculo)
+                       del_juego, ejecutar, mame_guardado, oraculo, sin_girar)
 
 EXT = ".exe" if os.name == "nt" else ""
 # Por juego: semilla con la que P1 gana, fotogramas en que ya ganó y la dirección (en los 64 KB de la RAM de trabajo) del
@@ -208,7 +208,7 @@ class Comparador(Base):
             if capturas:
                 m = self.mame_con(juego, s, d, "captura.lua",
                                   dict(entrada, MAME_CADA=str(CADA), MAME_CUADROS=str(fotogramas)),
-                                  "-snapshot_directory", sus_fotos)
+                                  "-snapshot_directory", sus_fotos, *sin_girar(juego))
                 carpeta = os.path.join(sus_fotos, s)
                 if not os.path.isdir(carpeta) or len(os.listdir(carpeta)) != fotogramas // CADA:
                     return "MAME no hizo las %d capturas: %s" % (fotogramas // CADA, m.stdout + m.stderr)

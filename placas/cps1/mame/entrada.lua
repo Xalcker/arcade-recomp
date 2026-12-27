@@ -20,12 +20,12 @@ local function campo(a, b) return campos[a] or campos[b] end
 local DER, IZQ, ABA, ARR, B1, B2 = 1, 2, 4, 8, 0x10, 0x20
 local BOTONES = { "Jab Punch", "Strong Punch", "Fierce Punch", "Short Kick", "Forward Kick", "Roundhouse Kick" }
 local jugadores = {}
-for j = 0, 1 do
+for j = 0, 3 do                         -- los que el set no tiene se quedan sin controles, y nadie los pide
   local p = "P" .. j + 1 .. " "
   local mando = { [0] = campos[p .. "Right"], campos[p .. "Left"], campos[p .. "Down"], campos[p .. "Up"] }
   for b, nombre in ipairs(BOTONES) do mando[3 + b] = campo(p .. nombre, p .. "Button " .. b) end
   jugadores[j] = { mando = mando, moneda = campo("Coin " .. j + 1, p .. "Select"),
-                   start = campos[j == 0 and "1 Player Start" or "2 Players Start"] }
+                   start = campos[j == 0 and "1 Player Start" or j + 1 .. " Players Start"] }
 end
 
 local GOLPES = { [0] = B1, B1, B2, B1, 0x40, 0x80, B1, 0x100, 0x200 }
@@ -33,12 +33,12 @@ local GOLPES = { [0] = B1, B1, B2, B1, 0x40, 0x80, B1, 0x100, 0x200 }
 local function pelear(k)
   local c = k % 500
   for j = 0, E.jugadores - 1 do
-    local jug, adelante, m = jugadores[j], j == 1 and IZQ or DER, 0
+    local jug, adelante, m = jugadores[j], j > 0 and IZQ or DER, 0
     local f, s = k + 41 * j + 7 * (E.semilla - 1), c - 10 * j
     if c >= 150 and c < 290 then        -- la selección de luchador: se mueve el cursor y no se pega
       if c >= 240 and c < 243 then m = adelante end
     else
-      if f % 4 < 2 then m = j == 1 and GOLPES[(f // 300) % 9] or B1 end
+      if f % 4 < 2 then m = j > 0 and GOLPES[(f // 300) % 9] or B1 end
       if c < 133 or c >= 360 then
         if f % 120 < 30 then m = m | adelante end
         if f % 600 < 8 then m = m | ARR end
@@ -73,4 +73,4 @@ return E.elegir({
             texto = "moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha" },
   pelear = { poner = pelear, texto = "pelear, " .. E.jugadores .. " jugador(es), semilla " .. E.semilla },
   avanzar = { poner = avanzar, texto = "avanzar" },
-}, 2)
+}, 4)

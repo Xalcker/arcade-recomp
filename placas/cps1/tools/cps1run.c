@@ -42,7 +42,8 @@ static void ficha(Cps1 *g, long k, const RunOpciones *o)
 /* Con la que se juega de verdad (G6). Cada ciclo de 500 fotogramas, cada jugador mete su moneda y pulsa Start (así entra y
  * continúa) y, por si está eligiendo luchador, mueve el cursor un lugar (P1 queda en E. Honda en los SF2 y en Chun-Li en sfzch);
  * el resto del tiempo pulsa golpes sin parar (P1 solo el puñetazo flojo, con el que E. Honda suelta su ráfaga; P2 va pasando por
- * los seis botones), se acerca y se aleja, y salta de vez en cuando. El jugador 2 va diez fotogramas detrás */
+ * los seis botones), se acerca y se aleja, y salta de vez en cuando. Cada jugador va diez fotogramas detrás del anterior, y el 3 y el
+ * 4 hacen lo que el 2 */
 static void pelear(Cps1 *g, long k, const RunOpciones *o)
 {
     static const u16 GOLPES[9] = { CPS1_B1, CPS1_B1, CPS1_B2, CPS1_B1, CPS1_B3, CPS1_B4, CPS1_B1, CPS1_B5, CPS1_B6 };
@@ -69,7 +70,7 @@ static void pelear(Cps1 *g, long k, const RunOpciones *o)
 /* Con la que se juega un juego de caminar y pegar (G6). Cada jugador repite tramos de 200 fotogramas: camina a la derecha, pega,
  * se vuelve a la izquierda y pega (golpear frena, así que caminar y pegar no se mezclan), sube o baja para alcanzar a los
  * enemigos y salta de vez en cuando. Moneda cada 250 fotogramas y Start cada 60 (además del 120-132 de cada 500): así toma el
- * «continue» antes de que se agote la cuenta atrás, que los golpes aceleran. El jugador 2 va 137 fotogramas desfasado */
+ * «continue» antes de que se agote la cuenta atrás, que los golpes aceleran. Cada jugador va 137 fotogramas desfasado */
 static void avanzar(Cps1 *g, long k, const RunOpciones *o)
 {
     cps1_pulsar_monedas(g, (u8)((1u << o->jugadores) - 1u), k % 250 >= 100 && k % 250 < 103);

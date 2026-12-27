@@ -7,7 +7,9 @@
  * registros y la RAM de ese instante y la tabla copiada en el vblank anterior, así que los sprites van un cuadro detrás de la
  * RAM. Es la captura que MAME 0.289 toma en ese vblank.
  *
- * La capa de estrellas no está: ninguno de estos juegos tiene ROM de estrellas.
+ * Detrás de todo van las dos capas de estrellas, solo en los sets que las tienen (Cps1VideoCfg.estrellas). Sus sitios son los
+ * primeros 32 KB de la ROM de gráficos: ocho bytes por cada una de 16 columnas de 32 píxeles y 256 líneas. Está medido en MAME
+ * 0.289 con placas/cps1/mame/medir_video.lua, que lo vuelve a comprobar en cada set que las enciende.
  */
 #ifndef CPS1_VIDEO_H
 #define CPS1_VIDEO_H
@@ -23,6 +25,7 @@
 enum {
     CPSA_OBJ = 0, CPSA_SCROLL1 = 1, CPSA_SCROLL2 = 2, CPSA_SCROLL3 = 3, CPSA_OTHER = 4, CPSA_PALETA = 5,
     CPSA_SCROLL1_X = 6,             /* detrás van su Y y las de SCROLL2 y SCROLL3 */
+    CPSA_ESTRELLAS1_X = 12, CPSA_ESTRELLAS2_X = 14,     /* detrás de cada una va su Y */
     CPSA_FILAS = 16,                /* dónde empieza la tabla de desplazamientos por línea de SCROLL2 */
     CPSA_CONTROL = 17               /* bit 0: desplazamiento por línea; 2 y 3: SCROLL2 y SCROLL3; 15: volteo */
 };
@@ -49,7 +52,7 @@ enum {
 typedef struct {
     u32 bancos[8];                  /* tamaños en unidades de 8x8 */
     int n;                          /* rangos */
-    struct { u8 tipos; u32 ini, fin; u8 banco; } r[16];
+    struct { u8 tipos; u32 ini, fin; u8 banco; } r[32];
 } Cps1Mapa;
 
 /* STF29 (sf2) y S9263B (sf2ce y sf2hf): dos PAL distintas con los mismos rangos */
@@ -62,6 +65,7 @@ typedef struct Cps1VideoCfg {
     u8  pirata;                     /* 0; 0x41 o 0x42: corren las capas, fijan la base de sprites y los dibujan al revés */
     u16 cpsa2, cpsa2_tam;           /* otra ventana (desde 0x800000) a los registros del CPS-A que usan algunos piratas, o 0 */
     u16 capas2;                     /* otra dirección del control de capas del CPS-B, o 0 */
+    u16 estrellas;                  /* bits del control de capas que encienden las estrellas, o 0 si el set no las tiene */
 } Cps1VideoCfg;
 
 /* Estado inicial de los registros, la paleta y la tabla de sprites */

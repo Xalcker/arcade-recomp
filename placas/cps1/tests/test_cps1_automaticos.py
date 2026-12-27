@@ -30,10 +30,10 @@ SE_JUEGA = 0.25         # qué parte de ellas tiene que cambiar con los mandos
 
 
 def jugadores_de(juego):
-    """{set: cuántos juegan en las pruebas}: los que tenga, y dos como mucho."""
+    """{set: cuántos juegan en las pruebas}: todos los que tenga."""
     with open(os.path.join(placa.RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
         _, campos, _, _ = placa.comun.parsear_ficha(f.read())
-    return {s: min(2, int(f.jugadores)) for s, f in placa.comun.tabla_de_sets(campos["Sets"])[0].items()}
+    return {s: int(f.jugadores) for s, f in placa.comun.tabla_de_sets(campos["Sets"])[0].items()}
 
 
 class SeJuega(partida.Base):

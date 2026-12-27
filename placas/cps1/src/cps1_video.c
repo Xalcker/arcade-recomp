@@ -274,6 +274,32 @@ static void sprites(const Cps1 *g, Cps1Imagen *im)
     }
 }
 
+/* --- Estrellas --- */
+
+/*
+ * Dos capas de estrellas de un píxel: la 2, con la página 5 de la paleta, y encima la 1, con la 4. En cada grupo de ocho bytes de la ROM, el
+ * byte 0 es de la capa 1 y el 4 de la 2: los cinco bits bajos son la columna dentro de su tramo de 32 (con 15 no hay estrella) y
+ * los tres altos, la fila de la paleta. El pen avanza cada 16 cuadros y da la vuelta a los 16 o, con el bit 7, a los 15. Con el
+ * volteo quedan un píxel más allá, en las dos direcciones, que el resto del cuadro.
+ */
+static void estrellas(const Cps1 *g, Cps1Imagen *im, int voltear)
+{
+    if (g->gfx_tam < 0x8000) return;
+    const u32 paso = (u32)((g->cuadros ? g->cuadros - 1 : 0) >> 4);         /* el que se dibuja ya está contado */
+    for (int capa = 2; capa >= 1; capa--) {
+        const u8 *rom = g->gfx + (capa == 1 ? 0 : 4);
+        const u16 *desp = g->cps_a + (capa == 1 ? CPSA_ESTRELLAS1_X : CPSA_ESTRELLAS2_X);
+        for (int i = 0; i < 0x1000; i++) {
+            const int b = rom[8 * i];
+            if ((b & 0x1F) == 0x0F) continue;
+            const int x = (((i >> 8) * 32 + (b & 0x1F) - desp[0] - voltear) & 0x1FF) - CPS1_X0;
+            const int y = (((i & 0xFF) - desp[1] - voltear) & 0xFF) - CPS1_Y0;
+            if (x < 0 || x >= CPS1_ANCHO || y < 0 || y >= CPS1_ALTO) continue;
+            im->pix[y * CPS1_ANCHO + x] = (u16)((capa == 1 ? 0x800 : 0xA00) + (b >> 5) * 16 + (int)(paso % (b & 0x80 ? 15u : 16u)));
+        }
+    }
+}
+
 /* --- El cuadro --- */
 
 void cps1_video_dibujar(const Cps1 *g, Cps1Imagen *im)
@@ -288,9 +314,11 @@ void cps1_video_dibujar(const Cps1 *g, Cps1Imagen *im)
                          (capas & b->encendida[0]) != 0,
                          (capas & b->encendida[1]) && (control & 0x04),
                          (capas & b->encendida[2]) && (control & 0x08) };
+    const int voltear = im->voltear || (control & 0x8000);
 
     for (int i = 0; i < CPS1_ANCHO * CPS1_ALTO; i++) im->pix[i] = FONDO;
     memset(im->pri, 0, sizeof im->pri);
+    if (capas & v->estrellas) estrellas(g, im, voltear);
     /* de atrás hacia adelante (0 = sprites). La capa que va justo antes de los sprites marca lo que queda delante */
     int orden[4];
     for (int k = 0; k < 4; k++) orden[k] = capas >> (6 + 2 * k) & 3;
@@ -302,7 +330,6 @@ void cps1_video_dibujar(const Cps1 *g, Cps1Imagen *im)
     }
 
     /* paleta: 4 bits de brillo y 4 de cada color; el brillo 0 deja un tercio. Con el volteo, el cuadro sale girado 180° */
-    const int voltear = im->voltear || (control & 0x8000);
     for (int i = 0; i < CPS1_ANCHO * CPS1_ALTO; i++) {
         const u16 c = g->paleta[im->pix[i]];
         const int brillo = 0x0F + ((c >> 12) << 1);

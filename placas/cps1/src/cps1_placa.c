@@ -18,6 +18,7 @@ void cps1_encender(Cps1 *g)
     g->monedas = g->servicio = g->prueba = 0;
     g->ctl_monedas = 0;             /* con la entrada de monedas cerrada: el juego la abre al arrancar */
     g->monedas_abiertas = 0;
+    g->ctl_extra = g->extra_abiertas = 0xFF;        /* la de las monedas 3 y 4 empieza abierta */
     memset(g->cps_a, 0, sizeof g->cps_a);
     memset(g->cps_b, 0, sizeof g->cps_b);
     memset(g->latch, 0, sizeof g->latch);

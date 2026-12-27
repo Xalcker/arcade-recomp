@@ -103,6 +103,18 @@ def perfiles(texto):
     return res
 
 
+def mapa_con_extras(texto):
+    """MAPA_68000 con los registros de los jugadores 3 y 4, si <id>_juego.c dice que los hay."""
+    extra = re.search(r"\.extra = \{ (\w+), (\w+) \}", texto)
+    sitios = [int(x, 0) for x in extra.groups()] if extra else []
+    cierre = re.search(r"\.extra_cierre = (\w+)", texto)
+    filas = "  | 0x%06X | Bloqueo de monedas de P3%s |\n" % (0x800000 + int(cierre.group(1), 0), " y P4" if sitios[1] else "") if cierre else ""
+    filas += "".join("  | 0x%06X | Entradas de P%d: joystick, botones 1 y 2, moneda y Start |\n" % (0x800000 + x, 3 + k)
+                     for k, x in enumerate(sitios) if x)
+    ancla = "  | 0x800180-0x80018F |"
+    return MAPA_68000.replace(ancla, filas + ancla)
+
+
 def regiones_y_pila(m):
     sup_ini, sup_fin, usr_ini, usr_fin = m["pila"]
     alta = [r.split() for r in m["regiones"] if r.startswith("ram_alta_sin_pila")]
@@ -122,7 +134,7 @@ def regiones_y_pila(m):
         "que el Z80 escribe en 0xF000-0xF00F.")
 
 
-def renglones(id_, texto, m, filas):
+def renglones(id_, texto, m, filas, mapa=MAPA_68000):
     """{cómo empieza la línea pendiente: lo que va en su lugar} de ficha.md."""
     hz = int(re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz", texto, re.M).group(1))
     por_set = lambda i: "; ".join("%s en %s" % (f[i], ", ".join("`%s`" % s for s in f[0])) if len(filas) > 1 else f[i] for f in filas)
@@ -132,7 +144,7 @@ def renglones(id_, texto, m, filas):
                                               "(262 líneas de 512 píxeles a 8 MHz)." % (hz / 1e6, hz * PUNTOS_POR_CUADRO // RELOJ_DE_PIXEL),
            prefijo("Mapa de memoria (ROM, RAM, E/S y chips, con direcciones)"):
                "el de la placa común `placas/cps1`. G1 comprueba contra MAME la ROM, qué direcciones son RAM "
-               "y lo que se lee donde no hay nada; G2, la E/S. El CPS-B %s (medido; `juegos/%s/src/%s_juego.c`)." % (por_set(1), id_, id_) + MAPA_68000,
+               "y lo que se lee donde no hay nada; G2, la E/S. El CPS-B %s (medido; `juegos/%s/src/%s_juego.c`)." % (por_set(1), id_, id_) + mapa,
            prefijo("Vector y nivel de la IRQ de vídeo"): "**nivel 2**, autovector 26 (el vector está en 0x68). En la ROM del set padre apunta a 0x%06X. Se "
                                                          "pide al empezar el vblank (línea 240)." % m["irq"],
            prefijo("Mapa de memoria de la CPU de sonido y de los chips"):
@@ -204,7 +216,7 @@ def main(argv=None):
         ficha, readme, juego = textos
         _, campos, _, _ = comun.parsear_ficha(ficha)
         fila = comun.tabla_de_sets(campos.get("Sets", ""))[0][args.id]
-        nuevos = renglones(args.id, ficha, lo_que_se_midio(*correr(args.id, args.roms)), perfiles(juego))
+        nuevos = renglones(args.id, ficha, lo_que_se_midio(*correr(args.id, args.roms)), perfiles(juego), mapa_con_extras(juego))
         for ruta, texto in ((rutas[0], cambiar(ficha, nuevos)), (rutas[1], cambiar(readme, del_readme(int(fila.jugadores), int(fila.botones))))):
             with open(ruta, "w", encoding="utf-8", newline="\n") as f:
                 f.write(texto)
