@@ -494,10 +494,11 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.assertTrue(j["regiones"] and any(f["eventos_a"] for f in j["flujos"]), "el volcado no compara nada")
         return j
 
-    def audios_iguales(self, ref, nuestro):
+    def audios_iguales(self, ref, nuestro, mudo=False):
         """El WAV de MAME (mono o estéreo) y el nuestro, muestra a muestra desde el primer sonido. MAME puede perder parte de una
         mezcla antes de él: hasta dónde lo dice DESFASE_AUDIO. Al final sobra o falta a lo más una mezcla, según dónde salió cada uno, y
-        la última de MAME no se compara: al cerrarse la hace con lo que lleva, aunque le falte emular su final."""
+        la última de MAME no se compara: al cerrarse la hace con lo que lleva, aunque le falte emular su final. Con `mudo`, vale que los dos
+        sean silencio."""
         def muestras(ruta):
             with wave.open(ruta, "rb") as w:
                 self.assertEqual(w.getsampwidth(), 2, ruta)
@@ -505,6 +506,8 @@ class Compuertas(chasis.TablaDeLaFicha):
                 return a if w.getnchannels() == 2 else array.array("h", (v for v in a for _ in range(2)))
         a, b = muestras(ref), muestras(nuestro)
         pa, pb = (next((i // 2 for i, v in enumerate(x) if v), None) for x in (a, b))
+        if mudo and pa is None and pb is None:
+            return
         self.assertIsNotNone(pa, "MAME grabó silencio")
         self.assertIsNotNone(pb, "el nuestro es silencio")
         self.assertTrue(0 <= pb - pa <= self.DESFASE_AUDIO, "el primer sonido de MAME está en la muestra %d y el nuestro en %d" % (pa, pb))
@@ -517,7 +520,7 @@ class Compuertas(chasis.TablaDeLaFicha):
             self.fail("el audio difiere desde la muestra %d de MAME (%.3f s): MAME %d, nosotros %d" % (pa + i // 2, (pa + i // 2) / 48000,
                                                                                                        a[i], b[i]))
 
-    def como_mame(self, s, cuadros, opciones=(), entorno=None, exe=None, sonido=True):
+    def como_mame(self, s, cuadros, opciones=(), entorno=None, exe=None, sonido=True, mudo=False):
         """El volcado del oráculo y, desde G5, el audio de una corrida son los de MAME. Sin `sonido`, solo el volcado."""
         tmp, roms = self.tmp(), self.roms()
         ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
@@ -528,7 +531,7 @@ class Compuertas(chasis.TablaDeLaFicha):
                     *(["--wav", nuestro + ".wav"] if sonido else []), *opciones, exe=exe)
         self.volcados_iguales(ref + ".txt", nuestro + ".txt", cuadros)
         if sonido:
-            self.audios_iguales(ref + ".wav", nuestro + ".wav")
+            self.audios_iguales(ref + ".wav", nuestro + ".wav", mudo)
 
     def capturas_como_mame(self, s, frames, cada, opciones=(), entorno=None, guion="captura.lua", desde=0):
         """Las capturas de MAME y las de `<id>run --png`, píxel a píxel. Con `desde`, las de un guion que empieza después de ese fotograma."""
@@ -776,7 +779,7 @@ class Compuertas(chasis.TablaDeLaFicha):
         for p in casos:
             with self.subTest(interruptores=str(p)):
                 con = tuple(opciones) + ("--dip", p.dip), dict(entorno, MAME_DIP=p.mame)
-                self.como_mame(self.juego.padre, self.CUADROS_DIPS, *con)
+                self.como_mame(self.juego.padre, self.CUADROS_DIPS, *con, mudo=True)       # hay modos de prueba que no suenan
                 self.capturas_como_mame(self.juego.padre, self.CUADROS_DIPS, 100, *con)
 
     # -- G7: el juego -----------------------------------------------------------------------------------------------------------------
