@@ -1,7 +1,7 @@
 """Corre MAME para las pruebas y, si se le dice dónde, guarda lo que dejó: la próxima corrida igual lo toma de ahí.
 
-Comparar con MAME es casi todo lo que tardan las pruebas, y cerca de la mitad es esperar a que corra, aunque con la misma entrada siempre deja
-lo mismo. Con la variable de entorno MAME_GUARDADO (una carpeta, en un disco con espacio) cada corrida queda en un archivo:
+De lo que tarda la batería con las ROM, cerca de una quinta parte es esperar a que MAME corra, aunque con la misma entrada siempre deja lo
+mismo. Con la variable de entorno MAME_GUARDADO (una carpeta, en un disco con espacio) cada corrida queda en un archivo:
 
     MAME_GUARDADO/<set>/<huella>.zip
 
