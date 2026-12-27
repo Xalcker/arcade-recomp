@@ -11,7 +11,7 @@ static uint8_t losetas[0x400], paletas[0x400], formas[16], lugares[16], proms[0x
 static uint8_t de_losetas[2 * PACV_GFX_BANCO], de_sprites[2 * PACV_GFX_BANCO];
 static uint8_t rgb[PACV_ANCHO * PACV_ALTO * 3];
 static PacmanCorte corte;
-static PacmanVideo v = { losetas, paletas, formas, lugares, 0, de_losetas, de_sprites, proms, 0 };
+static PacmanVideo v = { losetas, paletas, formas, lugares, 0, de_losetas, de_sprites, proms, 0, 0 };
 
 static void dibujar(uint8_t control, int corridos)
 {
@@ -64,6 +64,14 @@ int main(void)
     OK(rojo(100, 100) == 0x47);
     dibujar(PACV_TABLA, 0);
     OK(rojo(100, 100) == 0x97);
+    /* Girados, en x = 172 y y = 240 - 131, y con la forma de cabeza: solo se ve su primera fila de píxeles, que cae en la última */
+    memset(de_sprites + 64, 0, 64);
+    for (int i = 0; i < 4; i++) de_sprites[64 + 8 * i] = 0xFF;
+    v.girados = 1;
+    dibujar(0, 0);
+    OK(rojo(172, 109 + 15) == 0x21 && rojo(187, 109 + 15) == 0x21 && !rojo(172, 109) && !rojo(171, 109 + 15) && !rojo(188, 109 + 15) && !rojo(100, 100));
+    v.girados = 0;
+    memset(de_sprites + 64, 0xFF, 64);
     /* El que sale por una orilla entra por la otra, y en las dos columnas de losetas de cada lado no se ve */
     lugares[5] = 8;                                     /* x = 264: hasta 279, y desde 8 */
     dibujar(0, 0);

@@ -23,6 +23,7 @@ import comun  # noqa: E402
 from comun import ErrorHerramienta, PENDIENTE  # noqa: E402
 
 FOTOGRAMAS = 3000
+SIN_SALIDA = 0xFF                   # PAC_SIN_SALIDA
 PALANCA = "arriba, izquierda, derecha y abajo"
 
 MAPA = """
@@ -35,7 +36,7 @@ MAPA = """
   | 0x4800-0x4BFF | 0xA000 | 0x%02X: no hay ningún chip habilitado | nada |
   | 0x4C00-0x4FEF | 0xA000 | RAM de trabajo | la misma |
   | 0x4FF0-0x4FFF | 0xA000 | RAM de los 8 sprites (forma y paleta) | la misma |
-  | 0x5000-0x5007 | 0xAF38 | `IN0` | latch LS259, un bit por dirección: 0 IRQ, 1 sonido, 3 volteo, 4 y 5 luces de Start, 6 monedero, 7 contador de monedas |
+  | 0x5000-0x5007 | 0xAF38 | `IN0` | latch LS259, un bit por dirección: %s |
   | 0x5040 | 0xAF3F | `IN1` | los registros del sonido y de los sprites, en su fila |
   | 0x5080 | 0xAF3F | `DSW1` | lo mismo |
   | 0x%04X-0x%04X | 0xAF00 | la de arriba que toque | registros del WSG (4 bits), uno por dirección |
@@ -130,24 +131,33 @@ def renglones(id_, texto, m):
         "todos los sets" if len(cruzados) == len(sets) else ", ".join("`%s`" % s for s in cruzados), id_) if cruzados else \
         "Ningún chip lleva las líneas cruzadas."
     abajo, arriba = m["pila"]
-    mapas = {(p["sonido"], p["sprites"], p["nadie"]) for p in sets.values()}
+    mapas = {tuple(p[k] for k in ("sonido", "sprites", "nadie", "irq", "altavoz", "volteo", "corridos", "girados")) for p in sets.values()}
     if len(mapas) > 1:
         raise ErrorHerramienta("sus sets no tienen el sonido y los sprites en el mismo lugar: la tabla del mapa se escribe a mano")
-    sonido, sprites, nadie = next(iter(mapas))
+    sonido, sprites, nadie, irq, altavoz, volteo, corridos, girados = next(iter(mapas))
+    if girados:
+        cables += " Los sprites van girados 180 grados, ellos y su posición."
+    elif corridos != 3:
+        cables += " De los primeros sprites salen corridos un píxel %d, y no 3 como en Pac-Man." % corridos
+    latch = ", ".join("%d %s" % x for x in sorted(((irq, "IRQ"), (altavoz, "sonido"), (volteo, "volteo"))) if x[0] != SIN_SALIDA)
+    latch += (", 4 y 5 luces de Start, 6 monedero, 7 contador de monedas" if (irq, altavoz, volteo) == (0, 1, 3) else
+              ". Lo que hagan las demás no se oye ni se ve") + (". El sonido está siempre encendido" if altavoz == SIN_SALIDA else "") + (
+              ". Ninguna voltea la imagen" if volteo == SIN_SALIDA else "")
+    enciende = "el sonido está siempre encendido" if altavoz == SIN_SALIDA else "el bit\n  %d del latch enciende el sonido" % altavoz
     sonido, sprites = 0x5000 + sonido, 0x5000 + sprites
     prefijo = lambda t: "- %s: " % t
     res = {
         prefijo("Reloj efectivo del bus"): "%g MHz (el cristal de 18.432 MHz entre 6), sin esperas." % (hz / 1e6),
         prefijo("Mapa de memoria (ROM, RAM, E/S y chips, con direcciones)"):
             "el de la placa común `placas/namco-pacman`; medido en\n  MAME en todos los sets. El espejo son los bits de la dirección que la placa "
-            "no mira:" + MAPA % (rom, nadie, sonido, sonido + 0x1F, sprites, sprites + 0xF) + "\n\n  " + cables,
+            "no mira:" + MAPA % (rom, nadie, latch, sonido, sonido + 0x1F, sprites, sprites + 0xF) + "\n\n  " + cables,
         prefijo("Vector y nivel de la IRQ de vídeo"): "la única línea INT del Z80. %s." % por_set(sets, de_la_irq),
         prefijo("Mapa de memoria de la CPU de sonido y de los chips"):
-            "no hay CPU de sonido. Los registros del WSG están en 0x%04X-0x%04X del Z80 y el bit\n  1 del latch enciende el sonido. Lo que hace "
-            "cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md)." % (sonido, sonido + 0x1F),
+            "no hay CPU de sonido. Los registros del WSG están en 0x%04X-0x%04X del Z80 y %s. Lo que hace "
+            "cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md)." % (sonido, sonido + 0x1F, enciende),
         prefijo("Línea en la que se pide la IRQ de vídeo"):
-            "la 224, al empezar el vblank, si el bit 0 del latch está en 1. Sigue pedida hasta que el\n  juego lo pone en 0. Lo que se midió de la "
-            "placa está en la ficha de [`puckman`](../puckman/ficha.md).",
+            "la 224, al empezar el vblank, si el bit %d del latch está en 1. Sigue pedida hasta que el\n  juego lo pone en 0. Lo que se midió de la "
+            "placa está en la ficha de [`puckman`](../puckman/ficha.md)." % irq,
         prefijo("Imagen de fábrica"): "ninguna. El récord se pierde al apagar la máquina.\n- Interruptores de fábrica, como los lee el juego: `DSW1` "
                                       "y `DSW2`: %s." % por_set(sets, lambda p: "0x%02X y 0x%02X" % (p["dsw1"], p["dsw2"])),
         prefijo("Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro)"):

@@ -43,11 +43,19 @@ class Pac(programa_al_azar.AlAzar, compuertas.Compuertas):
         with open(cls.juego.en("src", cls.juego.id + "_juego.c"), encoding="utf-8") as f:
             texto = f.read()
         cls.AUTOMATICO = "Lo escribió placas/namco-pacman/tools/medir_juego.py" in texto
-        otro = re.search(r"\.sonido = (\w+), \.sprites = (\w+)", texto)       # el PacMapa, si no es el de Pac-Man
-        if otro:
-            sonido, sprites = (0x5000 + int(x, 16) for x in otro.groups())
-            cls.SE_VE = tuple((sprites, *x[1:]) if x[0] == 0x5060 else x for x in cls.SE_VE)
-            cls.SE_OYE = tuple((sonido, *x[1:]) if x[0] == 0x5040 else x for x in cls.SE_OYE)
+        otro = dict(re.findall(r"\.(\w+) = (\w+)", (re.findall(r"PacMapa MAPA = \{(.*?)\}", texto, re.S) or [""])[0]))
+        if otro:                        # su mapa no es el de Pac-Man
+            donde = {k: 0x5000 + int(v, 0) for k, v in otro.items() if v != "PAC_SIN_SALIDA"}
+            # Si ninguna salida del latch hace algo, se escribe en una que no sirve para nada: tampoco aquí
+            libre = next(a for a in range(0x5000, 0x5008) if a not in (donde["irq"], donde.get("altavoz"), donde.get("volteo")))
+            nuevas = {0x5060: donde["sprites"], 0x5040: donde["sonido"], 0x5001: donde.get("altavoz", libre), 0x5003: donde.get("volteo", libre)}
+            cls.SE_VE, cls.SE_OYE = (tuple((nuevas.get(x[0], x[0]), *x[1:]) for x in zonas) for zonas in (cls.SE_VE, cls.SE_OYE))
+            cls.SONIDO = nuevas[0x5001]
+            cls.PROGRAMA = dict(cls.PROGRAMA, reconoce=((donde["irq"], 0), (donde["irq"], 1)), antes=((donde["irq"], 1),))
+        # La IRQ que cuenta como cuadro es la que entra con el vector del juego, si dice uno: el programa inventado usa el mismo
+        cuadro = re.search(r"\.vector_cuadro = 0x(\w+)", re.search(r"PERFILES\[\] = \{\n(.*?)\n(?:    \{|\};)", texto, re.S).group(1))
+        if cuadro:
+            cls.PROGRAMA = dict(cls.PROGRAMA, vector=(0x300 | int(cuadro.group(1), 16), 0))
         if cls.AUTOMATICO:              # nadie miró qué parte de su código no se descubre sola: la dice la traza de una partida
             cls.CON_TRAZA = tuple(cls.juego.sets)
 

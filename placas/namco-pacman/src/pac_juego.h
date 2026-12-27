@@ -60,7 +60,10 @@ typedef struct {
     u8 sonido, sprites;         /* dónde empiezan, en la página 0x50, los 32 registros del sonido y los 16 de la posición de los sprites: de
                                  * 0x40 a 0xBF, sin pisarse */
     u8 nadie;                   /* lo que se lee en 0x4800, donde no hay ningún chip */
+    u8 irq, altavoz, volteo;    /* qué salida del latch abre la IRQ, enciende el sonido y voltea la imagen */
+    u8 corridos, girados;       /* cómo salen los sprites (pacman_video.h) */
 } PacMapa;
+#define PAC_SIN_SALIDA 0xFF             /* ninguna: el sonido está siempre encendido, o la imagen no se voltea nunca */
 extern const PacMapa pac_mapa;          /* el de Pac-Man */
 
 typedef struct {

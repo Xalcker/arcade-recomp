@@ -78,29 +78,29 @@ static void losetas(const Vista *v, Imagen img)
 }
 
 /* Un sprite con su esquina en (sx, sy). El color 0 es transparente, y en las dos columnas de losetas de cada orilla no se ven */
-static void sprite(const Vista *v, Imagen img, const uint8_t *forma, int sx, int sy)
+static void sprite(const Vista *v, Imagen img, const uint8_t *forma, int girados, int sx, int sy)
 {
     static const uint8_t CUARTO[4] = { 8, 16, 24, 0 };          /* dónde está cada grupo de cuatro píxeles de una fila */
     const uint8_t *b = v->sprites + 64 * (forma[0] >> 2);
-    const unsigned paleta = forma[1] & 0x1Fu;
+    const unsigned paleta = forma[1] & 0x1Fu, espejos = forma[0] ^ (girados ? 3u : 0);
     for (int y = 0; y < 16; y++)
         for (int x = 0; x < 16; x++) {
             const int px = sx + x, py = sy + y;
             if (px < 16 || px >= PACV_ANCHO - 16 || py < 0 || py >= PACV_ALTO) continue;
-            const int gx = forma[0] & 1 ? 15 - x : x, gy = forma[0] & 2 ? 15 - y : y;
+            const int gx = espejos & 1 ? 15 - x : x, gy = espejos & 2 ? 15 - y : y;
             const uint8_t c = color(v, paleta, pixel(b + (gy & 7) + (gy & 8 ? 32 : 0) + CUARTO[gx >> 2], gx & 3));
             if (c) img[py][px] = c;
         }
 }
 
 /* El 0 va encima de todos */
-static void sprites(const Vista *v, Imagen img, int corridos)
+static void sprites(const Vista *v, Imagen img, int corridos, int girados)
 {
     for (int i = 7; i >= 0; i--) {
         const uint8_t *forma = v->mem + PACV_FORMAS + 2 * i, *lugar = v->mem + PACV_LUGARES + 2 * i;
-        const int sx = 272 - lugar[1], sy = lugar[0] - 31 + (i < corridos);
-        sprite(v, img, forma, sx, sy);
-        sprite(v, img, forma, sx - 256, sy);            /* el que sale por una orilla entra por la otra */
+        const int sx = girados ? lugar[1] : 272 - lugar[1], sy = girados ? 240 - lugar[0] : lugar[0] - 31 + (i < corridos);
+        sprite(v, img, forma, girados, sx, sy);
+        sprite(v, img, forma, girados, sx - 256, sy);   /* el que sale por una orilla entra por la otra */
     }
 }
 
@@ -112,7 +112,7 @@ void pacv_dibujar(const PacmanVideo *p, const PacmanCorte *corte, uint8_t *rgb)
     mirar(p, corte, &v);
     colores(p->proms, paleta);
     losetas(&v, img);
-    sprites(&v, img, p->corridos);
+    sprites(&v, img, p->corridos, p->girados);
     for (int y = 0; y < PACV_ALTO; y++)
         for (int x = 0; x < PACV_ANCHO; x++)
             for (int c = 0; c < 3; c++) *rgb++ = paleta[v.color | img[y][x]][c];

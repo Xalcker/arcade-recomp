@@ -11,7 +11,9 @@
 unsigned char pac_vector(const Pac *g) { return g->vector; }
 
 /* Medido en los 41 sets de Pac-Man */
-const PacMapa pac_mapa = { .sonido = 0x40, .sprites = 0x60, .nadie = 0xBF };
+const PacMapa pac_mapa = {
+    .sonido = 0x40, .sprites = 0x60, .nadie = 0xBF, .irq = PAC_L_IRQ, .altavoz = PAC_L_SONIDO, .volteo = PAC_L_VOLTEO, .corridos = 3,
+};
 
 static u8 nadie(Pac *g, u16 a) { (void)a; return pac_mapa_de(g)->nadie; }
 
@@ -69,10 +71,12 @@ static void latch(Pac *g, u16 a, u8 dato)
 {
     const u64 cuando = ciclo(g);
     const u8 antes = pac_video_control(g);
-    g->latch = (u8)((g->latch & ~(1u << (a & 7))) | (dato & 1u) << (a & 7));
-    if (!(g->latch & 1u << PAC_L_IRQ)) plan_irq_soltar(g, 1);
-    if ((a & 7) == PAC_L_SONIDO) wsg_salida_encender(&g->sonido, g->ondas, dato & 1, cuando);
-    if ((a & 7) == PAC_L_VOLTEO) ver(g, PACV_CONTROL, antes, cuando);
+    const unsigned salida = a & 7u;
+    const PacMapa *m = pac_mapa_de(g);
+    g->latch = (u8)((g->latch & ~(1u << salida)) | (dato & 1u) << salida);
+    if (!(g->latch >> m->irq & 1)) plan_irq_soltar(g, 1);
+    if (salida == m->altavoz) wsg_salida_encender(&g->sonido, g->ondas, dato & 1, cuando);
+    if (salida == m->volteo) ver(g, PACV_CONTROL, antes, cuando);
 }
 
 static void sonido(Pac *g, u16 a, u8 dato) { wsg_salida_escribir(&g->sonido, g->ondas, a & 0x1Fu, dato, ciclo(g)); }

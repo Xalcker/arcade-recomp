@@ -20,7 +20,8 @@ DESCRIBE = ("demo: imagen de 288x224\n  264 líneas por cuadro, vblank en la 224
 PILAS = "demo: IRQ atendidas: 2537; reinicios del perro guardián: 0\ndemo: pila: 4FA2-4FC0\ndemob: pila: 4F90-4FC0\n"
 CABECERA = "# oraculo 1\n# region video main 4000 400\n# region ram main 4c00 400\n# region ram_sin_pila main 4c00 300\n"
 PERFIL = ("set %s perfil 0 dsw1 c9 dsw2 0 rom_alta %d tramos %d vector0 %x vector1 0 a_la_vez %d reposo ffff boton1 %x boton2 0 moneda1 20 "
-          "moneda2 40 credito 80 start1 2000 start2 4000 prueba 1000 mesa 8000 tableros 10 sonido 80 sprites a0 nadie bf im %d i 3f vector fc\n")
+          "moneda2 40 credito 80 start1 2000 start2 4000 prueba 1000 mesa 8000 tableros 10 sonido 80 sprites a0 nadie bf irq 0 "
+          "altavoz 1 volteo 3 corridos 3 girados 0 im %d i 3f vector fc\n")
 
 
 class Completar(unittest.TestCase):

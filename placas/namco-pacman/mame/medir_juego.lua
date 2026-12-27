@@ -8,6 +8,8 @@
 --     puerto NOMBRE VALOR                                    lo que se lee sin tocar nada
 --     nadie VALOR                                            lo que se lee en 0x4800, donde no hay ningún chip
 --     mando PUERTO MÁSCARA NOMBRE                            una línea que cambia con un mando o un interruptor
+--     latch SALIDA VECES                                     fotogramas en los que esa salida del latch (0x5000-0x5007) se apagó y se
+--                                                            encendió: es lo que hace la rutina de la IRQ con la que la abre
 --     im1 VECES                                              entradas a la rutina de 0x0038 con IM 1
 --     im2 ESCRITO ENTRADA RUTINA VECES                       con IM 2: lo último que el juego escribió en el puerto 0, de qué dirección de la
 --                                                            tabla salió la rutina, y cuál es
@@ -50,6 +52,16 @@ TAPS[2] = programa:install_read_tap(0x0038, 0x0038, "im1", function()
   if cpu.state["PC"].value == 0x38 and cpu.state["IM"].value == 1 then contar("im1") end
 end)
 if puertos then TAPS[3] = puertos:install_write_tap(0x00, 0xFF, "vector", function(_, d) escrito = d & 0xFF end) end
+local apagada, volvio, veces = {}, {}, {}
+for i = 0, 7 do veces[i] = 0 end
+TAPS[#TAPS + 1] = programa:install_write_tap(0x5000, 0x5007, "latch", function(a, d)
+  local i = a & 7
+  if d & 1 == 0 then apagada[i] = true elseif apagada[i] then volvio[i] = true end
+end)
+local function contar_latch()           -- cada salida, a lo más una vez por fotograma: al encender, hay juegos que las mueven miles
+  for i in pairs(volvio) do veces[i] = veces[i] + 1 end
+  apagada, volvio = {}, {}
+end
 local rom = maquina.memory.regions[":maincpu"]
 local function mirar_pagina()
   local i = cpu.state["I"].value & 0xFF
@@ -65,9 +77,11 @@ end
 local k = 0
 TAPS[#TAPS + 1] = emu.add_machine_frame_notifier(function()
   mirar_pagina()
+  contar_latch()
   if entrada.poner then entrada.poner(k) end
   k = k + 1
   if k == fotogramas then
+    for i = 0, 7 do linea("latch %d %d", i, veces[i]) end
     for _, texto in ipairs(orden) do linea("%s %d", texto, cuentas[texto]) end
     linea("fin")
     sal:close()

@@ -7,19 +7,24 @@ Los sets salen de su ficha.md. Lo demás se mide, sin leer el código de MAME:
 
   mame/medir_juego.lua     el mapa de memoria, los puertos, qué línea mueve cada mando y a dónde entran las interrupciones
   mame/volcar_regiones.lua cómo ve la placa cada ROM, que se compara con lo que hay grabado (cables.py)
+  programa_del_latch       qué salida del latch enciende el sonido y cuál voltea la imagen: corre en lugar del juego y las prueba todas
+  programa_de_los_sprites  para dónde se mueven y cuáles salen corridos: también en lugar del juego
 
 Con eso escribe además mame/irq.lua y, si algún archivo no entra seguido, tools/rarezas.py. Los sets que miden igual van en la misma fila. Lo que
 la placa no sabe hacer (otro mapa, otro chip, un mando que no conoce, unos cables que no se entienden) es un error que lo nombra, y no se escribe
 nada. Con MAME_GUARDADO, lo que deja MAME no se repite. Solo biblioteca estándar.
 """
 import argparse
+import array
 import collections
 import concurrent.futures
+import io
 import json
 import os
 import re
 import sys
 import tempfile
+import wave
 
 PLACA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAIZ = os.path.dirname(os.path.dirname(PLACA))
@@ -27,9 +32,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
 sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tools"))
+sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 import cables  # noqa: E402
 import comun  # noqa: E402
 import mame_guardado  # noqa: E402
+import oraculo  # noqa: E402
 import sets_desde_ficha  # noqa: E402
 from comun import ErrorHerramienta  # noqa: E402
 
@@ -49,7 +56,8 @@ MAPA = {
 SIN_CHIP = {("4800-4bff", "a000", "delegate", "nop"), ("5070-507f", "af00", "none", "nop"), ("5080-5080", "af3f", "none", "nop")}
 # El sonido y la posición de los sprites pueden ir en otro lugar de 0x5040-0x50BF: los que se escriben, con su tamaño
 SONIDO, SPRITES = (0x20, "delegate"), (0x10, "ram")
-DE_PACMAN_MAPA = (0x40, 0x60, 0xBF)
+DE_PACMAN_MAPA = (0x40, 0x60, 0xBF, 0, 1, 3, 3, 0)        # los campos de PacMapa, en su orden
+SIN_SALIDA = 0xFF
 PUERTO_VECTOR = {("0000-0000", "0000", "none", "delegate")}
 CHIPS = {"Zilog Z80", "74LS259 Addressable Latch", "Watchdog Timer", "gfxdecode", "palette", "Video Screen", "Speaker", "Namco WSG"}
 # Las regiones que la placa lee, y los tramos que ve de cada una
@@ -61,11 +69,11 @@ Medida = collections.namedtuple("Medida", "dsw mandos rom_alta tramos vector im2
 
 
 # -- Correr MAME ---------------------------------------------------------------------------------------------------------------
-def medir_en_mame(mame, rompath, set_, padre, guion, archivos, **entorno):
-    """{archivo: sus bytes} de lo que deja un guion de la placa con ese set."""
+def medir_en_mame(mame, rompath, set_, padre, guion, archivos, mas=(), **entorno):
+    """{archivo: sus bytes} de lo que deja un guion de la placa (o el de esa ruta) con ese set."""
     with tempfile.TemporaryDirectory() as d:
         orden = [mame, set_, "-rompath", rompath, "-noreadconfig", "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                 "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", guion), "-seconds_to_run", "120"]
+                 "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", guion), "-seconds_to_run", "120", *mas]
         limpio = {c: v for c, v in os.environ.items() if not c.startswith("MAME_")}
         r = mame_guardado.correr(orden, d, dict(limpio, MAME_SALIDA=os.path.join(d, "s"), **entorno), {set_, padre}, 600)
         res = {}
@@ -81,8 +89,8 @@ def medir_en_mame(mame, rompath, set_, padre, guion, archivos, **entorno):
 # -- Lo que dice medir_juego.lua -------------------------------------------------------------------------------------------------
 def leer_medida(texto):
     """({espacio: {filas del mapa}}, {chips}, {puerto: valor}, {nombre del mando: [(puerto, máscara)]}, im1, [(escrito, entrada, rutina, veces)]).
-    Lo que se lee donde no hay ningún chip va con los puertos, como «nadie»."""
-    mapa, chips, puertos, mandos, im1, im2 = collections.defaultdict(set), set(), {}, collections.defaultdict(list), 0, []
+    Lo que se lee donde no hay ningún chip va con los puertos, como «nadie», y cuántas veces parpadeó cada salida del latch, como «latch»."""
+    mapa, chips, puertos, mandos, im1, im2 = collections.defaultdict(set), set(), {"latch": {}}, collections.defaultdict(list), 0, []
     for linea in texto.splitlines():
         que, _, resto = linea.partition(" ")
         if que == "mapa":
@@ -95,6 +103,9 @@ def leer_medida(texto):
             puertos[nombre] = int(valor, 16)
         elif que == "nadie":
             puertos[que] = int(resto, 16)
+        elif que == "latch":
+            salida, veces = resto.split()
+            puertos[que][int(salida)] = int(veces)
         elif que == "mando":
             puerto, mascara, nombre = resto.split(" ", 2)
             mandos[nombre].append((puerto, int(mascara, 16)))
@@ -131,6 +142,151 @@ def mapa_de(mapa, chips, maquina):
     if otros:
         raise ErrorHerramienta("chips que la placa no tiene: %s" % ", ".join(sorted(otros)))
     return (alta, *donde)
+
+
+def salida_de_la_irq(veces):
+    """La salida del latch que abre la IRQ: la que su rutina apaga y enciende en cada cuadro."""
+    orden = sorted(veces.values())
+    if not orden or orden[-1] == 0 or orden[-2:].count(orden[-1]) > 1:
+        raise ErrorHerramienta("no se sabe con qué salida del latch abre la IRQ: %s" % veces)
+    return max(veces, key=veces.get)
+
+
+# Lo que dura cada paso de los programas de prueba, en fotogramas, y cada cuánto se guarda la imagen
+PASO, CADA = 15, 5
+
+
+class Programa:
+    """Un programa para el Z80 que corre en lugar del juego. Empieza con la memoria a cero."""
+
+    def __init__(self):
+        self.pasos, self.m = 0, bytearray.fromhex("F3 31 C0 4F"                                 # di / ld sp,4FC0
+                                                  "21 00 40 01 F0 0F 36 00 23 0B 78 B1 20 F8")  # de 4000 a 4FEF, a cero
+        for i in range(8):
+            self.pon(0x5000 + i, 0)
+
+    def pon(self, a, v):
+        self.m.extend((0x3E, v, 0x32, a & 0xFF, a >> 8))                        # ld a,v / ld (a),a
+
+    def paso(self):
+        """Espera PASO fotogramas, tocando al perro guardián."""
+        vueltas = PASO * 50688 // 37                                            # un fotograma dura 50 688 ciclos y cada vuelta, 37
+        self.m.extend((0x11, vueltas & 0xFF, vueltas >> 8))                     # ld de,vueltas
+        desde = len(self.m)                                                     # ld (50C0),a / dec de / ld a,d / or e / jp nz,desde
+        self.m.extend((0x32, 0xC0, 0x50, 0x1B, 0x7A, 0xB3, 0xC2, desde & 0xFF, desde >> 8))
+        self.pasos += 1
+
+    def correr(self, mame, rompath, set_, padre):
+        """Lo corre en MAME: ([el PNG de cada paso], el WAV)."""
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "programa.bin")
+            with open(ruta, "wb") as f:
+                f.write(self.m + b"\x18\xFE")
+            # El primer paso empieza unos 4 fotogramas tarde, por lo que tarda en limpiar la memoria
+            capturas = ["snap/%s/%04d.png" % (set_, (PASO * (i + 1)) // CADA - 1) for i in range(self.pasos)]
+            r = medir_en_mame(mame, rompath, set_, padre, os.path.join(RAIZ, "placas", "comun", "mame", "programa.lua"), ["s.wav"] + capturas,
+                              ("-norotate", "-wavwrite", "s.wav"), MAME_PROGRAMA=ruta, MAME_CADA=str(CADA), MAME_CUADROS=str(PASO * (self.pasos + 1)))
+        return [r[c] for c in capturas], r["s.wav"]
+
+
+def programa_del_latch(sonido):
+    """Deja puestos una imagen y un tono y prueba las ocho salidas del latch: un paso sin ninguna, y luego cada una, uno en 1 y otro en 0."""
+    p = Programa()
+    pon, esperar = p.pon, p.paso
+    p.m.extend(bytes.fromhex("21 40 40 06 00 7D 77 CB D4 E6 1F 77 CB 94 23 10 F4"))     # 256 losetas distintas, con todas las paletas
+    for i in range(0x20):
+        pon(0x5000 + sonido + i, 0)
+    # Las tres voces, cada una con otra onda: la de alguna puede ser plana
+    for onda, tono, volumen in ((0x05, 0x13, 0x15), (0x0A, 0x18, 0x1A), (0x0F, 0x1D, 0x1F)):
+        for r, v in ((onda, 1 + onda // 5), (tono, 1), (volumen, 0xF)):
+            pon(0x5000 + sonido + r, v)
+    esperar()
+    for i in range(8):
+        for v in (1, 0):
+            pon(0x5000 + i, v)
+            esperar()
+    return p
+
+
+def salidas(suena, imagenes):
+    """(la que enciende el sonido, la que voltea la imagen), de lo que se oye y se ve en cada paso del programa: primero sin ninguna, y luego cada
+    una encendida y apagada. SIN_SALIDA: ninguna."""
+    def cual(que, pasos):
+        otras = [i for i in range(8) if pasos[1 + 2 * i] != pasos[0]]
+        if len(otras) > 1 or any(pasos[2 + 2 * i] != pasos[0] for i in range(8)):
+            raise ErrorHerramienta("no se entiende qué salida del latch %s" % que)
+        return otras[0] if otras else SIN_SALIDA
+    altavoz = cual("enciende el sonido", suena)
+    if altavoz == SIN_SALIDA and not suena[0] or altavoz != SIN_SALIDA and suena[0]:
+        raise ErrorHerramienta("ninguna salida del latch enciende el sonido")
+    return altavoz, cual("voltea la imagen", imagenes)
+
+
+def medir_salidas(mame, rompath, set_, padre, sonido):
+    imagenes, wav = programa_del_latch(sonido).correr(mame, rompath, set_, padre)
+    with wave.open(io.BytesIO(wav)) as w:
+        a, un_cuadro = array.array("h", w.readframes(w.getnframes())), w.getframerate() * w.getnchannels() / 60.606061
+    trozo = lambda i: a[int((PASO * i + 9) * un_cuadro):int((PASO * i + 14) * un_cuadro)]
+    return salidas([len(set(trozo(i))) > 1 for i in range(17)], imagenes)
+
+
+def sprite_visible(gfx, proms):
+    """(forma, paleta) del sprite con más píxeles que se ven, con la paleta que más enseña."""
+    pixeles = lambda b: ((b >> (7 - x) & 1) << 1 | b >> (3 - x) & 1 for x in range(4))
+    cuantos = lambda f: collections.Counter(p for b in gfx[0x1000 + 64 * f:0x1040 + 64 * f] for p in pixeles(b))
+    formas = [cuantos(f) for f in range(64)]
+    se_ve = lambda p, k: proms[0x20 + 4 * p + k] & 0xF and proms[proms[0x20 + 4 * p + k] & 0xF]
+    vistos, forma, paleta = max((sum(formas[f][k] for k in (1, 2, 3) if se_ve(p, k)), f, p) for f in range(64) for p in range(32))
+    if not vistos:
+        raise ErrorHerramienta("ningún sprite se ve: no se sabe para dónde se mueven")
+    return forma, paleta
+
+
+def programa_de_los_sprites(sprites, forma, paleta):
+    """Un paso sin ninguno, uno con cada sprite solo en el mismo sitio y dos con el último movido, en X y en Y."""
+    p = Programa()
+    for i in range(8):
+        p.pon(0x4FF0 + 2 * i, forma << 2)
+        p.pon(0x4FF1 + 2 * i, paleta)
+        p.pon(0x5000 + sprites + 2 * i, 0)
+        p.pon(0x5001 + sprites + 2 * i, 0)
+    p.paso()
+    for i, y, x in [(i, 128, 128) for i in range(8)] + [(7, 128, 136), (7, 136, 128)]:
+        p.pon(0x5000 + sprites + 2 * i, y)
+        p.pon(0x5001 + sprites + 2 * i, x)
+        p.paso()
+        p.pon(0x5000 + sprites + 2 * i, 0)
+        p.pon(0x5001 + sprites + 2 * i, 0)
+    return p
+
+
+def como_salen(esquinas):
+    """(corridos, girados), de dónde se vio cada sprite en los pasos del programa: [(x, y)] de los ocho en el mismo sitio, y del último movido."""
+    desde = lambda e: (e[0] - esquinas[7][0], e[1] - esquinas[7][1])
+    corridos = sum(desde(e) != (0, 0) for e in esquinas[:8])
+    movido = desde(esquinas[8]), desde(esquinas[9])
+    girados = {((-8, 0), (0, 8)): 0, ((8, 0), (0, -8)): 1}.get(movido)
+    if girados is None or any(desde(e) != (0, 1) for e in esquinas[:corridos]) or girados and corridos:
+        raise ErrorHerramienta("no se entiende dónde salen los sprites: %s" % esquinas)
+    return corridos, girados
+
+
+def medir_sprites(mame, rompath, set_, padre, sprites, visto):
+    imagenes, _ = programa_de_los_sprites(sprites, *sprite_visible(visto["gfx1"], visto["proms"])).correr(mame, rompath, set_, padre)
+    with tempfile.TemporaryDirectory() as d:
+        fotos = []
+        for i, png in enumerate(imagenes):
+            with open(os.path.join(d, "%d.png" % i), "wb") as f:
+                f.write(png)
+            fotos.append(oraculo.leer_png(f.name))
+    ancho, _, nada = fotos[0]
+    esquinas = []
+    for _, _, rgb in fotos[1:]:
+        otros = [i // 3 for i, (a, b) in enumerate(zip(rgb, nada)) if a != b]
+        if not otros:
+            raise ErrorHerramienta("un sprite no se ve donde se puso")
+        esquinas.append((min(i % ancho for i in otros), min(i // ancho for i in otros)))
+    return como_salen(esquinas)
 
 
 def mandos_de(puertos, mandos, jugadores):
@@ -290,7 +446,8 @@ def medir_set(mame, rompath, set_, padre, roms, titulo, jugadores):
         visto = {x: visto[x][:tam] for x, (_, tam) in TRAMOS.items()}
         tramos, trozos = rom_de(roms, leer_roms(rompath, set_, padre, roms), visto, alta)
         return Medida((puertos["DSW1"], puertos.get("DSW2", 0)), campos, alta, tramos, vector[0], vector[1:], trozos, a_la_vez,
-                      (*donde, puertos["nadie"]))
+                      (*donde, puertos["nadie"], salida_de_la_irq(puertos["latch"]), *medir_salidas(mame, rompath, set_, padre, donde[0]),
+                       *medir_sprites(mame, rompath, set_, padre, donde[1], visto)))
     except ErrorHerramienta as e:
         raise ErrorHerramienta(str(e) if str(e).startswith(set_ + ":") else "%s: %s" % (set_, e))
 
@@ -359,8 +516,11 @@ def archivo(titulo, medidas):
         if dict(mandos) != DE_PACMAN:
             campos.append(".mandos = &%s" % nombre("MANDOS", mandos, lambda n: mandos_en_c(n, dict(mandos))))
         if mapa != DE_PACMAN_MAPA:
-            campos.append(".mapa = &%s" % nombre("MAPA", ("mapa",) + mapa, lambda n: "static const PacMapa %s = { .sonido = 0x%02X, "
-                                                 ".sprites = 0x%02X, .nadie = 0x%02X };" % ((n,) + mapa)))
+            salida = lambda v: "PAC_SIN_SALIDA" if v == SIN_SALIDA else str(v)
+            como = "".join(", .%s = %d" % x for x in zip(("corridos", "girados"), mapa[6:]) if x[1])
+            campos.append(".mapa = &%s" % nombre("MAPA", ("mapa",) + mapa, lambda n: "static const PacMapa %s = {\n    .sonido = 0x%02X, .sprites = "
+                                                 "0x%02X, .nadie = 0x%02X, .irq = %s, .altavoz = %s, .volteo = %s%s,\n};" % (
+                                                     (n,) + mapa[:3] + tuple(map(salida, mapa[3:6])) + (como,))))
         if alta:
             campos.append(".rom_alta = 1")
         if tramos:

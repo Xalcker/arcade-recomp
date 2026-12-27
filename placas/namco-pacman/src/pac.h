@@ -50,7 +50,7 @@ typedef uint64_t u64;
 
 #define PAC_BOTON     0x10u         /* el del botón, en los mandos de un jugador (p1, p2) */
 
-/* El latch de 0x5000-0x5007 (un LS259): un bit por salida */
+/* El latch de 0x5000-0x5007 (un LS259): un bit por salida. Estas son las de Pac-Man; las de cada juego, en su PacMapa */
 enum { PAC_L_IRQ, PAC_L_SONIDO, PAC_L_AUXILIAR, PAC_L_VOLTEO, PAC_L_LUZ1, PAC_L_LUZ2, PAC_L_MONEDERO, PAC_L_CONTADOR };
 
 typedef struct Pac {
@@ -64,7 +64,7 @@ typedef struct Pac {
     u8   sprites_xy[16];        /* dónde va cada sprite (PacMapa). Solo se escribe */
 
     /* E/S */
-    u8   latch;                 /* bit PAC_L_* = esa salida */
+    u8   latch;                 /* bit n = la salida n */
     u8   vector;                /* lo que el juego dejó en el puerto 0 */
     u8   dsw[PAC_BANCOS];       /* los interruptores, tal como se leen */
     u8   perfil;                /* cuál de los perfiles del juego es el de este set (pac_juego.h) */

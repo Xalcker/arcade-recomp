@@ -14,12 +14,13 @@ medido en MAME 0.289 con programas inventados y con los 41 sets. No contiene có
 - Un sprite de 256 píxeles más allá entra por la otra orilla, y en las dos columnas de losetas de cada lado no se ve ninguno.
 - Los tres primeros sprites de Pac-Man salen un píxel más allá que los demás. Es de esa placa y no del circuito: por eso se pide con
   `corridos`.
+- En la placa de Birdiy, los sprites van girados 180 grados, ellos y su posición, y ninguno sale corrido. Se pide con `girados`.
 - El volteo solo cambia las losetas.
 - MAME corta el cuadro a media instrucción: lo que se escribe después de ese instante no sale en su imagen (`PacmanCorte`).
 
 ## Quién lo usa
 
-`puckman`. Al sacarlo de ahí, sus 41 sets siguieron dando el mismo volcado, las mismas capturas y el mismo audio, byte a byte.
+`pengo` y la placa `placas/namco-pacman`. Al sacarlo de `puckman`, sus 41 sets siguieron dando el mismo volcado, las mismas capturas y el mismo audio, byte a byte.
 
 ## Pruebas
 

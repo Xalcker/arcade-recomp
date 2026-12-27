@@ -104,6 +104,48 @@ class Medidas(unittest.TestCase):
             with self.assertRaisesRegex(ErrorHerramienta, dice):
                 medir.mandos_de(*self.leer(texto)[2:4], 2)
 
+    def test_la_salida_del_latch_que_abre_la_irq(self):
+        for texto, cual in (("latch 0 1499\nlatch 1 3\nlatch 3 2\n", 0), ("latch 0 40\nlatch 1 1499\n", 1)):
+            self.assertEqual(medir.salida_de_la_irq(self.leer(texto)[2]["latch"]), cual)
+        for veces in ({0: 0, 1: 0}, {0: 1400, 1: 0, 4: 1400}, {}):
+            with self.assertRaisesRegex(ErrorHerramienta, "qué salida del latch abre la IRQ"):
+                medir.salida_de_la_irq(veces)
+
+    def test_las_salidas_del_sonido_y_del_volteo(self):
+        def pasos(nada, *encendida):
+            res = [nada] * 17
+            for i, v in encendida:
+                res[1 + 2 * i] = v
+            return res
+        imagen = pasos(b"derecha", (3, b"volteada"))
+        self.assertEqual(medir.salidas(pasos(False, (1, True)), imagen), (1, 3))
+        self.assertEqual(medir.salidas(pasos(True), pasos(b"derecha")), (medir.SIN_SALIDA, medir.SIN_SALIDA))
+        for suena, ve in ((pasos(False), imagen), (pasos(False, (0, True), (1, True)), imagen), (pasos(False, (1, True)), imagen[:-1] + [b"otra"]),
+                          (pasos(True, (2, False)), imagen)):
+            with self.assertRaisesRegex(ErrorHerramienta, "salida del latch"):
+                medir.salidas(suena, ve)
+        self.assertEqual(medir.programa_del_latch(0x80).pasos, 17)
+
+    def test_como_salen_los_sprites(self):
+        de_pacman = [(144, 98)] * 3 + [(144, 97)] * 5 + [(136, 97), (144, 105)]
+        de_birdiy = [(128, 112)] * 8 + [(136, 112), (128, 104)]
+        self.assertEqual(medir.como_salen(de_pacman), (3, 0))
+        self.assertEqual(medir.como_salen(de_birdiy), (0, 1))
+        for mal in (de_pacman[3:4] + de_pacman[:3] + de_pacman[4:], de_birdiy[:8] + de_pacman[8:], [(144, 99)] + de_pacman[1:]):
+            with self.assertRaisesRegex(ErrorHerramienta, "dónde salen los sprites"):
+                medir.como_salen(mal)
+        self.assertEqual(medir.programa_de_los_sprites(0xA0, 1, 2).pasos, 11)
+
+    def test_el_sprite_que_mas_se_ve(self):
+        gfx, proms = bytearray(0x2000), bytearray(0x120)
+        with self.assertRaisesRegex(ErrorHerramienta, "ningún sprite se ve"):
+            medir.sprite_visible(gfx, proms)
+        gfx[0x1000 + 64 * 5:0x1040 + 64 * 5] = b"\x0F" * 64        # todo del número 1
+        gfx[0x1000 + 64 * 9] = 0xFF
+        proms[7] = 0x3F
+        proms[0x20 + 4 * 2 + 1] = 7
+        self.assertEqual(medir.sprite_visible(gfx, proms), (5, 2))
+
     def test_el_vector(self):
         self.assertEqual(medir.vector_de(1000, []), ((), (), 0))
         self.assertEqual(medir.vector_de(0, [(0xFA, 0x3F78, 0x30B0, 1), (0xFC, 0x3FFC, 0x8D, 1200)]), (((0xFA, 0x78),), (0x3F78, 0x3FFC), 0x3FFC))
@@ -150,8 +192,8 @@ class Archivo(unittest.TestCase):
         self.assertNotIn(".mandos", texto)
         self.assertNotIn(".a_la_vez", texto)
         self.assertNotIn(".mapa", texto)
-        self.assertIn("static const PacMapa MAPA = { .sonido = 0x80, .sprites = 0xA0, .nadie = 0x00 };",
-                      medir.archivo("Demo", {"demo": self.medida(mapa=(0x80, 0xA0, 0))}))
+        self.assertIn(".sonido = 0x80, .sprites = 0xA0, .nadie = 0x00, .irq = 1, .altavoz = PAC_SIN_SALIDA, .volteo = 3, .girados = 1,\n};",
+                      medir.archivo("Demo", {"demo": self.medida(mapa=(0x80, 0xA0, 0, 1, medir.SIN_SALIDA, 3, 0, 1))}))
         self.assertIn('["democ"] = 0x3FFC', medir.irq_lua(medidas))
         self.assertIn("return { rutina = 0x38 }", medir.irq_lua({"demoa": medidas["demoa"]}))
         self.assertIn("return { vector = 0x3FFC }", medir.irq_lua({"demo": medidas["demo"]}))

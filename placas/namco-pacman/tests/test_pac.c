@@ -116,7 +116,7 @@ static void t_mapa(void)
             z80_write(&g, (u16)a, debe);
             if (g.ram[b - PAC_RAM_BASE] != debe) malas++;
         }
-        else if (b < 0x5000) debe = 0xBF;
+        else if (b < 0x5000) debe = pac_mapa_de(&g)->nadie;
         else debe = (u8[]){ (u8)reposo, (u8)(reposo >> 8), 0xC9, 0x36 }[b >> 6 & 3];
         if (lee((u16)a) != debe) {
             if (!malas++) printf("0x%04X: se lee %02X y debe ser %02X\n", (unsigned)a, lee((u16)a), debe);
@@ -131,6 +131,7 @@ static void t_mapa(void)
 /* Dónde escribe el juego esos registros (PacMapa) */
 static u16 del_sonido(unsigned r) { return (u16)(0x5000u + pac_mapa_de(&g)->sonido + r); }
 static u16 de_los_sprites(unsigned r) { return (u16)(0x5000u + pac_mapa_de(&g)->sprites + r); }
+static u16 de_la_irq(void) { return (u16)(0x5000u + pac_mapa_de(&g)->irq); }
 
 /* Los registros que solo se escriben, en su dirección y en un espejo */
 static void t_registros(void)
@@ -201,12 +202,13 @@ static void t_entradas(void)
     g.perfil = cual;
 }
 
-/* Un programa en 0x0000 y su rutina de IRQ en 0x0038 (IM 1) */
+/* Un programa en 0x0000 y su rutina de IRQ en 0x0038 (IM 1). Donde escriben en 0x5000, lo hacen en la salida del latch que abre la IRQ */
 static void programar(const u8 *programa, size_t n, const u8 *rutina, size_t m)
 {
     memset(g.rom, 0, sizeof g.rom);
     memcpy(g.rom, programa, n);
     memcpy(g.rom + 0x38, rutina, m);
+    for (int i = 0; i < 0x80; i++) if (g.rom[i] == 0x32 && !g.rom[i + 1] && g.rom[i + 2] == 0x50) g.rom[i + 1] = (u8)de_la_irq();
     pac_encender(&g);
 }
 #define PROGRAMAR(p, r) programar(p, sizeof (p), r, sizeof (r))
@@ -230,7 +232,7 @@ static void t_irq(void)
     CHECK(g.plan.pedidas[1] == 1 && g.plan.atendidas[1] > 100, "sin reconocerla, vuelve a entrar: %u", (unsigned)g.plan.atendidas[1]);
     z80_out(&g, 0, 0xFC);
     CHECK(g.plan.irq_pend == 2, "escribir el vector no la suelta");
-    z80_write(&g, 0x5000, 0);
+    z80_write(&g, de_la_irq(), 0);
     CHECK(g.plan.irq_pend == 0, "apagar el bit 0 del latch, sí");
     correr(1);
     CHECK(g.plan.pedidas[1] == 1, "y con el latch apagado no se pide");
@@ -244,15 +246,17 @@ static void t_perro(void)
     correr(16);
     CHECK(g.plan.reinicios == 0, "aguanta 15 vblanks sin que nadie lo toque");
     z80_write(&g, del_sonido(0x15), 9);
-    z80_write(&g, 0x5001, 1);
-    CHECK(g.sonido.wsg.encendido, "el bit 1 del latch enciende el sonido");
+    const u8 altavoz = pac_mapa_de(&g)->altavoz, siempre = altavoz == PAC_SIN_SALIDA;
+    CHECK(g.sonido.wsg.encendido == siempre, "al encender la placa");
+    if (!siempre) z80_write(&g, (u16)(0x5000u + altavoz), 1);
+    CHECK(g.sonido.wsg.encendido, "su salida del latch enciende el sonido");
     g.latch = 0xFF;
     g.ram[0] = 0x5A;
     g.cpu.b = 0x77;
     correr(1);
     CHECK(g.plan.reinicios == 1 && g.latch == 0 && g.ram[0] == 0x5A && g.cpu.b == 0x77,
           "reinicia en el 16: apaga el latch y no toca la memoria ni los registros");
-    CHECK(!g.sonido.wsg.encendido && g.sonido.wsg.reg[0x15] == 9, "el sonido se apaga y conserva sus registros");
+    CHECK(g.sonido.wsg.encendido == siempre && g.sonido.wsg.reg[0x15] == 9, "el sonido se apaga y conserva sus registros");
     CHECK(g.cuadros == 17 && g.plan.fin == plan_ciclo(&g.plan, 17, 0), "y el cuadro sigue");
     correr(14);
     z80_write(&g, 0x50C0, 0);
@@ -289,25 +293,31 @@ static void t_video(void)
         pac_video_dibujar(&g, rgb);
         CHECK(rojo(x, y) == 0xFF && rojo(x + 7, y + 7) == 0xFF, "la loseta %04X va en la columna %d y la fila %d", SITIOS[i].dir, SITIOS[i].col,
               SITIOS[i].fila);
-        z80_write(&g, 0x5003, 1);
-        pac_video_dibujar(&g, rgb);
-        CHECK(rojo(PAC_ANCHO - 1 - x, PAC_ALTO - 1 - y) == 0xFF, "y con el volteo, en la esquina contraria");
-        z80_write(&g, 0x5003, 0);
+        const u8 volteo = pac_mapa_de(&g)->volteo;
+        if (volteo != PAC_SIN_SALIDA) {
+            z80_write(&g, (u16)(0x5000u + volteo), 1);
+            pac_video_dibujar(&g, rgb);
+            CHECK(rojo(PAC_ANCHO - 1 - x, PAC_ALTO - 1 - y) == 0xFF, "y con el volteo, en la esquina contraria");
+            z80_write(&g, (u16)(0x5000u + volteo), 0);
+        }
         z80_write(&g, SITIOS[i].dir, 0);
     }
-    /* El sprite 3 en x = 272 - 172, y = 131 - 31. El 0 va un píxel más abajo y encima */
+    /* El sprite 3 en x = 272 - 172, y = 131 - 31. El 0 va encima, y un píxel más abajo si sale corrido */
+    const PacMapa *m = pac_mapa_de(&g);
+    const u8 en_x = m->girados ? 100 : 172, en_y = m->girados ? 140 : 131;
     z80_write(&g, 0x4FF6, 1 << 2);
     z80_write(&g, 0x4FF7, 1);
-    z80_write(&g, de_los_sprites(6), 131);
-    z80_write(&g, de_los_sprites(7), 172);
+    z80_write(&g, de_los_sprites(6), en_y);
+    z80_write(&g, de_los_sprites(7), en_x);
     pac_video_dibujar(&g, rgb);
     CHECK(rojo(100, 100) == 0xFF && rojo(115, 115) == 0xFF && !rojo(99, 100) && !rojo(100, 99) && !rojo(116, 115) && !rojo(115, 116), "el sprite 3");
     z80_write(&g, 0x4FF0, 1 << 2);
     z80_write(&g, 0x4FF1, 2);
-    z80_write(&g, de_los_sprites(0), 131);
-    z80_write(&g, de_los_sprites(1), 172);
+    z80_write(&g, de_los_sprites(0), en_y);
+    z80_write(&g, de_los_sprites(1), en_x);
     pac_video_dibujar(&g, rgb);
-    CHECK(rojo(100, 100) == 0xFF && rojo(100, 101) == 0x21 && rojo(115, 116) == 0x21, "el sprite 0 tapa al 3, un píxel más abajo");
+    CHECK(rojo(100, 100) == (m->corridos ? 0xFF : 0x21) && rojo(100, 101) == 0x21 && rojo(115, 115) == 0x21 && rojo(115, 116) == (m->corridos ? 0x21 : 0),
+          "el sprite 0 tapa al 3 y sale corrido, o no");
 }
 
 /* Lo que se escribe después del corte del cuadro, en la misma instrucción, no sale en su imagen */

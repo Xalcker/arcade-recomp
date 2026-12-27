@@ -36,11 +36,11 @@ int main(int argc, char **argv)
         const PacMandos *m = pac_mandos_de(&g);
         const PacMapa *d = pac_mapa_de(&g);
         printf("set %s perfil %x dsw1 %x dsw2 %x rom_alta %x tramos %x vector0 %x vector1 %x a_la_vez %x reposo %x boton1 %x boton2 %x "
-               "moneda1 %x moneda2 %x credito %x start1 %x start2 %x prueba %x mesa %x tableros %x sonido %x sprites %x nadie %x im %x i %x "
+               "moneda1 %x moneda2 %x credito %x start1 %x start2 %x prueba %x mesa %x tableros %x sonido %x sprites %x nadie %x irq %x altavoz %x volteo %x corridos %x girados %x im %x i %x "
                "vector %x\n",
                set, g.perfil, p->dsw[0], p->dsw[1], p->rom_alta, (unsigned)p->n_tramos, p->vector[0][0] << 8 | p->vector[0][1],
                p->vector[1][0] << 8 | p->vector[1][1], (unsigned)pac_juego.a_la_vez, m->reposo, m->boton[0], m->boton[1], m->moneda[0],
-               m->moneda[1], m->credito, m->start[0], m->start[1], m->prueba, m->mesa, m->tableros, d->sonido, d->sprites, d->nadie, g.cpu.im,
+               m->moneda[1], m->credito, m->start[0], m->start[1], m->prueba, m->mesa, m->tableros, d->sonido, d->sprites, d->nadie, d->irq, d->altavoz, d->volteo, d->corridos, d->girados, g.cpu.im,
                g.cpu.i, g.vector);
     }
     return 0;
