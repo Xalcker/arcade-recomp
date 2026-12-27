@@ -247,6 +247,7 @@ static void t_excepciones(void)
     g.cpu.d[0] = 10; g.cpu.d[1] = 0;
     paso();
     CHECK(g.cpu.pc == 0x900 && g.exc_count[VEC_ZERODIV] == 1, "DIVU entre cero: vector 5");
+    CHECK(r32(g.cpu.a[7] + 2) == 0x402, "DIVU entre cero: se apila la instrucción siguiente (%X)", r32(g.cpu.a[7] + 2));
     static const struct { u16 op; int vec; } ilegales[] = {
         { 0x4AFC, VEC_ILLEGAL }, { 0xA123, VEC_LINEA }, { 0xF123, VEC_LINEF }
     };
@@ -322,6 +323,36 @@ static void t_error_de_direccion(void)
     CHECK(r16(g.cpu.a[7] + 6) == 0x3010, "la instrucción que falló en el marco: %04X", r16(g.cpu.a[7] + 6));
     CHECK((r16(g.cpu.a[7]) & 0x1F) == (0x10 | 4 | 1), "palabra de estado: lectura, supervisor, datos (%04X)", r16(g.cpu.a[7]));
     CHECK(g.cpu.d[0] == 0, "D0 no cambia");
+
+    /* El PC que se apila va por delante de la instrucción según lo que lleve leído: medido en MAME, un caso de cada clase */
+    static const struct { u16 op, e1; u32 dir; int adelanto; u16 ir; u32 a0; } marcos[] = {
+        { 0x3010, 0, 0x3001, 2, 0x3010, 0x3001 },               /* MOVE.W (A0),D0 */
+        { 0x3020, 0, 0x2FFF, 4, 0x3020, 0x2FFF },               /* MOVE.W -(A0),D0 */
+        { 0x3038, 0x3001, 0x3001, 4, 0x3038, 0x3001 },          /* MOVE.W ($3001).W,D0 */
+        { 0x3080, 0, 0x3001, 4, 0x3080, 0x3001 },               /* MOVE.W D0,(A0) */
+        { 0x3100, 0x4E71, 0x2FFF, 4, 0x4E71, 0x2FFF },          /* MOVE.W D0,-(A0): apila ya la instrucción siguiente */
+        { 0x2100, 0, 0x2FFF, 4, 0x2100, 0x3001 },               /* MOVE.L D0,-(A0): el registro no cambia */
+        { 0x4C98, 1, 0x3001, 6, 0x4C98, 0x3001 },               /* MOVEM.W (A0)+,D0 */
+        { 0x4ED0, 0, 0x3001, 2, 0x4ED0, 0x3001 },               /* JMP (A0) */
+        { 0x51C8, 1, 0x403, 4, 0x51C8, 0x3001 },                /* DBRA D0,*+3 */
+    };
+    for (size_t i = 0; i < sizeof marcos / sizeof marcos[0]; i++) {
+        ARRANQUE(0x2000, 0x400, marcos[i].op, marcos[i].e1);
+        vector(VEC_ADDRESS, 0x900);
+        g.cpu.a[0] = 0x3001;
+        g.cpu.d[0] = 0x10;
+        paso();
+        const u32 sp = g.cpu.a[7];
+        CHECK(r32(sp + 10) == 0x400u + (u32)marcos[i].adelanto && r32(sp + 2) == marcos[i].dir && r16(sp + 6) == marcos[i].ir && g.cpu.a[0] == marcos[i].a0,
+              "marco de %04X: PC %X, dirección %X, IR %04X, A0 %X", marcos[i].op, r32(sp + 10), r32(sp + 2), r16(sp + 6), g.cpu.a[0]);
+    }
+
+    /* Una escritura impar llega a la memoria, sin el bit 0, y al manejador van 58 ciclos */
+    ARRANQUE(0x2000, 0x400, 0x3080);
+    vector(VEC_ADDRESS, 0x900);
+    g.cpu.a[0] = 0x3001;
+    g.cpu.d[0] = 0x1234;
+    CHECK(paso() == 58 && r16(0x3000) == 0x1234, "MOVE.W D0,(A0) impar: escribe %04X", r16(0x3000));
 
     /* Saltar a una dirección impar es otro error de dirección (de programa) */
     ARRANQUE(0x2000, 0x400, 0x4ED0);

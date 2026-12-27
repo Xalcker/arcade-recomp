@@ -436,9 +436,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   turbo y la cámara lenta, y con los valores de fábrica se encienden los dos. Donde MAME lista ayudas que solo valen en ese modo, el modo no
   sale en el menú.
 - *1941.* **Si el juego se cae solo aquí, mira si en MAME también.** Con juego libre y las monedas A en 3 por 1 lo hace en los dos lados,
-  pero en MAME sigue corriendo y parece que no. Lo delata comparar las excepciones de la CPU, no la imagen. Nuestro 68000 apila en el error de
-  dirección otro PC que MAME (el manual de Motorola dice que va de 2 a 10 bytes por delante de la instrucción, y las SingleStepTests lo
-  dejan en 0), así que después de la caída ya no son idénticos.
+  pero en MAME sigue corriendo y parece que no. Lo delata comparar las excepciones de la CPU, no la imagen.
+- *1941.* **Las SingleStepTests no son la placa.** En el error de dirección esperan un PC que ni MAME ni el manual de Motorola dan (va de 2 a 10
+  bytes por delante de la instrucción), y el núcleo pasaba el 100 % con el PC mal. Donde discrepan, se mide en MAME con un programa al azar
+  que solo haga eso, y a las SingleStepTests se les da lo suyo con una opción (`M68K_ERROR_COMO_SST`).
 - *Double Dragon.* **La regla de la entrada se busca barriendo.** Caminar y pegar no bastaba: un programa de un solo uso probó 200 combinaciones de
   golpes, ritmos y subidas y bajadas, y se quedó con la que llega antes al segundo nivel. Lo que se versiona es solo la regla, igual en los dos lados.
 - *Double Dragon II.* **Medir hasta dónde llega la cámara** ahorra ver capturas: el programa del barrido escribe el scroll cada 250 fotogramas, y el

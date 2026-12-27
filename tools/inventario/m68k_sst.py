@@ -58,7 +58,8 @@ def compilar_nucleo(cc, trabajo, nucleo, host=None, extra=()):
     # que llevaron hasta él, y en pruebas/ está el m68k_host.h de la placa mínima. Con él, el arnés y el núcleo no verían la misma
     # estructura
     arnes = shutil.copy(os.path.join(pruebas, "m68ktest.c"), trabajo) if host else os.path.join(pruebas, "m68ktest.c")
-    cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS"]
+    # El marco del error de dirección es distinto en las SingleStepTests y en MAME: el núcleo sigue a MAME, y aquí se le pide el de ellas
+    cmd = [cc, "-O2", "-std=gnu99", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-DM68K_ERROR_COMO_SST"]
     for d in incluir:
         cmd += ["-I", d]
     cmd += ["-o", exe, arnes, os.path.join(nucleo, "m68k.c")]
