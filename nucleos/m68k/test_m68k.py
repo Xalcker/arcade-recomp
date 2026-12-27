@@ -29,7 +29,7 @@ ARCHIVOS = ("m68k.c", "m68k.h", "m68k_ops.h", "m68k_dis.c", "m68k_dis.h", "m68k_
 PRUEBAS = ("pruebas/m68ktest.c", "pruebas/json.h", "pruebas/console.h")
 OPS = "m68k_ops.h"
 # La versión que se quedó en el repo de antes de Sunset, que hoy vive aquí y compila esta carpeta. Los demás archivos no han cambiado
-ANTERIOR = {OPS: "0de98c619db78016d3dbf31eede6d28ebe12736d"}
+ANTERIOR = {OPS: "0de98c619db78016d3dbf31eede6d28ebe12736d", "m68k.c": "6291294d3fa90c09332467f60b95c465ab62ee93"}
 
 # El guardia de M68K_INL: las líneas (desde 1) que m68k_ops.h tiene de más que la de retrorecomp, y su texto exacto
 GUARDIA = {
