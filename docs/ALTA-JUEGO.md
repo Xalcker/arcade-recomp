@@ -11,6 +11,7 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 | [`ORACULO.md`](ORACULO.md) | El volcado con el que se compara con MAME |
 | [`LECCIONES.md`](LECCIONES.md) | Lo que costó encontrar en los juegos anteriores, por tema. **Lee la parte de cada compuerta antes de empezarla** |
 | [`MUDAR-JUEGO.md`](MUDAR-JUEGO.md) | Traer un juego que ya funciona, o llevar a `placas/` la placa de uno |
+| [`FAMILIAS.md`](FAMILIAS.md) | Qué CPU o qué placa conviene hacer después, cómo se hace una CPU nueva y cómo se deja una placa lista para dar de alta sola sus juegos |
 
 ## Reglas que no cambian
 
@@ -128,7 +129,7 @@ de ahí el alta sigue a mano: las causas, el PR y la revisión final son las de 
   Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
 
 Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego, cuál rellena su ficha y qué pruebas cierran cada
-compuerta.
+compuerta. Cómo se llega a eso, y qué dio el piloto de CPS1, está en [`FAMILIAS.md`](FAMILIAS.md#una-familia-que-se-da-de-alta-sola).
 
 ## Las compuertas
 
@@ -290,6 +291,7 @@ De `tools/alta/`, solo con la biblioteca estándar de Python 3.8 o posterior (Wi
   (los bootlegs con otros chips no entran) y `--clones a,b`, una lista; sin `--clones` solo dice cuáles hay.
 - **`auto.py`** da de alta un juego entero de una placa que sabe medirse sola (hoy, CPS1) y dice cómo quedó. No toca los hechos a mano.
 - **`ficha_desde_mame.py`** escribe solo la ficha y `ESTADO.md`.
+- **`familias.py`** cuenta qué CPU y qué placas abren más juegos: las tablas de [`FAMILIAS.md`](FAMILIAS.md).
 - **`validar_juego.py`** revisa la carpeta: la ficha y lo que cada compuerta cerrada exige en ella; que `ESTADO.md` tenga las ocho
   compuertas en orden, con evidencia, fecha y PR en las cerradas; que el código se apoye en lo común y no abra ventanas; que no quede un
   `POR COMPLETAR (Gn)` vencido; que lo generado esté al día; y que no haya ROMs, código generado ni arte. Con `--roms` compara las ROMs en
