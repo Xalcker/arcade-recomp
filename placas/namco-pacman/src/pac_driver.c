@@ -7,6 +7,7 @@
 
 #include "pac_driver.h"
 #include "pac_estado.h"
+#include "pac_juego.h"
 #include "pac_load.h"
 #include "pac_placa.h"
 #include "pac_video.h"
@@ -56,16 +57,18 @@ size_t pac_drv_nv(const void *p, uint8_t *dst, size_t max)
 
 void pac_drv_reiniciar(void *p) { pac_reiniciar(&((Maquina *)p)->g); }
 
-/* La ventana hace de mueble vertical: los dos jugadores se turnan con la misma palanca, y aquí la mueve cualquiera de los dos */
+/* En los juegos en los que los jugadores se turnan, el mueble vertical tiene unos solos mandos, los del 1, y aquí los mueve cualquiera de
+ * los dos. En el de mesa, y si juegan a la vez, el 2 tiene los suyos */
 static void controles(Maquina *m, const ArcadeEntradas *e)
 {
     u8 p[2], start = 0;
     for (int j = 0; j < 2; j++) {
         const unsigned c = e->jugador[j];
         p[j] = (u8)(!!(c & ARCADE_ARR) | !!(c & ARCADE_ABA) << 1 | !!(c & ARCADE_IZQ) << 2 | !!(c & ARCADE_DER) << 3);
+        if (c & ARCADE_B1) p[j] |= PAC_BOTON;
         if (c & ARCADE_START) start |= (u8)(1u << j);
     }
-    pac_entradas(&m->g, p[0] | p[1], 0, e->monedas & 3, start);
+    pac_entradas(&m->g, pac_juego.a_la_vez ? p[0] : p[0] | p[1], p[1], e->monedas & 3, start);
 }
 
 void pac_drv_cuadro(void *p, const ArcadeEntradas *e)
@@ -110,7 +113,7 @@ int pac_drv_estado_cargar(void *p, const uint8_t *src, size_t n, char *err, size
     return estado_placa_leer(&e, src, n, err, errn);
 }
 
-/* F2: el interruptor de prueba, que muestra la carta de ajuste y los interruptores */
+/* F2: el interruptor de prueba. Hay juegos que no lo tienen, o que lo llevan en los DSW: en ellos no hace nada */
 int pac_drv_servicio(void *p)
 {
     Pac *g = &((Maquina *)p)->g;

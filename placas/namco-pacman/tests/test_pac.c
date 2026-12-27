@@ -1,7 +1,7 @@
 /*
- * Pruebas de Pac-Man sin las ROM de ningún juego: el cargador, el mapa del Z80 con sus espejos, las entradas, la IRQ y el perro
- * guardián. Las pruebas con tus ROM están en test_puckman.py, que también compila y corre este programa (recibe una carpeta donde
- * escribir).
+ * Pruebas de la placa de Pac-Man sin las ROM de ningún juego: el cargador, el mapa del Z80 con sus espejos, las entradas, la IRQ, el perro
+ * guardián y la imagen. Son las mismas para todos sus juegos: cada uno las corre con sus perfiles y su tabla de sets (compuertas.py, G1). Las
+ * que usan tus ROM están en juegos/<id>/tests. Recibe una carpeta donde escribir.
  */
 #include <stdio.h>
 #include <string.h>
@@ -13,7 +13,6 @@
 #include "pac_video.h"
 
 static Pac g;
-enum { PIRATA = 1 };          /* su perfil, en puckman_juego.c */
 
 static int total, fallos;
 #define CHECK(cond, ...) do {                                           \
@@ -21,29 +20,59 @@ static int total, fallos;
         if (!(cond)) { fallos++; printf("FALLA l.%d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } \
     } while (0)
 
-/* Los archivos de cada set, con su CRC-32 y su SHA-1, se comparan con la ficha y con tus ROM en test_puckman.py */
+/* Los archivos de cada set, con su CRC-32 y su SHA-1, se comparan con la ficha y con tus ROM en juegos/<id>/tests */
 static void t_sets(const char *carpeta)
 {
-    int piratas = 0;
-    CHECK(pac_roms.n == 41, "son 41 sets, no %d", pac_roms.n);
     for (int i = 0; i < pac_roms.n; i++) {
         const ArcadeSet *s = &pac_roms.sets[i];
-        const int pirata = pac_perfil_de(s->set) == PIRATA;
-        piratas += pirata;
-        CHECK(roms_fin(&pac_roms, s, PAC_REG_PROG) <= (pirata ? PAC_ROM_TAM : PAC_ROM_BLOQUE), "%s: el programa no cabe", s->set);
+        const PacPerfil *p = &pac_juego.perfiles[pac_perfil_de(s->set)];
+        CHECK(roms_fin(&pac_roms, s, PAC_REG_PROG) <= (p->rom_alta ? PAC_ROM_TAM : PAC_ROM_BLOQUE), "%s: el programa no cabe", s->set);
         CHECK(roms_fin(&pac_roms, s, PAC_REG_GFX) == PAC_GFX_TAM, "%s: gráficos", s->set);
         CHECK(roms_fin(&pac_roms, s, PAC_REG_PROMS) == PAC_PROMS_TAM, "%s: colores", s->set);
         CHECK(roms_fin(&pac_roms, s, PAC_REG_ONDAS) == PAC_ONDAS_TAM, "%s: ondas", s->set);
     }
-    CHECK(piratas == 6, "son 6 sets de la placa pirata, no %d", piratas);
 
     char err[512] = "";
     memset(g.rom, 0x55, sizeof g.rom);
-    CHECK(pac_cargar_set(&g, carpeta, "mspacman", err, sizeof err) == 1 && strstr(err, "set desconocido: mspacman"),
-          "Ms. Pac-Man no es un set de aquí: «%s»", err);
-    CHECK(pac_cargar_set(&g, "no_existe", "puckman", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
+    CHECK(pac_cargar_set(&g, carpeta, "no_es_de_aqui", err, sizeof err) == 1 && strstr(err, "set desconocido: no_es_de_aqui"),
+          "un set que no está en la tabla: «%s»", err);
+    CHECK(pac_cargar_set(&g, "no_existe", pac_roms.id, err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
           "sin carpeta: «%s»", err);
     CHECK(g.rom[0] == 0x55 && g.rom[PAC_ROM_TAM - 1] == 0x55, "y no se toca la ROM que hubiera");
+}
+
+/* Los perfiles del juego: los sets que nombran existen y ninguno está en dos, y lo que dicen los cables es posible */
+static void t_perfiles(void)
+{
+    CHECK(pac_juego.n_perfiles > 0 && !pac_juego.perfiles[0].sets, "el primero es el de los sets que no se nombran");
+    int nombrados = 0;
+    for (int i = 1; i < pac_juego.n_perfiles; i++) {
+        const char *s = pac_juego.perfiles[i].sets;
+        CHECK(s != NULL, "el perfil %d no dice sus sets", i);
+        while (s && *s) {
+            const size_t n = strcspn(s, " ");
+            char set[64] = "";
+            memcpy(set, s, n < sizeof set ? n : sizeof set - 1);
+            int esta = 0;
+            for (int k = 0; k < pac_roms.n; k++) esta += !strcmp(set, pac_roms.sets[k].set);
+            CHECK(esta == 1 && pac_perfil_de(set) == i, "%s: no es un set del juego, o está en dos perfiles", set);
+            nombrados++;
+            s += n + strspn(s + n, " ");
+        }
+    }
+    CHECK(nombrados < pac_roms.n || pac_juego.n_perfiles == 1, "el primer perfil no lo usa ningún set");
+    static const u32 TAM[PAC_REGIONES] = { PAC_ROM_TAM, PAC_GFX_TAM, PAC_PROMS_TAM, PAC_ONDAS_TAM };
+    for (int i = 0; i < pac_juego.n_perfiles; i++) for (int k = 0; k < pac_juego.perfiles[i].n_tramos; k++) {
+        const PacTramo *p = &pac_juego.perfiles[i].tramos[k];
+        const PacCables *c = p->cables;
+        CHECK(p->region < PAC_REGIONES && p->desde + p->tam <= TAM[p->region] && (c->grupo < 2 || p->tam % c->grupo == 0),
+              "perfil %d, tramo %d: no cabe en su región", i, k);
+        unsigned vistos = 0;
+        u64 bytes = 0;
+        for (int b = 0; b < 8; b++) vistos |= 1u << c->bits[0].de[b];
+        for (int b = 0; b < c->grupo; b++) bytes |= (u64)1 << c->orden[b];
+        CHECK(vistos == 0xFF && (c->grupo < 2 || bytes == ~(u64)0 >> (64 - c->grupo)), "perfil %d, tramo %d: una línea va a dos sitios", i, k);
+    }
 }
 
 static void t_imagen(const char *carpeta)
@@ -60,7 +89,7 @@ static void t_imagen(const char *carpeta)
     CHECK(pac_cargar_imagen(&g, ruta, err, sizeof err) == 0, "imagen de 8 bytes: «%s»", err);
     CHECK(g.rom[7] == 8 && g.rom[8] == 0 && g.rom[0x4000] == 0 && g.gfx[0] == 0, "la imagen va al principio y lo demás queda en 0");
     CHECK(g.rom[0x8000] == 1 && g.rom[0x8007] == 8, "en 0x8000 se repite");
-    CHECK(g.dsw1 == 0xC9, "con los interruptores de fábrica: %02x", g.dsw1);
+    CHECK(!memcmp(g.dsw, pac_perfil(&g)->dsw, sizeof g.dsw), "con los interruptores de fábrica: %02x %02x", g.dsw[0], g.dsw[1]);
     memset(&g, 0, sizeof g);
 }
 
@@ -74,7 +103,9 @@ static void t_mapa(void)
 
     for (u32 i = 0; i < PAC_ROM_TAM; i++) g.rom[i] = (u8)(i * 7 + (i >> 8));
     pac_encender(&g);
-    g.dsw1 = 0xC9;
+    g.dsw[0] = 0xC9;
+    g.dsw[1] = 0x36;
+    const u16 reposo = pac_mandos_de(&g)->reposo;
     int malas = 0;
     for (u32 a = 0; a < 0x10000; a++) {
         const u32 b = a & 0x5FFF;               /* con el bit 14 en 1 no se miran el 13 ni el 15 */
@@ -86,7 +117,7 @@ static void t_mapa(void)
             if (g.ram[b - PAC_RAM_BASE] != debe) malas++;
         }
         else if (b < 0x5000) debe = 0xBF;
-        else debe = (u8[]){ 0xFF, 0xFF, 0xC9, 0x00 }[b >> 6 & 3];
+        else debe = (u8[]){ (u8)reposo, (u8)(reposo >> 8), 0xC9, 0x36 }[b >> 6 & 3];
         if (lee((u16)a) != debe) {
             if (!malas++) printf("0x%04X: se lee %02X y debe ser %02X\n", (unsigned)a, lee((u16)a), debe);
         }
@@ -115,40 +146,55 @@ static void t_registros(void)
     CHECK(mal == 0, "%d registros del sonido (de 4 bits) o de los sprites", mal);
     z80_out(&g, 0x1200, 0xFC);
     CHECK(g.vector == 0xFC && pac_vector(&g) == 0xFC, "el puerto 0 es el vector: %02X", g.vector);
-    g.perfil = PIRATA;
-    z80_out(&g, 0, 0xFA);
-    CHECK(g.vector == 0x78, "la placa pirata cambia el 0xFA: %02X", g.vector);
-    g.perfil = 0;
-    z80_out(&g, 0, 0xFA);
-    CHECK(g.vector == 0xFA, "la original no: %02X", g.vector);
+    const u8 cual = g.perfil;
+    for (int i = 0; i < pac_juego.n_perfiles; i++) {
+        const PacPerfil *p = &pac_juego.perfiles[i];
+        g.perfil = (u8)i;
+        for (int v = 1; v < 0x100; v++) {
+            const int de = v == p->vector[0][0] ? 0 : v == p->vector[1][0] ? 1 : -1;
+            z80_out(&g, 0, (u8)v);
+            if (g.vector != (de < 0 ? v : p->vector[de][1])) CHECK(0, "perfil %d: escribe %02X y queda %02X", i, v, g.vector);
+        }
+    }
+    g.perfil = cual;
     z80_out(&g, 0, 0xFC);
     const u32 antes = g.unmapped;
     z80_out(&g, 1, 0x55);
     CHECK(g.vector == 0xFC && g.unmapped == antes + 1, "los demás puertos no son nada");
 }
 
+/* Cada mando cambia sus líneas y nada más, en los de cada perfil */
+static u16 los_dos(void) { return (u16)(PAC_IN0(lee(0x5000)) | PAC_IN1(lee(0x5040))); }
 static void t_entradas(void)
 {
-    /* Los bits que MAME pone en 0 con cada control: palancas arriba, abajo, izquierda y derecha */
-    static const u8 PALANCA[4] = { 0x01, 0x08, 0x02, 0x04 };
+    static const u8 PALANCA[4] = { 0x01, 0x08, 0x02, 0x04 };        /* arriba, abajo, izquierda y derecha */
+    const u8 cual = g.perfil;
     pac_encender(&g);
-    for (int i = 0; i < 4; i++) {
-        pac_entradas(&g, (u8)(1u << i), 0, 0, 0);
-        CHECK(lee(0x5000) == (u8)~PALANCA[i] && lee(0x5040) == 0xFF, "palanca 1, control %d: %02X", i, lee(0x5000));
-        pac_entradas(&g, 0, (u8)(1u << i), 0, 0);
-        CHECK(lee(0x5040) == (u8)~PALANCA[i] && lee(0x5000) == 0xFF, "palanca 2, control %d: %02X", i, lee(0x5040));
+    for (int i = 0; i < pac_juego.n_perfiles; i++) {
+        g.perfil = (u8)i;
+        const PacMandos *m = pac_mandos_de(&g);
+        for (int j = 0; j < 4; j++) {
+            pac_entradas(&g, (u8)(1u << j), 0, 0, 0);
+            CHECK(los_dos() == (m->reposo ^ PAC_IN0(PALANCA[j])), "perfil %d: palanca 1, control %d: %04X", i, j, los_dos());
+            pac_entradas(&g, 0, (u8)(1u << j), 0, 0);
+            CHECK(los_dos() == (m->reposo ^ PAC_IN1(PALANCA[j])), "perfil %d: palanca 2, control %d: %04X", i, j, los_dos());
+        }
+        for (int j = 0; j < 2; j++) {
+            pac_entradas(&g, j ? 0 : PAC_BOTON, j ? PAC_BOTON : 0, 0, 0);
+            CHECK(los_dos() == (m->reposo ^ m->boton[j]), "perfil %d: botón %d: %04X", i, j, los_dos());
+            pac_entradas(&g, 0, 0, (u8)(1u << j), 0);
+            CHECK(los_dos() == (m->reposo ^ m->moneda[j]), "perfil %d: moneda %d: %04X", i, j, los_dos());
+            pac_entradas(&g, 0, 0, 0, (u8)(1u << j));
+            CHECK(los_dos() == (m->reposo ^ m->start[j]), "perfil %d: Start %d: %04X", i, j, los_dos());
+        }
+        pac_entradas(&g, 0, 0, 4, 0);
+        CHECK(los_dos() == (m->reposo ^ m->credito), "perfil %d: crédito de servicio: %04X", i, los_dos());
+        pac_entradas(&g, 0, 0, 0, 0);
+        g.servicio = 1;
+        CHECK(los_dos() == (m->reposo ^ m->prueba), "perfil %d: el interruptor de prueba: %04X", i, los_dos());
+        g.servicio = 0;
     }
-    for (int i = 0; i < 3; i++) {
-        pac_entradas(&g, 0, 0, (u8)(1u << i), 0);
-        CHECK(lee(0x5000) == (u8)~(0x20u << i), "moneda %d: %02X", i, lee(0x5000));
-    }
-    for (int i = 0; i < 2; i++) {
-        pac_entradas(&g, 0, 0, 0, (u8)(1u << i));
-        CHECK(lee(0x5040) == (u8)~(0x20u << i), "Start %d: %02X", i, lee(0x5040));
-    }
-    pac_entradas(&g, 0, 0, 0, 0);
-    g.servicio = 1;
-    CHECK(lee(0x5040) == 0xEF, "el interruptor de prueba: %02X", lee(0x5040));
+    g.perfil = cual;
 }
 
 /* Un programa en 0x0000 y su rutina de IRQ en 0x0038 (IM 1) */
@@ -283,6 +329,7 @@ int main(int argc, char **argv)
 {
     const char *carpeta = argc > 1 ? argv[1] : ".";
     t_sets(carpeta);
+    t_perfiles();
     t_imagen(carpeta);
     t_mapa();
     t_registros();

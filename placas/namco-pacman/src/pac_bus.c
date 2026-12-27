@@ -13,27 +13,37 @@ unsigned char pac_vector(const Pac *g) { return g->vector; }
 /* Donde no hay ningún chip habilitado, el bus se lee así (medido en los 41 sets de Pac-Man) */
 static u8 nadie(Pac *g, u16 a) { (void)g; (void)a; return 0xBF; }
 
-/* Los puertos son activos bajos. La palanca va cableada en otro orden: arriba, izquierda, derecha, abajo */
-static u8 palanca(u8 p) { return (u8)((p & 1) | (p >> 2 & 1) << 1 | (p >> 3 & 1) << 2 | (p >> 1 & 1) << 3); }
+const PacMandos pac_mandos = {
+    .reposo = 0xFFFF, .moneda = { PAC_IN0(0x20), PAC_IN0(0x40) }, .credito = PAC_IN0(0x80), .start = { PAC_IN1(0x20), PAC_IN1(0x40) },
+    .prueba = PAC_IN1(0x10), .mesa = PAC_IN1(0x80), .tableros = PAC_IN0(0x10),
+};
 
-/* 0x5000: la palanca 1, la prueba de tableros, las dos monedas y el crédito de servicio */
-static u8 puerto0(Pac *g, u16 a)
+/* La palanca va cableada en otro orden: arriba, izquierda, derecha, abajo */
+static u16 palanca(u8 p) { return (u16)((p & 1) | (p >> 2 & 1) << 1 | (p >> 3 & 1) << 2 | (p >> 1 & 1) << 3); }
+
+/* Los dos puertos, como los lee el Z80: cada mando cambia sus líneas respecto a las del reposo */
+static u16 puertos(Pac *g)
 {
-    (void)a;
+    const PacMandos *m = pac_mandos_de(g);
     plan_mandos(g);
-    return (u8)~(palanca(g->p1) | g->tableros << 4 | g->monedas << 5);
+    u16 v = (u16)(PAC_IN0(palanca(g->p1)) | PAC_IN1(palanca(g->p2)));
+    if (g->p1 & PAC_BOTON) v |= m->boton[0];
+    if (g->p2 & PAC_BOTON) v |= m->boton[1];
+    if (g->monedas & 1) v |= m->moneda[0];
+    if (g->monedas & 2) v |= m->moneda[1];
+    if (g->monedas & 4) v |= m->credito;
+    if (g->start & 1) v |= m->start[0];
+    if (g->start & 2) v |= m->start[1];
+    if (g->servicio) v |= m->prueba;
+    if (g->mesa) v |= m->mesa;
+    if (g->tableros) v |= m->tableros;
+    return v ^ m->reposo;
 }
 
-/* 0x5040: la palanca 2, que solo se usa en la mesa, el interruptor de prueba, los dos Start y el tipo de mueble */
-static u8 puerto1(Pac *g, u16 a)
-{
-    (void)a;
-    plan_mandos(g);
-    return (u8)~(palanca(g->p2) | g->servicio << 4 | g->start << 5 | g->mesa << 7);
-}
-
-static u8 interruptores1(Pac *g, u16 a) { (void)a; return g->dsw1; }
-static u8 interruptores2(Pac *g, u16 a) { (void)g; (void)a; return 0; }
+static u8 puerto0(Pac *g, u16 a) { (void)a; return (u8)puertos(g); }
+static u8 puerto1(Pac *g, u16 a) { (void)a; return (u8)(puertos(g) >> 8); }
+static u8 interruptores1(Pac *g, u16 a) { (void)a; return g->dsw[0]; }
+static u8 interruptores2(Pac *g, u16 a) { (void)a; return g->dsw[1]; }
 
 static u64 ciclo(Pac *g)
 {
@@ -70,7 +80,8 @@ static void vector(Pac *g, u16 a, u8 dato)
 {
     const PacPerfil *p = pac_perfil(g);
     (void)a;
-    g->vector = p->vector_de && dato == p->vector_de ? p->vector_a : dato;
+    g->vector = dato;
+    for (int i = 0; i < 2; i++) if (p->vector[i][0] && dato == p->vector[i][0]) g->vector = p->vector[i][1];
 }
 
 static const BusZ80Rango RANGOS[] = {

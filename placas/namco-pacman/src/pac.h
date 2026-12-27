@@ -31,6 +31,8 @@ typedef uint64_t u64;
 #define PAC_PROMS_TAM 0x120u
 #define PAC_ONDAS_TAM 0x200u
 
+#define PAC_BANCOS    2             /* los de interruptores: DSW1 y DSW2 */
+
 /* La RAM: 0x4000 las losetas, 0x4400 sus colores y 0x4C00 la de trabajo, que acaba en los 8 sprites (0x4FF0). En 0x4800 no hay nada:
  * esa parte del arreglo se queda en cero */
 #define PAC_RAM_BASE  0x4000u
@@ -45,6 +47,8 @@ typedef uint64_t u64;
 #define PAC_RELOJ     (PAC_CRISTAL / 6u)
 #define PAC_PIXEL     (PAC_CRISTAL / 3u)
 #define PAC_AUD_HZ    WSG_SALIDA_HZ          /* la salida, estéreo */
+
+#define PAC_BOTON     0x10u         /* el del botón, en los mandos de un jugador (p1, p2) */
 
 /* El latch de 0x5000-0x5007 (un LS259): un bit por salida */
 enum { PAC_L_IRQ, PAC_L_SONIDO, PAC_L_AUXILIAR, PAC_L_VOLTEO, PAC_L_LUZ1, PAC_L_LUZ2, PAC_L_MONEDERO, PAC_L_CONTADOR };
@@ -62,14 +66,14 @@ typedef struct Pac {
     /* E/S */
     u8   latch;                 /* bit PAC_L_* = esa salida */
     u8   vector;                /* lo que el juego dejó en el puerto 0 */
-    u8   dsw1;                  /* los interruptores, tal como se leen */
+    u8   dsw[PAC_BANCOS];       /* los interruptores, tal como se leen */
     u8   perfil;                /* cuál de los perfiles del juego es el de este set (pac_juego.h) */
-    u8   p1, p2;                /* palancas, activas altas: bits 0-3 = arriba, abajo, izquierda, derecha */
+    u8   p1, p2;                /* los mandos, activos altos: bits 0-3 = arriba, abajo, izquierda, derecha; 4 = el botón */
     u8   monedas;               /* bits 0-1 = las dos ranuras; 2 = crédito de servicio (activos altos) */
     u8   start;                 /* bits 0-1 = Start 1 y 2 */
     u8   servicio;              /* 1: el interruptor de prueba */
-    u8   mesa;                  /* 1: el mueble de mesa: el jugador 2 tiene su palanca, y la pantalla se voltea en su turno */
-    u8   tableros;              /* 1: la prueba de tableros, que da por pasado cada nivel (el «Rack Test» de MAME) */
+    u8   mesa;                  /* 1: el mueble de mesa: el jugador 2 tiene sus mandos, y la pantalla se voltea en su turno */
+    u8   tableros;              /* 1: la prueba de tableros, que da por pasado cada nivel (PacMandos) */
 
     Z80Escritura escritura;     /* la que está en curso en el vídeo o en el sonido */
     PacmanCorte corte;          /* lo que la imagen de este cuadro todavía no ve */

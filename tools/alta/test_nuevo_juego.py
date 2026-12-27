@@ -97,7 +97,7 @@ class Informe(unittest.TestCase):
                 i = self.informe(maquina("demo", ROMS, chips=chips, driver=driver))
                 self.assertEqual(i.camino, camino)
                 self.assertIn(dice, i.texto())
-                self.assertEqual(bool(i.con_esqueleto()), camino in ("propia", "cps1"))
+                self.assertEqual(bool(i.con_esqueleto()), camino in ("propia", "cps1", "namco-pacman"))
         self.assertEqual(self.informe(maquina("demo", ROMS, driver="kaneko/snowbros.cpp"), placa="propia").camino, "propia")
         with self.assertRaisesRegex(comun.ErrorHerramienta, "no hay ninguna placa cps3"):
             self.informe(maquina("demo", ROMS), placa="cps3")

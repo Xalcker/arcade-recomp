@@ -447,7 +447,7 @@ def valores_cps1(maquinas, informe):
     return v
 
 
-VALORES = {"propia": valores_propia, "cps1": valores_cps1}
+VALORES = {"propia": valores_propia, "cps1": valores_cps1, "namco-pacman": lambda maquinas, informe: valores_comunes(maquinas)}
 
 
 def esqueleto(maquinas, informe):

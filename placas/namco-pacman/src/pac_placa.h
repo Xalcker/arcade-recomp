@@ -14,7 +14,7 @@ void pac_encender(Pac *g);
  * cambian */
 void pac_reiniciar(Pac *g);
 
-/* Las palancas, las monedas y los Start (activos altos), ver pac.h */
+/* Los mandos de cada jugador, las monedas y los Start (activos altos), ver pac.h */
 void pac_entradas(Pac *g, u8 p1, u8 p2, u8 monedas, u8 start);
 
 /* Hasta `max` muestras estéreo del sonido que falta por entregar; devuelve cuántas */

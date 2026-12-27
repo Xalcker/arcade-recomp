@@ -1,6 +1,6 @@
 /*
- * El vídeo: la imagen de un fotograma, sacada de las memorias de la placa. Sale como la dibuja el circuito, acostada: el monitor del
- * mueble va girado 90 grados.
+ * El vídeo: la imagen de un fotograma, sacada de las memorias de la placa. Sale como la dibuja el circuito, acostada: en casi todos los
+ * juegos, el monitor del mueble va girado (pac_maquina.c).
  */
 #ifndef PAC_VIDEO_H
 #define PAC_VIDEO_H

@@ -9,7 +9,6 @@ desplazamiento), ...)}}}, si un archivo no entra seguido.
 """
 CABECERA = "pac_load.h"
 NOMBRE = "pac_roms"
-MAQUINA = "pac_maquina"
 COMUNES = True
 REGIONES = {
     "maincpu": ("PAC_REG_PROG", "ROM_LINEAL"),
@@ -19,6 +18,11 @@ REGIONES = {
 }
 TAMANOS = {"gfx1": 0x2000, "proms": 0x120, "namco": 0x200}
 BLOQUES = ((0x0000, 0x4000), (0x8000, 0xC000))
+
+
+def maquina(hz, giro):
+    """Todas son la misma placa; solo cambia cómo va el monitor (src/pac_maquina.c)."""
+    return "pac_maquina" + ("" if giro == 90 else "_%d" % giro)
 
 
 def filas(roms, raro):
@@ -32,8 +36,10 @@ def filas(roms, raro):
             continue
         desp = int(r.offset or "0", 16)
         if r.region == "maincpu":
-            fin = next(b for a, b in BLOQUES if a <= desp < b)
+            fin = next((b for a, b in BLOQUES if a <= desp < b), 0)
         else:
             fin = TAMANOS[r.region]
+        if desp >= fin:
+            raise SystemExit("%s va en 0x%X de %s, y ahí la placa de Pac-Man no tiene ROM" % (r.nombre, desp, r.region))
         res.append((r, r.region, modo, 0, 0, min(r.tam, fin - desp), desp))
     return res

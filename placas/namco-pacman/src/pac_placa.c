@@ -16,7 +16,7 @@ void pac_encender(Pac *g)
     memset(&g->corte, 0, sizeof g->corte);
     wsg_salida_iniciar(&g->sonido, PAC_RELOJ);
     g->p1 = g->p2 = g->monedas = g->start = 0;
-    plan_encender(g, &pac_maquina);
+    plan_encender(g, pac_roms.sets[0].maquina);
 }
 
 static int irq_abierta(const Pac *g, int nivel) { (void)nivel; return g->latch >> PAC_L_IRQ & 1; }

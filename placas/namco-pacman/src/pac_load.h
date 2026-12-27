@@ -10,8 +10,8 @@
 
 enum { PAC_REG_PROG, PAC_REG_GFX, PAC_REG_PROMS, PAC_REG_ONDAS, PAC_REGIONES };
 
-/* La máquina (pac_maquina.c) y la tabla de sets del juego */
-extern const ArcadeMaquina pac_maquina;
+/* La máquina, según cómo va el monitor (pac_maquina.c), y la tabla de sets del juego */
+extern const ArcadeMaquina pac_maquina, pac_maquina_0, pac_maquina_270;
 extern const ArcadeSets pac_roms;
 
 /* Carga un set entero y pone sus interruptores de fábrica. 0 si va bien; si no, 1, un mensaje en err y nada cambiado */
