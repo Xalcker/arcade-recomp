@@ -59,13 +59,13 @@ class Simpsons(compuertas.Compuertas, unittest.TestCase):
     def test_g6_cada_set_completa_el_primer_nivel(self):
         """0x4867 es el nivel: 0 el primero, con su jefe, y 1 el segundo."""
         roms = self.roms()
-        for s in self.sets():
-            for cuadros, nivel in (9000, 0), (18000, 1):
-                with self.subTest(set=s, cuadros=cuadros):
-                    ram = os.path.join(self.tmp(), "ram.bin")
-                    self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, *self.partida(s, "cuatro jugadores"), "--ram-final", ram))
-                    with open(ram, "rb") as f:
-                        self.assertEqual(f.read()[0x867], nivel)
+
+        def juega(s, cuadros, nivel):
+            ram = os.path.join(self.tmp(), "ram.bin")
+            self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, *self.partida(s, "cuatro jugadores"), "--ram-final", ram))
+            with open(ram, "rb") as f:
+                self.assertEqual(f.read()[0x867], nivel)
+        self.a_la_vez([{"set": s, "cuadros": c, "nivel": n} for s in self.sets() for c, n in ((9000, 0), (18000, 1))], juega)
 
 
 if __name__ == "__main__":

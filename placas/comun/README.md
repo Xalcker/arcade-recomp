@@ -148,7 +148,8 @@ flujo completo, en [`docs/ALTA-JUEGO.md`](../../docs/ALTA-JUEGO.md)). Lo que hay
    comparten varios juegos tiene su `.cmake` en `placas/`, con `arcade_chasis` (`arcade_chasis(x Z80)` si es un Z80, y lo mismo con `Konami` y `M6809`) y `arcade_run`.
 9. **Las pruebas** (`tests/test_mijuego.py`): una clase sobre `Compuertas`, con las partidas de G6, las direcciones sin dispositivo y el mapa
    del programa inventado con el que se prueba el código recompilado sin ROM. Las que hay son `juegos/snowbros`, `juegos/xmen`,
-   `juegos/puckman` y `juegos/simpsons`.
+   `juegos/puckman` y `juegos/simpsons`. Una prueba propia que recorre los sets sin MAME usa `self.a_la_vez(casos, trabajo)`, que corre
+   varios a la vez y dice cuál falló (`juegos/tmnt2`). Con MAME, uno por uno: gasta demasiada memoria.
 
 `run.c`, `planificador.c` y `planificador_recomp.c` se compilan con el tipo de cada placa (el `M68K_HOST` de su `m68k_host.h`, el
 `Z80_HOST` de su `z80_host.h`, el `KONAMI_HOST` de su `konami_host.h` o el `M6809_HOST` de su `m6809_host.h`, que en el chasis se llama `PLACA`), como los núcleos de la CPU y del bus. Los demás no saben qué placa

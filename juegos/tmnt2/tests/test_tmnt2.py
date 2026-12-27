@@ -34,14 +34,14 @@ class Tmnt2(compuertas.Compuertas, unittest.TestCase):
     def test_g6_cada_set_completa_el_primer_nivel(self):
         """0x104095 de la RAM es el número de nivel: 0 el primero, con su jefe Baxter, y 1 el segundo. En MAME cambia en el cuadro 24 500."""
         roms = self.roms()
-        for s in self.sets():
-            for cuadros, nivel in ((20000, 0), (30000, 1))[s != "tmnt2":]:
-                with self.subTest(set=s, cuadros=cuadros):
-                    ram = os.path.join(self.tmp(), "ram.bin")
-                    self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, "--avanzar", "--jugadores",
-                                                   1 if s == "tmnt2" else self.juego.sets[s]["jugadores"], "--ram-final", ram))
-                    with open(ram, "rb") as f:
-                        self.assertEqual(f.read()[0x95], nivel)
+
+        def juega(s, cuadros, nivel):
+            ram = os.path.join(self.tmp(), "ram.bin")
+            self.sin_reinicios(self.correr(roms, "--set", s, "--frames", cuadros, "--avanzar", "--jugadores",
+                                           1 if s == "tmnt2" else self.juego.sets[s]["jugadores"], "--ram-final", ram))
+            with open(ram, "rb") as f:
+                self.assertEqual(f.read()[0x95], nivel)
+        self.a_la_vez([{"set": s, "cuadros": c, "nivel": n} for s in self.sets() for c, n in ((20000, 0), (30000, 1))[s != "tmnt2":]], juega)
 
 
 if __name__ == "__main__":
