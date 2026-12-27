@@ -38,6 +38,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import wave
 
@@ -56,6 +57,7 @@ SST = os.path.join(chasis.RAIZ, "tools", "inventario", "m68k_sst.py")
 SST_PRUEBAS = (1000058, 124)            # cuántas son y en cuántos archivos
 UNA_MEZCLA = 960                        # muestras a 48 kHz: MAME mezcla 50 veces por segundo
 SEMILLA = 7                             # otra que la de MAME, que es la 1
+A_LA_VEZ = max(1, (os.cpu_count() or 1) // 3)       # la batería corre hasta tres carpetas de pruebas a la vez
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 
 
@@ -332,13 +334,14 @@ class Juego:
 
 
 class Compilador:
-    """Compila los programas de un juego. Los objetos de la placa se hacen una sola vez."""
+    """Compila los programas de un juego. Los objetos de la placa se hacen una sola vez. Si varios hilos compilan, van por turnos: cada tanda ya
+    usa todos los procesadores, y dos a la vez gastarían el doble de memoria."""
 
     def __init__(self, juego, carpeta):
         self.cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
         if not self.cc:
             raise unittest.SkipTest("sin compilador de C")
-        self.juego, self.carpeta, self.n = juego, carpeta, 0
+        self.juego, self.carpeta, self.n, self.turno = juego, carpeta, 0, threading.RLock()
         self.placa = self.objetos(juego.fuentes)
 
     def objetos(self, fuentes, opciones=(), incluir=(), generado=False):
@@ -356,8 +359,8 @@ class Compilador:
                 raise AssertionError("%s:\n%s" % (fuente, c.stderr))
             return o
 
-        desde, self.n = self.n, self.n + len(fuentes)
-        with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as hilos:
+        with self.turno, concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as hilos:
+            desde, self.n = self.n, self.n + len(fuentes)
             return list(hilos.map(una, enumerate(fuentes, desde)))
 
     def programa(self, nombre, fuentes, opciones=(), incluir=(), mas=()):
@@ -433,6 +436,14 @@ class Compuertas(chasis.TablaDeLaFicha):
     def sets(self):
         """Los sets que se prueban: todos o, con SOLO_PADRE=1, el padre."""
         return [self.juego.padre] if os.environ.get("SOLO_PADRE") == "1" else list(self.juego.sets)
+
+    def a_la_vez(self, casos, trabajo):
+        """trabajo(*valores) de cada caso ({nombre: valor}), varios a la vez y cada uno en su subTest: si uno falla, los demás siguen y se dice
+        cuál fue. Es para lo que recorre los sets sin MAME, que gasta demasiada memoria para correr varias veces a la vez."""
+        with concurrent.futures.ThreadPoolExecutor(A_LA_VEZ) as hilos:
+            for caso, hecho in [(c, hilos.submit(trabajo, *c.values())) for c in casos]:
+                with self.subTest(**caso):
+                    hecho.result()
 
     def sin_reinicios(self, salida):
         """El resumen de <id>run dice los del perro guardián."""
@@ -539,10 +550,11 @@ class Compuertas(chasis.TablaDeLaFicha):
 
     def recompilar(self, nombre, *opciones):
         """La carpeta con el código que genera <id>recomp."""
-        if not hasattr(type(self), "recomp"):
-            gen = self.juego.generador
-            fuente = os.path.join(gen, os.path.basename(gen) + ".c")
-            type(self).recomp = self.compilador.programa(self.juego.id + "recomp", [self.juego.recomp, fuente], incluir=[gen])
+        with self.compilador.turno:
+            if not hasattr(type(self), "recomp"):
+                gen = self.juego.generador
+                fuente = os.path.join(gen, os.path.basename(gen) + ".c")
+                type(self).recomp = self.compilador.programa(self.juego.id + "recomp", [self.juego.recomp, fuente], incluir=[gen])
         carpeta = os.path.join(self.dir.name, "gen-" + nombre)
         self.correr(*opciones, "-o", carpeta, exe=self.recomp)
         return carpeta
@@ -685,21 +697,22 @@ class Compuertas(chasis.TablaDeLaFicha):
     def test_g3_cada_set_recompilado_corre_como_el_interprete(self):
         roms = self.roms()
         partida = next(iter(self.PARTIDAS), None) if self.juego.estado.get(6) != "pendiente" else None
-        for s in self.sets():
-            with self.subTest(set=s):
-                traza = []
-                if s in self.CON_TRAZA:                         # con otra semilla: lo que vale es que cubra una partida que no vio
-                    traza = ["--trace", os.path.join(self.tmp(), "partida.trace")]
-                    self.correr(roms, "--set", s, "--frames", self.CUADROS_LARGA, "--seed", 1, *self.partida(s, partida), *traza)
-                gen = self.recompilar(s, roms, "--set", s, *traza)
-                exe = self.compilador.run(gen, s)
-                for cuadros, opciones in [(3000, ())] + ([(self.CUADROS_LARGA, self.partida(s, partida))] if partida else []):
-                    salida = self.correr(roms, "--set", s, "--mode", "validate", "--frames", cuadros, "--seed", SEMILLA, *opciones, exe=exe)
-                    self.assertIn("sin diferencias en %d fotogramas" % cuadros, salida)
-                    self.assertIn(OK_G3, salida)
-                if s == self.juego.padre:
-                    self.volcados_del_recompilado(roms, exe)
-                shutil.rmtree(gen)
+
+        def comprobar(s):
+            traza = []
+            if s in self.CON_TRAZA:                             # con otra semilla: lo que vale es que cubra una partida que no vio
+                traza = ["--trace", os.path.join(self.tmp(), "partida.trace")]
+                self.correr(roms, "--set", s, "--frames", self.CUADROS_LARGA, "--seed", 1, *self.partida(s, partida), *traza)
+            gen = self.recompilar(s, roms, "--set", s, *traza)
+            exe = self.compilador.run(gen, s)
+            for cuadros, opciones in [(3000, ())] + ([(self.CUADROS_LARGA, self.partida(s, partida))] if partida else []):
+                salida = self.correr(roms, "--set", s, "--mode", "validate", "--frames", cuadros, "--seed", SEMILLA, *opciones, exe=exe)
+                self.assertIn("sin diferencias en %d fotogramas" % cuadros, salida)
+                self.assertIn(OK_G3, salida)
+            if s == self.juego.padre:
+                self.volcados_del_recompilado(roms, exe)
+            shutil.rmtree(gen)
+        self.a_la_vez([{"set": s} for s in self.sets()], comprobar)
 
     def volcados_del_recompilado(self, roms, exe):
         """El volcado, el audio y los ciclos de las IRQ del código recompilado son los del intérprete."""
@@ -737,10 +750,8 @@ class Compuertas(chasis.TablaDeLaFicha):
     def test_g6_cada_set_juega_una_partida_larga_sin_reinicios(self):
         roms = self.roms()
         self.assertTrue(self.PARTIDAS, "G6 no tiene ninguna partida")
-        for s in self.sets():
-            for p in self.PARTIDAS:
-                with self.subTest(set=s, partida=p):
-                    self.sin_reinicios(self.correr(roms, "--set", s, "--frames", self.CUADROS_LARGA, *self.partida(s, p)))
+        self.a_la_vez([{"set": s, "partida": p} for s in self.sets() for p in self.PARTIDAS],
+                      lambda s, p: self.sin_reinicios(self.correr(roms, "--set", s, "--frames", self.CUADROS_LARGA, *self.partida(s, p))))
 
     @compuerta(6)
     def test_g6_las_partidas_son_las_de_mame(self):
