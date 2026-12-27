@@ -84,7 +84,8 @@ class Informe(unittest.TestCase):
         for driver, chips, camino, dice in (
                 ("demo/demo.cpp", (M68K,), "propia", "placa propia, un 68000"),
                 ("demo/demo.cpp", (Z80_PRINCIPAL,), "propia", "placa propia, un Z80"),
-                ("pacman/pacman.cpp", (Z80_PRINCIPAL,), "de otro juego", "la tiene puckman en su carpeta"),
+                ("pacman/pacman.cpp", (Z80_PRINCIPAL,), "namco-pacman", "placa existente, placas/namco-pacman"),
+                ("pacman/pengo.cpp", (Z80_PRINCIPAL,), "de otro juego", "la tiene pengo en su carpeta"),
                 ("capcom/cps1.cpp", (M68K, Z80), "cps1", "placa existente, placas/cps1"),
                 ("konami/tmnt2.cpp", (M68K, Z80), "konami-tmnt2", "no tiene plantilla"),
                 ("kaneko/snowbros.cpp", (M68K, Z80), "de otro juego", "la tiene snowbros en su carpeta"),

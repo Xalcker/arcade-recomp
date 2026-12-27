@@ -7,11 +7,13 @@
 #include <string.h>
 
 #include "bus_z80.h"
-#include "puckman_load.h"
-#include "puckman_placa.h"
-#include "puckman_video.h"
+#include "pac_juego.h"
+#include "pac_load.h"
+#include "pac_placa.h"
+#include "pac_video.h"
 
-static Puckman g;
+static Pac g;
+enum { PIRATA = 1 };          /* su perfil, en puckman_juego.c */
 
 static int total, fallos;
 #define CHECK(cond, ...) do {                                           \
@@ -23,25 +25,25 @@ static int total, fallos;
 static void t_sets(const char *carpeta)
 {
     int piratas = 0;
-    CHECK(puckman_roms.n == 41, "son 41 sets, no %d", puckman_roms.n);
-    for (int i = 0; i < puckman_roms.n; i++) {
-        const ArcadeSet *s = &puckman_roms.sets[i];
-        const int pirata = !!(s->opciones & PM_PLACA_PIRATA);
+    CHECK(pac_roms.n == 41, "son 41 sets, no %d", pac_roms.n);
+    for (int i = 0; i < pac_roms.n; i++) {
+        const ArcadeSet *s = &pac_roms.sets[i];
+        const int pirata = pac_perfil_de(s->set) == PIRATA;
         piratas += pirata;
-        CHECK(roms_fin(&puckman_roms, s, PM_REG_PROG) <= (pirata ? PM_ROM_TAM : PM_ROM_BLOQUE), "%s: el programa no cabe", s->set);
-        CHECK(roms_fin(&puckman_roms, s, PM_REG_GFX) == PM_GFX_TAM, "%s: gráficos", s->set);
-        CHECK(roms_fin(&puckman_roms, s, PM_REG_PROMS) == PM_PROMS_TAM, "%s: colores", s->set);
-        CHECK(roms_fin(&puckman_roms, s, PM_REG_ONDAS) == PM_ONDAS_TAM, "%s: ondas", s->set);
+        CHECK(roms_fin(&pac_roms, s, PAC_REG_PROG) <= (pirata ? PAC_ROM_TAM : PAC_ROM_BLOQUE), "%s: el programa no cabe", s->set);
+        CHECK(roms_fin(&pac_roms, s, PAC_REG_GFX) == PAC_GFX_TAM, "%s: gráficos", s->set);
+        CHECK(roms_fin(&pac_roms, s, PAC_REG_PROMS) == PAC_PROMS_TAM, "%s: colores", s->set);
+        CHECK(roms_fin(&pac_roms, s, PAC_REG_ONDAS) == PAC_ONDAS_TAM, "%s: ondas", s->set);
     }
     CHECK(piratas == 6, "son 6 sets de la placa pirata, no %d", piratas);
 
     char err[512] = "";
     memset(g.rom, 0x55, sizeof g.rom);
-    CHECK(puckman_cargar_set(&g, carpeta, "mspacman", err, sizeof err) == 1 && strstr(err, "set desconocido: mspacman"),
+    CHECK(pac_cargar_set(&g, carpeta, "mspacman", err, sizeof err) == 1 && strstr(err, "set desconocido: mspacman"),
           "Ms. Pac-Man no es un set de aquí: «%s»", err);
-    CHECK(puckman_cargar_set(&g, "no_existe", "puckman", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
+    CHECK(pac_cargar_set(&g, "no_existe", "puckman", err, sizeof err) == 1 && strstr(err, "no se pudo abrir"),
           "sin carpeta: «%s»", err);
-    CHECK(g.rom[0] == 0x55 && g.rom[PM_ROM_TAM - 1] == 0x55, "y no se toca la ROM que hubiera");
+    CHECK(g.rom[0] == 0x55 && g.rom[PAC_ROM_TAM - 1] == 0x55, "y no se toca la ROM que hubiera");
 }
 
 static void t_imagen(const char *carpeta)
@@ -55,7 +57,7 @@ static void t_imagen(const char *carpeta)
     fwrite(bytes, 1, sizeof bytes, f);
     fclose(f);
     memset(&g, 0xAA, sizeof g);
-    CHECK(puckman_cargar_imagen(&g, ruta, err, sizeof err) == 0, "imagen de 8 bytes: «%s»", err);
+    CHECK(pac_cargar_imagen(&g, ruta, err, sizeof err) == 0, "imagen de 8 bytes: «%s»", err);
     CHECK(g.rom[7] == 8 && g.rom[8] == 0 && g.rom[0x4000] == 0 && g.gfx[0] == 0, "la imagen va al principio y lo demás queda en 0");
     CHECK(g.rom[0x8000] == 1 && g.rom[0x8007] == 8, "en 0x8000 se repite");
     CHECK(g.dsw1 == 0xC9, "con los interruptores de fábrica: %02x", g.dsw1);
@@ -70,8 +72,8 @@ static void t_mapa(void)
     CHECK(!bus_z80_error(&z80_mapa), "%s", bus_z80_error(&z80_mapa));
     CHECK(!bus_z80_error(&z80_puertos), "%s", bus_z80_error(&z80_puertos));
 
-    for (u32 i = 0; i < PM_ROM_TAM; i++) g.rom[i] = (u8)(i * 7 + (i >> 8));
-    puckman_encender(&g);
+    for (u32 i = 0; i < PAC_ROM_TAM; i++) g.rom[i] = (u8)(i * 7 + (i >> 8));
+    pac_encender(&g);
     g.dsw1 = 0xC9;
     int malas = 0;
     for (u32 a = 0; a < 0x10000; a++) {
@@ -81,7 +83,7 @@ static void t_mapa(void)
         else if (b < 0x4800 || (b >= 0x4C00 && b < 0x5000)) {
             debe = (u8)(a ^ a >> 8);
             z80_write(&g, (u16)a, debe);
-            if (g.ram[b - PM_RAM_BASE] != debe) malas++;
+            if (g.ram[b - PAC_RAM_BASE] != debe) malas++;
         }
         else if (b < 0x5000) debe = 0xBF;
         else debe = (u8[]){ 0xFF, 0xFF, 0xC9, 0x00 }[b >> 6 & 3];
@@ -98,7 +100,7 @@ static void t_mapa(void)
 /* Los registros que solo se escriben, en su dirección y en un espejo */
 static void t_registros(void)
 {
-    puckman_encender(&g);
+    pac_encender(&g);
     for (u16 i = 0; i < 8; i++) {
         z80_write(&g, (u16)(0x5000 + i), 0xFF);
         CHECK(g.latch == 1u << i, "salida %d del latch: %02X", i, g.latch);
@@ -112,11 +114,11 @@ static void t_registros(void)
     for (u8 i = 0; i < 0x10; i++) mal += g.sprites_xy[i] != 0xA0 + i;
     CHECK(mal == 0, "%d registros del sonido (de 4 bits) o de los sprites", mal);
     z80_out(&g, 0x1200, 0xFC);
-    CHECK(g.vector == 0xFC && puckman_vector(&g) == 0xFC, "el puerto 0 es el vector: %02X", g.vector);
-    g.pirata = 1;
+    CHECK(g.vector == 0xFC && pac_vector(&g) == 0xFC, "el puerto 0 es el vector: %02X", g.vector);
+    g.perfil = PIRATA;
     z80_out(&g, 0, 0xFA);
     CHECK(g.vector == 0x78, "la placa pirata cambia el 0xFA: %02X", g.vector);
-    g.pirata = 0;
+    g.perfil = 0;
     z80_out(&g, 0, 0xFA);
     CHECK(g.vector == 0xFA, "la original no: %02X", g.vector);
     z80_out(&g, 0, 0xFC);
@@ -129,22 +131,22 @@ static void t_entradas(void)
 {
     /* Los bits que MAME pone en 0 con cada control: palancas arriba, abajo, izquierda y derecha */
     static const u8 PALANCA[4] = { 0x01, 0x08, 0x02, 0x04 };
-    puckman_encender(&g);
+    pac_encender(&g);
     for (int i = 0; i < 4; i++) {
-        puckman_entradas(&g, (u8)(1u << i), 0, 0, 0);
+        pac_entradas(&g, (u8)(1u << i), 0, 0, 0);
         CHECK(lee(0x5000) == (u8)~PALANCA[i] && lee(0x5040) == 0xFF, "palanca 1, control %d: %02X", i, lee(0x5000));
-        puckman_entradas(&g, 0, (u8)(1u << i), 0, 0);
+        pac_entradas(&g, 0, (u8)(1u << i), 0, 0);
         CHECK(lee(0x5040) == (u8)~PALANCA[i] && lee(0x5000) == 0xFF, "palanca 2, control %d: %02X", i, lee(0x5040));
     }
     for (int i = 0; i < 3; i++) {
-        puckman_entradas(&g, 0, 0, (u8)(1u << i), 0);
+        pac_entradas(&g, 0, 0, (u8)(1u << i), 0);
         CHECK(lee(0x5000) == (u8)~(0x20u << i), "moneda %d: %02X", i, lee(0x5000));
     }
     for (int i = 0; i < 2; i++) {
-        puckman_entradas(&g, 0, 0, 0, (u8)(1u << i));
+        pac_entradas(&g, 0, 0, 0, (u8)(1u << i));
         CHECK(lee(0x5040) == (u8)~(0x20u << i), "Start %d: %02X", i, lee(0x5040));
     }
-    puckman_entradas(&g, 0, 0, 0, 0);
+    pac_entradas(&g, 0, 0, 0, 0);
     g.servicio = 1;
     CHECK(lee(0x5040) == 0xEF, "el interruptor de prueba: %02X", lee(0x5040));
 }
@@ -155,7 +157,7 @@ static void programar(const u8 *programa, size_t n, const u8 *rutina, size_t m)
     memset(g.rom, 0, sizeof g.rom);
     memcpy(g.rom, programa, n);
     memcpy(g.rom + 0x38, rutina, m);
-    puckman_encender(&g);
+    pac_encender(&g);
 }
 #define PROGRAMAR(p, r) programar(p, sizeof (p), r, sizeof (r))
 static void correr(int n) { while (n--) plan_cuadro(&g); }
@@ -211,13 +213,13 @@ static void t_perro(void)
 }
 
 /* La imagen con gráficos inventados: la loseta n es toda del color n & 3, y con la paleta p, el color de la PROM es p & 15 */
-static u8 rgb[PM_ALTO * PM_ANCHO * 3];
-static u8 rojo(int x, int y) { return rgb[3 * (y * PM_ANCHO + x)]; }
+static u8 rgb[PAC_ALTO * PAC_ANCHO * 3];
+static u8 rojo(int x, int y) { return rgb[3 * (y * PAC_ANCHO + x)]; }
 
 static void t_video(void)
 {
     memset(g.rom, 0, sizeof g.rom);
-    puckman_encender(&g);
+    pac_encender(&g);
     memset(g.gfx, 0, sizeof g.gfx);
     memset(g.gfx + 16, 0xFF, 16);                                       /* la loseta 1, toda del color 3 */
     memset(g.gfx + 0x1000 + 64, 0xFF, 64);                              /* y el sprite 1 */
@@ -234,12 +236,12 @@ static void t_video(void)
         const int x = 8 * SITIOS[i].col, y = 8 * SITIOS[i].fila;
         z80_write(&g, SITIOS[i].dir, 1);
         z80_write(&g, (u16)(SITIOS[i].dir + 0x400), 1);
-        puckman_video_dibujar(&g, rgb);
+        pac_video_dibujar(&g, rgb);
         CHECK(rojo(x, y) == 0xFF && rojo(x + 7, y + 7) == 0xFF, "la loseta %04X va en la columna %d y la fila %d", SITIOS[i].dir, SITIOS[i].col,
               SITIOS[i].fila);
         z80_write(&g, 0x5003, 1);
-        puckman_video_dibujar(&g, rgb);
-        CHECK(rojo(PM_ANCHO - 1 - x, PM_ALTO - 1 - y) == 0xFF, "y con el volteo, en la esquina contraria");
+        pac_video_dibujar(&g, rgb);
+        CHECK(rojo(PAC_ANCHO - 1 - x, PAC_ALTO - 1 - y) == 0xFF, "y con el volteo, en la esquina contraria");
         z80_write(&g, 0x5003, 0);
         z80_write(&g, SITIOS[i].dir, 0);
     }
@@ -248,13 +250,13 @@ static void t_video(void)
     z80_write(&g, 0x4FF7, 1);
     z80_write(&g, 0x5066, 131);
     z80_write(&g, 0x5067, 172);
-    puckman_video_dibujar(&g, rgb);
+    pac_video_dibujar(&g, rgb);
     CHECK(rojo(100, 100) == 0xFF && rojo(115, 115) == 0xFF && !rojo(99, 100) && !rojo(100, 99) && !rojo(116, 115) && !rojo(115, 116), "el sprite 3");
     z80_write(&g, 0x4FF0, 1 << 2);
     z80_write(&g, 0x4FF1, 2);
     z80_write(&g, 0x5060, 131);
     z80_write(&g, 0x5061, 172);
-    puckman_video_dibujar(&g, rgb);
+    pac_video_dibujar(&g, rgb);
     CHECK(rojo(100, 100) == 0xFF && rojo(100, 101) == 0x21 && rojo(115, 116) == 0x21, "el sprite 0 tapa al 3, un píxel más abajo");
 }
 
@@ -265,13 +267,13 @@ static void t_corte(void)
     memset(g.rom, 0, sizeof g.rom);
     memcpy(g.rom, LD_NN_A, sizeof LD_NN_A);
     for (int tarde = 0; tarde < 2; tarde++) {
-        puckman_encender(&g);
+        pac_encender(&g);
         plan_cuadro_inicio(&g);
         z80_write(&g, 0x4440, 1);
         g.cpu.a = 1;
         g.cyc = g.plan.fin - 11u + (unsigned)tarde;
         z80_step(&g, &g.cpu);
-        puckman_video_dibujar(&g, rgb);
+        pac_video_dibujar(&g, rgb);
         CHECK(g.ram[0x40] == 1 && g.corte.tardes == tarde && rojo(16, 0) == (tarde ? 0 : 0xFF), "escribir %s: %d, %02X",
               tarde ? "en el corte" : "un ciclo antes", g.corte.tardes, rojo(16, 0));
     }

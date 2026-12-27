@@ -213,7 +213,7 @@ class Informe:
             out.append("  Si al mirarla resulta ser otra placa que solo comparte archivo en MAME: --placa propia.")
         elif self.camino == "propia":
             out.append("CAMINO: placa propia, un %s" % (
-                "Z80 sobre el chasis. El modelo es juegos/puckman." if self.cpu and self.cpu.nombre == CPU_Z80 else
+                "Z80 sobre el chasis. El modelo es juegos/pengo." if self.cpu and self.cpu.nombre == CPU_Z80 else
                 "68000 sobre el chasis. El modelo es juegos/snowbros; juegos/xmen, si trae chips de Konami."))
         else:
             out.append("CAMINO: sin esqueleto. Se escribe la ficha. %s" % (

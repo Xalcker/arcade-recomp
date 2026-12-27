@@ -1,4 +1,4 @@
-# Puck Man / Pac-Man (Namco 1980), con placa propia (placas/comun/placa_propia.cmake). Es la primera con un Z80 como CPU principal.
+# Puck Man / Pac-Man (Namco 1980), sobre la placa namco-pacman (placas/namco-pacman/pac.cmake).
 #
 #   cmake -S juegos/puckman -B build/puckman -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DARCADE_ROMS=RUTA/roms/puckman
 #   cmake --build build/puckman
@@ -9,5 +9,5 @@
 cmake_minimum_required(VERSION 3.20)
 project(puckman C)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/comun/placa_propia.cmake")
-arcade_placa_propia(puckman bus_z80 namco_wsg pacman_video remuestreo z80 z80_placa)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../placas/namco-pacman/pac.cmake")
+pac_juego(puckman)

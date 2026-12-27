@@ -302,6 +302,8 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
 `placas/technos-ddragon/`: la placa de Technos de Double Dragon y Double Dragon II: su CPU principal, su mapa, su vídeo, el YM2151 con la mezcla, y el reparto del tiempo entre sus tres CPU. Cada juego pone la segunda CPU, la del sonido con sus voces, y sus sets.
 
+`placas/namco-pacman/`: la placa de Pac-Man, con un Z80 y el generador de sonido de Namco. Cada juego pone su tabla de sets y el perfil de cada set (`src/<id>_juego.c`): sus interruptores de fábrica, qué cables de sus ROM van cruzados y lo que cambie su placa.
+
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego.
 
 [`nucleos/zip/`](nucleos/zip/PROCEDENCIA.md): lee las ROM de los `.zip` de MAME (merged, split y non-merged), sin zlib. Lo usan el cargador de los juegos y `arcade`.

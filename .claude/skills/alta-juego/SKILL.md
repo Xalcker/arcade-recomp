@@ -32,7 +32,7 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
      acuerda con él cómo antes de escribirlo.
 5. Crea la carpeta: `python tools/alta/nuevo_juego.py SET --clones todos`. No escribas a mano lo que la herramienta escribe.
 6. Abre el modelo del camino y mantenlo a la vista: el juego que ya usa la placa, si existe (`juegos/ffight` en CPS1); si es propia,
-   `juegos/snowbros` con un 68000 (`juegos/xmen` si trae chips de Konami), `juegos/puckman` con un Z80 y `juegos/ddragon` con un 6809 o
+   `juegos/snowbros` con un 68000 (`juegos/xmen` si trae chips de Konami), `juegos/pengo` con un Z80 y `juegos/ddragon` con un 6809 o
    con varias CPU que comparten memoria. Simpsons solo es modelo para una CPU Konami.
 7. **Si la placa es nueva, mira quién más la lleva.** El informe lista los otros juegos del mismo driver de MAME: si alguno comparte la
    placa, escríbela en `placas/` desde el principio y díselo al usuario.
