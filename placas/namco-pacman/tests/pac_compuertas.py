@@ -18,8 +18,8 @@ class Pac(programa_al_azar.AlAzar, compuertas.Compuertas):
     # Donde no hay ningún chip (0x4800), los puertos y los interruptores, y los espejos de todo eso
     LECTURAS = "004800,004bfe,006800,00c900,00e800,005000,005040,005080,0050c0,005100,007fc0,00ff80,00bffe"
     # Los ciclos, contra MAME: la IRQ, exacta. Un toque al perro se anota aquí al empezar la instrucción, y en MAME, en el ciclo en que
-    # escribe: 10 después con LD (nn),A, 7 con LD (HL),n y 4 con LD (HL),A
-    CICLOS_IRQ, CICLOS_PERRO = {0}, {-10, -7, -4}
+    # escribe: 10 después con LD (nn),A, 7 con LD (HL),n, 4 con LD (HL),A, y 5 y 8 si es una IRQ que apila ahí el PC
+    CICLOS_IRQ, CICLOS_PERRO = {0}, {-10, -8, -7, -5, -4}
     ARRANQUE = 600                  # hay juegos que revisan la memoria durante casi 500 fotogramas antes de abrir la IRQ
     # El programa inventado: la IRQ se abre y se reconoce en el latch (0x5000) y el vector, en IM 2, va por el puerto 0
     PROGRAMA = dict(ram=0x4C00, pila=0x4FC0, vector=(0x3FC, 0), reconoce=((0x5000, 0), (0x5000, 1)), perro=0x50C0,

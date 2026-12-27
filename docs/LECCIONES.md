@@ -54,6 +54,11 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - **El modelo de ciclos no se cambia sin volver a fijar las huellas de referencia:** se hace en un PR aparte y se anota.
 - **El código de MAME no se copia «por comodidad».** El port de `k053260.cpp` de Sunset es una excepción aceptada y anotada en el
   plan (BSD-3-Clause con su aviso), no un precedente.
+- *Mr. TNT.* **La entrada de prueba no toca nada en el fotograma 0.** Un guion de MAME pulsa a partir del primer fin de cuadro, y `<id>run` ya
+  pulsaba desde el encendido. Mr. TNT y Lizard Wizard leen los mandos antes de ese primer cuadro, así que todas sus comparaciones diferían en
+  un evento, y nada más.
+- *Mr. TNT.* **Comparar volcados no puede cargarlos enteros.** Toca el perro guardián unas 300 veces por cuadro: su partida larga tiene millones
+  de eventos, `oraculo.py` los guardaba como objetos y llegó a 8 GB, con el equipo sin memoria. Ahora empareja cada flujo al leerlo.
 
 ## ROM, CPU y bus (G1)
 
@@ -83,6 +88,10 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *Ponpoko.* **Las ROM con los cables cruzados no se descifran leyendo código.** Se compara cada archivo con lo que la CPU o el vídeo ven en MAME,
   de lo más simple a lo más raro: los datos cruzados siempre igual, las direcciones cruzadas dentro de grupos de 2 a 64 bytes, y los datos según
   unos bits de la dirección. Lo hace `placas/namco-pacman/tools/cables.py`, y solo vale lo que explica todos los bytes del tramo.
+- *Birdiy.* **Para qué sirve cada salida de un latch se pregunta con un programa inventado,** no mirando el juego: Birdiy nunca escribe en la
+  del sonido porque en su placa está siempre encendido, y de verlo correr no se sabe. El programa deja puestos un tono y una imagen, prueba las
+  ocho salidas una por una y compara lo que MAME da en cada paso (`programa_del_latch`, en `placas/namco-pacman/tools/medir_juego.py`). Con otro
+  igual se ve para dónde se mueven los sprites: los de esa placa van girados 180 grados.
 
 ## Arranque y tiempos (G2)
 
@@ -169,6 +178,8 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   (`placas/namco-pacman/mame/medir_juego.lua`).
 - *Ponpoko.* **Los mandos se piden por su nombre, no por su bit.** En la placa de Pac-Man hay juegos con las entradas activas altas y otros con las
   bajas, y el mismo botón en otro lado. Con `P1 Up` o `Coin 1`, un solo guion de MAME sirve para todos.
+- *Birdiy.* **Un registro con espejos se vigila en todos ellos.** El juego borra 64 bytes desde 0x50C0, que son 64 toques al perro guardián, y el
+  guion de MAME solo contaba el primero: parecía que sobraban 63 toques en el recompilado.
 
 ## Recompilación (G3)
 
