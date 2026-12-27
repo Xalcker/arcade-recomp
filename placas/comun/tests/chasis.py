@@ -22,11 +22,11 @@ import comun  # noqa: E402
 from sets_desde_ficha import juegos_de  # noqa: E402,F401
 
 SIN_PLACA = [os.path.join(COMUN, "src", n) for n in ("arcade_maquina.c", "roms.c", "oraculo.c", "estado_placa.c")] + [
-    os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1")]
+    os.path.join(NUCLEOS, n, n + ".c") for n in ("crc32", "estado", "png", "sha1", "zip")]
 FUENTES = SIN_PLACA + [os.path.join(COMUN, "src", "planificador.c")]
 REPARTO = os.path.join(COMUN, "src", "reparto.c")
 RECOMP = os.path.join(COMUN, "src", "planificador_recomp.c")
-INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1")]
+INCLUIR = [os.path.join(COMUN, "src")] + [os.path.join(NUCLEOS, n) for n in ("crc32", "estado", "png", "sha1", "zip")]
 RUN = os.path.join(COMUN, "src", "run.c")
 
 

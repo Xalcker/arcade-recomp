@@ -11,6 +11,9 @@
  * demás sets (hay clones que comparten archivos entre sí), con su nombre, con el que tienen en el padre («merge» de MAME) o con el que
  * llevan en otro set. Se toma el primero cuyo tamaño, CRC-32 y SHA-1 coinciden. No se piden las ROM que MAME lista y la placa no lee (las lógicas
  * programables y las regiones sin uso). Donde MAME no tiene un volcado, la región queda en ceros.
+ *
+ * Lo que no esté suelto se busca, por su tamaño y su CRC-32, en carpeta/<set>.zip: el del set, el del padre y los de los demás. Así valen
+ * los sets «merged», «split» y «non-merged» de MAME (nucleos/zip/zip.h).
  */
 #ifndef ROMS_H
 #define ROMS_H

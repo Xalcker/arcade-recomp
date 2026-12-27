@@ -283,11 +283,113 @@ static void cargador(const char *dir)
     OK(roms_imagen(ruta, 12, r, REGIONES, err, sizeof err) == 1 && strstr(err, "no se pudo abrir"));
 }
 
+/* --- Los sets en .zip --- */
+
+static uint8_t *le(uint8_t *p, uint32_t v, int n)
+{
+    for (int i = 0; i < n; i++) *p++ = (uint8_t)(v >> (8 * i));
+    return p;
+}
+
+/* Un zip sin comprimir con esos archivos de TAM bytes. Todos se llaman «x»: el nombre no se mira. Lo demás lo prueba nucleos/zip */
+static void escribir_zip(const char *dir, const char *nombre, int n, const uint8_t *const *datos)
+{
+    static uint8_t zip[1024], indice[512];
+    uint8_t *p = zip, *q = indice;
+    for (int i = 0; i < n; i++) {
+        const uint32_t crc = crc32_calcular(datos[i], TAM), desde = (uint32_t)(p - zip);
+        p = le(le(le(le(le(p, 0x04034B50u, 4), 10, 2), 0, 8), crc, 4), TAM, 4);
+        p = le(le(le(p, TAM, 4), 1, 4), 'x', 1);
+        memcpy(p, datos[i], TAM);
+        p += TAM;
+        q = le(le(le(le(le(q, 0x02014B50u, 4), 10, 4), 0, 8), crc, 4), TAM, 4);
+        q = le(le(le(le(q, TAM, 4), 1, 2), 0, 12), desde, 4);
+        q = le(q, 'x', 1);
+    }
+    const uint32_t desde = (uint32_t)(p - zip), largo = (uint32_t)(q - indice);
+    memcpy(p, indice, largo);
+    p = le(le(le(le(p + largo, 0x06054B50u, 4), 0, 4), (uint32_t)n, 2), (uint32_t)n, 2);
+    p = le(le(le(p, largo, 4), desde, 4), 0, 2);
+    escribir(dir, nombre, zip, (size_t)(p - zip));
+}
+
+#define ZIP(dir, nombre, ...) \
+    escribir_zip(dir, nombre, (int)(sizeof (const uint8_t *[]){ __VA_ARGS__ } / sizeof (uint8_t *)), (const uint8_t *[]){ __VA_ARGS__ })
+
+static void comprimidos(const char *raiz)
+{
+    const uint32_t crc_a = crc32_calcular(bytes_a, TAM), crc_b = crc32_calcular(bytes_b, TAM), crc_c = crc32_calcular(bytes_c, TAM);
+    /* El clon cambia el programa y comparte los gráficos con el padre; el otro clon lleva el programa del primero */
+    const RomTrozo t_padre[] = {
+        { "p.bin", 0, TAM, crc_a, sha_a, PROG, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "g.bin", 0, TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
+    };
+    const RomTrozo t_clon[] = {
+        { "pc.bin", 0, TAM, crc_c, sha_c, PROG, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "g.bin", "g.bin", TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
+    };
+    const RomTrozo t_otro[] = { { "po.bin", 0, TAM, crc_c, sha_c, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    static const ArcadeMaquina maquina = { .ancho = 8, .alto = 8, .audio_hz = 48000 };
+    const ArcadeSet sets[] = {
+        GAME("1990", padre, NULL,    maquina, 1, 1, 0, "Nadie", "Un juego", 0),
+        GAME("1990", clon,  "padre", maquina, 1, 1, 0, "Nadie", "Un clon", 0),
+        GAME("1990", otro,  "padre", maquina, 1, 1, 0, "Nadie", "Otro clon", 0),
+    };
+    const ArcadeSets juego = { "padre", sets, ROM_N(sets), NULL, 0 };
+    const RomRegion r[REGIONES] = { { prog, sizeof prog }, { gfx, sizeof gfx }, { nv, sizeof nv } };
+#define CARGA(set) (llenar(0x55), roms_cargar(&juego, dir, set, r, REGIONES, err, sizeof err) == 0)
+#define PADRE_BIEN (CARGA("padre") && !memcmp(prog, bytes_a, TAM) && !memcmp(gfx, bytes_b, TAM))
+#define CLON_BIEN (CARGA("clon") && !memcmp(prog, bytes_c, TAM) && !memcmp(gfx, bytes_b, TAM))
+#define CARPETA(nombre) do { snprintf(dir, sizeof dir, "%s/%s", raiz, nombre); OK(crear_carpeta(dir) == 0); } while (0)
+    char dir[900];
+
+    CARPETA("merged");                          /* el del padre trae los clones */
+    ZIP(dir, "padre.zip", bytes_c, bytes_a, bytes_b);
+    OK(PADRE_BIEN && CLON_BIEN && CARGA("otro"));
+
+    CARPETA("split");                           /* cada uno, lo suyo */
+    ZIP(dir, "clon.zip", bytes_c);
+    OK(!CARGA("clon") && strstr(err, "g.bin (CRC-32 ") == err && strstr(err, "no está en"));
+    OK(todo_es(prog, sizeof prog, 0x55));
+    OK(!CARGA("padre") && CARGA("otro"));       /* lo tiene el zip de otro clon */
+    ZIP(dir, "padre.zip", bytes_a, bytes_b);
+    OK(PADRE_BIEN && CLON_BIEN);
+
+    CARPETA("non-merged");                      /* cada uno, todo: el del padre no hace falta */
+    ZIP(dir, "clon.zip", bytes_c, bytes_b);
+    OK(CLON_BIEN && !CARGA("padre"));
+    ZIP(dir, "padre.zip", bytes_a, bytes_b);
+    OK(PADRE_BIEN);
+
+    /* Un zip que no vale se dice, y no estorba si lo que falta está en otro lado */
+    CARPETA("mezcla");
+    escribir(dir, "clon.zip", bytes_a, TAM);
+    OK(!CARGA("clon") && strstr(err, "pc.bin: no está, y ") == err && strstr(err, "/clon.zip no es un zip"));
+    ZIP(dir, "padre.zip", bytes_a, bytes_b, bytes_c);
+    OK(CLON_BIEN);
+    /* Suelto y dañado, con el bueno en el zip; y suelto y bueno, sin él */
+    escribir(dir, "p.bin", bytes_b, TAM);
+    OK(PADRE_BIEN);
+    ZIP(dir, "padre.zip", bytes_b);
+    OK(!CARGA("padre") && strstr(err, "p.bin: CRC-32 ") == err);
+    escribir(dir, "p.bin", bytes_a, TAM);
+    OK(PADRE_BIEN);
+
+    /* El CRC-32 del índice no basta: el SHA-1 se comprueba igual */
+    const RomTrozo t_sha[] = { { "p.bin", 0, TAM, crc_c, sha_b, PROG, ROM_LINEAL, 0, 0, TAM, 0 } };
+    const ArcadeSet raro[] = { GAME("1990", sha, NULL, maquina, 1, 1, 0, "Nadie", "Otro SHA-1", 0) };
+    const ArcadeSets juego2 = { "sha", raro, 1, NULL, 0 };
+    CARPETA("otro_sha");
+    ZIP(dir, "sha.zip", bytes_c);
+    OK(roms_cargar(&juego2, dir, "sha", r, REGIONES, err, sizeof err) == 1 && strstr(err, "p.bin: SHA-1 ") == err);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "uso: test_roms CARPETA_VACIA\n"); return 2; }
     modos();
     cargador(argv[1]);
+    comprimidos(argv[1]);
     printf("test_roms: %d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos != 0;
 }

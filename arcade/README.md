@@ -54,16 +54,26 @@ raíz del repo, igual que si los abres a mano desde ahí.
 
 ## Las ROM
 
-Van **descomprimidas**, como las de cualquier juego de este repo (nombres de MAME 0.289). Por omisión se buscan en `roms/`, en la raíz
-del repo. Se pueden tener en varias carpetas, como el `rompath` de MAME: se agregan en **Carpetas de ROM**, o así, y se recuerdan en
+Son las de MAME 0.289, en `.zip` o descomprimidas. Por omisión se buscan en `roms/`, en la raíz del repo. Se pueden tener en varias carpetas, como el `rompath` de MAME: se agregan en **Carpetas de ROM**, o así, y se recuerdan en
 `arcade_datos/arcade.ini`:
 
 ```powershell
 .\build\arcade\arcade.exe --roms "C:\ruta\roms;D:\otras"
 ```
 
-En cada una valen las dos formas de ordenarlas: los clones dentro de su padre (`roms/sf2/sf2ua/`) o cada set en su carpeta
-(`roms/sf2ua/` junto a `roms/sf2/`). Lo que no esté en la carpeta de un set se busca en la de su padre y en las de sus demás clones.
+En `.zip` valen las tres formas de MAME, y se pueden mezclar:
+
+| | `roms/sf2.zip` | `roms/sf2ua.zip` |
+|---|---|---|
+| Merged | El padre y todos sus clones | No hace falta |
+| Split | El padre | Solo lo que cambia; hace falta también el del padre |
+| Non-merged | El padre | El clon entero |
+
+Los archivos se reconocen por su tamaño y su CRC-32, así que da igual cómo se llamen dentro del `.zip`. Los `.7z` no se leen.
+
+Descomprimidas valen dos formas de ordenarlas: los clones dentro de su padre (`roms/sf2/sf2ua/`) o cada set en su carpeta
+(`roms/sf2ua/` junto a `roms/sf2/`). Lo que no esté en la carpeta de un set se busca en la de su padre y en las de sus demás clones, y
+después en los `.zip`.
 
 ## Cómo funciona
 
@@ -88,7 +98,6 @@ El texto, los mandos, la configuración y `--foto` son los de `frontal/`.
 ## Lo que falta
 
 - «Volver a arcade» desde el menú de un juego, que guarde el estado, y «Continuar» en la lista. Hoy se sale con **Salir**.
-- Leer las ROM de un `.zip`.
 - Probarlo en macOS y en Linux.
 
 ## Probar

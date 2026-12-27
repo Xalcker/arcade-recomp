@@ -70,6 +70,11 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
   mientras las dos estructuras se parecían, y al cambiar una se caían todas.
 - *Double Dragon.* **Un programa inventado puede llegar tarde al arranque:** la familia del 6800 lee su vector al reiniciarse, antes de que
   corra el guion de Lua. El guion pone el programa y además el PC (`nucleos/hd6301/pruebas/programa_hd6301.lua`).
+- *Todos.* **En un set «merged» los nombres no bastan:** los clones van en carpetas y algún archivo tiene otro nombre que el de la ficha (14
+  en `sf2ce.zip` de MAME 0.289). Por tamaño y CRC-32 aparecen todos, y así los buscan los juegos, `arcade` y `validar_juego.py --roms`.
+- *Todos.* **Un AddressSanitizer que no estaba corriendo:** en Windows, clang compila con `-fsanitize=address` pero el programa no arranca,
+  porque su DLL no está en el PATH, y la prueba usaba sin avisar la versión sin él. La carpeta la dice
+  `clang -print-file-name=clang_rt.asan_dynamic-x86_64.dll` (`nucleos/zip/test_zip.py`).
 
 ## Arranque y tiempos (G2)
 

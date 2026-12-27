@@ -373,8 +373,10 @@ def comprobar_roms(carpeta_roms, sets, permitir_faltantes, inf):
         for r in roms:
             if r.estado == "nodump":
                 continue
-            datos = None
+            datos = comun.leer_rom_en_zips(carpeta_roms, [nombre_set, padre or nombre_set, *sets], r.tam, r.crc)
             for candidato in [r.nombre] + ([r.merge] if r.merge else []):
+                if datos is not None:
+                    break
                 ruta = comun.buscar_rom(carpeta_roms, nombre_set, padre, candidato)
                 if ruta:
                     with open(ruta, "rb") as f:

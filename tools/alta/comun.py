@@ -385,6 +385,26 @@ def buscar_rom(carpeta, set_, padre, nombre):
     return None
 
 
+def leer_rom_en_zips(carpeta, sets, tam, crc):
+    """Bytes del archivo con ese tamaño y ese CRC-32 (en hexadecimal) dentro de carpeta/<set>.zip, en el orden de `sets` (o None).
+
+    No mira el nombre, como el cargador de los juegos (nucleos/zip): un set «merged» guarda los clones en carpetas y algunos de sus
+    archivos con otro nombre.
+    """
+    import zipfile
+    import zlib
+
+    for s in dict.fromkeys(sets):
+        try:
+            with zipfile.ZipFile(os.path.join(carpeta, s + ".zip")) as zf:
+                for i in zf.infolist():
+                    if i.file_size == tam and i.CRC == int(crc, 16):
+                        return zf.read(i)
+        except (OSError, zipfile.BadZipFile, zlib.error):
+            continue
+    return None
+
+
 def leer_rom_zip(carpeta, set_, padre, nombre):
     """Bytes de `nombre` dentro de carpeta/set.zip, carpeta/padre.zip o, si no, cualquier .zip de la carpeta (o None)."""
     import zipfile

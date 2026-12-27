@@ -8,7 +8,7 @@ oráculos, cuatro estados y cinco programas `run`).
 | Archivo | Qué hace | Qué pone la placa |
 |---|---|---|
 | `src/arcade_maquina.{h,c}` | El juego descrito como tabla: la máquina y una fila `GAME()` por set. | Un `const ArcadeMaquina` |
-| `src/roms.{h,c}` | Busca los archivos de un set, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
+| `src/roms.{h,c}` | Busca los archivos de un set, sueltos o en los `.zip` de MAME, comprueba tamaño, CRC-32 y SHA-1 y los coloca por regiones, como MAME | Dónde va cada región y cuánto mide |
 | `tools/sets_desde_ficha.py` | Escribe la tabla de sets (`<id>_sets.c`) y `juego.json` desde `ficha.md` | Un `regiones.py`; el juego, un `rarezas.py` si le hace falta |
 | `src/planificador.{h,c}` | El tiempo: corre cada cuadro, pide las IRQ en su línea, decide cuál ve la CPU y vigila el perro guardián | Sus líneas y sus IRQ en la tabla, y un `const PlanPlaca plan_placa` |
 | `src/cpu.h`, `src/cpu_68000.h`, `src/cpu_z80.h`, `src/cpu_konami.h` y `src/cpu_m6809.h` | Lo que el planificador y el run piden de la CPU principal. Es lo único del chasis que sabe cuál es. Las dos últimas comparten `src/cpu_familia6809.h` | Nada |

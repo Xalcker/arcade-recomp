@@ -77,7 +77,7 @@ Falta en el contrato el **volcado del oráculo** sin ventana; se agrega cuando h
 4. Lanza el ejecutable y, cuando se cierra, vuelve a la lista.
 
 - **Se prepara por set.** Los clones traen otro programa de CPU, así que su código recompilado es otro. A CMake se le dice igual en
-  todos los juegos: `-DARCADE_ROMS=` (la carpeta del set padre, la misma que recibe el juego) y `-DARCADE_SET=`.
+  todos los juegos: `-DARCADE_ROMS=` (la carpeta del set padre o la que tiene los `.zip`, la misma que recibe el juego) y `-DARCADE_SET=`.
 - «Volver al launcher» guarda el estado y cierra el juego; «Continuar» lo vuelve a abrir y lo carga. *Pendiente:* hoy se sale con
   «Salir» y se vuelve a la lista.
 - `arcade` usa CMake, Ninja y clang ya instalados; no descarga nada.
@@ -108,7 +108,11 @@ En un juego de una placa de `placas/`, `src/` lleva solo su tabla de sets y lo q
 ## Las ROMs
 
 Una o varias carpetas, como el `rompath` de MAME: `<roms>/<set>/`; lo que no esté ahí se busca en la del padre. También se aceptan los
-clones en `<padre>/<clon>/`. Descomprimidas: los `.zip` todavía no se leen.
+clones en `<padre>/<clon>/`.
+
+También en `<roms>/<set>.zip`, en las tres formas de MAME: **merged** (el del padre trae los clones), **split** (cada uno trae lo suyo) y
+**non-merged** (cada uno lo trae todo). Lo que no esté suelto se busca en ellos por su tamaño y su CRC-32, sin mirar el nombre
+([`nucleos/zip`](../nucleos/zip/PROCEDENCIA.md)). Los `.7z` no se leen.
 
 ## Orden de trabajo
 
@@ -136,7 +140,9 @@ después.
      aquí solo hay recompilaciones.
 4. **`arcade`**: la lista, las ROMs, recompilar y lanzar. Cada juego se sigue pudiendo compilar con CMake y abrir directo.
    - *Hecho (25 de diciembre de 2026):* prepara y abre los diez juegos; con las mismas entradas guardan el mismo estado que
-     compilados a mano. Quedan «Volver al launcher» con «Continuar», leer `.zip` y probarlo en macOS.
+     compilados a mano. Quedan «Volver al launcher» con «Continuar» y probarlo en macOS.
+   - *Hecho (26 de diciembre de 2026):* `arcade` y los juegos leen las ROM de los `.zip` merged, split y non-merged. Los 195 sets de los
+     catorce juegos quedan en memoria igual que desde los archivos sueltos.
 
 Los programas sin ventana (`<id>run`) se quedan hasta que el ejecutable de cada juego dé sus mismos
 volcados.
