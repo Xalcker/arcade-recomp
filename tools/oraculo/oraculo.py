@@ -389,6 +389,62 @@ def comparar(a, b):
     return r
 
 
+def _comparar_de_paso(ruta_a, ruta_b):
+    """Lo mismo que `comparar` si los registros de los dos archivos son iguales línea a línea, sin guardar los eventos: los de una partida larga, dos
+    veces, no caben en la memoria. None si algo difiere o no se puede hacer así, y entonces se comparan como siempre."""
+    a, b = Volcado(ruta_a), Volcado(ruta_b)
+    cuentas, conocidos = {}, {}         # {flujo: {cuadro: eventos}}; {(tipo, lo que sigue al cuadro): sus cuentas}
+    ultimo = 0
+    with open(ruta_a, encoding="utf-8", errors="replace") as fa, open(ruta_b, encoding="utf-8", errors="replace") as fb:
+        def cabecera(v, f):
+            for n, linea in enumerate(f, 1):
+                if linea[:1] != "#":
+                    return n, linea
+                if n == 1 and linea.split() != ["#", "oraculo", str(FORMATO)]:
+                    return n, None
+                v._meta(n, linea, False)
+            return 0, None
+        (n, la), (_, lb) = cabecera(a, fa), cabecera(b, fb)
+        if la is None or a.regiones != b.regiones or a.observas != b.observas or a.hash != b.hash or a.fin or b.fin:
+            return None
+        while la == lb and la[:1] in ("W", "R", "H"):
+            tipo, _, resto = la.partition(" ")
+            numero, _, resto = resto.partition(" ")
+            suyas = conocidos.get((tipo, resto))
+            if suyas is None or not _RE_NUM.match(numero):
+                # La primera vez que sale, se valida como al leerlo
+                cuadro = a._registro(n, la.rstrip("\n"))
+                a.registros.clear()
+                if a.eventos:
+                    suyas = conocidos[tipo, resto] = cuentas.setdefault(a._observa_de(a.eventos.pop())[:4], {})
+            else:
+                cuadro = int(numero)
+            if cuadro < ultimo or (suyas is None and cuadro in b.hashes):
+                return None
+            ultimo = cuadro
+            if suyas is None:
+                b.hashes[cuadro] = a.hashes[cuadro]
+            else:
+                suyas[cuadro] = suyas.get(cuadro, 0) + 1
+            la, lb, n = next(fa, ""), next(fb, ""), n + 1
+        # Lo que queda tiene que ser el pie de cada uno, y nada más
+        for v, f, linea in ((a, fa, la), (b, fb, lb)):
+            if linea.split()[:2] != ["#", "fin"] or next(f, ""):
+                return None
+            v._meta(n, linea, True)
+    r = comparar(a, b)
+    for clave, flujo in zip(sorted({o[:4] for o in a.observas}), r["flujos"]):
+        hay = sum(cuantos for cuadro, cuantos in cuentas.get(clave, {}).items() if cuadro <= r["limite"])
+        primeras = next(o.primeras for o in a.observas if o[:4] == clave)
+        flujo["eventos_a"] = flujo["eventos_b"] = hay if primeras is None else min(hay, primeras)
+    return r
+
+
+def comparar_archivos(ruta_a, ruta_b):
+    """`comparar` con las rutas de los dos volcados."""
+    return _comparar_de_paso(ruta_a, ruta_b) or comparar(Volcado.leer(ruta_a), Volcado.leer(ruta_b))
+
+
 def informe(r, salida):
     p = lambda s="": print(s, file=salida)
     p("A: %s" % r["a"])
@@ -798,7 +854,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         if args.orden == "comparar":
-            r = comparar(Volcado.leer(args.a), Volcado.leer(args.b))
+            r = comparar_archivos(args.a, args.b)
             if args.json:
                 json.dump(r, sys.stdout, indent=2, ensure_ascii=False)
                 print()

@@ -207,6 +207,42 @@ H 3 55555555 66666666
         self.assertTrue(any("1fca" in x and "solo está" in x for x in r["avisos"]))
 
 
+class DePaso(Base):
+    """Comparar sin cargar los eventos da lo mismo que cargándolos, y solo se hace si los registros son iguales."""
+
+    def rutas(self, a, b):
+        return self.escribir("a.txt", a), self.escribir("b.txt", b)
+
+    def test_si_son_iguales_da_lo_mismo(self):
+        cola = CUERPO_BASE + "W 4 main 1fc6 01\nR 4 main 1f81 01\n"          # el cuadro que quedó a medias no cuenta
+        muchos = "W 0 main 1fc6 00\n" * 5 + "W 0 main 1fc7 -\n" + CUERPO_BASE.replace("R 0 main 1f81 ef\n", "")
+        otro_pie = "# fin cuadros 3 fotogramas 9\n"
+        for a, b in ((volcado("mame", CUERPO_BASE), volcado("recomp", CUERPO_BASE, otro_pie)),
+                     (volcado("mame", cola), volcado("recomp", cola)), (volcado("mame", muchos), volcado("recomp", muchos)),
+                     (volcado("mame", CUERPO_BASE), volcado("recomp", CUERPO_BASE, "# fin cuadros 2 fotogramas 3\n"))):
+            with self.subTest(b=b[-80:]):
+                rutas = self.rutas(a, b)
+                de_paso = oraculo._comparar_de_paso(*rutas)
+                self.assertEqual(de_paso, oraculo.comparar(*map(oraculo.Volcado.leer, rutas)))
+                self.assertTrue(de_paso["iguales"] and all(f["eventos_a"] for f in de_paso["flujos"]))
+
+    def test_si_algo_difiere_se_compara_como_siempre(self):
+        a = volcado("mame", CUERPO_BASE)
+        for b in (volcado(cuerpo=CUERPO_BASE.replace("W 1 main 1fc6 80", "W 1 main 1fc6 81")), volcado(cuerpo=CUERPO_BASE + "W 3 main 1fc6 81\n"),
+                  volcado(cuerpo=CUERPO_BASE, pie=""), volcado(cuerpo=CUERPO_BASE, cabecera=CABECERA.replace("fnv1a32", "adler32")),
+                  volcado(cuerpo=CUERPO_BASE, cabecera=CABECERA + "# observa R main 1fca 1fca\n")):
+            with self.subTest(b=b[-60:]):
+                rutas = self.rutas(a, b)
+                self.assertIsNone(oraculo._comparar_de_paso(*rutas))
+                self.assertEqual(oraculo.comparar_archivos(*rutas), oraculo.comparar(*map(oraculo.Volcado.leer, rutas)))
+
+    def test_lo_mal_formado_sigue_siendo_un_error(self):
+        for malo in ("W 1 main 1fc6 8\n", "W 1 main 2000 80\n", "H 1 11111111\n", "W 1 main 1fc6 80\nW 0 main 1fc6 80\n", "X 1\n",
+                     "H 1 11111111 22222222\nH 1 11111111 22222222\n"):
+            with self.subTest(malo=malo), self.assertRaises(oraculo.ErrorFormato):
+                oraculo.comparar_archivos(*self.rutas(volcado("mame", malo), volcado("recomp", malo)))
+
+
 class Legado(Base):
     LEGADO_RECOMP = ("# simpsons (recompilador): hash FNV-1a de 32 bits\nW 0 1FC6 00\nW 0 1FC7 00\nI 0\n"
                      "H 1 0f3e92aa 91c0d3b7\nW 1 1FC6 80\nI 1\n# cuadros 1, fotogramas 3\n")
