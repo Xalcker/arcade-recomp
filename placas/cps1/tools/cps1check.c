@@ -99,7 +99,13 @@ static void sondear_ram(void)
 static void palabras(FILE *f, const char *nombre, u32 desde, int n)
 {
     fprintf(f, "%s", nombre);
-    for (int i = 0; i < n; i++) fprintf(f, " %04x", m68k_rd16(&placa, desde + 2u * (u32)i));
+    for (int i = 0; i < n; i++) {
+        const u32 a = desde + 2u * (u32)i;
+        /* sin IN2, ese registro no se mira en MAME (perfil_es.lua dice por qué); el CPS Changer sí tiene el puerto, sin botones */
+        const int sin_in2 = placa.placa->in2_forma == CPS1_IN2_NADA && !placa.placa->extra[0] && !placa.placa->changer;
+        if (sin_in2 && (a == 0x800176 || a == 0x8001F6)) fprintf(f, " ----");
+        else fprintf(f, " %04x", m68k_rd16(&placa, a));
+    }
     fputc('\n', f);
 }
 
@@ -134,6 +140,17 @@ static void boton(const char *nombre, int pulsado)
         if (strcmp(nombre + 3, B[i].nombre) == 0) cps1_pulsar(&placa, j, B[i].bit, pulsado);
 }
 
+/* ¿Se ve la moneda j (desde 0) con ese valor en un registro del CPS-B y FFFF en los demás? */
+static int moneda_extra(int j, int reg, unsigned valor)
+{
+    for (int r = 0; r < 32; r++) m68k_wr16(&placa, 0x800140u + 2u * (u32)r, r == reg ? (u16)valor : 0xFFFFu);
+    cps1_es_vblank(&placa);
+    cps1_pulsar_monedas(&placa, (u8)(1u << j), 1);
+    const int se_ve = !(m68k_rd16(&placa, 0x800000u + placa.placa->extra[j - 2]) & 0x40);
+    cps1_pulsar_monedas(&placa, (u8)(1u << j), 0);
+    return se_ve;
+}
+
 static int perfil(const char *ruta)
 {
     FILE *f = fopen(ruta, "wb");
@@ -159,15 +176,19 @@ static int perfil(const char *ruta)
     static const char *const NORMAL[] = {
         "p1.aba", "p1.arr", "p1.b1", "p1.b2", "p1.b3", "p1.b4", "p1.b5", "p1.b6", "p1.der", "p1.izq", "p1.moneda", "p1.start",
         "p2.aba", "p2.arr", "p2.b1", "p2.b2", "p2.b3", "p2.b4", "p2.b5", "p2.b6", "p2.der", "p2.izq", "p2.moneda", "p2.start",
+        "p3.aba", "p3.arr", "p3.b1", "p3.b2", "p3.der", "p3.izq", "p3.moneda", "p3.start",
+        "p4.aba", "p4.arr", "p4.b1", "p4.b2", "p4.der", "p4.izq", "p4.moneda", "p4.start",
         "prueba", "servicio",
     };
     for (size_t i = 0; i < sizeof NORMAL / sizeof NORMAL[0]; i++) {
         const char *n = NORMAL[i];
         if (placa.placa->changer && n[0] != 'p') continue;
-        if (placa.placa->changer && n[1] == 'r') continue;          /* «prueba» */
+        if ((placa.placa->changer || placa.placa->sin_prueba) && n[1] == 'r') continue;     /* «prueba» */
+        if ((n[1] == '3' && !placa.placa->extra[0]) || (n[1] == '4' && !placa.placa->extra[1])) continue;
         /* Sin IN2, el set tiene tres botones: los juegos como ffight no tienen B4 a B6 */
         if (!placa.placa->changer && placa.placa->in2_forma == CPS1_IN2_NADA && n[0] == 'p' && n[3] == 'b' && n[4] >= '4')
             continue;
+        if (placa.placa->botones && n[0] == 'p' && n[3] == 'b' && n[4] > '0' + placa.placa->botones) continue;
         int es_moneda = strstr(n, "moneda") != NULL;
         for (int paso = es_moneda ? 0 : 1; paso < 2; paso++) {
             unsigned bloqueo = paso ? 0x0C00u : 0u;
@@ -188,6 +209,20 @@ static int perfil(const char *ruta)
             fputc('\n', f);
             boton(n, 0);
         }
+    }
+    /* qué registro del CPS-B cierra las monedas 3 y 4, y con qué bits */
+    for (int j = 2; j < 4; j++) {
+        if (!placa.placa->extra[j - 2]) continue;
+        fprintf(f, "cierra p%d.moneda ", j + 1);
+        const char *sep = "";
+        for (int r = 0; r < 32; r++) {
+            if (moneda_extra(j, r, 0)) continue;
+            unsigned bits = 0;
+            for (int b = 0; b < 16; b++) if (!moneda_extra(j, r, 0xFFFFu ^ (1u << b))) bits |= 1u << b;
+            fprintf(f, "%s%06x:%04x", sep, (unsigned)(0x800140u + 2u * (u32)r), bits);
+            sep = " ";
+        }
+        fputc('\n', f);
     }
     fprintf(f, "fin\n");
     return fclose(f) != 0;

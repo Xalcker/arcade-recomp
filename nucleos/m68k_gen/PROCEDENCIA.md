@@ -33,6 +33,9 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 - Una ranura marcada solo porque otra tabla apuntó ahí no corta una tabla.
 - Rutinas que el programa arma en RAM (`copias`): la placa las reconoce, se traducen en su dirección de RAM y el despachador
   solo las usa mientras la memoria tenga esos bytes; si no, las hace el intérprete.
+- Un salto cuyo destino es la suma de dos campos de un objeto, la base y el desplazamiento (`ghouls`, 27 de diciembre de 2026): el
+  despachador dice qué campos son, y el destino sale de lo que el programa escribe en ellos. Solo cambia el código generado de los juegos
+  que tienen esa forma.
 
 Y una que pidió el build: los archivos se escriben en binario (LF en todos los sistemas) y el que sale igual no se reescribe, así
 que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cmake`.

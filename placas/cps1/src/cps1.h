@@ -57,7 +57,7 @@ enum {
     CPS1_B1 = 0x010, CPS1_B2 = 0x020, CPS1_B3 = 0x040, CPS1_B4 = 0x080, CPS1_B5 = 0x100, CPS1_B6 = 0x200,
     CPS1_START = 0x400
 };
-#define CPS1_JUGADORES 2
+#define CPS1_JUGADORES 4        /* el 3 y el 4, solo en las placas que los tienen (Cps1Placa.extra) */
 
 struct Cps1Placa;               /* cps1_es.h */
 struct Cps1VideoCfg;            /* cps1_video.h */
@@ -92,6 +92,7 @@ typedef struct Cps1 {
     u8   servicio, prueba;
     u8   ctl_monedas;           /* byte alto de 0x800030: contadores (bits 0-1) y entrada de monedas abierta (bits 2-3) */
     u8   monedas_abiertas;      /* ctl_monedas en el último vblank: ahí decide MAME si la moneda que entra se ve */
+    u8   ctl_extra, extra_abiertas;     /* lo mismo para las monedas 3 y 4 (Cps1Placa.extra_cierre) */
     u16  cps_a[0x20];
     u16  cps_b[0x20];
     u8   latch[2];              /* órdenes para el Z80 (0x800181 y 0x800189) */

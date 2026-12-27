@@ -3,18 +3,20 @@
 
     python placas/cps1/tools/medir_juego.py ID --rompath RUTA [--mame RUTA] [-o ARCHIVO]
 
-Los sets y el tamaño de los gráficos salen de su ficha.md. Lo demás se mide, con el juego quieto y sin leer el código de MAME:
+Los sets salen de su ficha.md. Lo demás se mide, con el juego quieto y sin leer el código de MAME:
 
   mame/perfil_es.lua     qué contesta cada palabra de la E/S y dónde aparece cada botón
+  mame/volcar_regiones.lua  qué ROM del programa entran sin intercambiar sus bytes, que `mame -listxml` no lo dice (va a tools/rarezas.py)
   mame/medir_video.lua   qué registros del CPS-B mandan en la paleta, en las capas y en la prioridad, y qué loseta sale con cada código
 
-Los sets que miden igual van en la misma fila. Lo que la placa no sabe hacer (más de dos jugadores, un botón que no conoce, un CPS-B que no
+Los sets que miden igual van en la misma fila. Lo que la placa no sabe hacer (más de cuatro jugadores, un botón que no conoce, un CPS-B que no
 contesta) es un error que lo nombra, y no se escribe nada. Con MAME_GUARDADO, lo que deja MAME no se repite.
 Solo biblioteca estándar.
 """
 import argparse
 import concurrent.futures
 import functools
+import hashlib
 import json
 import os
 import re
@@ -26,8 +28,10 @@ PLACA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAIZ = os.path.dirname(os.path.dirname(PLACA))
 sys.path.insert(0, os.path.join(RAIZ, "tools", "alta"))
 sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
+sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tools"))
 import comun  # noqa: E402
 import mame_guardado  # noqa: E402
+import sets_desde_ficha  # noqa: E402
 from comun import ErrorHerramienta  # noqa: E402
 
 ANCHO, ALTO = 384, 224
@@ -56,17 +60,45 @@ def medir_en_mame(mame, rompath, set_, padre, guion, segundos, archivos):
         return res
 
 
+# -- Las ROM del programa -------------------------------------------------------------------------------------------------------
+def sueltas(roms):
+    """Los archivos del programa que no van en pareja, un byte cada uno: la ficha no dice en qué orden entran sus bytes."""
+    prog = [r for r in roms if r.region == "maincpu" and r.estado != "nodump"]
+    sitios = {(int(r.offset or "0", 16), r.tam) for r in prog}
+    return [r for r in prog if (int(r.offset or "0", 16) ^ 1, r.tam) not in sitios]
+
+
+def derechas(roms, region):
+    """De esos, los que en la región de MAME están tal como en el archivo, por su SHA-1. Lo normal es que vayan intercambiados."""
+    res = []
+    for r in sueltas(roms):
+        desp = int(r.offset or "0", 16)
+        if hashlib.sha1(region[desp:desp + r.tam]).hexdigest() == r.sha1:
+            res.append(r.nombre)
+    return tuple(res)
+
+
+def rarezas_en_python(raras):
+    """El texto de juegos/<id>/tools/rarezas.py."""
+    filas = "".join('    "%s": {"sin_intercambio": (%s,)},\n' % (s, ", ".join('"%s"' % n for n in v)) for s, v in raras.items())
+    return ('"""Lo que MAME carga distinto de lo normal en cada set (placas/cps1/tools/regiones.py). Lo escribió\n'
+            'placas/cps1/tools/medir_juego.py comparando con la región que arma MAME 0.289."""\n\nRAREZAS = {\n%s}\n' % filas)
+
+
 # -- La E/S --------------------------------------------------------------------------------------------------------------------
 def leer_perfil(texto):
-    """({nombre: palabras}, {botón: [(dirección, en reposo, pulsado)]}) de perfil.txt; las monedas, sin el bloqueo."""
+    """({nombre: palabras}, {botón: [(dirección, en reposo, pulsado)]}) de perfil.txt; las monedas, sin el bloqueo. Lo que cierra las monedas 3
+    y 4 va en palabras["cierra"]: {botón: [(registro, bits)]}."""
     palabras, botones = {}, {}
     for linea in texto.splitlines():
         partes = linea.split()
         if partes[0] == "boton":
             if partes[2] != "0000":
                 botones[partes[1]] = [(int(x[:6], 16) - 0x800000, int(x[7:11], 16), int(x[12:16], 16)) for x in partes[3:]]
+        elif partes[0] == "cierra":
+            palabras.setdefault("cierra", {})[partes[1]] = [(int(x[:6], 16) - 0x800000, int(x[7:], 16)) for x in partes[2:]]
         elif partes[0] not in ("prot", "fin"):
-            palabras[partes[0]] = [int(x, 16) for x in partes[1:]]
+            palabras[partes[0]] = [None if x == "----" else int(x, 16) for x in partes[1:]]        # ----: no se leyó
     if not texto.rstrip().endswith("fin"):
         raise ErrorHerramienta("el perfil de la E/S no llegó al final")
     return palabras, botones
@@ -74,37 +106,48 @@ def leer_perfil(texto):
 
 def multiplicador(a, b):
     """(factor, factor, mitad baja, mitad alta) del CPS-B, en desplazamientos: lo que contesta con un primo en cada registro (a) y con el
-    primo por 257 (b). None si no multiplica."""
+    primo por 257 (b). None si no multiplica; la mitad alta es SIN en los que no la contestan."""
     for lo in range(32):
         for i in range(32):
             for j in range(i + 1, 32):
                 p = PRIMOS[i] * PRIMOS[j]
                 if a[lo] == p & 0xFFFF and b[lo] == p * 257 * 257 & 0xFFFF:
-                    for hi in range(32):
-                        if hi != lo and a[hi] == p >> 16 and b[hi] == p * 257 * 257 >> 16 & 0xFFFF:
-                            return tuple(2 * x for x in (i, j, lo, hi))
+                    altas = [2 * hi for hi in range(32) if hi != lo and a[hi] == p >> 16 and b[hi] == p * 257 * 257 >> 16 & 0xFFFF]
+                    return 2 * i, 2 * j, 2 * lo, altas[0] if altas else SIN
     return None
+
+
+def jugador_extra(botones, j):
+    """Dónde va el jugador 3 o el 4, desde 0x800000, o None si el set no lo tiene. Su forma tiene que ser la que conoce la placa."""
+    suyos = {n[3:]: v for n, v in botones.items() if n.startswith("p%d." % j)}
+    if not suyos:
+        return None
+    bits = {"der": 0x01, "izq": 0x02, "aba": 0x04, "arr": 0x08, "b1": 0x10, "b2": 0x20, "moneda": 0x40, "start": 0x80}
+    sitio = suyos["der"][0][0] if suyos.get("der") else None
+    if set(suyos) != set(bits) or any(suyos[n] != [(sitio, 0xFF, 0xFF ^ bit)] for n, bit in bits.items()):
+        raise ErrorHerramienta("el jugador %d no va como la placa sabe: %s" % (j, "; ".join("%s %s" % x for x in sorted(suyos.items()))))
+    return sitio
 
 
 def es_de(texto):
     """Los campos de Cps1Placa de un set, en C, según su perfil.txt."""
     palabras, botones = leer_perfil(texto)
-    raros = sorted(n for n in botones if not re.fullmatch(r"p[12]\.(der|izq|aba|arr|b[1-6]|moneda|start)|prueba|servicio", n))
+    raros = sorted(n for n in botones if not re.fullmatch(r"p[1-4]\.(der|izq|aba|arr|b[1-6]|moneda|start)|prueba|servicio", n))
     if raros:
         raise ErrorHerramienta("controles que la placa no tiene: %s" % ", ".join(raros))
     faltan = [n for n in ("p1.der", "p1.start", "p1.moneda") if not botones.get(n)]
     if faltan:
         raise ErrorHerramienta("controles que no aparecen en la E/S: %s" % ", ".join(faltan))
-    a, b = palabras["cpsb140_a"], palabras["cpsb140_b"]
-    if a[1:] == [0] * 31:
+    if not any(palabras["cpsb140_a"][1:]):
         raise ErrorHerramienta("el CPS-B no contesta en 0x800140")
+    a, b = ([0xFFFF if x is None else x for x in palabras[n]] for n in ("cpsb140_a", "cpsb140_b"))
     campos = {"cpsb": "0x140"}
     if any(palabras["cpsb1c0_a"]):
         campos["cpsb_espejo"] = "0x1C0"
 
     mul, usados = multiplicador(a, b), set()
     if mul:
-        campos["mul"] = "{ %s }" % ", ".join("0x%02X" % x for x in mul)
+        campos["mul"] = "{ %s }" % ", ".join("CPS1_SIN" if x == SIN else "0x%02X" % x for x in mul)
         usados = {mul[2], mul[3]}
     elif a[0] == PRIMOS[0] ** 2 or a[0] == 0:
         campos["mul"] = "CPS1_CUADRADO"
@@ -114,6 +157,11 @@ def es_de(texto):
 
     p4 = botones.get("p1.b4", [])
     changer = bool(p4) and p4[0][0] < 8
+    n = sum(1 for k in (1, 2, 3) if botones.get("p1.b%d" % k))
+    if n < 3 and not changer:
+        if not n or not all(botones.get("p1.b%d" % (k + 1)) for k in range(n)):
+            raise ErrorHerramienta("los botones no son los primeros de tres: %s" % ", ".join(sorted(b for b in botones if b.startswith("p1.b"))))
+        campos["botones"] = str(n)
     in2 = p4[0] if p4 and not changer else None
     if in2:
         dir_, reposo, pulsado = in2
@@ -123,6 +171,19 @@ def es_de(texto):
         usados.add(dir_ - 0x140)
     else:
         campos["in2_forma"] = "CPS1_IN2_NADA"
+    extra = [jugador_extra(botones, j) for j in (3, 4)]
+    if any(extra):
+        campos["extra"] = "{ %s }" % ", ".join("0x%X" % (x or 0) for x in extra)
+        usados |= {x - 0x140 for x in extra if x}
+        cierra = [palabras.get("cierra", {}).get("p%d.moneda" % j, []) for j in (3, 4)]
+        registros = {r for c in cierra for r, _ in c}
+        if len(registros) > 1 or any(x and registros and not c or any(bits & ~0xFF or not bits for _, bits in c) for x, c in zip(extra, cierra)):
+            raise ErrorHerramienta("las monedas 3 y 4 no se cierran como la placa sabe: %s" % palabras["cierra"])
+        if registros:
+            campos["extra_cierre"] = "0x%X" % registros.pop()
+            campos["extra_abre"] = "{ %s }" % ", ".join("0x%02X" % (c[0][1] if c else 0) for c in cierra)
+    if not botones.get("prueba") and not changer:
+        campos["sin_prueba"] = "1"
 
     ids = [(2 * r, a[r]) for r in range(32) if a[r] != 0xFFFF and a[r] == b[r] and 2 * r not in usados]
     if len(ids) > 1:
@@ -142,7 +203,8 @@ def es_de(texto):
 
 # -- El dibujo -----------------------------------------------------------------------------------------------------------------
 def leer_video(texto):
-    """(registros del CPS-B, [(tipo, códigos)] de cada escena) de video.txt."""
+    """(registros del CPS-B, [(tipo, códigos)] de cada escena) de video.txt. La de las estrellas, en vez de códigos, lleva el fotograma y los
+    cuatro desplazamientos."""
     reg, escenas = {"prioridad": {}, "enciende": {}}, []
     for linea in texto.splitlines():
         que, *resto = linea.split()
@@ -179,12 +241,34 @@ def losetas_vistas(escenas, bin_):
     """{tipo: {código en unidades: (los bytes de ROM de esa loseta, si es la mitad derecha de su unidad)}}"""
     vistas, rojos = {t: {} for t in TIPOS}, bin_[2::4]
     for n, (tipo, codigos) in enumerate(escenas):
+        if tipo not in TIPOS:
+            continue
         cols, _, lado, unidades, _ = TIPOS[tipo]
         for i, codigo in enumerate(codigos):
             ini = n * ANCHO * ALTO + i // cols * lado * ANCHO + i % cols * lado
             loseta = b"".join(en_rom(rojos[f + k:f + k + 8]) for f in range(ini, ini + lado * ANCHO, ANCHO) for k in range(0, lado, 8))
             vistas[tipo][codigo * unidades] = loseta, tipo == "s1" and i % cols % 2 == 1
     return vistas
+
+
+def comprobar_estrellas(escenas, bin_, gfx):
+    """Las estrellas que se ven tienen que ser las que dibuja la placa (estrellas, en cps1_video.c): las del principio de los gráficos."""
+    for n, (tipo, valores) in enumerate(escenas):
+        if tipo != "estrellas":
+            continue
+        cuadro, x1, y1, x2, y2 = valores
+        esperadas = {}
+        for byte, color, dx, dy in ((4, 0xA00, x2, y2), (0, 0x800, x1, y1)):
+            for i in range(0x1000):
+                b = gfx[8 * i + byte]
+                x, y = (i // 256 * 32 + b % 32 - dx) % 512 - 64, (i % 256 - dy) % 256 - 16
+                if b % 32 != 15 and 0 <= x < ANCHO and 0 <= y < ALTO:
+                    esperadas[y * ANCHO + x] = color + b // 32 * 16 + ((cuadro - 1) // 16) % (15 if b & 0x80 else 16)
+        azul, verde, rojo = (bin_[4 * n * ANCHO * ALTO + k:4 * (n + 1) * ANCHO * ALTO:4] for k in range(3))
+        vistas = {i: (r // 17) << 8 | (g // 17) << 4 | b // 17 for i, (r, g, b) in enumerate(zip(rojo, verde, azul))
+                  if (r, g, b) != (0xBB, 0xFF, 0xFF)}
+        if not vistas or vistas != {i: c for i, c in esperadas.items() if c != 0xBFF}:
+            raise ErrorHerramienta("las estrellas no son las que dibuja la placa: se ven %d y tendrían que ser %d" % (len(vistas), len(esperadas)))
 
 
 class Graficos:
@@ -297,23 +381,32 @@ def catalogo():
 
 # -- El archivo ----------------------------------------------------------------------------------------------------------------
 UNO_A_LA_VEZ = threading.Lock()         # para que los sets iguales esperen al primero en vez de repetir la cuenta
-ORDEN = ("cpsb", "cpsb_espejo", "mul", "id_reg", "id", "in2", "in2_forma", "in0", "in1", "doble", "changer", "dip", "latch")
+ORDEN = ("cpsb", "cpsb_espejo", "mul", "id_reg", "id", "in2", "in2_forma", "in0", "in1", "doble", "botones", "changer", "extra",
+         "extra_cierre", "extra_abre", "sin_prueba", "dip", "latch")
 
 
 def medir_set(mame, rompath, set_, padre):
-    """(E/S en C, CPS-B, mapeador, bits de las estrellas) de un set."""
+    """((E/S en C, CPS-B, mapeador, bits que encienden las estrellas), tamaño de la región de gráficos) de un set."""
     try:
         es = es_de(medir_en_mame(mame, rompath, set_, padre, "perfil_es.lua", 20, ["perfil.txt"])["perfil.txt"].decode())
         v = medir_en_mame(mame, rompath, set_, padre, "medir_video.lua", 200, ["video.txt", "escenas.bin", "gfx.bin"])
         reg, escenas = leer_video(v["video.txt"].decode())
+        comprobar_estrellas(escenas, v["escenas.bin"], v["gfx.bin"])
         with UNO_A_LA_VEZ:
             tam, rangos = mapa_de(tuple((t, tuple(c)) for t, c in escenas), v["escenas.bin"], v["gfx.bin"])
         bancos, caben = capacidad()
         if len(rangos) > caben or max(r[3] for r in rangos) >= bancos:
             raise ErrorHerramienta("el mapeador no cabe en Cps1Mapa: %d rangos y %d bancos" % (len(rangos), max(r[3] for r in rangos) + 1))
-        return tuple((k, es[k]) for k in ORDEN if k in es), cpsb_de(reg), (tam, tuple(rangos)), reg.get("estrellas", [0])[0]
+        return (tuple((k, es[k]) for k in ORDEN if k in es), cpsb_de(reg), (tam, tuple(rangos)), reg.get("estrellas", [0])[0]), len(v["gfx.bin"])
     except ErrorHerramienta as e:
         raise ErrorHerramienta("%s: %s" % (set_, str(e).replace(set_ + ": ", "")))
+
+
+def derechas_de(mame, rompath, set_, padre, roms):
+    """Los archivos del programa de un set que entran sin intercambiar sus bytes."""
+    if not sueltas(roms):
+        return ()
+    return derechas(roms, medir_en_mame(mame, rompath, set_, padre, "volcar_regiones.lua", 1, ["maincpu.bin"])["maincpu.bin"])
 
 
 def mapa_en_c(nombre, mapa):
@@ -343,8 +436,8 @@ def en_lineas(sets, ancho=100):
 def archivo(titulo, medidas, gfx_tam):
     """El texto de <id>_juego.c. `medidas` es {set: lo que da medir_set}, con el padre primero."""
     conocidos, cpsb, mapas, filas = catalogo(), {}, {}, {}
-    for s, (es, chip, mapa, _) in medidas.items():
-        filas.setdefault((es, chip, mapa), []).append(s)
+    for s, (es, chip, mapa, estrellas) in medidas.items():
+        filas.setdefault((es, chip, mapa, estrellas), []).append(s)
         if chip not in conocidos and chip not in cpsb:
             cpsb[chip] = "CPSB" + ("_%d" % (len(cpsb) + 1) if cpsb else "")
         if mapa not in mapas:
@@ -356,7 +449,7 @@ def archivo(titulo, medidas, gfx_tam):
         partes.append("/* El CPS-B, si no es de los que la placa ya conoce */\n" + "\n".join(cpsb_en_c(n, c) for c, n in cpsb.items()))
     partes.append("/* En qué banco de los gráficos cae cada código de cada plano */\n" + "\n".join(mapa_en_c(n, m) for m, n in mapas.items()))
     perfiles = []
-    for (es, chip, mapa), sets in filas.items():
+    for (es, chip, mapa, estrellas), sets in filas.items():
         lineas, linea = [], ""
         for k, v in es:
             campo = ".%s = %s" % (k, v)
@@ -365,21 +458,22 @@ def archivo(titulo, medidas, gfx_tam):
                 linea = ""
             linea += campo + ", "
         lineas.append(linea.rstrip(", "))
-        perfiles.append("    { .sets = %s,\n      .es = { %s },\n      .video = { .cpsb = &%s, .mapa = &%s } }," % (
-            en_lineas(sets), "\n              ".join(x.rstrip() for x in lineas), conocidos.get(chip) or cpsb[chip], mapas[mapa]))
+        perfiles.append("    { .sets = %s,\n      .es = { %s },\n      .video = { .cpsb = &%s, .mapa = &%s%s } }," % (
+            en_lineas(sets), "\n              ".join(x.rstrip() for x in lineas), conocidos.get(chip) or cpsb[chip], mapas[mapa],
+            ", .estrellas = 0x%02X" % estrellas if estrellas else ""))
     partes.append("static const Cps1Perfil PERFILES[] = {\n%s\n};" % "\n".join(perfiles))
     partes.append("const Cps1Juego cps1_juego = { &cps1_roms, 0x%X, PERFILES, ROM_N(PERFILES) };" % gfx_tam)
     return "\n\n".join(partes) + "\n"
 
 
 def leer_ficha(id_):
-    """(título, sets con el padre primero)"""
+    """(título, {set: sus ROM} con el padre primero)"""
     with open(os.path.join(RAIZ, "juegos", id_, "ficha.md"), encoding="utf-8") as f:
         _, campos, sets, errores = comun.parsear_ficha(f.read())
     if errores:
         raise ErrorHerramienta("; ".join(errores[:3]))
     tabla, _ = comun.tabla_de_sets(campos.get("Sets", ""))
-    return re.sub(r" \([^()]*\)$", "", tabla[id_].titulo), sorted(sets, key=lambda s: (s != id_, s))
+    return re.sub(r" \([^()]*\)$", "", tabla[id_].titulo), {s: sets[s][1] for s in sorted(sets, key=lambda s: (s != id_, s))}
 
 
 def main(argv=None):
@@ -399,12 +493,16 @@ def main(argv=None):
         mame = comun.encontrar_mame(args.mame)
         titulo, sets = leer_ficha(args.id)
         elegidos = [s for s in sets if not args.set or s in args.set]
-        medidas, errores = {}, {}
+        medidas, errores, gfx_tam = {}, {}, 0
         with concurrent.futures.ThreadPoolExecutor(args.hilos) as hilos:
+            orden = {s: hilos.submit(derechas_de, mame, args.rompath, s, args.id, sets[s]) for s in elegidos}
             futuros = {s: hilos.submit(medir_set, mame, args.rompath, s, args.id) for s in elegidos}
             for s, f in futuros.items():
                 try:
-                    medidas[s] = f.result()
+                    (medidas[s], tam), orden[s] = f.result(), orden[s].result()
+                    gfx_tam = gfx_tam or tam
+                    if tam != gfx_tam:          # Cps1Juego lleva uno solo
+                        raise ErrorHerramienta("%s: su región de gráficos mide 0x%X y la de los demás 0x%X" % (s, tam, gfx_tam))
                 except ErrorHerramienta as e:
                     errores[s] = str(e)
         if args.fallidos:
@@ -412,34 +510,27 @@ def main(argv=None):
                 json.dump(errores, f, ensure_ascii=False)
         if errores:
             raise ErrorHerramienta("\n       ".join(errores.values()))
-        con_estrellas = [s for s, m in medidas.items() if m[3]]
-        texto = archivo(titulo, medidas, tam_gfx(args.id))
+        texto = archivo(titulo, medidas, gfx_tam)
         ruta = args.salida or (None if args.set else os.path.join(RAIZ, "juegos", args.id, "src", args.id + "_juego.c"))
         if ruta:
             with open(ruta, "w", encoding="utf-8", newline="\n") as f:
                 f.write(texto)
+            if not args.salida:
+                raras = {s: v for s, v in orden.items() if v}
+                de_rarezas = os.path.join(RAIZ, "juegos", args.id, "tools", "rarezas.py")
+                if raras or os.path.exists(de_rarezas):
+                    os.makedirs(os.path.dirname(de_rarezas), exist_ok=True)
+                    with open(de_rarezas, "w", encoding="utf-8", newline="\n") as f:
+                        f.write(rarezas_en_python(raras))
+                    sets_desde_ficha.main([args.id])
             print("ESCRITO %s: %d sets en %d filas" % (os.path.relpath(ruta, RAIZ) if not args.salida else ruta, len(medidas),
                                                         texto.count(".sets = ")))
         else:
             print(texto)
-        if con_estrellas:
-            print("aviso: el CPS-B enciende una capa de estrellas, que la placa no dibuja: %s" % " ".join(con_estrellas))
     except (ErrorHerramienta, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     return 0
-
-
-def tam_gfx(id_):
-    """El tamaño de la región de gráficos, como lo pone tools/alta/nuevo_juego.py."""
-    import nuevo_juego
-    with open(os.path.join(RAIZ, "juegos", id_, "ficha.md"), encoding="utf-8") as f:
-        _, _, sets, _ = comun.parsear_ficha(f.read())
-
-    class Maquina:
-        def __init__(self, nombre, roms):
-            self.nombre, self.roms = nombre, roms
-    return next(r.tam for r in nuevo_juego.regiones_de([Maquina(s, roms) for s, (_, roms) in sets.items()]) if r.nombre == "gfx")
 
 
 if __name__ == "__main__":

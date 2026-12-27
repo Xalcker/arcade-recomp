@@ -36,7 +36,7 @@ typedef struct {
     int n_perfiles;
 } Cps1Juego;
 
-extern const ArcadeMaquina cps1_10mhz, cps1_12mhz;
+extern const ArcadeMaquina cps1_10mhz, cps1_12mhz, cps1_10mhz_270, cps1_12mhz_270;
 extern const ArcadeSets cps1_roms;      /* juegos/<id>/src/<id>_sets.c, generado */
 extern const Cps1Juego cps1_juego;      /* juegos/<id>/src/<id>_juego.c */
 

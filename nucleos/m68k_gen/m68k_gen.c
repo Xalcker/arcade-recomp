@@ -268,6 +268,55 @@ static void scan_ptr_table(u32 src_off, u32 src_addr, u32 base)
     cur_how = saved;
 }
 
+/* Un objeto que guarda la base de sus rutinas y, aparte, el desplazamiento de la que le toca (ghouls, $00DFF6: movea.l $34(a1),a0 /
+ * adda.w $3C(a1),a0 / jmp (a0)). El despachador dice en qué campos van; quien los llena (move.l #base,$34(a1) / move.w #desp,$3C(a1)), a
+ * dónde se salta */
+static struct { u16 base, desp; } objetos[8];
+static int nobjetos;
+
+static int despachador_de_objetos(int h, int reg)
+{
+    if (h < 2) return 0;
+    u32 o1 = hist[h - 1], o2 = hist[h - 2];
+    int an = romw(o1) & 7;
+    if (romw(o1) != (u16)(0xD0E8 | reg << 9 | an) || romw(o2) != (u16)(0x2068 | reg << 9 | an)) return 0;
+    u16 base = romw(o2 + 2), desp = romw(o1 + 2);
+    for (int i = 0; i < nobjetos; i++) if (objetos[i].base == base && objetos[i].desp == desp) return 1;
+    if (nobjetos < (int)(sizeof objetos / sizeof objetos[0])) {
+        objetos[nobjetos].base = base;
+        objetos[nobjetos++].desp = desp;
+    }
+    return 1;
+}
+
+#define OBJETO_CERCA 64     /* bytes entre las dos escrituras, en cualquier orden */
+
+static void scan_objetos(void)
+{
+    cur_how = HOW_TABLE;
+    cur_from = NO_PARENT;
+    for (int i = 0; i < nobjetos; i++) {
+        u32 base[8], de_base[8], de_desp[8];
+        u16 desp[8];
+        for (int an = 0; an < 8; an++) de_base[an] = de_desp[an] = NO_PARENT;
+        for (u32 o = 0; (size_t)o + 8 <= prog_size; o += 2) {
+            u16 op = romw(o);
+            int an = op >> 9 & 7;
+            if (!is_ins[o >> 1]) continue;
+            if ((op & 0xF1FF) == 0x217C && romw(o + 6) == objetos[i].base) { base[an] = roml(o + 2); de_base[an] = o; }
+            else if ((op & 0xF1FF) == 0x317C && romw(o + 4) == objetos[i].desp) { desp[an] = romw(o + 2); de_desp[an] = o; }
+            else continue;
+            if (de_base[an] == NO_PARENT || de_desp[an] == NO_PARENT || o - de_base[an] > OBJETO_CERCA || o - de_desp[an] > OBJETO_CERCA) continue;
+            u32 t = base[an] + sx16(desp[an]);
+            long to = t >> 24 || (t & 1) || t < placa->codigo_desde ? -1 : gen_code_offset(t);
+            if (to < 0 || is_ins[to >> 1] || !plausible((u32)to, t, 0)) continue;
+            if (gen_op.detalles) printf("  $%06X: un objeto que va a $%06X + $%04X\n", o, base[an], desp[an]);
+            push_work((u32)to, t);
+            stat_table_entries++;
+        }
+    }
+}
+
 /* JMP/JSR con un operando que no es constante: ¿de qué tabla sale el destino? */
 /* ¿La tabla de desplazamientos es de registros de dos palabras? Otra MOVE.W de las de antes lee base+2 con su índice
  * (sf2hf, $0840B6: move.w tbl(pc,d0.w),d1 / move.w tbl+2(pc,d0.w),d0 / ... / jmp tbl(pc,d1.w)) */
@@ -320,6 +369,7 @@ static void analyze_indirect(u32 off, u32 addr, u16 op)
         u32 d = mode == 5 ? sx16(x) : 0, base, k;
         int sz = loaded_from_table(h, 1, reg, &base);
         if (sz == 2) { scan_ptr_table(off, addr, base); return; }
+        if (mode == 2 && despachador_de_objetos(h, reg)) return;
         /* lea tbl,a0 / move.w 0(a0,d0.w),d0 / lea 0(a0,d0.w),a0 / jsr (a0): desplazamientos desde tbl */
         for (int i = h - 1; !sz && i >= 0 && i >= h - 10; i--) {
             u32 o = hist[i];
@@ -563,6 +613,7 @@ static void discover(void)
         unsigned before = stat_insns;
         if (!gen_op.sin_sueltos && !gen_op.sin_tablas && !runs_done) { runs_done = 1; scan_pointer_runs(); }
         if (!gen_op.sin_sueltos && !anchors_done) { anchors_done = 1; scan_state_anchors(); }
+        scan_objetos();
         drain();
         if (stat_insns == before) break;
     }

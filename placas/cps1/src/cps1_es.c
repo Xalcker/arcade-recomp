@@ -28,7 +28,11 @@ void cps1_pulsar_monedas(Cps1 *g, u8 monedas, int pulsado)
     else g->monedas &= (u8)~monedas;
 }
 
-void cps1_es_vblank(Cps1 *g) { g->monedas_abiertas = g->ctl_monedas; }
+void cps1_es_vblank(Cps1 *g)
+{
+    g->monedas_abiertas = g->ctl_monedas;
+    g->extra_abiertas = g->ctl_extra;
+}
 
 /* Las palabras de entradas son activas en bajo */
 static u16 palabra(const Cps1Placa *p, u8 v) { return (u16)(v << 8 | (p->doble ? v : 0xFF)); }
@@ -37,7 +41,7 @@ static u16 in0(const Cps1 *g)
 {
     const Cps1Placa *p = g->placa;
     unsigned v = 0;
-    for (int j = 0; j < CPS1_JUGADORES; j++) {
+    for (int j = 0; j < 2; j++) {
         if (g->pulsado[j] & CPS1_START) v |= 0x10u << j;
         if (p->changer) {
             if (g->pulsado[j] & CPS1_B5) v |= 0x01u << j;
@@ -49,14 +53,15 @@ static u16 in0(const Cps1 *g)
     }
     if (!p->changer) {
         if (g->servicio) v |= 0x04u;
-        if (g->prueba) v |= 0x40u;
+        if (g->prueba && !p->sin_prueba) v |= 0x40u;
     }
     return palabra(p, (u8)~v);
 }
 
 static u16 in1(const Cps1 *g)
 {
-    unsigned visibles = g->placa->changer ? 0xFFu : 0x7Fu;
+    const int botones = g->placa->botones;
+    unsigned visibles = g->placa->changer ? 0xFFu : botones ? (0x10u << botones) - 1 : 0x7Fu;
     unsigned v = (g->pulsado[0] & visibles) | (g->pulsado[1] & visibles) << 8;
     return (u16)~v;
 }
@@ -64,13 +69,23 @@ static u16 in1(const Cps1 *g)
 static u16 in2(const Cps1 *g)
 {
     unsigned v = 0;
-    for (int j = 0; j < CPS1_JUGADORES; j++) v |= ((g->pulsado[j] >> 7) & 7u) << (4 * j);      /* B4, B5 y B6 */
+    for (int j = 0; j < 2; j++) v |= ((g->pulsado[j] >> 7) & 7u) << (4 * j);        /* B4, B5 y B6 */
     switch (g->placa->in2_forma) {
     case CPS1_IN2_BAJO:  return (u8)~v;
     case CPS1_IN2_ALTO:  return (u16)((u8)~v << 8 | 0xFF);
     case CPS1_IN2_DOBLE: return (u16)((u8)~v << 8 | (u8)~v);
     default:             return 0xFFFF;
     }
+}
+
+/* El jugador 3 o el 4 (j, desde 0) */
+static u16 extra(const Cps1 *g, int j)
+{
+    const Cps1Placa *p = g->placa;
+    unsigned v = g->pulsado[j] & 0x3Fu;
+    if ((g->monedas & (1u << j)) && (!p->extra_cierre || (g->extra_abiertas & p->extra_abre[j - 2]))) v |= 0x40u;
+    if (g->pulsado[j] & CPS1_START) v |= 0x80u;
+    return (u8)~v;
 }
 
 /* --- Bus --- */
@@ -87,6 +102,8 @@ static u16 cpsb_leer(const Cps1 *g, int reg)
 {
     const Cps1Placa *p = g->placa;
     if (p->in2_forma != CPS1_IN2_NADA && p->cpsb + reg == p->in2) return in2(g);
+    for (int k = 0; k < 2; k++)
+        if (p->extra[k] && p->cpsb + reg == p->extra[k]) return extra(g, 2 + k);
     if (reg == p->id_reg) return p->id;
     if (reg == p->mul[2] || reg == p->mul[3]) {
         u32 producto = (u32)g->cps_b[p->mul[0] / 2] * g->cps_b[p->mul[1] / 2];
@@ -131,7 +148,10 @@ void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
     if (!p) return;
     int reg = en_cpsb(p, desp);
     const Cps1VideoCfg *v = g->video;
-    if (reg >= 0) combinar(&g->cps_b[reg / 2], dato, mascara);
+    if (reg >= 0) {
+        combinar(&g->cps_b[reg / 2], dato, mascara);
+        if (p->extra_cierre && p->cpsb + reg == p->extra_cierre && (mascara & 0x00FF)) g->ctl_extra = (u8)dato;
+    }
     else if (desp >= 0x30 && desp < 0x38) { if (mascara & 0xFF00) g->ctl_monedas = (u8)(dato >> 8); }
     else if (desp >= 0x100 && desp < 0x140) cps_a_escribir(g, (desp - 0x100) / 2, dato, mascara);
     else if (desp >= p->latch && desp < p->latch + 0x10u) latch_escribir(g, desp >= p->latch + 8u, dato, mascara);

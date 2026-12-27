@@ -116,6 +116,7 @@ static void cargador(const char *dir)
     OK(g.gfx && g.gfx[TAM] == 0 && g.gfx[63] == 0);
     OK(g.ext == NULL);                          /* la RAM extra es solo de los sets que la piden */
     OK(g.placa == &perfiles[0].es && g.video == &perfiles[0].video && g.maquina == &cps1_12mhz);
+    OK(g.oki[0] == 0xFF && g.oki[CPS1_OKI_TAM - 1] == 0xFF && g.zrom[0] == 0);          /* no trae voces */
     OK(cps1_cargar_set(&g, &juego, dir, "nuevo", err, sizeof err) == 1);
     OK(strstr(err, "perfil") != NULL && strstr(err, "juegos/juego/src/juego_juego.c") != NULL);
     OK(cps1_cargar_set(&g, &juego, dir, "juegob", err, sizeof err) == 0 && g.ext != NULL && g.placa == &perfiles[1].es);
@@ -622,7 +623,28 @@ static void sonido_foto_hasta_el_temporizador(void)
     g.son->temp.a = 24;                         /* después: no cambia nada */
     cps1_sonido_foto(&g, 48);
     OK(g.son->zram_foto[0] == 0);
+    cps1_sonido_encender(&g);
+    g.son->zram[0] = 0;
+    g.son->temp.a = 24;                         /* a 17,05 ciclos del 68000 de una foto que también corta en el 17: todavía cuenta */
+    cps1_sonido_foto(&g, 50);
+    OK(g.son->zram_foto[0] == 0xAA);
     cps1_sonido_destruir(&g);
+}
+
+/* A los 499 s, el ciclo 1 787 052 033 del Z80 pasa del principio de la muestra 27 922 493 del YM2151 por 1,4 millonésimas; las horas de
+ * MAME van más que eso por detrás, y es de la anterior. Un ciclo después ya no */
+static void sonido_en_el_borde_de_una_muestra(void)
+{
+    static const u8 P[] = { 0x3A, 0x01, 0xF0, 0x18, 0xFE };     /* LD A,($F001): la lectura cae en el ciclo 10 */
+    for (unsigned mas = 0; mas < 2; mas++) {
+        sonar(P, sizeof P);
+        g.son->zreloj = 1787052023u + mas;
+        g.son->actualizaciones = 24961u;
+        g.son->ym_n = 27922490u;
+        cps1_sonido_hasta(&g, 4992399950u);     /* el 1 787 052 027 del Z80: solo esa instrucción */
+        OK(g.son->zreloj == 1787052036u + mas && g.son->ym_n == 27922493u + mas);
+        cps1_sonido_destruir(&g);
+    }
 }
 
 static void sonido_temporizador(void)
@@ -707,6 +729,7 @@ static void sonido(const char *dir)
     sonido_foto_con_el_tiempo_de_mame();
     sonido_foto_de_un_ldi();
     sonido_foto_hasta_el_temporizador();
+    sonido_en_el_borde_de_una_muestra();
     sonido_temporizador();
     sonido_oki();
     sonido_volcado(dir);
@@ -863,6 +886,58 @@ static void escena(const char *set)
 
 static void dibujar(void) { cps1_video_dibujar(&g, im); }
 
+/* Un juego de dos botones: el tercero no se ve en IN1. El 0 del perfil son los tres de siempre */
+static void botones(void)
+{
+    placa_de("ffight");
+    Cps1Placa dos = *g.placa;
+    dos.botones = 2;
+    cps1_pulsar(&g, 0, CPS1_B1 | CPS1_B2 | CPS1_B3 | CPS1_ARR, 1);
+    cps1_pulsar(&g, 1, CPS1_B3, 1);
+    OK(m68k_rd16(&g, 0x800000) == 0xBF87);
+    g.placa = &dos;
+    OK(m68k_rd16(&g, 0x800000) == 0xFFC7);
+}
+
+/* Los jugadores 3 y 4: todo lo suyo en el byte bajo de su registro, y nada en IN0 ni en IN1. A sus monedas no las cierra 0x800030 */
+static void tres_y_cuatro_jugadores(void)
+{
+    placa_de("ffight");
+    Cps1Placa cuatro = *g.placa;
+    cuatro.extra[0] = 0x176;
+    cuatro.extra[1] = 0x178;
+    cps1_pulsar(&g, 2, CPS1_DER | CPS1_B2 | CPS1_B3, 1);
+    cps1_pulsar(&g, 3, CPS1_ARR | CPS1_START, 1);
+    cps1_pulsar_monedas(&g, 4, 1);
+    OK(es(0x176) == 0xFFFF && es(0x178) == 0xFFFF);
+    g.placa = &cuatro;
+    OK(es(0x176) == 0x009E && es(0x178) == 0x0077);
+    OK(es(0x00) == 0xFFFF && es(0x18) == 0xFFFF);
+    g.prueba = 1;
+    OK(es(0x18) == 0xBFFF);
+    cuatro.sin_prueba = 1;
+    OK(es(0x18) == 0xFFFF);
+
+    /* el registro que las cierra: el byte bajo, un bit por moneda, y cuenta desde el vblank siguiente */
+    cuatro.extra_cierre = 0x174;
+    cuatro.extra_abre[0] = 0x02;
+    cuatro.extra_abre[1] = 0x08;
+    cps1_encender(&g);
+    cps1_pulsar_monedas(&g, 4 | 8, 1);
+    OK(es(0x176) == 0x00BF && es(0x178) == 0x00BF);     /* hasta que el juego lo escribe, abiertas */
+    m68k_wr16(&g, 0x800174, 0x0008);
+    OK(es(0x176) == 0x00BF);
+    cps1_es_vblank(&g);
+    OK(es(0x176) == 0x00FF && es(0x178) == 0x00BF);
+    m68k_wr8(&g, 0x800174, 0x02);                       /* el byte alto no cuenta */
+    cps1_es_vblank(&g);
+    OK(es(0x176) == 0x00FF && es(0x178) == 0x00BF);
+    m68k_wr8(&g, 0x800175, 0x02);
+    cps1_es_vblank(&g);
+    OK(es(0x176) == 0x00BF && es(0x178) == 0x00FF);
+    cps1_sonido_destruir(&g);
+}
+
 static void video(const char *dir)
 {
     gfx = malloc(GFX_TAM);
@@ -979,6 +1054,50 @@ static void video(const char *dir)
     OK(rgb(383, 223)[0] == 85);
     im->voltear = 0;
 
+    /* Las estrellas: detrás de todo, solo si el set las tiene y con su bit puesto. La 1 (página 4) tapa a la 2 (página 5) */
+    escena("sf2");
+    Cps1VideoCfg con_estrellas = *g.video;
+    con_estrellas.estrellas = 0x30;
+    memset(gfx, 0x0F, 0x8000);                          /* 15 en los cinco bits bajos: sin estrella */
+    gfx[8 * (2 * 256 + 16)] = 0x23;                     /* columna 2 de 32 píxeles y 3 más, línea 16, fila 1 de la paleta */
+    gfx[8 * (2 * 256 + 17)] = 0xE4;
+    gfx[8 * (2 * 256 + 18)] = 0xCF;
+    gfx[8 * (2 * 256 + 16) + 4] = 0x43;
+    gfx[8 * (2 * 256 + 19) + 4] = 0x45;
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0x10);
+    dibujar();
+    OK(en(3, 0) == 0xBFF);
+    g.video = &con_estrellas;
+    dibujar();
+    OK(en(3, 0) == 0x810 && en(4, 1) == 0x870 && en(15, 2) == 0xBFF && en(5, 3) == 0xA20 && en(4, 0) == 0xBFF);
+    g.cuadros = 15 * 16;                                /* el pen avanza cada 16 cuadros, contando el que se dibuja */
+    dibujar();
+    OK(en(3, 0) == 0x81E && en(4, 1) == 0x87E);
+    g.cuadros++;                                        /* y con el bit 7 da la vuelta a los 15 */
+    dibujar();
+    OK(en(3, 0) == 0x81F && en(4, 1) == 0x870);
+    g.cuadros = 0;
+    g.cps_a[CPSA_ESTRELLAS1_X] = 0x201;                 /* cada una con su desplazamiento */
+    g.cps_a[CPSA_ESTRELLAS2_X + 1] = 0x102;
+    dibujar();
+    OK(en(2, 0) == 0x810 && en(3, 0) == 0xBFF && en(5, 1) == 0xA20);
+    g.cps_a[CPSA_ESTRELLAS1_X] = g.cps_a[CPSA_ESTRELLAS2_X + 1] = 0;
+    g.paleta[0x810] = 0xFF00;
+    g.cps_a[CPSA_CONTROL] = 0x8000;                     /* con el volteo, un píxel más allá: 512 - x y 256 - y en vez de 511 y 255 */
+    dibujar();
+    OK(rgb(512 - 67 - 64, 256 - 16 - 16)[0] == 0);      /* ahí ya es la línea 224: no se ve */
+    gfx[8 * (2 * 256 + 20)] = 0x23;
+    dibujar();
+    OK(rgb(512 - 67 - 64, 256 - 20 - 16)[0] == 255 && rgb(511 - 67 - 64, 255 - 20 - 16)[0] == 0);
+    g.cps_a[CPSA_CONTROL] = 0;
+    g.cps_b[0x26 / 2] = capas(0, 2, 3, 1, 0);
+    dibujar();
+    OK(en(3, 0) == 0xBFF);
+    memset(gfx, 0xFF, 0x8000);
+    pen_en(128, 0, 1);                                  /* los sprites de antes */
+    pen_en(128, 15, 2);
+    pen_en(256, 0, 4);
+
     /* La paleta se copia al escribir su base: las páginas habilitadas en orden, saltando el hueco de las otras */
     escena("sf2");
     g.cps_b[0x30 / 2] = 0x05;
@@ -1077,6 +1196,8 @@ int main(int argc, char **argv)
     cuadros_y_volcado(argv[1]);
     sonido(argv[1]);
     estado();
+    botones();
+    tres_y_cuatro_jugadores();
     video(argv[1]);
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

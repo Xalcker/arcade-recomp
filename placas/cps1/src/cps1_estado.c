@@ -17,7 +17,7 @@ void cps1_estado(Cps1 *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
     e->magia = 0x53315043u;         /* «CP1S» */
-    e->version = 2;
+    e->version = 3;                 /* 3: cuatro jugadores */
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
 

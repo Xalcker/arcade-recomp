@@ -14,7 +14,8 @@ tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dic
 
   CABECERA     el .h de la placa con sus regiones y sus máquinas
   NOMBRE       el ArcadeSets de C que se define
-  MAQUINA      la ArcadeMaquina de C de todos los sets, o maquina(hz): la de un juego cuya CPU principal va a ese reloj
+  MAQUINA      la ArcadeMaquina de C de todos los sets, o maquina(hz, giro): la de un juego cuya CPU principal va a ese reloj y cuya pantalla
+               va girada esos grados
   REGIONES     {región de la ficha: (constante de C, modo de carga)}; lo que no está aquí no se pide
   ARCHIVO      (opcional) el .c, con %s para el id; si no, %s_sets.c
   COMUNES      (opcional) True: los trozos que llevan todos los sets van una sola vez
@@ -100,14 +101,15 @@ def ruta_de(juego, placa):
     return os.path.join(RAIZ, "juegos", juego, "src", getattr(placa, "ARCHIVO", "%s_sets.c").replace("%s", juego))
 
 
-def maquina_de(juego, placa, cpu):
-    """El nombre en C de la máquina del juego. `cpu` es el campo «CPU principal» de su ficha."""
+def maquina_de(juego, placa, cpu, video):
+    """El nombre en C de la máquina del juego. `cpu` y `video` son los campos «CPU principal» y «Vídeo» de su ficha."""
     if not hasattr(placa, "maquina"):
         return placa.MAQUINA
     reloj = re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz", cpu, re.MULTILINE)
-    if not reloj:
-        raise SystemExit("%s: la ficha no dice el reloj de la CPU principal" % juego)
-    return placa.maquina(int(reloj.group(1)))
+    giro = re.search(r"^- Pantalla .* rotación (\d+),", video, re.MULTILINE)
+    if not reloj or not giro:
+        raise SystemExit("%s: la ficha no dice el reloj de la CPU principal o la rotación de la pantalla" % juego)
+    return placa.maquina(int(reloj.group(1)), int(giro.group(1)))
 
 
 def tabla_en_c(filas):
@@ -199,7 +201,7 @@ def generar(juego, placa):
         out += ["/* Los que llevan todos los sets */", "static const RomTrozo comunes[] = {"] + comunes + ["};", ""]
     for s in nombres:
         out += ["static const RomTrozo t_%s[] = {" % s] + [f for f in filas[s] if f not in comunes] + ["};", ""]
-    maquina = maquina_de(juego, placa, campos["CPU principal"])
+    maquina = maquina_de(juego, placa, campos["CPU principal"], campos["Vídeo"])
     game = []
     for s in nombres:
         t = tabla[s]

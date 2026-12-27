@@ -1,0 +1,131 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "cawing",
+  "sets": [
+    {
+      "set": "cawing", "padre": null, "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Carrier Air Wing (World 901012)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cae_30a.11f", "tambien": ["caj_36a.12f", "cau_30a.11f"], "tam": 131072, "crc": "91fceacd"},
+        {"nombre": "cae_35a.11h", "tam": 131072, "crc": "3ef03083"},
+        {"nombre": "cae_31a.12f", "tambien": ["caj_37a.13f", "cau_31a.12f"], "tam": 131072, "crc": "e5b75caf"},
+        {"nombre": "cae_36a.12h", "tambien": ["caj_43a.13h", "cau_36a.12h"], "tam": 131072, "crc": "c73fd713"},
+        {"nombre": "ca-32m.8h", "tam": 524288, "crc": "0c4837d4"},
+        {"nombre": "ca-5m.7a", "tam": 524288, "crc": "66d4cc37"},
+        {"nombre": "ca-7m.9a", "tam": 524288, "crc": "b6f896f2"},
+        {"nombre": "ca-1m.3a", "tam": 524288, "crc": "4d0620fd"},
+        {"nombre": "ca-3m.5a", "tam": 524288, "crc": "0b0341c3"},
+        {"nombre": "ca_9.12b", "tambien": ["cae_09.12b", "caj_23.13b", "cau_09.12b", "cau_23.13b"], "tam": 65536, "crc": "96fe7485"},
+        {"nombre": "ca_18.11c", "tambien": ["cae_18.11c", "caj_30.12c", "cau_18.11c", "cau_30.12c"], "tam": 131072, "crc": "4a613a2c"},
+        {"nombre": "ca_19.12c", "tambien": ["cae_19.12c", "caj_31.13c", "cau_19.12c", "cau_31.13c"], "tam": 131072, "crc": "74584493"}
+      ]
+    },
+    {
+      "set": "cawingj", "padre": "cawing", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "U.S. Navy (Japan 901012)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "caj_36a.12f", "tambien": ["cae_30a.11f", "cau_30a.11f"], "tam": 131072, "crc": "91fceacd"},
+        {"nombre": "caj_42a.12h", "tam": 131072, "crc": "039f8362"},
+        {"nombre": "caj_37a.13f", "tambien": ["cae_31a.12f", "cau_31a.12f"], "tam": 131072, "crc": "e5b75caf"},
+        {"nombre": "caj_43a.13h", "tambien": ["cae_36a.12h", "cau_36a.12h"], "tam": 131072, "crc": "c73fd713"},
+        {"nombre": "caj_34.10f", "tam": 131072, "crc": "51ea57f4"},
+        {"nombre": "caj_40.10h", "tam": 131072, "crc": "2ab71ae1"},
+        {"nombre": "caj_35.11f", "tam": 131072, "crc": "01d71973"},
+        {"nombre": "caj_41.11h", "tam": 131072, "crc": "3a43b538"},
+        {"nombre": "caj_09.4b", "tam": 131072, "crc": "41b0f9a6"},
+        {"nombre": "caj_01.4a", "tam": 131072, "crc": "1002d0b8"},
+        {"nombre": "caj_13.9b", "tam": 131072, "crc": "6f3948b2"},
+        {"nombre": "caj_05.9a", "tam": 131072, "crc": "207373d7"},
+        {"nombre": "caj_24.5e", "tam": 131072, "crc": "e356aad7"},
+        {"nombre": "caj_17.5c", "tam": 131072, "crc": "540f2fd8"},
+        {"nombre": "caj_38.8h", "tam": 131072, "crc": "2464d4ab"},
+        {"nombre": "caj_32.8f", "tam": 131072, "crc": "9b5836b3"},
+        {"nombre": "caj_10.5b", "tam": 131072, "crc": "bf8a5f52"},
+        {"nombre": "caj_02.5a", "tam": 131072, "crc": "125b018d"},
+        {"nombre": "caj_14.10b", "tam": 131072, "crc": "8458e7d7"},
+        {"nombre": "caj_06.10a", "tam": 131072, "crc": "cf80e164"},
+        {"nombre": "caj_25.7e", "tam": 131072, "crc": "cdd0204d"},
+        {"nombre": "caj_18.7c", "tam": 131072, "crc": "29c1d4b1"},
+        {"nombre": "caj_39.9h", "tam": 131072, "crc": "eea23b67"},
+        {"nombre": "caj_33.9f", "tam": 131072, "crc": "dde3891f"},
+        {"nombre": "caj_23.13b", "tambien": ["ca_9.12b", "cae_09.12b", "cau_09.12b", "cau_23.13b"], "tam": 65536, "crc": "96fe7485"},
+        {"nombre": "caj_30.12c", "tambien": ["ca_18.11c", "cae_18.11c", "cau_18.11c", "cau_30.12c"], "tam": 131072, "crc": "4a613a2c"},
+        {"nombre": "caj_31.13c", "tambien": ["ca_19.12c", "cae_19.12c", "cau_19.12c", "cau_31.13c"], "tam": 131072, "crc": "74584493"}
+      ]
+    },
+    {
+      "set": "cawingr1", "padre": "cawing", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Carrier Air Wing (World 901009)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cae_30.11f", "tam": 131072, "crc": "23305cd5"},
+        {"nombre": "cae_35.11h", "tam": 131072, "crc": "69419113"},
+        {"nombre": "cae_31.12f", "tam": 131072, "crc": "9008dfb3"},
+        {"nombre": "cae_36.12h", "tam": 131072, "crc": "4dbf6f8e"},
+        {"nombre": "ca-32m.8h", "tam": 524288, "crc": "0c4837d4"},
+        {"nombre": "ca-5m.7a", "tam": 524288, "crc": "66d4cc37"},
+        {"nombre": "ca-7m.9a", "tam": 524288, "crc": "b6f896f2"},
+        {"nombre": "ca-1m.3a", "tam": 524288, "crc": "4d0620fd"},
+        {"nombre": "ca-3m.5a", "tam": 524288, "crc": "0b0341c3"},
+        {"nombre": "cae_09.12b", "tambien": ["ca_9.12b", "caj_23.13b", "cau_09.12b", "cau_23.13b"], "tam": 65536, "crc": "96fe7485"},
+        {"nombre": "cae_18.11c", "tambien": ["ca_18.11c", "caj_30.12c", "cau_18.11c", "cau_30.12c"], "tam": 131072, "crc": "4a613a2c"},
+        {"nombre": "cae_19.12c", "tambien": ["ca_19.12c", "caj_31.13c", "cau_19.12c", "cau_31.13c"], "tam": 131072, "crc": "74584493"}
+      ]
+    },
+    {
+      "set": "cawingu", "padre": "cawing", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Carrier Air Wing (USA 901130)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cau_36.12f", "tam": 131072, "crc": "c2574c0c"},
+        {"nombre": "cau_42.12h", "tam": 131072, "crc": "d89e00be"},
+        {"nombre": "cau_37.13f", "tam": 131072, "crc": "8e6d4f8a"},
+        {"nombre": "cau_43.13h", "tam": 131072, "crc": "ece07955"},
+        {"nombre": "cau_34.10f", "tam": 131072, "crc": "5fda906e"},
+        {"nombre": "cau_40.10h", "tam": 131072, "crc": "736c1835"},
+        {"nombre": "cau_35.11f", "tam": 131072, "crc": "74c2ddf0"},
+        {"nombre": "cau_41.11h", "tam": 131072, "crc": "2a44bfe5"},
+        {"nombre": "cau_09.4b", "tam": 131072, "crc": "d4b17c3a"},
+        {"nombre": "cau_01.4a", "tam": 131072, "crc": "34c3094e"},
+        {"nombre": "cau_13.9b", "tam": 131072, "crc": "9d5c7911"},
+        {"nombre": "cau_05.9a", "tam": 131072, "crc": "f042cc7b"},
+        {"nombre": "cau_24.5e", "tam": 131072, "crc": "0eac450f"},
+        {"nombre": "cau_17.5c", "tam": 131072, "crc": "4fab0d0c"},
+        {"nombre": "cau_38.8h", "tam": 131072, "crc": "cb96ed24"},
+        {"nombre": "cau_32.8f", "tam": 131072, "crc": "433a0859"},
+        {"nombre": "cau_10.5b", "tam": 131072, "crc": "4af10ef2"},
+        {"nombre": "cau_02.5a", "tam": 131072, "crc": "3e1f5b34"},
+        {"nombre": "cau_14.10b", "tam": 131072, "crc": "2bef78c4"},
+        {"nombre": "cau_06.10a", "tam": 131072, "crc": "3777ede1"},
+        {"nombre": "cau_25.7e", "tam": 131072, "crc": "859ee531"},
+        {"nombre": "cau_18.7c", "tam": 131072, "crc": "4c52edf1"},
+        {"nombre": "cau_39.9h", "tam": 131072, "crc": "147be975"},
+        {"nombre": "cau_33.9f", "tam": 131072, "crc": "8560c130"},
+        {"nombre": "cau_23.13b", "tambien": ["ca_9.12b", "cae_09.12b", "caj_23.13b", "cau_09.12b"], "tam": 65536, "crc": "96fe7485"},
+        {"nombre": "cau_30.12c", "tambien": ["ca_18.11c", "cae_18.11c", "caj_30.12c", "cau_18.11c"], "tam": 131072, "crc": "4a613a2c"},
+        {"nombre": "cau_31.13c", "tambien": ["ca_19.12c", "cae_19.12c", "caj_31.13c", "cau_19.12c"], "tam": 131072, "crc": "74584493"}
+      ]
+    },
+    {
+      "set": "cawingur1", "padre": "cawing", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Carrier Air Wing (USA 901012)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cau_30a.11f", "tambien": ["cae_30a.11f", "caj_36a.12f"], "tam": 131072, "crc": "91fceacd"},
+        {"nombre": "cau_35a.11h", "tam": 131072, "crc": "f090d9b2"},
+        {"nombre": "cau_31a.12f", "tambien": ["cae_31a.12f", "caj_37a.13f"], "tam": 131072, "crc": "e5b75caf"},
+        {"nombre": "cau_36a.12h", "tambien": ["cae_36a.12h", "caj_43a.13h"], "tam": 131072, "crc": "c73fd713"},
+        {"nombre": "ca-32m.8h", "tam": 524288, "crc": "0c4837d4"},
+        {"nombre": "ca-5m.7a", "tam": 524288, "crc": "66d4cc37"},
+        {"nombre": "ca-7m.9a", "tam": 524288, "crc": "b6f896f2"},
+        {"nombre": "ca-1m.3a", "tam": 524288, "crc": "4d0620fd"},
+        {"nombre": "ca-3m.5a", "tam": 524288, "crc": "0b0341c3"},
+        {"nombre": "cau_09.12b", "tambien": ["ca_9.12b", "cae_09.12b", "caj_23.13b", "cau_23.13b"], "tam": 65536, "crc": "96fe7485"},
+        {"nombre": "cau_18.11c", "tambien": ["ca_18.11c", "cae_18.11c", "caj_30.12c", "cau_30.12c"], "tam": 131072, "crc": "4a613a2c"},
+        {"nombre": "cau_19.12c", "tambien": ["ca_19.12c", "cae_19.12c", "caj_31.13c", "cau_31.13c"], "tam": 131072, "crc": "74584493"}
+      ]
+    }
+  ]
+}

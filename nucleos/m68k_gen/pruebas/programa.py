@@ -4,6 +4,7 @@ escribe. Cada rutina es un caso que el análisis tiene que ver:
   pares       tabla de desplazamientos con registros de dos palabras, a la que se salta desde una rama
   punteros    tabla de punteros cuya primera entrada no se usa
   X e Y/Z     la tabla de X se lee una entrada de más (la primera instrucción de Y) y marca una ranura de la tabla de Z
+  OBJETO      un objeto guarda la base de sus rutinas y el desplazamiento de la que le toca, y otra rutina los suma y salta
   CORTA       código en 0x0000C0, donde Motorola reserva vectores
   RAM_1/RAM_2 dos rutinas ofuscadas que el programa copia a la RAM de vídeo (por bytes y por palabras) y llama ahí
   BLOQUE      una rutina que el programa copia a la RAM de trabajo en un bloque que lleva además una variable que cambia
@@ -27,12 +28,14 @@ X1 = TA + 0x40
 TB = TA + 0x102C                # la primera palabra de Y (0x102E) da, desde TA, con TB + 2
 Z = TB - 18
 TABLA_PARES, TABLA_PUNTEROS = PARES + 0x1E, PUNTEROS + 0x16
+OBJETO, BASE_OBJETO = 0xB00, 0xB40      # sus dos rutinas, a 0x20 y 0x30 de la base
 
 # Lo que el análisis tiene que encontrar además del flujo directo: {nombre: dirección}
 DESTINOS = {
     "pares 0": TABLA_PARES + 8, "pares 1": TABLA_PARES + 0x14,
     "punteros 1": TABLA_PUNTEROS + 12, "punteros 2": TABLA_PUNTEROS + 24,
     "tabla de X": X1, "tabla de Z, entrada 0": TB + 0x10, "tabla de Z, entrada 1": TB + 0x18,
+    "objeto, la base antes": BASE_OBJETO + 0x20, "objeto, la base después": BASE_OBJETO + 0x30,
     "código en 0xC0": CORTA, "rutina en RAM por bytes": RAM_1, "rutina en RAM por palabras": RAM_2,
 }
 
@@ -118,7 +121,7 @@ def programa(modifica=False):
     principal = im.pc
     im.w(0x5279)                                                    # addq.w #1,$FF0002
     im.largo(0xFF0002)
-    for destino in (PARES, PUNTEROS, Y, X):                         # Y antes que X: ver TB
+    for destino in (PARES, PUNTEROS, Y, X, OBJETO):                 # Y antes que X: ver TB
         im.rama(0x6100, destino)
     im.w(0x4EB8, CORTA)                                             # jsr $C0.w
     if modifica:
@@ -176,6 +179,25 @@ def programa(modifica=False):
     im.rama(0x6000, Z)
     im.en(X1)
     contar(im, 0xFF0018)
+
+    # el objeto, en $FF0100: la base en $34 y el desplazamiento en $3C, escritos en los dos órdenes
+    im.en(OBJETO)
+    im.w(0x43F9)                                                    # lea $FF0100,a1
+    im.largo(0xFF0100)
+    im.w(0x237C)                                                    # move.l #BASE_OBJETO,$34(a1)
+    im.largo(BASE_OBJETO)
+    im.w(0x0034, 0x337C, 0x0020, 0x003C, 0x6112)                    # move.w #$20,$3C(a1) / bsr.s despachador
+    im.w(0x337C, 0x0030, 0x003C, 0x237C)                            # move.w #$30,$3C(a1) / move.l #BASE_OBJETO,$34(a1)
+    im.largo(BASE_OBJETO)
+    im.w(0x0034, 0x6102, 0x4E75)                                    # bsr.s despachador / rts
+    im.w(0x2069, 0x0034, 0xD0E9, 0x003C, 0x4ED0)                    # movea.l $34(a1),a0 / adda.w $3C(a1),a0 / jmp (a0)
+    assert im.pc <= BASE_OBJETO
+    im.en(BASE_OBJETO)
+    im.w(*[0xFFFF] * 0x20)                                          # nada en la base, ni detrás de la primera rutina
+    im.en(BASE_OBJETO + 0x20)
+    contar(im, 0xFF0014)
+    im.en(BASE_OBJETO + 0x30)
+    contar(im, 0xFF0016)
 
     im.en(Z)
     im.w(0x3039)

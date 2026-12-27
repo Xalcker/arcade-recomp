@@ -61,6 +61,14 @@ class Completar(unittest.TestCase):
         self.assertIn("contesta 0x0401 en su registro 0x32 en `demo`, `demob`; no contesta ninguna identificación en `democ`", texto)
         self.assertIn("A 0xFF, B 0xFC y C 0x9F en `demo`, `demob`; A 0xFF, B 0xFE y C 0x9F en `democ`", texto)
 
+    def test_el_mapa_dice_donde_van_los_jugadores_3_y_4(self):
+        self.assertEqual(completar.mapa_con_extras(PERFIL), completar.MAPA_68000)
+        tres, cuatro = (completar.mapa_con_extras(".extra = { 0x176, %s }" % x) for x in ("0x0", "0x178"))
+        self.assertIn("| 0x800176 | Entradas de P3: joystick, botones 1 y 2, moneda y Start |\n  | 0x800180-0x80018F |", tres)
+        self.assertIn("| 0x800178 | Entradas de P4: joystick, botones 1 y 2, moneda y Start |\n  | 0x800180-0x80018F |", cuatro)
+        cierre = completar.mapa_con_extras(".extra = { 0x176, 0x178 }, .extra_cierre = 0x174,")
+        self.assertIn("| 0x800174 | Bloqueo de monedas de P3 y P4 |\n  | 0x800176 |", cierre)
+
     def test_la_pila_arriba_del_todo_y_fuera_de_la_ram(self):
         for cabecera, dice in (("# irq main 10\n# region ram_baja_sin_pila main ff0000 ff00\n", "nace en 0x1000000 y no bajó"),
                                ("# irq main 10\n# region ram_baja_sin_pila main ff0000 10000\n", "no nace en la RAM de trabajo")):

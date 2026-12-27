@@ -4,8 +4,8 @@
 --
 -- Variables de entorno:
 --   CPS1_SALIDA   carpeta de salida (debe existir). Quedan video.txt (los registros y los códigos de cada escena), escenas.bin (de cada
---                 escena, 384 x 224 píxeles de cuatro bytes: el rojo es 17 veces el pen, y el 15 es transparente) y gfx.bin (la región de
---                 gráficos)
+--                 escena, 384 x 224 píxeles de cuatro bytes: el rojo es 17 veces el pen, y el 15 es transparente; en la de las estrellas,
+--                 rojo, verde y azul son las tres cifras del color en la paleta) y gfx.bin (la región de gráficos)
 --
 -- Ejemplo (desde la carpeta de MAME):
 --   mame.exe ffight -rompath "RUTA\roms" -autoboot_script RUTA\placas\cps1\mame\medir_video.lua -autoboot_delay 0 -video none
@@ -180,6 +180,19 @@ local function medir()
     if ver() ~= vacia then estrellas = estrellas | 1 << b end
   end
   txt:write(string.format("estrellas %02x\n", estrellas))
+  if estrellas ~= 0 then                -- una escena con ellas: el fotograma, que manda en su parpadeo, y sus desplazamientos
+    local desp = { 0x123, 0x45, 0x2B7, 0x1D8 }
+    for i = 0, 0xBFF do prog:write_u16(PALETA + 2 * i, 0xF000 | i) end
+    cpsa(0x0A, PALETA >> 8)
+    for i, v in ipairs(desp) do cpsa(0x16 + 2 * i, v) end
+    cpsb(capas, estrellas)
+    local imagen = ver()
+    guardar(imagen, string.format("estrellas %x %x %x %x %x", pantalla:frame_number(), table.unpack(desp)))
+    cpsb(capas, 0)
+    for i = 1, #desp do cpsa(0x16 + 2 * i, 0) end
+    escribir_paleta(0)
+    cpsa(0x0A, PALETA >> 8)
+  end
   local enciende = {}
   for c = 1, 3 do
     enciende[c] = 0
@@ -240,7 +253,8 @@ local function medir()
   prog:write_u16(OBJ + 8 * 255 + 6, 0xFF00)
   local s2 = CAPAS[2]
   for i = 0, s2.nc * s2.nf - 1 do loseta(s2, i % s2.nc, i // s2.nc, lleno.s2, (i // s2.nc % 4) << 7) end
-  cpsb(capas, (2 | 0 << 2 | 1 << 4 | 3 << 6) << 6 | enciende[2] & ~(enciende[1] | enciende[3]) & 0x3F)
+  cpsa(0x22, 0x0006)                    -- sin SCROLL3: hay CPS-B que la encienden con los mismos bits que SCROLL2
+  cpsb(capas, (2 | 0 << 2 | 1 << 4 | 3 << 6) << 6 | enciende[2] & ~enciende[1] & 0x3F)
   for r = 0, 0x3E, 2 do
     if r ~= paleta and r ~= capas then
       cpsb(r, 0xFFFF)

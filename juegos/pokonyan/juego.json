@@ -1,0 +1,36 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "pokonyan",
+  "sets": [
+    {
+      "set": "pokonyan", "padre": null, "anio": "1994", "fabricante": "Capcom",
+      "titulo": "Pokonyan! Balloon (Japan 940322)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "xmqq-12f.bin", "tam": 131072, "crc": "196297bf"},
+        {"nombre": "xmqq-12h.bin", "tam": 131072, "crc": "2d7ee2e9"},
+        {"nombre": "xmqq-13f.bin", "tam": 131072, "crc": "8f6abf26"},
+        {"nombre": "xmqq-13h.bin", "tam": 131072, "crc": "3fefe432"},
+        {"nombre": "xmqq-4b.bin", "tam": 131072, "crc": "933ab76d"},
+        {"nombre": "xmqq-4a.bin", "tam": 131072, "crc": "b098e7a9"},
+        {"nombre": "xmqq-9b.bin", "tam": 131072, "crc": "b66d62d4"},
+        {"nombre": "xmqq-9a.bin", "tam": 131072, "crc": "9c23e40b"},
+        {"nombre": "xmqq-5e.bin", "tam": 131072, "crc": "63d06d6f"},
+        {"nombre": "xmqq-5c.bin", "tam": 131072, "crc": "e2169bb5"},
+        {"nombre": "xmqq-8h.bin", "tam": 131072, "crc": "113121f5"},
+        {"nombre": "xmqq-8f.bin", "tam": 131072, "crc": "beb00e07"},
+        {"nombre": "xmqq-5b.bin", "tam": 131072, "crc": "05354905"},
+        {"nombre": "xmqq-5a.bin", "tam": 131072, "crc": "bd40215e"},
+        {"nombre": "xmqq-10b.bin", "tam": 131072, "crc": "9fa773ef"},
+        {"nombre": "xmqq-10a.bin", "tam": 131072, "crc": "638d4bc7"},
+        {"nombre": "xmqq-7e.bin", "tam": 131072, "crc": "72c45858"},
+        {"nombre": "xmqq-7c.bin", "tam": 131072, "crc": "d91cda18"},
+        {"nombre": "xmqq-9h.bin", "tam": 131072, "crc": "3cd8594b"},
+        {"nombre": "xmqq-9f.bin", "tam": 131072, "crc": "1ec10bed"},
+        {"nombre": "xmqq-13b.bin", "tam": 65536, "crc": "4e8b81a8"},
+        {"nombre": "xmqq-12c.bin", "tam": 131072, "crc": "71ac69ad"},
+        {"nombre": "xmqq-13c.bin", "tam": 131072, "crc": "71e29699"}
+      ]
+    }
+  ]
+}

@@ -72,6 +72,11 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
   corra el guion de Lua. El guion pone el programa y además el PC (`nucleos/hd6301/pruebas/programa_hd6301.lua`).
 - *Todos.* **En un set «merged» los nombres no bastan:** los clones van en carpetas y algún archivo tiene otro nombre que el de la ficha (14
   en `sf2ce.zip` de MAME 0.289). Por tamaño y CRC-32 aparecen todos, y así los buscan los juegos, `arcade` y `validar_juego.py --roms`.
+- *CPS1.* **`mame -listxml` no dice en qué orden de bytes entra una ROM.** Dos archivos con los mismos datos en la ficha pueden cargarse uno
+  derecho y otro intercambiado (`ghouls` tiene de los dos), y su CRC-32 es correcto en ambos casos. Se deduce volcando la región de MAME y
+  buscando en ella el SHA-1 de cada archivo, derecho e intercambiado: lo hace `medir_juego.py`, que lo anota en `tools/rarezas.py` del juego.
+- *CPS1.* **Una región puede medir más que sus archivos.** En `willow`, los gráficos suman 3 MB y la región de MAME es de 4; en `ghouls`, la de
+  voces no tiene ningún archivo y se lee 0xFF. El tamaño y el relleno se toman de la región de MAME, no de la suma.
 - *Todos.* **Un AddressSanitizer que no estaba corriendo:** en Windows, clang compila con `-fsanitize=address` pero el programa no arranca,
   porque su DLL no está en el PATH, y la prueba usaba sin avisar la versión sin él. La carpeta la dice
   `clang -print-file-name=clang_rt.asan_dynamic-x86_64.dll` (`nucleos/zip/test_zip.py`).
@@ -124,6 +129,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   vblank, y ahí decide también si el bloqueo de monedas deja ver la moneda. La placa CPS1 lo miraba al leer: en una partida larga de
   Final Fight la RAM difería unos 20 cuadros y luego volvía a coincidir. Una diferencia corta que se arregla sola puede ser el
   instante de un muestreo.
+- *King of Dragons.* **Las monedas 3 y 4 de CPS1 tienen su propio bloqueo,** aparte del de las monedas 1 y 2 (0x800030): el byte bajo del
+  registro 0x34 del CPS-B, con un bit por moneda que cambia de un juego a otro. Mientras el juego no lo escribe están abiertas, así que
+  el perfil de la E/S, que se mide con el juego parado, salía igual sin él; la partida de tres jugadores se separaba de MAME en el cuadro
+  2741. Lo que una entrada contesta puede depender de un registro que nadie ha escrito todavía: `perfil_es.lua` prueba ahora los 32.
 - *TMNT2.* **El botón Start depende del set, no del juego** (medido en G6): `tmnt2` y `tmht24pe` no lo tienen (la partida se arranca
   con el botón 1) y los otros cinco sets sí. Antes de dar una entrada por buena, lee los puertos de cada set en MAME, no solo los
   del padre.
@@ -149,6 +158,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   por el byte alto, y eso cambiaba 1 cuadro de 84 000. La prueba de los accesos compara ahora ciclo, dirección y valor.
 - *Double Dragon II.* **Un guion de MAME que pone la entrada con `emu.add_machine_frame_notifier` va un cuadro tarde.** Los del repo usan
   `emu.register_frame_done`; uno de un solo uso que no lo haga mide otra partida.
+- *CPS1.* **MAME también se cae.** Con `pokonyan`, MAME 0.289 termina con una violación de acceso al leer el registro del CPS-B donde otros
+  juegos tienen los botones 4 a 6, porque busca un puerto que ese set no declara. Un guion que recorre toda la E/S lo encuentra; el volcado
+  marca esa palabra como no leída (`----`) y la prueba la salta en los dos lados.
 
 ## Recompilación (G3)
 
@@ -159,6 +171,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   y una sonda con el intérprete, por dónde se llega. En CPS1 salieron registros de dos palabras, tablas que se cargan antes de una
   rama, punteros con entradas sin usar y una tabla vecina que se leía una entrada de más. Se arregla el análisis, sin direcciones
   fijas, y la prueba lleva el caso en el programa inventado (`nucleos/m68k_gen/pruebas/programa.py`).
+- *CPS1.* **Un destino partido en dos campos de un objeto:** en `ghouls` cada enemigo guarda la base de sus rutinas y, aparte, el
+  desplazamiento de la que le toca, y otra rutina los suma y salta. Ninguna de las dos mitades apunta a código, y en `ghoulsu` quedaban 1239 de 176
+  millones de instrucciones al intérprete, solo con una semilla. El recompilador saca del despachador qué campos son y suma lo que se escribe en ellos.
 - *CPS1.* **Un salto fuera de rango es código de verdad:** en `sf2ce` un estado hace que el juego ejecute su propia tabla de saltos.
   El análisis no puede saberlo y lo cubre la traza.
 - *CPS1.* **Un juego puede ejecutar código que arma en RAM** (`sf2ce`: dos rutinas ofuscadas en la RAM de vídeo, con un salto
@@ -259,6 +274,11 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *CPS1.* **Di qué funciones usó de verdad la corrida:** en 18 000 fotogramas, `sf2` y `sf2ce` usaron el desplazamiento por línea en
   casi todos, bloques de sprites en la mayoría y de tres a cinco órdenes de capas. El volteo de pantalla no lo toca la entrada de
   prueba: se comparó aparte, con el interruptor puesto en MAME y en una copia temporal del corredor.
+- *CPS1.* **Una regla que falla cada 16 cuadros va corrida uno.** El parpadeo de las estrellas de `strider` cambia de color cada 16 cuadros, y
+  solo diferían las capturas en los múltiplos de 16: el cuadro que se dibuja ya está contado. Se midió con una paleta numerada, en la que el color
+  de cada píxel dice su índice, y un modelo en Python que dio 668 capturas iguales antes de escribir el C.
+- *CPS1.* **Con el monitor de pie, MAME gira también las capturas.** Se comparan con `-norotate`, porque la placa dibuja acostado y gira la
+  ventana (`varth`, `1941` y `mercs`; antes, Pac-Man).
 - *TMNT2.* **Mirar antes de afirmar:** G3 dejó anotado, sin medirlo, que la entrada de prueba quizá no salía del modo de atracción.
   Las capturas mostraron lo contrario: el botón 1 de los fotogramas 800-809 arranca la partida (`tmnt2` no tiene Start), con el
   noticiero de April hacia el fotograma 900, «SCENE 1» hacia el 1250 y el nivel 1 desde el 1500.
@@ -340,9 +360,15 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   un ciclo entero por menos que eso, MAME está en el anterior (3 fotogramas de unas 144 000 en partidas largas). La foto del volcado
   hace la misma cuenta; la emulación no cambia. Antes de dar por acotada una diferencia «de un solo fotograma», mide **qué la separa
   del instante de la muestra**: aquí en las tres era una escritura empezada 1,00 ciclos antes.
+- *Willow.* **Un límite medido en un solo caso puede quedar corto por uno.** El temporizador del YM2151 partía el turno de MAME «hasta 17
+  ciclos» después del reconocimiento de la IRQ, por lo visto en `sf2`; en `willow` lo parte a 17,998 (un cuadro de 35 885). Antes de mover
+  un número así, busca en las partidas que ya salen iguales los cuadros que distinguen un valor de otro: a 19,37 y a 21,36 ya no lo parte.
 - *Snow Bros.* **MAME trunca los relojes a attosegundos enteros.** Un Z80 a 6 MHz tarda 166 666 666 666 as por ciclo y en 500 s una
   muestra de audio puede caer en la vecina. Se demuestra compilando una copia con ese reloj truncado (el WAV sale idéntico) y se
   conserva la emulación exacta.
+- *Knights of the Round.* **En esa cuenta solo se trunca el ciclo de la CPU, no la muestra:** MAME multiplica la hora por la frecuencia.
+  Truncando los dos, los errores se anulan, el WAV sale igual de mal y parece que la causa es otra (7 muestras de 29 millones, por una
+  escritura al YM2151 a 1,4 millonésimas del borde). La placa CPS1 ya hace esa cuenta (`muestra_de`), así que su audio no necesita acotarse.
 - *Pac-Man.* **Para medir un chip de sonido en MAME,** se graba con `-samplerate` a la frecuencia del propio chip: sin el remuestreador de
   por medio, cada muestra del WAV es una del chip, y se ve en qué ciclo vale cada escritura.
 - *Pac-Man.* **La última mezcla de la grabación no se compara:** al cerrarse, MAME la hace con lo que lleva, aunque le falte emular su

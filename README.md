@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (27 de diciembre de 2026):** en este repo viven dieciocho juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). [Double Dragon II](juegos/ddragon2/README.md) usa esa misma placa con dos Z80 y un MSM6295; sus compuertas, en [`juegos/ddragon2/ESTADO.md`](juegos/ddragon2/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)), y [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md), los primeros que [`tools/alta/auto.py`](docs/ALTA-JUEGO.md#un-juego-de-cps1-solo) dio de alta sin intervención.
+**Estado (27 de diciembre de 2026):** en este repo viven treinta y dos juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). [Double Dragon II](juegos/ddragon2/README.md) usa esa misma placa con dos Z80 y un MSM6295; sus compuertas, en [`juegos/ddragon2/ESTADO.md`](juegos/ddragon2/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)), y [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md), los primeros que [`tools/alta/auto.py`](docs/ALTA-JUEGO.md#un-juego-de-cps1-solo) dio de alta sin intervención, y otros catorce que entraron después con ese mismo comando ([la lista](#cps1-sf2-sf2ce-sf2hf-sfzch)).
 
 ## Jugar
 
@@ -109,7 +109,7 @@ Las pruebas de los dos son las comunes de las compuertas ([`placas/comun/tests/c
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los dieciocho juegos: Simpsons, Sunset Riders, TMNT2, Final Fight, los tres Street Fighter II, Street Fighter Alpha, Mega Man, Mega Twins, Nemo, U.N. Squadron, Snow Bros, X-Men, Pac-Man, Pengo y los dos Double Dragon. Cómo encaja todo está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los treinta y dos juegos: Simpsons, Sunset Riders, TMNT2, los veintitrés de [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch), Snow Bros, X-Men, Pac-Man, Pengo y los dos Double Dragon. Cómo encaja todo está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 
@@ -158,6 +158,25 @@ Los cuatro juegos comparten una sola placa, [`placas/cps1/`](placas/cps1/): el b
 [Final Fight](juegos/ffight/README.md) (`juegos/ffight/`) usa la misma placa. El driver de la ventana, el estado guardado y las entradas que juegan de verdad (`--pelear` y `--avanzar`) están en `placas/cps1/`, comunes a todos sus juegos.
 
 [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md) también la usan. Los dio de alta `tools/alta/auto.py`: midió en MAME su E/S, su CPS-B y su mapeador, y comparó con MAME el arranque, el vídeo, el sonido y la partida de todos sus sets. Falta que alguien los juegue en la ventana.
+
+Con el mismo comando entraron después otros catorce, y tampoco los ha jugado nadie en la ventana:
+
+| Juego | Jugadores | De particular |
+|---|---|---|
+| [1941: Counter Attack](juegos/1941/README.md) | 2 | Pantalla de pie |
+| [Captain Commando](juegos/captcomm/README.md) | 4 (de fábrica, 2) | |
+| [Carrier Air Wing](juegos/cawing/README.md) | 2 | |
+| [Dynasty Wars](juegos/dynwar/README.md) | 2 | |
+| [Ghouls'n Ghosts](juegos/ghouls/README.md) | 2 | |
+| [Knights of the Round](juegos/knights/README.md) | 3 | |
+| [The King of Dragons](juegos/kod/README.md) | 3 | |
+| [Mercs](juegos/mercs/README.md) | 3 | Pantalla de pie |
+| [Magic Sword](juegos/msword/README.md) | 2 | |
+| [Pnickies](juegos/pnickj/README.md) | 2 | |
+| [Pokonyan! Balloon](juegos/pokonyan/README.md) | 2 | |
+| [Strider](juegos/strider/README.md) | 2 | Las dos capas de estrellas de la placa |
+| [Varth](juegos/varth/README.md) | 2 | Pantalla de pie |
+| [Willow](juegos/willow/README.md) | 2 | |
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release

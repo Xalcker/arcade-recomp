@@ -89,6 +89,13 @@ CPS1CHECK = [os.path.join(PLACA, "tools", "cps1check.c")]
 CPS1RUN = [os.path.join(PLACA, "tools", "cps1run.c"), chasis.RUN]
 
 
+def sin_girar(juego):
+    """Lo que hay que decirle a MAME para que las capturas de un juego con el monitor de pie salgan como las dibuja la placa."""
+    with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
+        giro = re.search(r"^- Pantalla .* rotación (\d+),", f.read(), re.MULTILINE)
+    return ("-norotate",) if giro and giro.group(1) != "0" else ()
+
+
 def juegos_en(n):
     """Los juegos que ya empezaron la compuerta n, de los que se prueban."""
     return [j for j in chasis.juegos_en("cps1", n) if j in JUEGOS]
@@ -401,7 +408,7 @@ class Arranque(unittest.TestCase):
                 if r.returncode:
                     return r.stdout + r.stderr
                 m = self.mame_con(juego, s, d, "captura.lua", {"MAME_CADA": "100", "MAME_CUADROS": str(cuadros)},
-                                  extra=("-snapshot_directory", suyo, "-wavwrite", suyo + ".wav"))
+                                  extra=("-snapshot_directory", suyo, "-wavwrite", suyo + ".wav") + sin_girar(juego))
                 carpeta = os.path.join(suyo, s)
                 if not os.path.isdir(carpeta) or len(os.listdir(carpeta)) != cuadros // 100:
                     return "MAME no hizo las %d capturas: %s" % (cuadros // 100, m.stdout + m.stderr)
