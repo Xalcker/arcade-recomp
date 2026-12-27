@@ -61,7 +61,7 @@ typedef struct Pac {
     u32  ult_sin_dispositivo;   /* la última de esas direcciones (para diagnóstico) */
 
     u8   ram[PAC_RAM_TAM];
-    u8   sprites_xy[16];        /* 0x5060: dónde va cada sprite. Solo se escribe */
+    u8   sprites_xy[16];        /* dónde va cada sprite (PacMapa). Solo se escribe */
 
     /* E/S */
     u8   latch;                 /* bit PAC_L_* = esa salida */
@@ -77,7 +77,7 @@ typedef struct Pac {
 
     Z80Escritura escritura;     /* la que está en curso en el vídeo o en el sonido */
     PacmanCorte corte;          /* lo que la imagen de este cuadro todavía no ve */
-    WsgSalida sonido;           /* 0x5040: el generador de Namco, que el Z80 maneja directamente, y la salida */
+    WsgSalida sonido;           /* el generador de Namco, que el Z80 maneja directamente (PacMapa), y la salida */
 
     /* El tiempo */
     u64  cuadros;               /* fotogramas de vídeo terminados */

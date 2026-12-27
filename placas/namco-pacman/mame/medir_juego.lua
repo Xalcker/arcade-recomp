@@ -6,6 +6,7 @@
 --     mapa ESPACIO PRIMERA-ÚLTIMA ESPEJO LECTURA ESCRITURA   cada fila del mapa del Z80; del manejador, solo de qué tipo es
 --     chip ETIQUETA NOMBRE                                   cada dispositivo
 --     puerto NOMBRE VALOR                                    lo que se lee sin tocar nada
+--     nadie VALOR                                            lo que se lee en 0x4800, donde no hay ningún chip
 --     mando PUERTO MÁSCARA NOMBRE                            una línea que cambia con un mando o un interruptor
 --     im1 VECES                                              entradas a la rutina de 0x0038 con IM 1
 --     im2 ESCRITO ENTRADA RUTINA VECES                       con IM 2: lo último que el juego escribió en el puerto 0, de qué dirección de la
@@ -27,6 +28,7 @@ for nombre, espacio in pairs(cpu.spaces) do
     linea("mapa %s %04x-%04x %04x %s %s", nombre, e.address_start, e.address_end, e.address_mirror, e.read.handlertype, e.write.handlertype)
   end
 end
+linea("nadie %02x", programa:read_u8(0x4800))
 for etiqueta, d in pairs(maquina.devices) do linea("chip %s %s", etiqueta, d.name) end
 for etiqueta, p in pairs(maquina.ioport.ports) do
   linea("puerto %s %02x", etiqueta:sub(2), p:read())

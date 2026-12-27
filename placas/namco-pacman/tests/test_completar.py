@@ -20,7 +20,7 @@ DESCRIBE = ("demo: imagen de 288x224\n  264 líneas por cuadro, vblank en la 224
 PILAS = "demo: IRQ atendidas: 2537; reinicios del perro guardián: 0\ndemo: pila: 4FA2-4FC0\ndemob: pila: 4F90-4FC0\n"
 CABECERA = "# oraculo 1\n# region video main 4000 400\n# region ram main 4c00 400\n# region ram_sin_pila main 4c00 300\n"
 PERFIL = ("set %s perfil 0 dsw1 c9 dsw2 0 rom_alta %d tramos %d vector0 %x vector1 0 a_la_vez %d reposo ffff boton1 %x boton2 0 moneda1 20 "
-          "moneda2 40 credito 80 start1 2000 start2 4000 prueba 1000 mesa 8000 tableros 10 im %d i 3f vector fc\n")
+          "moneda2 40 credito 80 start1 2000 start2 4000 prueba 1000 mesa 8000 tableros 10 sonido 80 sprites a0 nadie bf im %d i 3f vector fc\n")
 
 
 class Completar(unittest.TestCase):
@@ -45,6 +45,8 @@ class Completar(unittest.TestCase):
         self.assertEqual([r[0] for r in comun.regiones_de_ficha(campos["Regiones del oráculo"])], ["video", "ram", "ram_sin_pila"])
         self.assertIn("La pila anduvo entre 0x4F90 y 0x4FC0", campos["Regiones del oráculo"])
         self.assertIn("| 0x0000-0x3FFF | 0x8000 | ROM, 16 KB | nada |", campos["CPU principal"])
+        self.assertIn("| 0x5080-0x509F | 0xAF00 | la de arriba que toque | registros del WSG", campos["CPU principal"])
+        self.assertIn("| 0x50A0-0x50AF | 0xAF00 | la de arriba que toque | posición X", campos["CPU principal"])
         self.assertIn("IM 1, con la rutina en 0x0038", campos["CPU principal"])
         self.assertIn("mod 4", campos["Entradas"])
         self.assertNotIn(comun.PENDIENTE, completar.cambiar(readme, completar.del_readme(2, self.medido()["sets"])))

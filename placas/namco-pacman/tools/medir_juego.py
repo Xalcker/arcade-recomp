@@ -40,12 +40,16 @@ FIRMA = "Lo escribió placas/namco-pacman/tools/medir_juego.py"
 ROM = {("0000-3fff", "8000", "rom", "none")}
 ROM_ALTA = {("0000-3fff", "0000", "rom", "none"), ("8000-bfff", "0000", "rom", "none")}
 MAPA = {
-    ("4000-43ff", "a000", "ram", "delegate"), ("4400-47ff", "a000", "ram", "delegate"), ("4800-4bff", "a000", "delegate", "nop"),
-    ("4c00-4fef", "a000", "ram", "ram"), ("4ff0-4fff", "a000", "ram", "ram"), ("5000-5007", "af38", "none", "delegate"),
-    ("5040-505f", "af00", "none", "delegate"), ("5060-506f", "af00", "none", "ram"), ("5070-507f", "af00", "none", "nop"),
-    ("5080-5080", "af3f", "none", "nop"), ("50c0-50c0", "af3f", "none", "delegate"), ("5000-5000", "af3f", "port", "none"),
-    ("5040-5040", "af3f", "port", "none"), ("5080-5080", "af3f", "port", "none"), ("50c0-50c0", "af3f", "port", "none"),
+    ("4000-43ff", "a000", "ram", "delegate"), ("4400-47ff", "a000", "ram", "delegate"), ("4c00-4fef", "a000", "ram", "ram"),
+    ("4ff0-4fff", "a000", "ram", "ram"), ("5000-5007", "af38", "none", "delegate"), ("50c0-50c0", "af3f", "none", "delegate"),
+    ("5000-5000", "af3f", "port", "none"), ("5040-5040", "af3f", "port", "none"), ("5080-5080", "af3f", "port", "none"),
+    ("50c0-50c0", "af3f", "port", "none"),
 }
+# Las que no hacen nada, y por eso da igual si están: lo que se lee en 0x4800 se mide aparte
+SIN_CHIP = {("4800-4bff", "a000", "delegate", "nop"), ("5070-507f", "af00", "none", "nop"), ("5080-5080", "af3f", "none", "nop")}
+# El sonido y la posición de los sprites pueden ir en otro lugar de 0x5040-0x50BF: los que se escriben, con su tamaño
+SONIDO, SPRITES = (0x20, "delegate"), (0x10, "ram")
+DE_PACMAN_MAPA = (0x40, 0x60, 0xBF)
 PUERTO_VECTOR = {("0000-0000", "0000", "none", "delegate")}
 CHIPS = {"Zilog Z80", "74LS259 Addressable Latch", "Watchdog Timer", "gfxdecode", "palette", "Video Screen", "Speaker", "Namco WSG"}
 # Las regiones que la placa lee, y los tramos que ve de cada una
@@ -53,7 +57,7 @@ TRAMOS = {"rom": ("maincpu", 0xC000), "gfx1": ("gfx1", 0x2000), "proms": ("proms
 REGION_C = {"rom": "PAC_REG_PROG", "gfx1": "PAC_REG_GFX", "proms": "PAC_REG_PROMS", "namco": "PAC_REG_ONDAS"}
 BLOQUE = 0x800                      # el trozo más chico de un archivo que puede ir a otro sitio
 PALANCA = ("Up", "Left", "Right", "Down")
-Medida = collections.namedtuple("Medida", "dsw mandos rom_alta tramos vector im2 trozos a_la_vez")
+Medida = collections.namedtuple("Medida", "dsw mandos rom_alta tramos vector im2 trozos a_la_vez mapa", defaults=[DE_PACMAN_MAPA])
 
 
 # -- Correr MAME ---------------------------------------------------------------------------------------------------------------
@@ -76,7 +80,8 @@ def medir_en_mame(mame, rompath, set_, padre, guion, archivos, **entorno):
 
 # -- Lo que dice medir_juego.lua -------------------------------------------------------------------------------------------------
 def leer_medida(texto):
-    """({espacio: {filas del mapa}}, {chips}, {puerto: valor}, {nombre del mando: [(puerto, máscara)]}, im1, [(escrito, entrada, rutina, veces)])"""
+    """({espacio: {filas del mapa}}, {chips}, {puerto: valor}, {nombre del mando: [(puerto, máscara)]}, im1, [(escrito, entrada, rutina, veces)]).
+    Lo que se lee donde no hay ningún chip va con los puertos, como «nadie»."""
     mapa, chips, puertos, mandos, im1, im2 = collections.defaultdict(set), set(), {}, collections.defaultdict(list), 0, []
     for linea in texto.splitlines():
         que, _, resto = linea.partition(" ")
@@ -88,6 +93,8 @@ def leer_medida(texto):
         elif que == "puerto":
             nombre, valor = resto.split()
             puertos[nombre] = int(valor, 16)
+        elif que == "nadie":
+            puertos[que] = int(resto, 16)
         elif que == "mando":
             puerto, mascara, nombre = resto.split(" ", 2)
             mandos[nombre].append((puerto, int(mascara, 16)))
@@ -99,22 +106,31 @@ def leer_medida(texto):
     return dict(mapa), chips, puertos, dict(mandos), im1, im2
 
 
-def rom_alta_de(mapa, chips, maquina):
-    """¿Hay otros 16 KB en 0x8000? Un error si el mapa o los chips no son los de la placa. `maquina` es la fila «chip» de la raíz."""
+def mapa_de(mapa, chips, maquina):
+    """(si hay otros 16 KB en 0x8000, dónde empieza el sonido, dónde la posición de los sprites). Un error si el mapa o los chips no son los de la
+    placa. `maquina` es la fila «chip» de la raíz."""
     programa = mapa.get("program", set())
     alta = ROM_ALTA <= programa
-    raras = programa ^ (MAPA | (ROM_ALTA if alta else ROM))
-    if raras:
+    raras = (programa - SIN_CHIP) ^ (MAPA | (ROM_ALTA if alta else ROM))
+    donde = []
+    for tam, escribe in (SONIDO, SPRITES):
+        filas = [f for f in raras & programa for a, b in [[int(x, 16) for x in f[0].split("-")]]
+                 if f[1:] == ("af00", "none", escribe) and b - a + 1 == tam and 0x5040 <= a <= 0x50C0 - tam and a % tam == 0]
+        if len(filas) == 1:
+            donde.append(int(filas[0][0][2:4], 16))
+            raras -= set(filas)
+    if raras or len(donde) != 2:
+        raras = raras or {("5040-50bf", "el sonido o la posición de los sprites")}
         raise ErrorHerramienta("su mapa no es el de Pac-Man: %s" % "; ".join(
             "%s %s" % ("sobra" if f in programa else "falta", " ".join(f)) for f in sorted(raras)[:6]))
-    if mapa.get("io", set()) != PUERTO_VECTOR:
+    if mapa.get("io", set()) not in (PUERTO_VECTOR, set()):      # con IM 1 puede no haber puerto del vector
         raise ErrorHerramienta("sus puertos no son los de Pac-Man: %s" % "; ".join(" ".join(f) for f in sorted(mapa.get("io", set()))))
     if set(mapa) - {"program", "io"}:
         raise ErrorHerramienta("su Z80 lee por otro camino: %s" % ", ".join(sorted(set(mapa) - {"program", "io"})))
     otros = chips - CHIPS - {maquina}
     if otros:
         raise ErrorHerramienta("chips que la placa no tiene: %s" % ", ".join(sorted(otros)))
-    return alta
+    return (alta, *donde)
 
 
 def mandos_de(puertos, mandos, jugadores):
@@ -260,9 +276,11 @@ def medir_set(mame, rompath, set_, padre, roms, titulo, jugadores):
     try:
         fotos = medir_en_mame(mame, rompath, set_, padre, "medir_juego.lua", ["s"], MAME_ENTRADA="jugar")
         mapa, chips, puertos, mandos, im1, im2 = leer_medida(fotos["s"].decode("utf-8"))
-        alta = rom_alta_de(mapa, chips, titulo)
+        alta, *donde = mapa_de(mapa, chips, titulo)
         campos, a_la_vez = mandos_de(puertos, mandos, jugadores)
         vector = vector_de(im1, im2)
+        if im2 and "io" not in mapa:
+            raise ErrorHerramienta("usa IM 2 y no tiene puerto para el vector")
         v = medir_en_mame(mame, rompath, set_, padre, "volcar_regiones.lua", ["s." + x for x in TRAMOS])
         visto = {x: v["s." + x] for x in TRAMOS}
         for x, (_, tam) in TRAMOS.items():
@@ -271,7 +289,8 @@ def medir_set(mame, rompath, set_, padre, roms, titulo, jugadores):
         # Las PROM y las ondas de algunos piratas miden más de lo que la placa mira
         visto = {x: visto[x][:tam] for x, (_, tam) in TRAMOS.items()}
         tramos, trozos = rom_de(roms, leer_roms(rompath, set_, padre, roms), visto, alta)
-        return Medida((puertos["DSW1"], puertos.get("DSW2", 0)), campos, alta, tramos, vector[0], vector[1:], trozos, a_la_vez)
+        return Medida((puertos["DSW1"], puertos.get("DSW2", 0)), campos, alta, tramos, vector[0], vector[1:], trozos, a_la_vez,
+                      (*donde, puertos["nadie"]))
     except ErrorHerramienta as e:
         raise ErrorHerramienta(str(e) if str(e).startswith(set_ + ":") else "%s: %s" % (set_, e))
 
@@ -312,7 +331,7 @@ def archivo(titulo, medidas):
     # La entrada de cada cuadro no le importa a un set con IM 1: va en la fila de los que son como él en todo lo demás
     filas = collections.OrderedDict()
     for s, m in medidas.items():
-        filas.setdefault((m.dsw, tuple(m.mandos.items()), m.rom_alta, m.tramos, m.vector), []).append(s)
+        filas.setdefault((m.dsw, tuple(m.mandos.items()), m.mapa, m.rom_alta, m.tramos, m.vector), []).append(s)
     grupos = []
     for clave, sets in filas.items():
         cuadros = sorted({medidas[s].im2[1] & 0xFF for s in sets if medidas[s].im2[0]})
@@ -335,10 +354,13 @@ def archivo(titulo, medidas):
             nombres[valor] = n
             tablas.append(texto(n))
         return nombres[valor]
-    for (dsw, mandos, alta, tramos, vector), cuadro, sets in grupos:
+    for (dsw, mandos, mapa, alta, tramos, vector), cuadro, sets in grupos:
         campos = [".dsw = { %s }" % ", ".join("0x%02X" % d for d in (dsw if dsw[1] else dsw[:1]))]
         if dict(mandos) != DE_PACMAN:
             campos.append(".mandos = &%s" % nombre("MANDOS", mandos, lambda n: mandos_en_c(n, dict(mandos))))
+        if mapa != DE_PACMAN_MAPA:
+            campos.append(".mapa = &%s" % nombre("MAPA", ("mapa",) + mapa, lambda n: "static const PacMapa %s = { .sonido = 0x%02X, "
+                                                 ".sprites = 0x%02X, .nadie = 0x%02X };" % ((n,) + mapa)))
         if alta:
             campos.append(".rom_alta = 1")
         if tramos:

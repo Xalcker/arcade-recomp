@@ -128,6 +128,10 @@ static void t_mapa(void)
     CHECK(g.unmapped == 1 && lee(0x1234) == g.rom[0x1234], "escribir en la ROM no hace nada, y se cuenta");
 }
 
+/* Dónde escribe el juego esos registros (PacMapa) */
+static u16 del_sonido(unsigned r) { return (u16)(0x5000u + pac_mapa_de(&g)->sonido + r); }
+static u16 de_los_sprites(unsigned r) { return (u16)(0x5000u + pac_mapa_de(&g)->sprites + r); }
+
 /* Los registros que solo se escriben, en su dirección y en un espejo */
 static void t_registros(void)
 {
@@ -138,8 +142,8 @@ static void t_registros(void)
         z80_write(&g, (u16)(0xFF38 + i), 0xFE);
         CHECK(g.latch == 0, "se apaga con el bit 0, en el espejo: %02X", g.latch);
     }
-    for (u16 i = 0; i < 0x20; i++) z80_write(&g, (u16)(0x5040 + i), (u8)(0x50 + i));
-    for (u16 i = 0; i < 0x10; i++) z80_write(&g, (u16)(0x7160 + i), (u8)(0xA0 + i));
+    for (u16 i = 0; i < 0x20; i++) z80_write(&g, del_sonido(i), (u8)(0x50 + i));
+    for (u16 i = 0; i < 0x10; i++) z80_write(&g, (u16)(de_los_sprites(i) | 0x2100), (u8)(0xA0 + i));
     int mal = 0;
     for (u8 i = 0; i < 0x20; i++) mal += g.sonido.wsg.reg[i] != (i & 0x0F);
     for (u8 i = 0; i < 0x10; i++) mal += g.sprites_xy[i] != 0xA0 + i;
@@ -239,7 +243,7 @@ static void t_perro(void)
     PROGRAMAR(NUNCA, NADA);
     correr(16);
     CHECK(g.plan.reinicios == 0, "aguanta 15 vblanks sin que nadie lo toque");
-    z80_write(&g, 0x5055, 9);
+    z80_write(&g, del_sonido(0x15), 9);
     z80_write(&g, 0x5001, 1);
     CHECK(g.sonido.wsg.encendido, "el bit 1 del latch enciende el sonido");
     g.latch = 0xFF;
@@ -294,14 +298,14 @@ static void t_video(void)
     /* El sprite 3 en x = 272 - 172, y = 131 - 31. El 0 va un píxel más abajo y encima */
     z80_write(&g, 0x4FF6, 1 << 2);
     z80_write(&g, 0x4FF7, 1);
-    z80_write(&g, 0x5066, 131);
-    z80_write(&g, 0x5067, 172);
+    z80_write(&g, de_los_sprites(6), 131);
+    z80_write(&g, de_los_sprites(7), 172);
     pac_video_dibujar(&g, rgb);
     CHECK(rojo(100, 100) == 0xFF && rojo(115, 115) == 0xFF && !rojo(99, 100) && !rojo(100, 99) && !rojo(116, 115) && !rojo(115, 116), "el sprite 3");
     z80_write(&g, 0x4FF0, 1 << 2);
     z80_write(&g, 0x4FF1, 2);
-    z80_write(&g, 0x5060, 131);
-    z80_write(&g, 0x5061, 172);
+    z80_write(&g, de_los_sprites(0), 131);
+    z80_write(&g, de_los_sprites(1), 172);
     pac_video_dibujar(&g, rgb);
     CHECK(rojo(100, 100) == 0xFF && rojo(100, 101) == 0x21 && rojo(115, 116) == 0x21, "el sprite 0 tapa al 3, un píxel más abajo");
 }

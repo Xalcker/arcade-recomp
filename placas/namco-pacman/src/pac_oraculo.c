@@ -7,7 +7,7 @@
 
 static const OraculoObserva OBSERVA[] = {
     { 'W', "main", 0x5000, 0x5007, 0 },
-    { 'W', "main", 0x5040, 0x506F, 0 },
+    { 'W', "main", 0x5040, 0x50AF, 0 },
     { 'W', "main", 0x50C0, 0x50C0, 0 },
     { 'R', "main", 0x5000, 0x50FF, 64 },        /* las primeras 64 lecturas de los puertos: el estado inicial */
 };

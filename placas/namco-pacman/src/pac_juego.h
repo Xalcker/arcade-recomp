@@ -55,10 +55,19 @@ typedef struct {
 } PacMandos;
 extern const PacMandos pac_mandos;      /* los de Pac-Man */
 
+/* El mapa de memoria, donde unos juegos de la familia tienen cosas en otro lugar */
+typedef struct {
+    u8 sonido, sprites;         /* dónde empiezan, en la página 0x50, los 32 registros del sonido y los 16 de la posición de los sprites: de
+                                 * 0x40 a 0xBF, sin pisarse */
+    u8 nadie;                   /* lo que se lee en 0x4800, donde no hay ningún chip */
+} PacMapa;
+extern const PacMapa pac_mapa;          /* el de Pac-Man */
+
 typedef struct {
     const char *sets;           /* separados por espacios; NULL: los que no estén en otro perfil */
     u8 dsw[PAC_BANCOS];         /* los interruptores de fábrica */
     const PacMandos *mandos;    /* NULL: pac_mandos */
+    const PacMapa *mapa;        /* NULL: pac_mapa */
     u8 rom_alta;                /* 1: hay otros 16 KB en 0x8000. Si no, la placa no mira ese bit de la dirección y ahí se repite la ROM */
     const PacTramo *tramos;     /* los que llevan los cables cruzados */
     int n_tramos;
@@ -80,12 +89,17 @@ extern const PacJuego pac_juego;        /* juegos/<id>/src/<id>_juego.c */
 
 /* El de ese set, como índice */
 u8 pac_perfil_de(const char *set);
-/* El del set cargado, y sus mandos */
+/* El del set cargado, sus mandos y su mapa */
 static inline const PacPerfil *pac_perfil(const Pac *g) { return &pac_juego.perfiles[g->perfil]; }
 static inline const PacMandos *pac_mandos_de(const Pac *g)
 {
     const PacMandos *m = pac_perfil(g)->mandos;
     return m ? m : &pac_mandos;
+}
+static inline const PacMapa *pac_mapa_de(const Pac *g)
+{
+    const PacMapa *m = pac_perfil(g)->mapa;
+    return m ? m : &pac_mapa;
 }
 
 #endif

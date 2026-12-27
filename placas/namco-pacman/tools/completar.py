@@ -32,13 +32,14 @@ MAPA = """
 %s
   | 0x4000-0x43FF | 0xA000 | RAM de vídeo: la loseta | la misma |
   | 0x4400-0x47FF | 0xA000 | RAM de color: la paleta de la loseta | la misma |
-  | 0x4800-0x4BFF | 0xA000 | 0xBF: no hay ningún chip habilitado | nada |
+  | 0x4800-0x4BFF | 0xA000 | 0x%02X: no hay ningún chip habilitado | nada |
   | 0x4C00-0x4FEF | 0xA000 | RAM de trabajo | la misma |
   | 0x4FF0-0x4FFF | 0xA000 | RAM de los 8 sprites (forma y paleta) | la misma |
   | 0x5000-0x5007 | 0xAF38 | `IN0` | latch LS259, un bit por dirección: 0 IRQ, 1 sonido, 3 volteo, 4 y 5 luces de Start, 6 monedero, 7 contador de monedas |
-  | 0x5040-0x505F | 0xAF00 | `IN1` | registros del WSG (4 bits), uno por dirección |
-  | 0x5060-0x506F | 0xAF00 | `IN1` | posición X e Y de los 8 sprites |
-  | 0x5080 | 0xAF3F | `DSW1` | nada |
+  | 0x5040 | 0xAF3F | `IN1` | los registros del sonido y de los sprites, en su fila |
+  | 0x5080 | 0xAF3F | `DSW1` | lo mismo |
+  | 0x%04X-0x%04X | 0xAF00 | la de arriba que toque | registros del WSG (4 bits), uno por dirección |
+  | 0x%04X-0x%04X | 0xAF00 | la de arriba que toque | posición X e Y de los 8 sprites |
   | 0x50C0 | 0xAF3F | `DSW2` | perro guardián |
   | Puerto 0x00 | — | nada | el byte del vector de la interrupción |"""
 ROM_REPETIDA = "  | 0x0000-0x3FFF | 0x8000 | ROM, 16 KB | nada |"
@@ -129,16 +130,21 @@ def renglones(id_, texto, m):
         "todos los sets" if len(cruzados) == len(sets) else ", ".join("`%s`" % s for s in cruzados), id_) if cruzados else \
         "Ningún chip lleva las líneas cruzadas."
     abajo, arriba = m["pila"]
+    mapas = {(p["sonido"], p["sprites"], p["nadie"]) for p in sets.values()}
+    if len(mapas) > 1:
+        raise ErrorHerramienta("sus sets no tienen el sonido y los sprites en el mismo lugar: la tabla del mapa se escribe a mano")
+    sonido, sprites, nadie = next(iter(mapas))
+    sonido, sprites = 0x5000 + sonido, 0x5000 + sprites
     prefijo = lambda t: "- %s: " % t
     res = {
         prefijo("Reloj efectivo del bus"): "%g MHz (el cristal de 18.432 MHz entre 6), sin esperas." % (hz / 1e6),
         prefijo("Mapa de memoria (ROM, RAM, E/S y chips, con direcciones)"):
             "el de la placa común `placas/namco-pacman`; medido en\n  MAME en todos los sets. El espejo son los bits de la dirección que la placa "
-            "no mira:" + MAPA % rom + "\n\n  " + cables,
+            "no mira:" + MAPA % (rom, nadie, sonido, sonido + 0x1F, sprites, sprites + 0xF) + "\n\n  " + cables,
         prefijo("Vector y nivel de la IRQ de vídeo"): "la única línea INT del Z80. %s." % por_set(sets, de_la_irq),
         prefijo("Mapa de memoria de la CPU de sonido y de los chips"):
-            "no hay CPU de sonido. Los registros del WSG están en 0x5040-0x505F del Z80 y el bit\n  1 del latch enciende el sonido. Lo que hace "
-            "cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md).",
+            "no hay CPU de sonido. Los registros del WSG están en 0x%04X-0x%04X del Z80 y el bit\n  1 del latch enciende el sonido. Lo que hace "
+            "cada registro está en [`nucleos/namco_wsg`](../../nucleos/namco_wsg/PROCEDENCIA.md)." % (sonido, sonido + 0x1F),
         prefijo("Línea en la que se pide la IRQ de vídeo"):
             "la 224, al empezar el vblank, si el bit 0 del latch está en 1. Sigue pedida hasta que el\n  juego lo pone en 0. Lo que se midió de la "
             "placa está en la ficha de [`puckman`](../puckman/ficha.md).",
@@ -147,7 +153,7 @@ def renglones(id_, texto, m):
         prefijo("Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro)"):
             "la misma en `mame/entrada.lua` y en `%srun`, por fotograma.\n  Moneda 1 en los fotogramas 300-302 de cada 500, Start 1 en los 330-332, y "
             "los controles del jugador 1, uno distinto cada 40 fotogramas, los\n  8 primeros: `((k / 40) * 7 + semilla) mod %d` (arriba, abajo, "
-            "izquierda, derecha%s), con semilla 1.\n%s" % (
+            "izquierda, derecha%s), con semilla 1. En el fotograma 0, nada.\n%s" % (
                 id_, 5 if botones else 4, " y el botón" if botones else "",
                 textwrap.fill("- Puertos, medidos en todos los sets. %s." % por_set(sets, de_los_mandos), 140, subsequent_indent="  ")),
         prefijo("IRQ de la CPU principal que cuenta como cuadro"): "la de vídeo, cuando entra en su rutina. Los fotogramas en los que el juego la\n  tiene "

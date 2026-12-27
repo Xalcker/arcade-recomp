@@ -6,6 +6,7 @@ juegos. El tests/test_<id>.py de cada uno hereda de Pac y pone lo suyo:
 """
 import glob
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "comun", "tests"))
@@ -32,13 +33,21 @@ class Pac(programa_al_azar.AlAzar, compuertas.Compuertas):
         "dos jugadores": (("--jugar", "--jugadores", "2"), {"MAME_ENTRADA": "jugar", "MAME_JUGADORES": "2"}),
     }
     CUADROS_PARTIDA = 12000
-    SEMILLAS, CADA, SE_JUEGA = (1, 5), 100, 0.25        # la prueba de los mandos: cada cuántos cuadros se mira, y qué parte tiene que cambiar
+    # La prueba de los mandos: con qué semillas (que no den lo mismo módulo 4 ni módulo 5), cada cuántos cuadros se mira y qué parte tiene que
+    # cambiar
+    SEMILLAS, CADA, SE_JUEGA = (1, 3), 100, 0.25
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         with open(cls.juego.en("src", cls.juego.id + "_juego.c"), encoding="utf-8") as f:
-            cls.AUTOMATICO = "Lo escribió placas/namco-pacman/tools/medir_juego.py" in f.read()
+            texto = f.read()
+        cls.AUTOMATICO = "Lo escribió placas/namco-pacman/tools/medir_juego.py" in texto
+        otro = re.search(r"\.sonido = (\w+), \.sprites = (\w+)", texto)       # el PacMapa, si no es el de Pac-Man
+        if otro:
+            sonido, sprites = (0x5000 + int(x, 16) for x in otro.groups())
+            cls.SE_VE = tuple((sprites, *x[1:]) if x[0] == 0x5060 else x for x in cls.SE_VE)
+            cls.SE_OYE = tuple((sonido, *x[1:]) if x[0] == 0x5040 else x for x in cls.SE_OYE)
         if cls.AUTOMATICO:              # nadie miró qué parte de su código no se descubre sola: la dice la traza de una partida
             cls.CON_TRAZA = tuple(cls.juego.sets)
 

@@ -10,10 +10,11 @@
 #include "pacrun.h"
 
 /* La de la ficha: moneda 1 en los fotogramas 300-302 de cada 500, Start 1 en los 330-332 y, del jugador 1, un control distinto cada 40
- * fotogramas, los 8 primeros: arriba, abajo, izquierda, derecha y, si el juego lo tiene, el botón son los valores 0 a 4 */
+ * fotogramas, los 8 primeros: arriba, abajo, izquierda, derecha y, si el juego lo tiene, el botón son los valores 0 a 4. En el fotograma 0
+ * no se toca nada: un guion de MAME no puede hacerlo antes de que corra, y hay juegos que ya miran los mandos en él */
 static u8 palanca_de_la_ficha(long k, const RunOpciones *o)
 {
-    return (u8)(k % 40 < 8 ? 1u << ((unsigned)((k / 40) * 7 + o->seed) % (pac_roms.sets[0].botones ? 5u : 4u)) : 0);
+    return (u8)(k && k % 40 < 8 ? 1u << ((unsigned)((k / 40) * 7 + o->seed) % (pac_roms.sets[0].botones ? 5u : 4u)) : 0);
 }
 
 static void ficha(Pac *g, long k, const RunOpciones *o)
@@ -28,7 +29,7 @@ static const u8 LETRAS[] = { 1, 2, 4, 8, 1 | PAC_BOTON, 2 | PAC_BOTON, 4 | PAC_B
 static void jugar(Pac *g, long k, const RunOpciones *o)
 {
     const long f = k % 500;
-    const int letra = run_letra(k);
+    const int letra = k ? run_letra(k) : -1;
     const u8 p = letra < 0 ? palanca_de_la_ficha(k, o) : LETRAS[letra];
     u8 monedas = 0;
     for (int j = 0; j < o->jugadores; j++) if (f >= 300 + 12 * j && f < 303 + 12 * j) monedas |= (u8)(1u << j);

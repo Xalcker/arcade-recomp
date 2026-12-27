@@ -17,7 +17,8 @@ import pac_compuertas  # noqa: E402
 from comun import ErrorHerramienta, Rom  # noqa: E402
 
 CAMBIA_3_Y_5 = ((0, 1, 2, 5, 4, 3, 6, 7), 0)
-MAPA = "".join("mapa program %s\n" % " ".join(f) for f in sorted(medir.MAPA | medir.ROM)) + "mapa io 0000-0000 0000 none delegate\n"
+MAPA = "".join("mapa program %s\n" % " ".join(f) for f in sorted(medir.MAPA | medir.SIN_CHIP | medir.ROM)) + (
+    "mapa program 5040-505f af00 none delegate\nmapa program 5060-506f af00 none ram\nmapa io 0000-0000 0000 none delegate\n")
 CHIPS = "".join("chip :c%d %s\n" % x for x in enumerate(sorted(medir.CHIPS))) + "chip : Demo\n"
 MANDOS = ("puerto IN0 ff\npuerto IN1 ff\npuerto DSW1 c9\npuerto DSW2 00\n" + "".join(
     "mando IN%d %02x P%d %s\n" % (j, 1 << i, j + 1, d) for j in (0, 1) for i, d in enumerate(medir.PALANCA)) +
@@ -73,16 +74,22 @@ class Medidas(unittest.TestCase):
 
     def test_el_mapa_y_los_chips(self):
         mapa, chips, *_ = self.leer(MAPA + CHIPS)
-        self.assertFalse(medir.rom_alta_de(mapa, chips, "Demo"))
+        self.assertEqual(medir.mapa_de(mapa, chips, "Demo"), (False, 0x40, 0x60))
         alta = MAPA.replace("0000-3fff 8000 rom none", "0000-3fff 0000 rom none\nmapa program 8000-bfff 0000 rom none")
-        self.assertTrue(medir.rom_alta_de(self.leer(alta)[0], chips, "Demo"))
-        for texto, dice in ((MAPA.replace("5040-505f af00", "5080-509f af00"), "falta 5040-505f .*sobra 5080-509f"),
+        self.assertEqual(medir.mapa_de(self.leer(alta)[0], chips, "Demo"), (True, 0x40, 0x60))
+        # El sonido y los sprites en otro lugar, y sin las filas que no hacen nada ni el puerto del vector
+        otro = MAPA.replace("5040-505f af00", "5080-509f af00").replace("5060-506f af00", "50a0-50af af00")
+        otro = "".join(x + "\n" for x in otro.splitlines() if " nop" not in x and " io " not in x)
+        self.assertEqual(medir.mapa_de(self.leer(otro)[0], chips, "Demo"), (False, 0x80, 0xA0))
+        for texto, dice in ((MAPA.replace("5040-505f af00", "50b0-50cf af00"), "sobra 50b0-50cf"),
+                            (MAPA.replace("5060-506f af00 none ram", "5060-506f af00 none nop"), "sobra 5060-506f"),
+                            (MAPA.replace("4c00-4fef a000", "4c00-4fef 0000"), "falta 4c00-4fef .*sobra 4c00-4fef|sobra 4c00-4fef .*falta 4c00-4fef"),
                             (MAPA + "mapa io 0006-0007 0000 none delegate\n", "sus puertos no son"),
                             (MAPA + "mapa opcodes 0000-3fff 0000 rom none\n", "opcodes")):
             with self.assertRaisesRegex(ErrorHerramienta, dice):
-                medir.rom_alta_de(self.leer(texto)[0], chips, "Demo")
+                medir.mapa_de(self.leer(texto)[0], chips, "Demo")
         with self.assertRaisesRegex(ErrorHerramienta, "AY-3-8910"):
-            medir.rom_alta_de(mapa, chips | {"AY-3-8910A PSG"}, "Demo")
+            medir.mapa_de(mapa, chips | {"AY-3-8910A PSG"}, "Demo")
 
     def test_los_mandos(self):
         puertos, mandos = self.leer(MANDOS)[2:4]
@@ -142,6 +149,9 @@ class Archivo(unittest.TestCase):
         self.assertIn("VECTORES[] = { 0x3F78, 0x3FFA, 0x3FFC }", texto)
         self.assertNotIn(".mandos", texto)
         self.assertNotIn(".a_la_vez", texto)
+        self.assertNotIn(".mapa", texto)
+        self.assertIn("static const PacMapa MAPA = { .sonido = 0x80, .sprites = 0xA0, .nadie = 0x00 };",
+                      medir.archivo("Demo", {"demo": self.medida(mapa=(0x80, 0xA0, 0))}))
         self.assertIn('["democ"] = 0x3FFC', medir.irq_lua(medidas))
         self.assertIn("return { rutina = 0x38 }", medir.irq_lua({"demoa": medidas["demoa"]}))
         self.assertIn("return { vector = 0x3FFC }", medir.irq_lua({"demo": medidas["demo"]}))

@@ -15,7 +15,7 @@ return function(juego, irq, entrada)
     },
     observa = {
       { "W", "main", 0x5000, 0x5007 },            -- el latch
-      { "W", "main", 0x5040, 0x506F },            -- el sonido y la posición de los sprites
+      { "W", "main", 0x5040, 0x50AF },            -- el sonido y la posición de los sprites, estén donde estén
       { "W", "main", 0x50C0, 0x50C0 },            -- el perro guardián
       { "R", "main", 0x5000, 0x50FF, primeras = 64 },     -- los puertos: el estado inicial
     },

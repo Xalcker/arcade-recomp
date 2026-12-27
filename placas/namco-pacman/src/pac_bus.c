@@ -10,8 +10,10 @@
 
 unsigned char pac_vector(const Pac *g) { return g->vector; }
 
-/* Donde no hay ningún chip habilitado, el bus se lee así (medido en los 41 sets de Pac-Man) */
-static u8 nadie(Pac *g, u16 a) { (void)g; (void)a; return 0xBF; }
+/* Medido en los 41 sets de Pac-Man */
+const PacMapa pac_mapa = { .sonido = 0x40, .sprites = 0x60, .nadie = 0xBF };
+
+static u8 nadie(Pac *g, u16 a) { (void)a; return pac_mapa_de(g)->nadie; }
 
 const PacMandos pac_mandos = {
     .reposo = 0xFFFF, .moneda = { PAC_IN0(0x20), PAC_IN0(0x40) }, .credito = PAC_IN0(0x80), .start = { PAC_IN1(0x20), PAC_IN1(0x40) },
@@ -74,6 +76,13 @@ static void latch(Pac *g, u16 a, u8 dato)
 }
 
 static void sonido(Pac *g, u16 a, u8 dato) { wsg_salida_escribir(&g->sonido, g->ondas, a & 0x1Fu, dato, ciclo(g)); }
+/* De 0x5040 a 0x50BF: el sonido y la posición de los sprites, donde los tenga el juego */
+static void registros(Pac *g, u16 a, u8 dato)
+{
+    const PacMapa *m = pac_mapa_de(g);
+    if ((a & 0xFFu) - m->sonido < 0x20u) sonido(g, a, dato);
+    else if ((a & 0xFFu) - m->sprites < 0x10u) sprites_xy(g, a, dato);
+}
 static void perro(Pac *g, u16 a, u8 dato) { (void)a; (void)dato; plan_perro_tocar(g); }
 /* No suelta la IRQ. Hay placas que cambian un valor por otro */
 static void vector(Pac *g, u16 a, u8 dato)
@@ -91,10 +100,8 @@ static const BusZ80Rango RANGOS[] = {
     BUS_Z80_RAM(0x4C00, 0x4FEF, 0xA000, ram[PAC_TRABAJO], NULL),
     BUS_Z80_RAM(0x4FF0, 0x4FFF, 0xA000, ram[PAC_SPRITES], sprites),
     BUS_Z80_ES (0x5000, 0x503F, 0xAF00, puerto0, latch),
-    BUS_Z80_ES (0x5040, 0x505F, 0xAF00, puerto1, sonido),
-    BUS_Z80_ES (0x5060, 0x506F, 0xAF00, puerto1, sprites_xy),
-    BUS_Z80_ES (0x5070, 0x507F, 0xAF00, puerto1, bus_z80_nada),
-    BUS_Z80_ES (0x5080, 0x50BF, 0xAF00, interruptores1, bus_z80_nada),
+    BUS_Z80_ES (0x5040, 0x507F, 0xAF00, puerto1, registros),
+    BUS_Z80_ES (0x5080, 0x50BF, 0xAF00, interruptores1, registros),
     BUS_Z80_ES (0x50C0, 0x50FF, 0xAF00, interruptores2, perro),
     BUS_Z80_ROM(0x8000, 0xBFFF, 0x0000, rom[PAC_ROM_ALTA], NULL),
 };
