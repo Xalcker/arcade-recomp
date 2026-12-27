@@ -101,8 +101,9 @@ static void palabras(FILE *f, const char *nombre, u32 desde, int n)
     fprintf(f, "%s", nombre);
     for (int i = 0; i < n; i++) {
         const u32 a = desde + 2u * (u32)i;
-        /* sin IN2, ese registro no se mira en MAME (perfil_es.lua dice por qué) */
-        if (placa.placa->in2_forma == CPS1_IN2_NADA && !placa.placa->extra[0] && (a == 0x800176 || a == 0x8001F6)) fprintf(f, " ----");
+        /* sin IN2, ese registro no se mira en MAME (perfil_es.lua dice por qué); el CPS Changer sí tiene el puerto, sin botones */
+        const int sin_in2 = placa.placa->in2_forma == CPS1_IN2_NADA && !placa.placa->extra[0] && !placa.placa->changer;
+        if (sin_in2 && (a == 0x800176 || a == 0x8001F6)) fprintf(f, " ----");
         else fprintf(f, " %04x", m68k_rd16(&placa, a));
     }
     fputc('\n', f);
