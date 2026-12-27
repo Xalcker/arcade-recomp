@@ -99,7 +99,35 @@ En el camino B, esto es lo que se escribe a mano y cuándo:
 El cargador, el planificador, el volcado, el estado guardado, el programa sin ventana, la ventana, el build y las pruebas de cada
 compuerta **no se escriben**. Si a la placa le falta algo de eso, se agrega al chasis.
 
-En el camino A con CPS1 solo hay un archivo de C a mano, `src/<id>_juego.c`: la E/S de cada set (G2) y su CPS-B y su mapeador (G4).
+En el camino A con CPS1 solo hay un archivo de C del juego, `src/<id>_juego.c`: la E/S de cada set (G2) y su CPS-B y su mapeador (G4). Lo
+escribe `placas/cps1/tools/medir_juego.py`, midiendo cada set en MAME.
+
+## Un juego de CPS1, solo
+
+```powershell
+python tools/alta/auto.py SET --hilos 2 --roms CARPETA --mame C:\ruta\a\mame.exe
+```
+
+Hace todo lo anterior, rellena la ficha y el README (`placas/cps1/tools/completar.py`) y corre las pruebas de las ocho compuertas y
+`validar_juego.py`, sin que nadie escriba nada. `CARPETA` contiene la de cada juego. Al terminar da un veredicto por set, como el estado de un
+driver en MAME:
+
+| Veredicto | Qué quiere decir |
+|---|---|
+| **bueno** | Pasó todas las compuertas |
+| **imperfecto** | Carga, se recompila y se juega, pero algo no es igual a MAME o una parte del programa la corre el intérprete |
+| **no funciona** | No carga, no arranca, no se recompila o no se deja jugar |
+
+`ESTADO.md` queda escrito, con lo primero que difiere en cada compuerta que falló, y `build/auto/<id>.json` trae el informe entero. A partir
+de ahí el alta sigue a mano: las causas, el PR y la revisión final son las de siempre. Dos cosas que el comando no sabe:
+
+- **Si la partida avanza.** Comprueba que los mandos cambian la imagen y que la partida es la de MAME, no que se pase un nivel. Eso se mira
+  jugando.
+- **Los juegos que no caben en la placa.** Si el set padre lleva controles, un CPS-B o un mapeador que la placa no tiene, lo dice y se detiene.
+  Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
+
+Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego, cuál rellena su ficha y qué pruebas cierran cada
+compuerta.
 
 ## Las compuertas
 
@@ -259,6 +287,7 @@ De `tools/alta/`, solo con la biblioteca estándar de Python 3.8 o posterior (Wi
 
 - **`nuevo_juego.py`** empieza el alta: el informe, la ficha y el esqueleto. `--clones todos` toma los del mismo hardware que el padre
   (los bootlegs con otros chips no entran) y `--clones a,b`, una lista; sin `--clones` solo dice cuáles hay.
+- **`auto.py`** da de alta un juego entero de una placa que sabe medirse sola (hoy, CPS1) y dice cómo quedó. No toca los hechos a mano.
 - **`ficha_desde_mame.py`** escribe solo la ficha y `ESTADO.md`.
 - **`validar_juego.py`** revisa la carpeta: la ficha y lo que cada compuerta cerrada exige en ella; que `ESTADO.md` tenga las ocho
   compuertas en orden, con evidencia, fecha y PR en las cerradas; que el código se apoye en lo común y no abra ventanas; que no quede un

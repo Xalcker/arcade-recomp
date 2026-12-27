@@ -61,6 +61,10 @@ class Lectura(Base):
         self.assertEqual(v.hashes[2], [0x33333333, 0x44444444])
         self.assertEqual(len(v.eventos), 5)
 
+    def test_un_set_que_empieza_con_cifra(self):
+        texto = volcado(cuerpo=CUERPO_BASE).replace("# juego simpsons", "# juego 1941")
+        self.assertEqual(self.leer("a.txt", texto).juego, "1941")
+
     def test_crlf(self):
         v = oraculo.Volcado.leer(self.escribir("a.txt", volcado(cuerpo=CUERPO_BASE).replace("\n", "\r\n")))
         self.assertEqual(len(v.hashes), 3)

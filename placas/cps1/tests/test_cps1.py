@@ -17,6 +17,7 @@ tabla de sets se comprueba en placas/comun/tests) y que la placa no nombra a nin
   CPS1_CUADROS_VIDEO  fotogramas que recorren las capturas, una cada 100, y el audio (3000)
   MAME_ROMPATH   el -rompath de MAME, si no le bastan las carpetas de CPS1_ROMS (por ejemplo, un set «merged»).
   SST_M68K       carpeta con las SingleStepTests del 68000: las corre contra el núcleo con la cabecera de esta placa.
+  CPS1_JUEGOS    solo estos juegos, separados por espacios. Es para dar uno de alta (tools/alta/auto.py); no cierra un cambio en la placa.
 
 Un juego entra en las de cada compuerta cuando la empieza: mientras su ESTADO.md la dé por pendiente, no se prueba.
 """
@@ -42,7 +43,8 @@ import comun  # noqa: E402
 import mame_guardado  # noqa: E402
 import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
-JUEGOS = chasis.juegos_de("cps1")
+SOLO = os.environ.get("CPS1_JUEGOS", "").split()
+JUEGOS = [j for j in chasis.juegos_de("cps1") if not SOLO or j in SOLO]
 LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
 # Direcciones sin dispositivo ni efectos, fuera de la E/S
 LECTURAS = "400000,7ffffe,800200,8ffffe,930000,a00000,f00000,fefffe"
@@ -87,9 +89,20 @@ CPS1CHECK = [os.path.join(PLACA, "tools", "cps1check.c")]
 CPS1RUN = [os.path.join(PLACA, "tools", "cps1run.c"), chasis.RUN]
 
 
+def juegos_en(n):
+    """Los juegos que ya empezaron la compuerta n, de los que se prueban."""
+    return [j for j in chasis.juegos_en("cps1", n) if j in JUEGOS]
+
+
 def del_juego(juego):
     """Lo que cada juego pone en sus programas: la tabla de sets y los perfiles."""
     return [os.path.join(RAIZ, "juegos", juego, "src", juego + n) for n in ("_sets.c", "_juego.c")]
+
+
+def medido(juego):
+    """¿Escribió tools/medir_juego.py sus perfiles?"""
+    with open(del_juego(juego)[1], encoding="utf-8") as f:
+        return "Lo escribió placas/cps1/tools/medir_juego.py" in f.read()
 
 
 def sets_de_la_ficha(juego):
@@ -158,7 +171,7 @@ class SinRom(unittest.TestCase):
                              (2, 2, bytes((1, 2, 3, 4, 5, 6, 7, 8, 9, 250, 251, 252))))
 
     def test_cada_set_de_la_ficha_tiene_un_perfil(self):
-        self.assertGreater(len(JUEGOS), 4)
+        self.assertGreater(len(JUEGOS), 0 if SOLO else 4)
         for juego in JUEGOS:
             with self.subTest(juego=juego):
                 with open(del_juego(juego)[1], encoding="utf-8") as f:
@@ -167,13 +180,15 @@ class SinRom(unittest.TestCase):
                 self.assertEqual(sorted(sets), sorted(sets_de_la_ficha(juego)))
 
     def test_los_perfiles_llevan_el_aviso_de_licencia(self):
-        """Qué CPS-B y qué mapeador lleva cada set sale de cps1_v.cpp de MAME (BSD-3-Clause), como el catálogo de la placa."""
+        """Qué CPS-B y qué mapeador lleva cada set sale de cps1_v.cpp de MAME (BSD-3-Clause), como el catálogo de la placa. Los que midió
+        tools/medir_juego.py no llevan nada de ahí."""
         entero = aviso_bsd(os.path.join(PLACA, "src", "cps1_video.c"))
         self.assertIsNotNone(entero)
         self.assertEqual(len(entero.splitlines()), 15)
-        for juego in chasis.juegos_en("cps1", 4):
+        for juego in juegos_en(4):
             with self.subTest(juego=juego):
-                self.assertEqual(aviso_bsd(del_juego(juego)[1]), entero)
+                if not medido(juego):
+                    self.assertEqual(aviso_bsd(del_juego(juego)[1]), entero)
 
     def test_la_placa_no_nombra_a_ningun_set(self):
         """Lo de cada juego va en juegos/<id>: agregar uno no toca la placa. Los comentarios sí dicen dónde se midió cada cosa."""
@@ -204,7 +219,7 @@ class ConRom(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.check = {}
-        for juego in chasis.juegos_en("cps1", 1):
+        for juego in juegos_en(1):
             cls.check[juego] = os.path.join(cls.dir.name, juego + "check" + ext)
             compilar(cc, cls.check[juego], CPS1CHECK + del_juego(juego))
 
@@ -256,6 +271,9 @@ class ConRom(unittest.TestCase):
                         nombre = region + ".bin"
                         with open(os.path.join(nuestro, nombre), "rb") as a, open(os.path.join(suyo, nombre), "rb") as b:
                             uno, otro = a.read(), bytearray(b.read())
+                        if region == "audiocpu":        # la nuestra tiene siempre sitio para la ROM de 128 KiB
+                            self.assertEqual(uno[len(otro):], bytes(len(uno) - len(otro)), "lo que sobra de la región va en ceros")
+                            uno = uno[:len(otro)]
                         self.assertEqual(len(uno), len(otro), nombre)
                         for desde, hasta, paso in huecos.get(region, ()):
                             n = len(range(desde, hasta, paso))
@@ -296,7 +314,7 @@ class Arranque(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         ext = ".exe" if os.name == "nt" else ""
         cls.check, cls.correr, cls.sets = {}, {}, []
-        for juego in chasis.juegos_en("cps1", 2):
+        for juego in juegos_en(2):
             for nombre, destino, fuentes in (("check", cls.check, CPS1CHECK), ("run", cls.correr, CPS1RUN)):
                 destino[juego] = os.path.join(cls.dir.name, juego + nombre + ext)
                 compilar(cc, destino[juego], fuentes + del_juego(juego))
@@ -337,7 +355,8 @@ class Arranque(unittest.TestCase):
 
         for s, falla in self.por_set(uno, self.sets).items():
             with self.subTest(set=s):
-                self.assertEqual(falla, "")
+                if falla:
+                    self.fail(falla)
 
     def test_el_arranque_es_igual_al_de_mame(self):
         def uno(juego, s):
@@ -361,10 +380,11 @@ class Arranque(unittest.TestCase):
                 return "no llegó a %d cuadros\n" % self.cuadros + c.stdout if cortos else "" if not c.returncode else c.stdout
 
         sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
-        self.assertGreater(len(sets), 70)
+        self.assertGreater(len(sets), 0 if SOLO else 70)
         for s, falla in self.por_set(uno, sets).items():
             with self.subTest(set=s):
-                self.assertEqual(falla, "")
+                if falla:
+                    self.fail(falla)
 
     def test_las_capturas_son_iguales_a_las_de_mame(self):
         """G4 y G5: una captura cada 100 fotogramas, píxel a píxel, y el audio entero, muestra a muestra
@@ -390,11 +410,12 @@ class Arranque(unittest.TestCase):
                 sonido = audio_distinto(suyo + ".wav", nuestro + ".wav")
                 return "\n".join(res["errores"] + distintas[:5] + ([sonido] if sonido else []))
 
-        juegos = chasis.juegos_en("cps1", 4)
+        juegos = juegos_en(4)
         sets = [(j, s) for j, s in self.sets if j in juegos and s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
         for s, falla in self.por_set(uno, sets).items():
             with self.subTest(set=s):
-                self.assertEqual(falla, "")
+                if falla:
+                    self.fail(falla)
 
 
 class Nucleo(unittest.TestCase):

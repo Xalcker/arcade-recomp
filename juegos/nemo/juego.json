@@ -1,0 +1,112 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "nemo",
+  "sets": [
+    {
+      "set": "nemo", "padre": null, "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Nemo (World 901130)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "nme_30a.11f", "tam": 131072, "crc": "d2c03e56"},
+        {"nombre": "nme_35a.11h", "tam": 131072, "crc": "5fd31661"},
+        {"nombre": "nme_31a.12f", "tam": 131072, "crc": "b2bd4f6f"},
+        {"nombre": "nme_36a.12h", "tam": 131072, "crc": "ee9450e3"},
+        {"nombre": "nm-32m.8h", "tam": 524288, "crc": "d6d1add3"},
+        {"nombre": "nm-5m.7a", "tam": 524288, "crc": "487b8747"},
+        {"nombre": "nm-7m.9a", "tam": 524288, "crc": "203dc8c6"},
+        {"nombre": "nm-1m.3a", "tam": 524288, "crc": "9e878024"},
+        {"nombre": "nm-3m.5a", "tam": 524288, "crc": "bb01e6b6"},
+        {"nombre": "nme_09.12b", "tam": 65536, "crc": "0f4b0581"},
+        {"nombre": "nme_18.11c", "tambien": ["nm_30.12c", "nmj_30.12c"], "tam": 131072, "crc": "bab333d4"},
+        {"nombre": "nme_19.12c", "tambien": ["nm_31.13c", "nmj_31.13c"], "tam": 131072, "crc": "2650a0a8"}
+      ]
+    },
+    {
+      "set": "nemoj", "padre": "nemo", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Nemo (Japan 901120, 88622B-3 ROM board)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "nmj_36a.12f", "tam": 131072, "crc": "daeceabb"},
+        {"nombre": "nmj_42a.12h", "tam": 131072, "crc": "55024740"},
+        {"nombre": "nmj_37a.13f", "tam": 131072, "crc": "619068b6"},
+        {"nombre": "nmj_43a.13h", "tam": 131072, "crc": "a948a53b"},
+        {"nombre": "nmj_34.10f", "tambien": ["nm_34.10f"], "tam": 131072, "crc": "5737feed"},
+        {"nombre": "nmj_40.10h", "tambien": ["nm_40.10h"], "tam": 131072, "crc": "8a4099f3"},
+        {"nombre": "nmj_35.11f", "tambien": ["nm_35.11f"], "tam": 131072, "crc": "bd11a7f8"},
+        {"nombre": "nmj_41.11h", "tambien": ["nm_41.11h"], "tam": 131072, "crc": "6309603d"},
+        {"nombre": "nmj_09.4b", "tambien": ["nm_09.4b"], "tam": 131072, "crc": "9d60d286"},
+        {"nombre": "nmj_01.4a", "tambien": ["nm_01.4a"], "tam": 131072, "crc": "8a83f7c4"},
+        {"nombre": "nmj_13.9b", "tambien": ["nm_13.9b"], "tam": 131072, "crc": "a4909fe0"},
+        {"nombre": "nmj_05.9a", "tambien": ["nm_05.9a"], "tam": 131072, "crc": "16db1e61"},
+        {"nombre": "nmj_24.5e", "tambien": ["nm_24.5e"], "tam": 131072, "crc": "3312c648"},
+        {"nombre": "nmj_17.5c", "tambien": ["nm_17.5c"], "tam": 131072, "crc": "ccfc50e2"},
+        {"nombre": "nmj_38.8h", "tambien": ["nm_38.8h"], "tam": 131072, "crc": "ae98a997"},
+        {"nombre": "nmj_32.8f", "tambien": ["nm_32.8f"], "tam": 131072, "crc": "b3704dde"},
+        {"nombre": "nmj_10.5b", "tambien": ["nm_10.5b"], "tam": 131072, "crc": "33c1388c"},
+        {"nombre": "nmj_02.5a", "tambien": ["nm_02.5a"], "tam": 131072, "crc": "84c69469"},
+        {"nombre": "nmj_14.10b", "tambien": ["nm_14.10b"], "tam": 131072, "crc": "66612270"},
+        {"nombre": "nmj_06.10a", "tambien": ["nm_06.10a"], "tam": 131072, "crc": "8b9bcf95"},
+        {"nombre": "nmj_25.7e", "tambien": ["nm_25.7e"], "tam": 131072, "crc": "acfc84d2"},
+        {"nombre": "nmj_18.7c", "tambien": ["nm_18.7c"], "tam": 131072, "crc": "4347deed"},
+        {"nombre": "nmj_39.9h", "tambien": ["nm_39.9h"], "tam": 131072, "crc": "6a274ecd"},
+        {"nombre": "nmj_33.9f", "tambien": ["nm_33.9f"], "tam": 131072, "crc": "c469dc74"},
+        {"nombre": "nmj_23.13b", "tambien": ["nm_23.13b"], "tam": 65536, "crc": "8d3c5a42"},
+        {"nombre": "nmj_30.12c", "tambien": ["nm_30.12c", "nme_18.11c"], "tam": 131072, "crc": "bab333d4"},
+        {"nombre": "nmj_31.13c", "tambien": ["nm_31.13c", "nme_19.12c"], "tam": 131072, "crc": "2650a0a8"}
+      ]
+    },
+    {
+      "set": "nemoja", "padre": "nemo", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Nemo (Japan 901120, 89625B-1 ROM board)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "nmj_36a.12f", "tam": 131072, "crc": "daeceabb"},
+        {"nombre": "nmj_42a.12h", "tam": 131072, "crc": "55024740"},
+        {"nombre": "nmj_37a.13f", "tam": 131072, "crc": "619068b6"},
+        {"nombre": "nmj_43a.13h", "tam": 131072, "crc": "a948a53b"},
+        {"nombre": "nm_34.10f", "tambien": ["nmj_34.10f"], "tam": 131072, "crc": "5737feed"},
+        {"nombre": "nm_40.10h", "tambien": ["nmj_40.10h"], "tam": 131072, "crc": "8a4099f3"},
+        {"nombre": "nm_35.11f", "tambien": ["nmj_35.11f"], "tam": 131072, "crc": "bd11a7f8"},
+        {"nombre": "nm_41.11h", "tambien": ["nmj_41.11h"], "tam": 131072, "crc": "6309603d"},
+        {"nombre": "nm_09.4b", "tambien": ["nmj_09.4b"], "tam": 131072, "crc": "9d60d286"},
+        {"nombre": "nm_01.4a", "tambien": ["nmj_01.4a"], "tam": 131072, "crc": "8a83f7c4"},
+        {"nombre": "nm_13.9b", "tambien": ["nmj_13.9b"], "tam": 131072, "crc": "a4909fe0"},
+        {"nombre": "nm_05.9a", "tambien": ["nmj_05.9a"], "tam": 131072, "crc": "16db1e61"},
+        {"nombre": "nm_24.5e", "tambien": ["nmj_24.5e"], "tam": 131072, "crc": "3312c648"},
+        {"nombre": "nm_17.5c", "tambien": ["nmj_17.5c"], "tam": 131072, "crc": "ccfc50e2"},
+        {"nombre": "nm_38.8h", "tambien": ["nmj_38.8h"], "tam": 131072, "crc": "ae98a997"},
+        {"nombre": "nm_32.8f", "tambien": ["nmj_32.8f"], "tam": 131072, "crc": "b3704dde"},
+        {"nombre": "nm_10.5b", "tambien": ["nmj_10.5b"], "tam": 131072, "crc": "33c1388c"},
+        {"nombre": "nm_02.5a", "tambien": ["nmj_02.5a"], "tam": 131072, "crc": "84c69469"},
+        {"nombre": "nm_14.10b", "tambien": ["nmj_14.10b"], "tam": 131072, "crc": "66612270"},
+        {"nombre": "nm_06.10a", "tambien": ["nmj_06.10a"], "tam": 131072, "crc": "8b9bcf95"},
+        {"nombre": "nm_25.7e", "tambien": ["nmj_25.7e"], "tam": 131072, "crc": "acfc84d2"},
+        {"nombre": "nm_18.7c", "tambien": ["nmj_18.7c"], "tam": 131072, "crc": "4347deed"},
+        {"nombre": "nm_39.9h", "tambien": ["nmj_39.9h"], "tam": 131072, "crc": "6a274ecd"},
+        {"nombre": "nm_33.9f", "tambien": ["nmj_33.9f"], "tam": 131072, "crc": "c469dc74"},
+        {"nombre": "nm_23.13b", "tambien": ["nmj_23.13b"], "tam": 65536, "crc": "8d3c5a42"},
+        {"nombre": "nm_30.12c", "tambien": ["nme_18.11c", "nmj_30.12c"], "tam": 131072, "crc": "bab333d4"},
+        {"nombre": "nm_31.13c", "tambien": ["nme_19.12c", "nmj_31.13c"], "tam": 131072, "crc": "2650a0a8"}
+      ]
+    },
+    {
+      "set": "nemor1", "padre": "nemo", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Nemo (World 901109)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "nme_30.11f", "tam": 131072, "crc": "71b333db"},
+        {"nombre": "nme_35.11h", "tam": 131072, "crc": "d153bc18"},
+        {"nombre": "nme_31.12f", "tam": 131072, "crc": "7e83dbd2"},
+        {"nombre": "nme_36.12h", "tam": 131072, "crc": "6aeeec81"},
+        {"nombre": "nm-32m.8h", "tam": 524288, "crc": "d6d1add3"},
+        {"nombre": "nm-5m.7a", "tam": 524288, "crc": "487b8747"},
+        {"nombre": "nm-7m.9a", "tam": 524288, "crc": "203dc8c6"},
+        {"nombre": "nm-1m.3a", "tam": 524288, "crc": "9e878024"},
+        {"nombre": "nm-3m.5a", "tam": 524288, "crc": "bb01e6b6"},
+        {"nombre": "nme_09.12b", "tam": 65536, "crc": "0f4b0581"},
+        {"nombre": "nme_18.11c", "tambien": ["nm_30.12c", "nmj_30.12c"], "tam": 131072, "crc": "bab333d4"},
+        {"nombre": "nme_19.12c", "tambien": ["nm_31.13c", "nmj_31.13c"], "tam": 131072, "crc": "2650a0a8"}
+      ]
+    }
+  ]
+}

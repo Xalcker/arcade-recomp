@@ -188,6 +188,15 @@ class Informe:
         carpeta = os.path.join(RAIZ, "placas", self.placa, "plantilla") if self.placa else ""
         return [carpeta] if os.path.isdir(carpeta) else []
 
+    def id_en_c(self):
+        """¿El id acaba en nombres de C? Sin plantilla no se sabe, y se dice que sí. En CPS1 no: sus tablas se llaman igual en cada juego."""
+        plantillas = self.con_esqueleto()
+        for ruta in (r for p in plantillas for r in glob.glob(os.path.join(p, "**", "*.[ch]"), recursive=True)):
+            with open(ruta, encoding="utf-8") as f:
+                if "mijuego" in f.read().lower():
+                    return True
+        return not plantillas
+
     def texto(self):
         p, ids = self.p, ", ".join(j.id for j in self.parientes)
         out = ["%s: %s (%s, %s), %s en MAME" % (p.nombre, p.descripcion, p.fabricante, p.anio, p.driver), ""]
@@ -478,9 +487,11 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         if not comun.RE_ID.match(args.set):
-            raise ErrorHerramienta("«%s» no sirve de id: en C, un nombre no puede empezar con una cifra" % args.set)
+            raise ErrorHerramienta("«%s» no sirve de id: lleva minúsculas, cifras y _" % args.set)
         version, maquinas = ficha_desde_mame.leer_de_mame(args)
         informe = Informe(maquinas, args.placa)
+        if args.set[0].isdigit() and informe.id_en_c():
+            raise ErrorHerramienta("«%s» no sirve de id con este camino: en C, un nombre no puede empezar con una cifra" % args.set)
         print(informe.texto())
         if not informe.placa and not args.xml:
             otros = [n for n in comun.mame_del_driver(comun.encontrar_mame(args.mame), informe.p.driver) if n != args.set]

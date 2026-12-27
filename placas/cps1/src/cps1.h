@@ -32,7 +32,7 @@ typedef uint64_t u64;
 /* Regiones de ROM con los tamaños de MAME. La de gráficos depende del juego (6 MiB en los SF2, 8 MiB en sfzch): se
  * reserva al cargar. */
 #define CPS1_PROG_TAM     0x400000u
-#define CPS1_Z80_TAM      0x18000u     /* 32 KiB fijos en 0 y los otros 32 KiB en 0x10000 (ROM_CONTINUE) */
+#define CPS1_Z80_TAM      0x28000u     /* 32 KiB fijos en 0 y lo demás desde 0x10000 (ROM_CONTINUE): 32 KiB o, con ROM de 128, 96 */
 #define CPS1_OKI_TAM      0x40000u
 
 #define CPS1_RAM_BASE     0xFF0000u

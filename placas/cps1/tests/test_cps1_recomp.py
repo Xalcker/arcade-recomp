@@ -25,7 +25,7 @@ import tempfile
 import unittest
 
 from test_cps1 import (AQUI, CPS1CHECK, CPS1RUN, FUENTES, INCLUIR, JUEGOS, NO_ARRANCA, NUCLEOS, PLACA, RAIZ, compilador,
-                       compilar, del_juego, ejecutar)
+                       compilar, del_juego, ejecutar, juegos_en)
 from test_cps1_partida import GANA
 
 import chasis  # su carpeta ya la puso test_cps1 en sys.path
@@ -151,7 +151,7 @@ class ConRom(unittest.TestCase):
             raise unittest.SkipTest("sin compilador de C")
         cls.dir = tempfile.TemporaryDirectory()
         cls.generador, cls.interprete, cls.recompilado, cls.salida = {}, {}, {}, {}
-        for juego in chasis.juegos_en("cps1", 3):
+        for juego in juegos_en(3):
             carpeta = os.path.join(cls.dir.name, juego)
             os.mkdir(carpeta)
             roms = os.path.join(cls.roms, juego)
@@ -182,6 +182,8 @@ class ConRom(unittest.TestCase):
                     self.assertIn(OK_G3, r.stdout)
 
     def test_sf2ce_tiene_sus_dos_rutinas_en_ram(self):
+        if "sf2ce" not in self.salida:
+            self.skipTest("sf2ce no está en CPS1_JUEGOS")
         self.assertIn("código que el programa arma en RAM: $910900 (80 bytes)", self.salida["sf2ce"])
         self.assertIn("código que el programa arma en RAM: $918900 (34 bytes)", self.salida["sf2ce"])
 
@@ -252,7 +254,8 @@ class CadaSet(unittest.TestCase):
             with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 4) // 4)) as hilos:
                 for (_, s, _, _), falla in zip(sets, hilos.map(uno, sets)):
                     with self.subTest(set=s):
-                        self.assertEqual(falla, "")
+                        if falla:
+                            self.fail(falla)
 
 
 if __name__ == "__main__":
