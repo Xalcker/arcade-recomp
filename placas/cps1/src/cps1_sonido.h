@@ -7,6 +7,7 @@
  *   0xF002         OKI                       0xF004         banco (bit 0)
  *   0xF006         pin 7 del OKI (bit 0)     0xF008, 0xF00A los dos latches que escribe el 68000
  *
+ * El banco solo tiene un bit también con una ROM de 128 KiB (megamana, rockmanj; medido en MAME): lo que pasa de 0x18000 no se ve.
  * Lo demás se lee como 0. La IRQ del Z80 es la de los temporizadores del YM2151.
  *
  * Tiempo: en ciclos del Z80 desde el reset (los del YM2151 también). El ciclo c del 68000 es el ciclo c x 3579545 / su reloj

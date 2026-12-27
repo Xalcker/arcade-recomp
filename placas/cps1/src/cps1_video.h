@@ -47,9 +47,9 @@ enum {
     CPS1_TILE_TODOS = 15
 };
 typedef struct {
-    u32 bancos[4];                  /* tamaños en unidades de 8x8 */
+    u32 bancos[8];                  /* tamaños en unidades de 8x8 */
     int n;                          /* rangos */
-    struct { u8 tipos; u32 ini, fin; u8 banco; } r[6];
+    struct { u8 tipos; u32 ini, fin; u8 banco; } r[16];
 } Cps1Mapa;
 
 /* STF29 (sf2) y S9263B (sf2ce y sf2hf): dos PAL distintas con los mismos rangos */

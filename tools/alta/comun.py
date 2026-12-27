@@ -44,7 +44,7 @@ PREVIAS = {0: (), 1: (0,), 2: (1,), 3: (2,), 4: (3,), 5: (3,), 6: (4, 5), 7: (6,
 
 ENCABEZADO_ESTADO = "| Compuerta | Estado | Evidencia (comando y resultado) | Fecha | PR | Pendiente o acotado |"
 
-RE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
+RE_ID = re.compile(r"^[a-z0-9][a-z0-9_]*$")          # con cifra delante (1941) solo donde el id no acaba en el código C: nuevo_juego.py lo mira
 RE_CRC = re.compile(r"^[0-9a-f]{8}$")
 RE_SHA1 = re.compile(r"^[0-9a-f]{40}$")
 

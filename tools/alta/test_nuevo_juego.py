@@ -177,13 +177,17 @@ class Escribir(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             ruta = os.path.join(d, "x.xml")
             with open(ruta, "w", encoding="utf-8") as f:
-                f.write(xml(maquina("snowbros", ROMS, driver="kaneko/snowbros.cpp"), maquina("demoa", ROMS, padre="demo")))
+                f.write(xml(maquina("snowbros", ROMS, driver="kaneko/snowbros.cpp"), maquina("demoa", ROMS, padre="demo"),
+                            maquina("1demo", ROMS), maquina("1941", ROMS, driver="capcom/cps1.cpp")))
             codigo, error = self.crear("snowbros", "--xml", ruta)
             self.assertEqual(codigo, 2)
             self.assertIn("juegos/snowbros ya tiene CMakeLists.txt, ESTADO.md, README.md", error)
             self.assertEqual(self.crear("demoa", "--xml", ruta), (2, "error: demoa es un clon de demo: el alta se hace con el padre\n"))
             self.assertEqual(self.crear("nada", "--xml", ruta), (2, "error: el set nada no está en los datos de MAME\n"))
-            self.assertIn("no puede empezar con una cifra", self.crear("1941", "--xml", ruta)[1])
+            self.assertIn("lleva minúsculas, cifras y _", self.crear("Demo", "--xml", ruta)[1])
+            # Con cifra delante, solo si el nombre no acaba en el código C: en una placa propia sí acaba y en CPS1 no
+            self.assertIn("no puede empezar con una cifra", self.crear("1demo", "--xml", ruta)[1])
+            self.assertEqual(self.crear("1941", "--xml", ruta, "--informe")[0], 0)
 
     def test_lo_fijo_de_un_juego_de_cps1_es_lo_de_final_fight(self):
         roms = [rom("p", b"p" * 64, "maincpu", 0)] + [rom("g%d" % i, b"g" * 32 + bytes([i]), "gfx", i) for i in (0, 2, 4, 6)]

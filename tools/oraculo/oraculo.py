@@ -30,6 +30,7 @@ ALGORITMOS = ("fnv1a32", "adler32")
 CLAVES_REPETIBLES = ("region", "observa", "entrada", "nota")
 
 _RE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
+_RE_SET = re.compile(r"^[a-z0-9][a-z0-9_]*$")          # un set de MAME puede empezar con cifra (1941)
 _RE_HEX = re.compile(r"^[0-9a-fA-F]{1,8}$")
 _RE_HASH = re.compile(r"^[0-9a-fA-F]{8}$")
 _RE_NUM = re.compile(r"^[0-9]+$")
@@ -113,7 +114,7 @@ class Volcado:
         if clave == "oraculo":
             return
         if clave in ("juego", "set"):
-            if len(valores) != 1 or not _RE_ID.match(valores[0]):
+            if len(valores) != 1 or not _RE_SET.match(valores[0]):
                 self._err(n, "«%s» lleva un id (minúsculas, cifras y _)" % clave)
             if getattr(self, clave) is not None:
                 self._err(n, "«%s» repetida" % clave)
