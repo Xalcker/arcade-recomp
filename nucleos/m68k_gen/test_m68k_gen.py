@@ -106,7 +106,7 @@ class Generador(unittest.TestCase):
     def test_sin_las_heuristicas_de_tablas_faltan_los_destinos(self):
         _, textos = self.generar("d", "--no-tables", "--no-spec")
         todo = "".join(textos.values())
-        for nombre in ("pares 1", "punteros 2", "tabla de Z, entrada 1"):
+        for nombre in ("pares 1", "punteros 2", "tabla de Z, entrada 1", "objeto, la base antes", "objeto, la base después"):
             self.assertNotIn("L_%06X:" % programa.DESTINOS[nombre], todo, nombre)
 
     def test_errores(self):
