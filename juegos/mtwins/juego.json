@@ -1,0 +1,59 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "mtwins",
+  "sets": [
+    {
+      "set": "mtwins", "padre": null, "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Mega Twins (World 900619)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "che_30.11f", "tam": 131072, "crc": "9a2a2db1"},
+        {"nombre": "che_35.11h", "tam": 131072, "crc": "a7f96b02"},
+        {"nombre": "che_31.12f", "tam": 131072, "crc": "bbff8a99"},
+        {"nombre": "che_36.12h", "tam": 131072, "crc": "0fa00c39"},
+        {"nombre": "ck-32m.8h", "tam": 524288, "crc": "9b70bd41"},
+        {"nombre": "ck-5m.7a", "tam": 524288, "crc": "4ec75f15"},
+        {"nombre": "ck-7m.9a", "tam": 524288, "crc": "d85d00d6"},
+        {"nombre": "ck-1m.3a", "tam": 524288, "crc": "f33ca9d4"},
+        {"nombre": "ck-3m.5a", "tam": 524288, "crc": "0ba2047f"},
+        {"nombre": "ch_09.12b", "tambien": ["ch_23.13b"], "tam": 65536, "crc": "4d4255b7"},
+        {"nombre": "ch_18.11c", "tambien": ["ch_30.12c"], "tam": 131072, "crc": "f909e8de"},
+        {"nombre": "ch_19.12c", "tambien": ["ch_31.13c"], "tam": 131072, "crc": "fc158cf7"}
+      ]
+    },
+    {
+      "set": "chikij", "padre": "mtwins", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Chiki Chiki Boys (Japan 900619)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "chj_36a.12f", "tam": 131072, "crc": "ec1328d8"},
+        {"nombre": "chj_42a.12h", "tam": 131072, "crc": "4ae13503"},
+        {"nombre": "chj_37a.13f", "tam": 131072, "crc": "46d2cf7b"},
+        {"nombre": "chj_43a.13h", "tam": 131072, "crc": "8d387fe8"},
+        {"nombre": "ch_34.10f", "tam": 131072, "crc": "609ed2f9"},
+        {"nombre": "ch_40.10h", "tam": 131072, "crc": "be0d8301"},
+        {"nombre": "ch_35.11f", "tam": 131072, "crc": "b810867f"},
+        {"nombre": "ch_41.11h", "tam": 131072, "crc": "8ad96155"},
+        {"nombre": "ch_09.4b", "tam": 131072, "crc": "567ab3ca"},
+        {"nombre": "ch_01.4a", "tam": 131072, "crc": "7f3b7b56"},
+        {"nombre": "ch_13.9b", "tam": 131072, "crc": "12a7a8ba"},
+        {"nombre": "ch_05.9a", "tam": 131072, "crc": "6c1afb9a"},
+        {"nombre": "ch_24.5e", "tam": 131072, "crc": "9cb6e6bc"},
+        {"nombre": "ch_17.5c", "tam": 131072, "crc": "fe490846"},
+        {"nombre": "ch_38.8h", "tam": 131072, "crc": "6e5c8cb6"},
+        {"nombre": "ch_32.8f", "tam": 131072, "crc": "317d27b0"},
+        {"nombre": "ch_10.5b", "tam": 131072, "crc": "e8251a9b"},
+        {"nombre": "ch_02.5a", "tam": 131072, "crc": "7c8c88fb"},
+        {"nombre": "ch_14.10b", "tam": 131072, "crc": "4012ec4b"},
+        {"nombre": "ch_06.10a", "tam": 131072, "crc": "81884b2b"},
+        {"nombre": "ch_25.7e", "tam": 131072, "crc": "1dfcbac5"},
+        {"nombre": "ch_18.7c", "tam": 131072, "crc": "516a34d1"},
+        {"nombre": "ch_39.9h", "tam": 131072, "crc": "872fb2a4"},
+        {"nombre": "ch_33.9f", "tam": 131072, "crc": "30dc5ded"},
+        {"nombre": "ch_23.13b", "tambien": ["ch_09.12b"], "tam": 65536, "crc": "4d4255b7"},
+        {"nombre": "ch_30.12c", "tambien": ["ch_18.11c"], "tam": 131072, "crc": "f909e8de"},
+        {"nombre": "ch_31.13c", "tambien": ["ch_19.12c"], "tam": 131072, "crc": "fc158cf7"}
+      ]
+    }
+  ]
+}

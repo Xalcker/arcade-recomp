@@ -46,7 +46,11 @@ class SeJuega(partida.Base):
                            semilla=semilla, entrada=modo)
             if r.returncode:
                 raise AssertionError(r.stdout + r.stderr)
-            return {n: open(os.path.join(carpeta, n), "rb").read() for n in sorted(os.listdir(carpeta))}
+            res = {}
+            for n in sorted(os.listdir(carpeta)):
+                with open(os.path.join(carpeta, n), "rb") as f:
+                    res[n] = f.read()
+            return res
 
         def uno(juego, s):
             cambian = {}

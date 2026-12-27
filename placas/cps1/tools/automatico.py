@@ -1,8 +1,10 @@
 """Cómo se da de alta solo un juego de CPS1, para tools/alta/auto.py: qué lo mide y qué pruebas cierran cada compuerta.
 
   MEDIR        el programa que escribe <id>_juego.c midiendo en MAME
+  COMPLETAR    el que rellena lo que ficha.md y README.md dejan POR COMPLETAR
   PRUEBAS      la carpeta de las pruebas
   COMPUERTAS   por cada una, sus pruebas y cuáles de ellas solo comparan con MAME: si fallan, el juego puede funcionar aunque no sea igual
+  leve         si un fallo, por su texto, deja que el juego funcione
   entorno      las variables que piden las pruebas
 """
 import collections
@@ -10,6 +12,7 @@ import os
 
 PLACA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIR = os.path.join(PLACA, "tools", "medir_juego.py")
+COMPLETAR = os.path.join(PLACA, "tools", "completar.py")
 PRUEBAS = os.path.join(PLACA, "tests")
 Compuerta = collections.namedtuple("Compuerta", "nombre pruebas contra_mame")
 
@@ -35,6 +38,11 @@ def es_automatico(juego):
     with open(os.path.join(PLACA, "..", "..", "juegos", juego, "src", juego + "_juego.c"), encoding="utf-8") as f:
         texto = f.read()
     return "Lo escribió placas/cps1/tools/medir_juego.py" in texto or texto.count("POR COMPLETAR") == 4
+
+
+def leve(texto):
+    """¿Falla solo porque una parte del programa la corre el intérprete? El código recompilado hizo lo mismo que él, cuadro a cuadro."""
+    return ": sin diferencias en " in texto and "fuera del código generado): PENDIENTE" in texto
 
 
 def entorno(juego, roms):

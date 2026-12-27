@@ -108,13 +108,14 @@ escribe `placas/cps1/tools/medir_juego.py`, midiendo cada set en MAME.
 python tools/alta/auto.py SET --hilos 2 --roms CARPETA --mame C:\ruta\a\mame.exe
 ```
 
-Hace todo lo anterior y corre las pruebas de las ocho compuertas, sin que nadie escriba nada. `CARPETA` contiene la de cada juego. Al
-terminar da un veredicto por set, como el estado de un driver en MAME:
+Hace todo lo anterior, rellena la ficha y el README (`placas/cps1/tools/completar.py`) y corre las pruebas de las ocho compuertas y
+`validar_juego.py`, sin que nadie escriba nada. `CARPETA` contiene la de cada juego. Al terminar da un veredicto por set, como el estado de un
+driver en MAME:
 
 | Veredicto | Qué quiere decir |
 |---|---|
 | **bueno** | Pasó todas las compuertas |
-| **imperfecto** | Carga, se recompila entero y se juega, pero algo no es igual a MAME |
+| **imperfecto** | Carga, se recompila y se juega, pero algo no es igual a MAME o una parte del programa la corre el intérprete |
 | **no funciona** | No carga, no arranca, no se recompila o no se deja jugar |
 
 `ESTADO.md` queda escrito, con lo primero que difiere en cada compuerta que falló, y `build/auto/<id>.json` trae el informe entero. A partir
@@ -122,9 +123,11 @@ de ahí el alta sigue a mano: las causas, el PR y la revisión final son las de 
 
 - **Si la partida avanza.** Comprueba que los mandos cambian la imagen y que la partida es la de MAME, no que se pase un nivel. Eso se mira
   jugando.
-- **Los juegos que no caben en la placa.** Si un set lleva controles, un CPS-B o un mapeador que la placa no tiene, lo dice y se detiene.
+- **Los juegos que no caben en la placa.** Si el set padre lleva controles, un CPS-B o un mapeador que la placa no tiene, lo dice y se detiene.
+  Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
 
-Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego y qué pruebas cierran cada compuerta.
+Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego, cuál rellena su ficha y qué pruebas cierran cada
+compuerta.
 
 ## Las compuertas
 

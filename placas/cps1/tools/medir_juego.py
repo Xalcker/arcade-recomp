@@ -15,6 +15,7 @@ Solo biblioteca estándar.
 import argparse
 import concurrent.futures
 import functools
+import json
 import os
 import re
 import sys
@@ -389,6 +390,7 @@ def main(argv=None):
     ap.add_argument("--mame", help="mame.exe (o la variable MAME_EXE, o el PATH)")
     ap.add_argument("--set", action="append", help="solo estos sets (para probar; no se escribe el archivo sin -o)")
     ap.add_argument("-o", "--salida", help="otro archivo en vez de juegos/<id>/src/<id>_juego.c")
+    ap.add_argument("--fallidos", metavar="ARCHIVO", help="deja ahí, en JSON, qué sets no se pudieron medir y por qué (lo usa auto.py)")
     ap.add_argument("--hilos", type=int, default=max(1, (os.cpu_count() or 2) // 3))
     args = ap.parse_args(argv)
     try:
@@ -397,16 +399,19 @@ def main(argv=None):
         mame = comun.encontrar_mame(args.mame)
         titulo, sets = leer_ficha(args.id)
         elegidos = [s for s in sets if not args.set or s in args.set]
-        medidas, errores = {}, []
+        medidas, errores = {}, {}
         with concurrent.futures.ThreadPoolExecutor(args.hilos) as hilos:
             futuros = {s: hilos.submit(medir_set, mame, args.rompath, s, args.id) for s in elegidos}
             for s, f in futuros.items():
                 try:
                     medidas[s] = f.result()
                 except ErrorHerramienta as e:
-                    errores.append(str(e))
+                    errores[s] = str(e)
+        if args.fallidos:
+            with open(args.fallidos, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(errores, f, ensure_ascii=False)
         if errores:
-            raise ErrorHerramienta("\n       ".join(errores))
+            raise ErrorHerramienta("\n       ".join(errores.values()))
         con_estrellas = [s for s, m in medidas.items() if m[3]]
         texto = archivo(titulo, medidas, tam_gfx(args.id))
         ruta = args.salida or (None if args.set else os.path.join(RAIZ, "juegos", args.id, "src", args.id + "_juego.c"))

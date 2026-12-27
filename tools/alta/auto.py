@@ -9,7 +9,7 @@ RUTA de --roms es la carpeta que contiene la de cada juego: RUTA/<id>/, con cada
 El veredicto es como el estado de un driver en MAME, y lo hay por set:
 
   bueno        pasó todas las compuertas
-  imperfecto   carga, se recompila entero y se juega, pero algo no es igual a MAME
+  imperfecto   carga, se recompila y se juega, pero algo no es igual a MAME o una parte del programa la corre el intérprete
   no funciona  no carga, no arranca, no se recompila o no se deja jugar
 
 Las compuertas que pasan todos los sets quedan `hecha` en juegos/<id>/ESTADO.md, con su evidencia; las demás, `en curso`, con lo primero que
@@ -22,6 +22,7 @@ import concurrent.futures
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -92,19 +93,38 @@ def probar(carpeta, nombres, entorno, trabajo=None):
 
 
 # -- El alta -------------------------------------------------------------------------------------------------------------------
-def crear(id_, args):
-    """La carpeta del juego, si no está. Devuelve los avisos del informe (lo que no cabe)."""
-    pedido = argparse.Namespace(set=id_, clones="todos", mame=args.mame, xml=None)
-    _, maquinas = ficha_desde_mame.leer_de_mame(pedido)
+def crear(id_, clones, args):
+    r = subprocess.run([sys.executable, os.path.join(AQUI, "nuevo_juego.py"), id_, "--clones", clones, "--mame", args.mame], cwd=RAIZ,
+                       capture_output=True, encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONUTF8="1"))
+    if r.returncode:
+        raise ErrorHerramienta("nuevo_juego.py: %s" % (r.stderr or r.stdout).strip()[-800:])
+
+
+def mirar(id_, args):
+    """Lo que dice MAME del juego: su placa, los avisos del informe (lo que no cabe) y sus sets, el padre primero."""
+    _, maquinas = ficha_desde_mame.leer_de_mame(argparse.Namespace(set=id_, clones="todos", mame=args.mame, xml=None))
     informe = nuevo_juego.Informe(maquinas)
     if not informe.placa or not os.path.exists(os.path.join(RAIZ, "placas", informe.placa, "tools", "automatico.py")):
         raise ErrorHerramienta("%s no es de una placa que se mida sola (camino: %s)" % (id_, informe.camino))
-    if not os.path.isdir(os.path.join(RAIZ, "juegos", id_)):
-        r = subprocess.run([sys.executable, os.path.join(AQUI, "nuevo_juego.py"), id_, "--clones", "todos", "--mame", args.mame], cwd=RAIZ,
-                           capture_output=True, encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONUTF8="1"))
-        if r.returncode:
-            raise ErrorHerramienta("nuevo_juego.py: %s" % (r.stderr or r.stdout).strip()[-800:])
     return informe.placa, informe.avisos + ["chip que la placa no tiene: %s" % c for c in informe.nuevos], [m.nombre for m in maquinas]
+
+
+def sets_de_la_ficha(id_):
+    with open(os.path.join(RAIZ, "juegos", id_, "ficha.md"), encoding="utf-8") as f:
+        return list(comun.parsear_ficha(f.read())[2])
+
+
+def medir(id_, placa, args, entorno):
+    """(si se pudo medir, lo que dijo, {set que no se dejó: por qué})"""
+    with tempfile.TemporaryDirectory(dir=args.informe) as d:
+        fallidos = os.path.join(d, "fallidos.json")
+        r = subprocess.run([sys.executable, placa.MEDIR, id_, "--rompath", args.rompath, "--mame", args.mame, "--fallidos", fallidos],
+                           cwd=RAIZ, env=entorno, capture_output=True, encoding="utf-8", errors="replace")
+        fuera = {}
+        if os.path.exists(fallidos):
+            with open(fallidos, encoding="utf-8") as f:
+                fuera = json.load(f)
+    return r.returncode == 0, (r.stdout + r.stderr).strip(), fuera
 
 
 def escribir_estado(id_, filas):
@@ -120,6 +140,9 @@ def escribir_estado(id_, filas):
         f.write("\n".join(lineas) + "\n")
 
 
+SIN_JUGAR = "Falta que alguien lo juegue en la ventana"
+
+
 def lo_primero(texto):
     """La línea de un fallo que dice en qué difiere: la primera divergencia del oráculo, el audio, las capturas o, si no, la última."""
     lineas = [x.strip() for x in texto.splitlines() if x.strip()]
@@ -130,7 +153,7 @@ def lo_primero(texto):
     return lineas[-1][:300] if lineas else "sin texto"
 
 
-def filas_de(id_, resultados, n_sets, hoy):
+def filas_de(id_, resultados, n_sets, hoy, fuera=()):
     """Las filas de ESTADO.md. Una compuerta que pasó no se cierra mientras falte una anterior: lo pide validar_juego.py."""
     filas, cerradas = {}, set()
     por_nombre = {nombre: res for g, res in resultados.items() for nombre in g.split(" + ")}
@@ -145,28 +168,43 @@ def filas_de(id_, resultados, n_sets, hoy):
             filas[g] = "en curso", "", "", "", "Pasa sus %d pruebas; espera a %s" % (res["corridas"], ", ".join(faltan))
         else:
             cerradas.add(i)
-            filas[g] = "hecha", "`python tools/alta/auto.py %s` con las ROM y MAME 0.289: %d pruebas con %d sets, sin fallos" % (
-                id_, res["corridas"], n_sets), hoy, "-", ""
+            filas[g] = "hecha", "`python tools/alta/auto.py %s` con las ROM y MAME 0.289: pruebas corridas: %d; sets: %d; sin fallos" % (
+                id_, res["corridas"], n_sets), hoy, "-", SIN_JUGAR if g == comun.GATES[-1] else ""
+    if fuera:
+        g0 = comun.GATES[0]
+        filas[g0] = filas[g0][:4] + ("; ".join(x for x in (filas[g0][4], "Fuera de la ficha, porque no se dejaron medir: " + ", ".join(fuera)) if x),)
     return filas
 
 
-def veredictos(sets, compuertas, resultados):
+def veredictos(sets, compuertas, resultados, leve=lambda texto: False):
     """{set: veredicto}. Un fallo sin set es de todos. Los fallos de una prueba que solo compara con MAME dejan el set en imperfecto, y los de
-    la ficha también: si el juego no funciona, lo dicen las demás."""
+    la ficha también: si el juego no funciona, lo dicen las demás. `leve` es de la placa: si con ese texto el juego funciona de todos modos."""
     res = {s: IMPERFECTO if resultados["G0 Ficha"]["fallos"] else BUENO for s in sets}
     for c in compuertas:
         for f in resultados[c.nombre]["fallos"]:
-            nivel = IMPERFECTO if any(f["prueba"].endswith(p) for p in c.contra_mame) else NO_FUNCIONA
+            nivel = IMPERFECTO if any(f["prueba"].endswith(p) for p in c.contra_mame) or leve(f["texto"]) else NO_FUNCIONA
             for s in [f["set"]] if f.get("set") in res else sets:
                 res[s] = max(res[s], nivel, key=ORDEN.index)
     return res
 
 
+def programa(ruta, argumentos, entorno):
+    """Corre ese programa de Python. Los fallos, como los de una prueba: ninguno o uno, con las líneas de error si las marca."""
+    r = subprocess.run([sys.executable, ruta] + argumentos, cwd=RAIZ, env=entorno, capture_output=True, encoding="utf-8", errors="replace")
+    if not r.returncode:
+        return []
+    lineas = (r.stdout + r.stderr).strip().splitlines()
+    return [{"prueba": os.path.basename(ruta), "texto": "\n".join([x for x in lineas if x.lower().startswith("error")] or lineas[-20:])}]
+
+
 def alta(id_, args):
     inicio = time.time()
     informe = {"juego": id_, "avisos": [], "compuertas": {}, "sets": {}, "veredicto": NO_FUNCIONA}
+    nueva = not os.path.isdir(os.path.join(RAIZ, "juegos", id_))
     try:
-        nombre_placa, informe["avisos"], sets = crear(id_, args)
+        nombre_placa, informe["avisos"], de_mame = mirar(id_, args)
+        if nueva:
+            crear(id_, "todos", args)
     except ErrorHerramienta as e:
         informe["error"] = str(e)
         return informe
@@ -177,23 +215,26 @@ def alta(id_, args):
     hoy = datetime.date.today().isoformat()
     entorno = dict(os.environ, PYTHONUTF8="1", MAME_EXE=args.mame, MAME_ROMPATH=args.rompath, **placa.entorno(id_, args.roms))
 
-    r = subprocess.run([sys.executable, placa.MEDIR, id_, "--rompath", args.rompath, "--mame", args.mame], cwd=RAIZ, env=entorno,
-                       capture_output=True, encoding="utf-8", errors="replace")
-    informe["medida"] = (r.stdout + r.stderr).strip()
-    if r.returncode:
+    bien, informe["medida"], fuera = medir(id_, placa, args, entorno)
+    if not bien and nueva and fuera and id_ not in fuera:
+        # Un clon que no se deja medir no tumba a los demás: la carpeta, que es de esta misma corrida, se rehace sin él
+        shutil.rmtree(os.path.join(RAIZ, "juegos", id_))
+        crear(id_, ",".join(s for s in de_mame if s != id_ and s not in fuera), args)
+        bien, informe["medida"], _ = medir(id_, placa, args, entorno)
+    if not bien:
         informe["error"] = informe["medida"]
-        informe["sets"] = {s: NO_FUNCIONA for s in sets}
+        informe["sets"] = {s: NO_FUNCIONA for s in de_mame}
         informe["segundos"] = round(time.time() - inicio)
         return informe
+    sets = sets_de_la_ficha(id_)
+    fuera = {s: fuera.get(s, "no está en su ficha") for s in de_mame if s not in sets}
+    informe["avisos"] += ["fuera de la ficha: %s: %s" % (s, por.replace(s + ": ", "")) for s, por in fuera.items()]
 
     # Las pruebas solo miran los juegos que ya empezaron su compuerta
     filas = {g: ("en curso", "", "", "", "") for g in comun.GATES}
     escribir_estado(id_, filas)
-    r = subprocess.run([sys.executable, os.path.join(AQUI, "validar_juego.py"), os.path.join(RAIZ, "juegos", id_), "--roms",
-                        os.path.join(args.roms, id_), "--mame", args.mame], cwd=RAIZ, env=entorno, capture_output=True, encoding="utf-8",
-                       errors="replace")
-    resultados = {"G0 Ficha": {"corridas": 1, "saltadas": [], "segundos": 0, "fallos": [] if not r.returncode else [
-        {"prueba": "validar_juego.py", "texto": (r.stdout + r.stderr).strip()[-1500:]}]}}
+    fallos = programa(placa.COMPLETAR, [id_, "--roms", args.roms], entorno)
+    resultados = {"G0 Ficha": {"corridas": 1, "saltadas": [], "segundos": 0, "fallos": fallos}}
 
     def compuerta(c):
         t = time.time()
@@ -206,11 +247,18 @@ def alta(id_, args):
     with concurrent.futures.ThreadPoolExecutor(args.hilos) as hilos:
         resultados.update(zip([c.nombre for c in placa.COMPUERTAS], hilos.map(compuerta, placa.COMPUERTAS)))
 
-    informe["sets"] = veredictos(sets, placa.COMPUERTAS, resultados)
+    # El validador, con las compuertas ya cerradas: es cuando exige que no quede nada por completar. Si se queja, no se cierran
+    escribir_estado(id_, filas_de(id_, resultados, len(sets), hoy, fuera))
+    fallos += programa(os.path.join(AQUI, "validar_juego.py"), [os.path.join(RAIZ, "juegos", id_), "--roms", os.path.join(args.roms, id_), "--mame",
+                                                                args.mame], entorno)
+    if fallos:
+        print("  G0 Ficha: %s" % lo_primero(fallos[0]["texto"]), flush=True)
+        escribir_estado(id_, filas_de(id_, resultados, len(sets), hoy, fuera))
+
+    informe["sets"] = dict(veredictos(sets, placa.COMPUERTAS, resultados, placa.leve), **{s: NO_FUNCIONA for s in fuera})
     informe["veredicto"] = informe["sets"][id_]
     informe["compuertas"] = resultados
     informe["segundos"] = round(time.time() - inicio)
-    escribir_estado(id_, filas_de(id_, resultados, len(sets), hoy))
     return informe
 
 

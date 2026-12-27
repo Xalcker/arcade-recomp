@@ -1,0 +1,57 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "unsquad",
+  "sets": [
+    {
+      "set": "unsquad", "padre": null, "anio": "1989", "fabricante": "Capcom",
+      "titulo": "U.N. Squadron (USA)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "aru_30.11f", "tam": 131072, "crc": "24d8f88d"},
+        {"nombre": "aru_35.11h", "tam": 131072, "crc": "8b954b59"},
+        {"nombre": "aru_31.12f", "tambien": ["ar_37.13f"], "tam": 131072, "crc": "33e9694b"},
+        {"nombre": "aru_36.12h", "tambien": ["ar_43.13h"], "tam": 131072, "crc": "7cc8fb9e"},
+        {"nombre": "ar-32m.8h", "tam": 524288, "crc": "ae1d7fb0"},
+        {"nombre": "ar-5m.7a", "tam": 524288, "crc": "bf4575d8"},
+        {"nombre": "ar-7m.9a", "tam": 524288, "crc": "a02945f4"},
+        {"nombre": "ar-1m.3a", "tam": 524288, "crc": "5965ca8d"},
+        {"nombre": "ar-3m.5a", "tam": 524288, "crc": "ac6db17d"},
+        {"nombre": "ar_09.12b", "tambien": ["ar_23.13c"], "tam": 65536, "crc": "f3dd1367"},
+        {"nombre": "aru_18.11c", "tambien": ["ar_30.12e"], "tam": 131072, "crc": "584b43a9"}
+      ]
+    },
+    {
+      "set": "area88", "padre": "unsquad", "anio": "1989", "fabricante": "Capcom",
+      "titulo": "Area 88 (Japan)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ar_36.12f", "tam": 131072, "crc": "65030392"},
+        {"nombre": "ar_42.12h", "tam": 131072, "crc": "c48170de"},
+        {"nombre": "ar_37.13f", "tambien": ["aru_31.12f"], "tam": 131072, "crc": "33e9694b"},
+        {"nombre": "ar_43.13h", "tambien": ["aru_36.12h"], "tam": 131072, "crc": "7cc8fb9e"},
+        {"nombre": "ar_34.10f", "tam": 131072, "crc": "f6e80386"},
+        {"nombre": "ar_40.10h", "tam": 131072, "crc": "be36c145"},
+        {"nombre": "ar_35.11f", "tam": 131072, "crc": "86d98ff3"},
+        {"nombre": "ar_41.11h", "tam": 131072, "crc": "758893d3"},
+        {"nombre": "ar_09.4b", "tam": 131072, "crc": "db9376f8"},
+        {"nombre": "ar_01.4a", "tam": 131072, "crc": "392151b4"},
+        {"nombre": "ar_13.9b", "tam": 131072, "crc": "81436481"},
+        {"nombre": "ar_05.9a", "tam": 131072, "crc": "e246ed9f"},
+        {"nombre": "ar_24.5e", "tam": 131072, "crc": "9cd6e2a3"},
+        {"nombre": "ar_17.5c", "tam": 131072, "crc": "0b8e0df4"},
+        {"nombre": "ar_38.8h", "tam": 131072, "crc": "8b9e75b9"},
+        {"nombre": "ar_32.8f", "tam": 131072, "crc": "db6acdcf"},
+        {"nombre": "ar_10.5b", "tam": 131072, "crc": "4219b622"},
+        {"nombre": "ar_02.5a", "tam": 131072, "crc": "bac5dec5"},
+        {"nombre": "ar_14.10b", "tam": 131072, "crc": "e6bae179"},
+        {"nombre": "ar_06.10a", "tam": 131072, "crc": "c8f04223"},
+        {"nombre": "ar_25.7e", "tam": 131072, "crc": "15ccf981"},
+        {"nombre": "ar_18.7c", "tam": 131072, "crc": "9336db6a"},
+        {"nombre": "ar_39.9h", "tam": 131072, "crc": "9b8e1363"},
+        {"nombre": "ar_33.9f", "tam": 131072, "crc": "3968f4b5"},
+        {"nombre": "ar_23.13c", "tambien": ["ar_09.12b"], "tam": 65536, "crc": "f3dd1367"},
+        {"nombre": "ar_30.12e", "tambien": ["aru_18.11c"], "tam": 131072, "crc": "584b43a9"}
+      ]
+    }
+  ]
+}

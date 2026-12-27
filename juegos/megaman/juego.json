@@ -1,0 +1,93 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "megaman",
+  "sets": [
+    {
+      "set": "megaman", "padre": null, "anio": "1995", "fabricante": "Capcom",
+      "titulo": "Mega Man: The Power Battle (CPS1, USA 951006)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "rcmu_23b.8f", "tam": 524288, "crc": "1cd33c7a"},
+        {"nombre": "rcmu_22b.7f", "tambien": ["rcma_22b.7f"], "tam": 524288, "crc": "708268c4"},
+        {"nombre": "rcmu_21a.6f", "tambien": ["rcma_21a.6f"], "tam": 524288, "crc": "4376ea95"},
+        {"nombre": "rcm_01.3a", "tam": 524288, "crc": "6ecdf13f"},
+        {"nombre": "rcm_02.4a", "tam": 524288, "crc": "944d4f0f"},
+        {"nombre": "rcm_03.5a", "tam": 524288, "crc": "36f3073c"},
+        {"nombre": "rcm_04.6a", "tam": 524288, "crc": "54e622ff"},
+        {"nombre": "rcm_05.7a", "tam": 524288, "crc": "5dd131fd"},
+        {"nombre": "rcm_06.8a", "tam": 524288, "crc": "f0faf813"},
+        {"nombre": "rcm_07.9a", "tam": 524288, "crc": "826de013"},
+        {"nombre": "rcm_08.10a", "tam": 524288, "crc": "fbff64cf"},
+        {"nombre": "rcm_10.3c", "tam": 524288, "crc": "4dc8ada9"},
+        {"nombre": "rcm_11.4c", "tam": 524288, "crc": "f2b9ee06"},
+        {"nombre": "rcm_12.5c", "tam": 524288, "crc": "fed5f203"},
+        {"nombre": "rcm_13.6c", "tam": 524288, "crc": "5069d4a9"},
+        {"nombre": "rcm_14.7c", "tam": 524288, "crc": "303be3bd"},
+        {"nombre": "rcm_15.8c", "tam": 524288, "crc": "4f2d372f"},
+        {"nombre": "rcm_16.9c", "tam": 524288, "crc": "93d97fde"},
+        {"nombre": "rcm_17.10c", "tam": 524288, "crc": "92371042"},
+        {"nombre": "rcm_09.11a", "tam": 65536, "crc": "22ac8f5f"},
+        {"nombre": "rcm_18.11c", "tam": 131072, "crc": "80f1f8aa"},
+        {"nombre": "rcm_19.12c", "tam": 131072, "crc": "f257dbe1"}
+      ]
+    },
+    {
+      "set": "megamana", "padre": "megaman", "anio": "1995", "fabricante": "Capcom",
+      "titulo": "Mega Man: The Power Battle (CPS1, Asia 951006)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "rcma_23b.8f", "tam": 524288, "crc": "61e4a397"},
+        {"nombre": "rcma_22b.7f", "tambien": ["rcmu_22b.7f"], "tam": 524288, "crc": "708268c4"},
+        {"nombre": "rcma_21a.6f", "tambien": ["rcmu_21a.6f"], "tam": 524288, "crc": "4376ea95"},
+        {"nombre": "rcm_01.3a", "tam": 524288, "crc": "6ecdf13f"},
+        {"nombre": "rcm_02.4a", "tam": 524288, "crc": "944d4f0f"},
+        {"nombre": "rcm_03.5a", "tam": 524288, "crc": "36f3073c"},
+        {"nombre": "rcm_04.6a", "tam": 524288, "crc": "54e622ff"},
+        {"nombre": "rcm_05.7a", "tam": 524288, "crc": "5dd131fd"},
+        {"nombre": "rcm_06.8a", "tam": 524288, "crc": "f0faf813"},
+        {"nombre": "rcm_07.9a", "tam": 524288, "crc": "826de013"},
+        {"nombre": "rcm_08.10a", "tam": 524288, "crc": "fbff64cf"},
+        {"nombre": "rcm_10.3c", "tam": 524288, "crc": "4dc8ada9"},
+        {"nombre": "rcm_11.4c", "tam": 524288, "crc": "f2b9ee06"},
+        {"nombre": "rcm_12.5c", "tam": 524288, "crc": "fed5f203"},
+        {"nombre": "rcm_13.6c", "tam": 524288, "crc": "5069d4a9"},
+        {"nombre": "rcm_14.7c", "tam": 524288, "crc": "303be3bd"},
+        {"nombre": "rcm_15.8c", "tam": 524288, "crc": "4f2d372f"},
+        {"nombre": "rcm_16.9c", "tam": 524288, "crc": "93d97fde"},
+        {"nombre": "rcm_17.10c", "tam": 524288, "crc": "92371042"},
+        {"nombre": "rcm_09.12a", "tam": 131072, "crc": "9632d6ef"},
+        {"nombre": "rcm_18.11c", "tam": 131072, "crc": "80f1f8aa"},
+        {"nombre": "rcm_19.12c", "tam": 131072, "crc": "f257dbe1"}
+      ]
+    },
+    {
+      "set": "rockmanj", "padre": "megaman", "anio": "1995", "fabricante": "Capcom",
+      "titulo": "Rockman: The Power Battle (CPS1, Japan 950922)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "rcm_23a.8f", "tam": 524288, "crc": "efd96cb2"},
+        {"nombre": "rcm_22a.7f", "tam": 524288, "crc": "8729a689"},
+        {"nombre": "rcm_21a.6f", "tam": 524288, "crc": "517ccde2"},
+        {"nombre": "rcm_01.3a", "tam": 524288, "crc": "6ecdf13f"},
+        {"nombre": "rcm_02.4a", "tam": 524288, "crc": "944d4f0f"},
+        {"nombre": "rcm_03.5a", "tam": 524288, "crc": "36f3073c"},
+        {"nombre": "rcm_04.6a", "tam": 524288, "crc": "54e622ff"},
+        {"nombre": "rcm_05.7a", "tam": 524288, "crc": "5dd131fd"},
+        {"nombre": "rcm_06.8a", "tam": 524288, "crc": "f0faf813"},
+        {"nombre": "rcm_07.9a", "tam": 524288, "crc": "826de013"},
+        {"nombre": "rcm_08.10a", "tam": 524288, "crc": "fbff64cf"},
+        {"nombre": "rcm_10.3c", "tam": 524288, "crc": "4dc8ada9"},
+        {"nombre": "rcm_11.4c", "tam": 524288, "crc": "f2b9ee06"},
+        {"nombre": "rcm_12.5c", "tam": 524288, "crc": "fed5f203"},
+        {"nombre": "rcm_13.6c", "tam": 524288, "crc": "5069d4a9"},
+        {"nombre": "rcm_14.7c", "tam": 524288, "crc": "303be3bd"},
+        {"nombre": "rcm_15.8c", "tam": 524288, "crc": "4f2d372f"},
+        {"nombre": "rcm_16.9c", "tam": 524288, "crc": "93d97fde"},
+        {"nombre": "rcm_17.10c", "tam": 524288, "crc": "92371042"},
+        {"nombre": "rcm_09.12a", "tam": 131072, "crc": "9632d6ef"},
+        {"nombre": "rcm_18.11c", "tam": 131072, "crc": "80f1f8aa"},
+        {"nombre": "rcm_19.12c", "tam": 131072, "crc": "f257dbe1"}
+      ]
+    }
+  ]
+}
