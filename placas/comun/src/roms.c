@@ -9,6 +9,7 @@
 #include "crc32.h"
 #include "roms.h"
 #include "sha1.h"
+#include "zip.h"
 
 const char *roms_nombre(const ArcadeSets *j, int i)
 {
@@ -99,6 +100,16 @@ static unsigned long leer(FILE *f, uint8_t *d, uint32_t maximo)
     return n;
 }
 
+/* 1 si los bytes de `d`, que ya son los del CRC-32 de la tabla, tienen también su SHA-1; si no, -1 y el motivo en err */
+static int probar_sha1(const uint8_t *d, const RomTrozo *a, const char *ruta, char *err, size_t errn)
+{
+    char sha[41];
+    sha1_hex(d, a->tam, sha);
+    if (strcmp(sha, a->sha1) == 0) return 1;
+    snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s (%s)", a->nombre, sha, a->sha1, ruta);
+    return -1;
+}
+
 /* Comprueba lo que hay en `ruta` contra el archivo de la tabla. Deja los bytes en `d` (a->tam bytes). 1 si coincide; 0 si no
  * existe; -1 si existe y no coincide (con el motivo en err). */
 static int probar(const char *ruta, const RomTrozo *a, uint8_t *d, char *err, size_t errn)
@@ -115,13 +126,7 @@ static int probar(const char *ruta, const RomTrozo *a, uint8_t *d, char *err, si
         snprintf(err, errn, "%s: CRC-32 %08lx, se esperaba %08lx (%s)", a->nombre, (unsigned long)crc, (unsigned long)a->crc, ruta);
         return -1;
     }
-    char sha[41];
-    sha1_hex(d, n, sha);
-    if (strcmp(sha, a->sha1) != 0) {
-        snprintf(err, errn, "%s: SHA-1 %s, se esperaba %s (%s)", a->nombre, sha, a->sha1, ruta);
-        return -1;
-    }
-    return 1;
+    return probar_sha1(d, a, ruta, err, errn);
 }
 
 /* La i-ésima carpeta donde puede estar un archivo del set: la del clon, la del padre y las de los demás sets. Devuelve 0
@@ -154,9 +159,19 @@ static int nombres_de(const ArcadeSets *j, const RomTrozo *a, const char *nombre
     return n;
 }
 
-/* Busca y comprueba un archivo; devuelve sus bytes (que hay que liberar) o NULL con el mensaje en err. Se queda con el primero
- * que coincide: el mismo nombre puede tener otro contenido en la carpeta de otro clon. */
-static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const char *set, const RomTrozo *a, char *err, size_t errn)
+/* Los .zip donde puede estar un archivo del set: el suyo, el del padre y los de los demás sets. 0 si va bien */
+static int zips_de(Zips *z, const ArcadeSets *j, const char *carpeta, const char *set)
+{
+    zips_empezar(z, carpeta);
+    int mal = zips_agregar(z, set);
+    for (int i = 0; i < j->n; i++) mal |= zips_agregar(z, j->sets[i].set);
+    return mal;
+}
+
+/* Busca y comprueba un archivo, suelto y después en los .zip; devuelve sus bytes (que hay que liberar) o NULL con el mensaje en err.
+ * Se queda con el primero que coincide: el mismo nombre puede tener otro contenido en la carpeta de otro clon. */
+static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const char *set, const RomTrozo *a, Zips *zips, char *err,
+                                size_t errn)
 {
     uint8_t *d = malloc(a->tam);
     if (!d) { snprintf(err, errn, "sin memoria"); return NULL; }
@@ -173,7 +188,15 @@ static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const 
             if (r < 0 && !motivo[0]) snprintf(motivo, sizeof motivo, "%s", este);
         }
     }
+    if (zips_leer(zips, a->tam, a->crc, d)) {
+        char este[1500];
+        if (probar_sha1(d, a, "en un .zip", este, sizeof este) == 1) return d;
+        if (!motivo[0]) snprintf(motivo, sizeof motivo, "%s", este);
+    }
     if (motivo[0]) snprintf(err, errn, "%s", motivo);
+    else if (zips->motivo[0]) snprintf(err, errn, "%s: no está, y %s", a->nombre, zips->motivo);
+    else if (zips->abiertos) snprintf(err, errn, "%s (CRC-32 %08lx): no está en %s, ni suelto ni en los .zip del juego", a->nombre,
+                                      (unsigned long)a->crc, carpeta);
     else snprintf(err, errn, "no se pudo abrir %s/%s/%s", carpeta, set, a->nombre);
     free(d);
     return NULL;
@@ -187,7 +210,8 @@ int roms_cargar(const ArcadeSets *j, const char *carpeta, const char *set, const
     int n = j->n_comunes + s->n, malo = 0;
     /* Los bytes del archivo de cada trozo; los de un archivo que ya se leyó son los mismos, y los suelta quien los leyó */
     struct { uint8_t *datos; int leido; } *archivo = calloc((size_t)n, sizeof *archivo);
-    if (!archivo) { snprintf(err, errn, "sin memoria"); return 1; }
+    Zips zips;
+    if (zips_de(&zips, j, carpeta, set) || !archivo) { snprintf(err, errn, "sin memoria"); malo = 1; }
 
     for (int i = 0; i < n && !malo; i++) {
         const RomTrozo *t = trozo(j, s, i);
@@ -198,7 +222,7 @@ int roms_cargar(const ArcadeSets *j, const char *carpeta, const char *set, const
             int k = 0;
             while (k < i && !(archivo[k].datos && mismo_archivo(trozo(j, s, k), t))) k++;
             archivo[i].leido = k == i;
-            archivo[i].datos = k < i ? archivo[k].datos : leer_verificado(j, carpeta, set, t, err, errn);
+            archivo[i].datos = k < i ? archivo[k].datos : leer_verificado(j, carpeta, set, t, &zips, err, errn);
             malo = !archivo[i].datos;
         }
     }
@@ -212,9 +236,10 @@ int roms_cargar(const ArcadeSets *j, const char *carpeta, const char *set, const
             if (r->datos && r->tam) roms_colocar(r->datos, r->tam, t, archivo[i].datos);
         }
     }
-    for (int i = 0; i < n; i++)
+    for (int i = 0; archivo && i < n; i++)
         if (archivo[i].leido) free(archivo[i].datos);
     free(archivo);
+    zips_libre(&zips);
     return malo;
 }
 

@@ -17,7 +17,10 @@ typedef struct {
  *   <roms>/<padre>/<clon>/     los clones dentro de su padre
  *   <roms>/<clon>/             cada set en su carpeta, como en MAME
  *
- * Rápido, por nombre y tamaño; con `a_fondo` lee cada archivo y comprueba también su CRC-32. 0 si están todos.
+ * En las dos, lo que no esté suelto se busca en los <set>.zip que haya (nucleos/zip/zip.h).
+ *
+ * Rápido, por nombre y tamaño (en un .zip, por el tamaño y el CRC-32 de su índice); con `a_fondo` lee cada archivo y comprueba también
+ * su CRC-32. 0 si están todos.
  */
 int comprobar_set(const CatJuego *j, const CatSet *s, const char *roms, int a_fondo, Comprobacion *r);
 

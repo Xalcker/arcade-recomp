@@ -23,6 +23,9 @@ Sin SDL3 los juegos compilan sus demás programas y la ventana no se construye.
 <juego> --describir
 ```
 
+`CARPETA_DE_ROMS` es la del set padre, con cada clon en una subcarpeta, o la que contiene los `.zip` de MAME, merged, split o non-merged
+([`arcade/README.md`](../arcade/README.md#las-rom)). Es la misma que se le da a CMake en `ARCADE_ROMS`.
+
 Con `--describir` escribe la máquina y los sets del juego, sin ROM, y sale.
 
 La imagen se muestra en 4:3, girada y de pie si la pantalla del juego lo estaba, como la de Pac-Man (si el juego dibuja más a lo ancho, como la pantalla ancha de Simpsons, la ventana se ensancha en la

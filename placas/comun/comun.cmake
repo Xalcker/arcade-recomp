@@ -10,7 +10,7 @@ include_guard(GLOBAL)
 # Lo que se le dice a CMake para preparar un juego, igual en todos: es lo que pasa el programa `arcade` (arcade/). La carpeta de
 # ROM es la misma que recibe el juego. `set_` es el que se recompila si no se dice otro
 function(arcade_opciones set_)
-  set(ARCADE_ROMS "" CACHE PATH "Carpeta del set padre, con cada clon en su subcarpeta: con ella se genera el código recompilado")
+  set(ARCADE_ROMS "" CACHE PATH "Carpeta del set padre, con cada clon en su subcarpeta, o la que tiene los .zip: con ella se genera el código recompilado")
   set(ARCADE_SET "${set_}" CACHE STRING "Set del que se genera el código recompilado")
   # Un build de antes las tenía con el nombre de cada juego, y sin este aviso se quedaría con el intérprete sin decir nada
   get_cmake_property(viejas CACHE_VARIABLES)
@@ -46,7 +46,7 @@ function(arcade_chasis objetivo)
   endif()
   target_sources(${objetivo} PRIVATE "${carpeta}/roms.c" "${carpeta}/oraculo.c" "${carpeta}/estado_placa.c"
     "${carpeta}/planificador.c")
-  arcade_nucleos(${objetivo} crc32 estado png sha1)
+  arcade_nucleos(${objetivo} crc32 estado png sha1 zip)
 endfunction()
 
 # Para una placa con varias CPU que comparten memoria o se esperan una a otra: el reparto del tiempo entre ellas (src/reparto.h)

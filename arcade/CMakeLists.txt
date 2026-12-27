@@ -26,7 +26,7 @@ if(NOT TARGET arcade_frontal)
 endif()
 
 add_executable(arcade src/carpetas.c src/catalogo.c src/comprobar.c src/json.c src/lista.c src/preparar.c src/principal.c)
-arcade_nucleos(arcade crc32)
+arcade_nucleos(arcade crc32 zip)
 arcade_ventana(arcade)
 
 set(ninja "")

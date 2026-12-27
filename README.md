@@ -174,7 +174,7 @@ build/sf2/sf2run RUTA/roms/sf2 --dump-frames volcado.txt --dump-samples 600
 ```
 
 El código recompilado sale de tus ROM durante el build y queda en la carpeta del build (no se versiona). Con `ARCADE_ROMS` (la
-carpeta del set padre, igual en todos los juegos), `sf2run` puede correrlo y compararlo con el intérprete:
+carpeta del set padre o la que tiene los `.zip`, igual en todos los juegos), `sf2run` puede correrlo y compararlo con el intérprete:
 
 ```powershell
 cmake -S juegos/sf2 -B build/sf2 -DARCADE_ROMS=RUTA/roms/sf2
@@ -282,6 +282,8 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 `placas/technos-ddragon/`: la placa de Technos de Double Dragon y Double Dragon II: su CPU principal, su mapa, su vídeo, el YM2151 con la mezcla, y el reparto del tiempo entre sus tres CPU. Cada juego pone la segunda CPU, la del sonido con sus voces, y sus sets.
 
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego.
+
+[`nucleos/zip/`](nucleos/zip/PROCEDENCIA.md): lee las ROM de los `.zip` de MAME (merged, split y non-merged), sin zlib. Lo usan el cargador de los juegos y `arcade`.
 
 [`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa.
 

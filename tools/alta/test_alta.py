@@ -463,6 +463,20 @@ class PruebasValidar(Base):
             z.writestr("demoa1.bin", ROMS["demoa"]["demoa1.bin"])
         rc, salida, _ = self.validar("--roms", roms)
         self.assertEqual(rc, 0, salida)
+        # «merged»: todo en el del padre, con los clones en carpetas y un archivo con otro nombre
+        os.remove(os.path.join(roms, "demoa.zip"))
+        with zipfile.ZipFile(os.path.join(roms, "demo.zip"), "a") as z:
+            z.writestr("demoa/otro nombre.bin", ROMS["demoa"]["demoa1.bin"])
+        rc, salida, _ = self.validar("--roms", roms)
+        self.assertEqual(rc, 0, salida)
+        # Uno con el nombre bueno y otro contenido se sigue diciendo
+        with zipfile.ZipFile(os.path.join(roms, "demo.zip"), "w") as z:
+            for a, datos in ROMS["demo"].items():
+                z.writestr(a, datos)
+            z.writestr("demoa1.bin", b"otra cosa")
+        rc, salida, _ = self.validar("--roms", roms)
+        self.assertEqual(rc, 1)
+        self.assertIn("ROMs que no coinciden con la ficha: demoa/demoa1.bin", salida)
 
     def test_contra_mame(self):
         rc, salida, _ = self.validar("--xml", self.xml)

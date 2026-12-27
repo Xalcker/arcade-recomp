@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 import zlib
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -224,11 +225,58 @@ class Programa(unittest.TestCase):
         os.remove(os.path.join(self.roms, "mentira", "mentiraj", "a.bin"))
         self.assertRegex(dice("mentiraj"), r"faltan 1 de 2 archivos: .*/mentira/a\.bin tiene el CRC")
         shutil.rmtree(os.path.join(self.roms, "mentira"))
-        escribir(os.path.join(self.roms, "mentira.zip"), b"PK")
-        self.assertRegex(dice("mentiraj"), r"/roms/mentira\.zip está comprimido: descomprímelo")
+        escribir(os.path.join(self.roms, "mentira.7z"), b"7z")
+        self.assertRegex(dice("mentiraj"), r"/roms/mentira\.7z es un \.7z, que no se lee: pásalo a \.zip o descomprímelo")
         os.makedirs(os.path.join(self.roms, "mentira"))
-        self.assertIn("está comprimido", dice())
+        self.assertIn("es un .7z", dice())
         self.assertFalse(os.path.exists(a))
+
+    def comprimir(self, set_, *archivos):
+        """<roms>/<set>.zip con esos [(nombre, datos)]."""
+        with zipfile.ZipFile(os.path.join(self.roms, set_ + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            for nombre, datos in archivos:
+                z.writestr(nombre, datos)
+
+    def test_las_rom_en_zip(self):
+        """Los tres formatos de MAME. Al juego se le da la carpeta que contiene los .zip."""
+        shutil.rmtree(os.path.join(self.roms, "mentira"))
+        for formato, zips in (("merged", {"mentira": [("a.bin", A), ("b.bin", B), ("mentiraj/con otro nombre.bin", OTRA_A)]}),
+                              ("split", {"mentira": [("a.bin", A), ("b.bin", B)], "mentiraj": [("a.bin", OTRA_A)]}),
+                              ("non-merged", {"mentira": [("a.bin", A), ("b.bin", B)], "mentiraj": [("a.bin", OTRA_A), ("bj.bin", B)]})):
+            with self.subTest(formato):
+                for set_, archivos in zips.items():
+                    self.comprimir(set_, *archivos)
+                r = self.arcade("--verificar", "mentira", "mentiraj")
+                self.assertEqual(r.returncode, 0, r.stdout)
+                for s in ("mentira", "mentiraj"):
+                    self.assertIn("%s: completo (%s)" % (s, self.roms.replace(os.sep, "/")), r.stdout)
+                self.assertIn("(2 de 2 versiones con sus ROM)", self.arcade("--lista").stdout)
+        os.remove(os.path.join(self.roms, "mentira.zip"))           # non-merged: el clon no necesita al padre
+        r = self.arcade("mentiraj")
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        self.assertEqual(self.abiertos(), [["mentiraj", self.roms.replace(os.sep, "/"), "--set", "mentiraj"]])
+
+    def test_lo_que_se_dice_de_un_zip_que_no_vale(self):
+        def dice(set_="mentira"):
+            r = self.arcade("--verificar", set_)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            return r.stdout
+        shutil.rmtree(os.path.join(self.roms, "mentira"))
+        self.comprimir("mentiraj", ("a.bin", OTRA_A))               # split, sin el del padre
+        self.assertRegex(dice("mentiraj"), r"faltan 1 de 2 archivos en .*/roms: bj\.bin")
+        self.assertIn("no se encontraron las ROM", dice())          # el de otro set no dice nada de este
+        self.comprimir("mentira", ("a.bin", B[:-1]))
+        self.assertRegex(dice(), r"faltan 2 de 2 archivos en .*/roms: a\.bin, b\.bin")
+        zip_ = os.path.join(self.roms, "mentira.zip")
+        escribir(zip_, b"PK")
+        self.assertRegex(dice(), r"faltan 2 de 2 archivos: .*/roms/mentira\.zip no es un zip")
+        # Con el índice bien y los datos dañados, la lista no lo ve; al preparar, sí
+        self.comprimir("mentira", ("a.bin", A), ("b.bin", B))
+        with open(zip_, "r+b") as f:
+            f.seek(30 + len("a.bin"))
+            f.write(b"\xff\xff")
+        self.assertIn("mentira      por preparar", self.arcade("--lista").stdout)
+        self.assertRegex(dice(), r"faltan 1 de 2 archivos: .*/roms/mentira\.zip está dañado")
 
     def test_cada_set_en_su_carpeta(self):
         """Como en MAME: el clon al lado de su padre, con solo lo suyo. Al juego se le da la carpeta que contiene las dos."""
