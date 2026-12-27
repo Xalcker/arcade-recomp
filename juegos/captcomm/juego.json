@@ -1,0 +1,116 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "captcomm",
+  "sets": [
+    {
+      "set": "captcomm", "padre": null, "anio": "1991", "fabricante": "Capcom",
+      "titulo": "Captain Commando (World 911202)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cce_23f.8f", "tam": 524288, "crc": "42c814c5"},
+        {"nombre": "cc_22f.7f", "tambien": ["ccj_22f.7f"], "tam": 524288, "crc": "0fd34195"},
+        {"nombre": "cc_24f.9e", "tambien": ["ccj_24f.9e"], "tam": 131072, "crc": "3a794f25"},
+        {"nombre": "cc_28f.9f", "tambien": ["ccj_28f.9f"], "tam": 131072, "crc": "fc3c2906"},
+        {"nombre": "cc-5m.3a", "tambien": ["cc_01.3a"], "tam": 524288, "crc": "7261d8ba"},
+        {"nombre": "cc-7m.5a", "tambien": ["cc_02.4a"], "tam": 524288, "crc": "6a60f949"},
+        {"nombre": "cc-1m.4a", "tambien": ["cc_03.5a"], "tam": 524288, "crc": "00637302"},
+        {"nombre": "cc-3m.6a", "tambien": ["cc_04.6a"], "tam": 524288, "crc": "cc87cf61"},
+        {"nombre": "cc-6m.7a", "tambien": ["cc_05.7a"], "tam": 524288, "crc": "28718bed"},
+        {"nombre": "cc-8m.9a", "tambien": ["cc_06.8a"], "tam": 524288, "crc": "d4acc53a"},
+        {"nombre": "cc-2m.8a", "tambien": ["cc_07.9a"], "tam": 524288, "crc": "0c69f151"},
+        {"nombre": "cc-4m.10a", "tambien": ["cc_08.10a"], "tam": 524288, "crc": "1f9ebb97"},
+        {"nombre": "cc_09.11a", "tambien": ["ccj_09.12a", "ccu_09.11a"], "tam": 65536, "crc": "698e8b58"},
+        {"nombre": "cc_18.11c", "tambien": ["ccj_18.11c", "ccu_18.11c"], "tam": 131072, "crc": "6de2c2db"},
+        {"nombre": "cc_19.12c", "tambien": ["ccj_19.12c", "ccu_19.12c"], "tam": 131072, "crc": "b99091ae"}
+      ]
+    },
+    {
+      "set": "captcommj", "padre": "captcomm", "anio": "1991", "fabricante": "Capcom",
+      "titulo": "Captain Commando (Japan 911202)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ccj_23f.8f", "tam": 524288, "crc": "5b482b62"},
+        {"nombre": "ccj_22f.7f", "tambien": ["cc_22f.7f"], "tam": 524288, "crc": "0fd34195"},
+        {"nombre": "ccj_24f.9e", "tambien": ["cc_24f.9e"], "tam": 131072, "crc": "3a794f25"},
+        {"nombre": "ccj_28f.9f", "tambien": ["cc_28f.9f"], "tam": 131072, "crc": "fc3c2906"},
+        {"nombre": "cc_01.3a", "tambien": ["cc-5m.3a"], "tam": 524288, "crc": "7261d8ba"},
+        {"nombre": "cc_02.4a", "tambien": ["cc-7m.5a"], "tam": 524288, "crc": "6a60f949"},
+        {"nombre": "cc_03.5a", "tambien": ["cc-1m.4a"], "tam": 524288, "crc": "00637302"},
+        {"nombre": "cc_04.6a", "tambien": ["cc-3m.6a"], "tam": 524288, "crc": "cc87cf61"},
+        {"nombre": "cc_05.7a", "tambien": ["cc-6m.7a"], "tam": 524288, "crc": "28718bed"},
+        {"nombre": "cc_06.8a", "tambien": ["cc-8m.9a"], "tam": 524288, "crc": "d4acc53a"},
+        {"nombre": "cc_07.9a", "tambien": ["cc-2m.8a"], "tam": 524288, "crc": "0c69f151"},
+        {"nombre": "cc_08.10a", "tambien": ["cc-4m.10a"], "tam": 524288, "crc": "1f9ebb97"},
+        {"nombre": "ccj_09.12a", "tambien": ["cc_09.11a", "ccu_09.11a"], "tam": 65536, "crc": "698e8b58"},
+        {"nombre": "ccj_18.11c", "tambien": ["cc_18.11c", "ccu_18.11c"], "tam": 131072, "crc": "6de2c2db"},
+        {"nombre": "ccj_19.12c", "tambien": ["cc_19.12c", "ccu_19.12c"], "tam": 131072, "crc": "b99091ae"}
+      ]
+    },
+    {
+      "set": "captcommjr1", "padre": "captcomm", "anio": "1991", "fabricante": "Capcom",
+      "titulo": "Captain Commando (Japan 910928)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ccj_23b.8f", "tam": 524288, "crc": "e2a2d80e"},
+        {"nombre": "ccj_22c.7f", "tambien": ["ccu_22c.7f"], "tam": 524288, "crc": "9b82a052"},
+        {"nombre": "ccj_24b.9e", "tambien": ["ccu_24b.9e"], "tam": 131072, "crc": "84ff99b2"},
+        {"nombre": "ccj_28b.9f", "tambien": ["ccu_28b.9f"], "tam": 131072, "crc": "fbcec223"},
+        {"nombre": "cc_01.3a", "tambien": ["cc-5m.3a"], "tam": 524288, "crc": "7261d8ba"},
+        {"nombre": "cc_02.4a", "tambien": ["cc-7m.5a"], "tam": 524288, "crc": "6a60f949"},
+        {"nombre": "cc_03.5a", "tambien": ["cc-1m.4a"], "tam": 524288, "crc": "00637302"},
+        {"nombre": "cc_04.6a", "tambien": ["cc-3m.6a"], "tam": 524288, "crc": "cc87cf61"},
+        {"nombre": "cc_05.7a", "tambien": ["cc-6m.7a"], "tam": 524288, "crc": "28718bed"},
+        {"nombre": "cc_06.8a", "tambien": ["cc-8m.9a"], "tam": 524288, "crc": "d4acc53a"},
+        {"nombre": "cc_07.9a", "tambien": ["cc-2m.8a"], "tam": 524288, "crc": "0c69f151"},
+        {"nombre": "cc_08.10a", "tambien": ["cc-4m.10a"], "tam": 524288, "crc": "1f9ebb97"},
+        {"nombre": "ccj_09.12a", "tambien": ["cc_09.11a", "ccu_09.11a"], "tam": 65536, "crc": "698e8b58"},
+        {"nombre": "ccj_18.11c", "tambien": ["cc_18.11c", "ccu_18.11c"], "tam": 131072, "crc": "6de2c2db"},
+        {"nombre": "ccj_19.12c", "tambien": ["cc_19.12c", "ccu_19.12c"], "tam": 131072, "crc": "b99091ae"}
+      ]
+    },
+    {
+      "set": "captcommr1", "padre": "captcomm", "anio": "1991", "fabricante": "Capcom",
+      "titulo": "Captain Commando (World 911014)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cce_23d.8f", "tam": 524288, "crc": "19c58ece"},
+        {"nombre": "cc_22d.7f", "tam": 524288, "crc": "a91949b7"},
+        {"nombre": "cc_24d.9e", "tam": 131072, "crc": "680e543f"},
+        {"nombre": "cc_28d.9f", "tam": 131072, "crc": "8820039f"},
+        {"nombre": "cc-5m.3a", "tambien": ["cc_01.3a"], "tam": 524288, "crc": "7261d8ba"},
+        {"nombre": "cc-7m.5a", "tambien": ["cc_02.4a"], "tam": 524288, "crc": "6a60f949"},
+        {"nombre": "cc-1m.4a", "tambien": ["cc_03.5a"], "tam": 524288, "crc": "00637302"},
+        {"nombre": "cc-3m.6a", "tambien": ["cc_04.6a"], "tam": 524288, "crc": "cc87cf61"},
+        {"nombre": "cc-6m.7a", "tambien": ["cc_05.7a"], "tam": 524288, "crc": "28718bed"},
+        {"nombre": "cc-8m.9a", "tambien": ["cc_06.8a"], "tam": 524288, "crc": "d4acc53a"},
+        {"nombre": "cc-2m.8a", "tambien": ["cc_07.9a"], "tam": 524288, "crc": "0c69f151"},
+        {"nombre": "cc-4m.10a", "tambien": ["cc_08.10a"], "tam": 524288, "crc": "1f9ebb97"},
+        {"nombre": "cc_09.11a", "tambien": ["ccj_09.12a", "ccu_09.11a"], "tam": 65536, "crc": "698e8b58"},
+        {"nombre": "cc_18.11c", "tambien": ["ccj_18.11c", "ccu_18.11c"], "tam": 131072, "crc": "6de2c2db"},
+        {"nombre": "cc_19.12c", "tambien": ["ccj_19.12c", "ccu_19.12c"], "tam": 131072, "crc": "b99091ae"}
+      ]
+    },
+    {
+      "set": "captcommu", "padre": "captcomm", "anio": "1991", "fabricante": "Capcom",
+      "titulo": "Captain Commando (USA 910928)",
+      "jugadores": 4, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ccu_23b.8f", "tam": 524288, "crc": "03da44fd"},
+        {"nombre": "ccu_22c.7f", "tambien": ["ccj_22c.7f"], "tam": 524288, "crc": "9b82a052"},
+        {"nombre": "ccu_24b.9e", "tambien": ["ccj_24b.9e"], "tam": 131072, "crc": "84ff99b2"},
+        {"nombre": "ccu_28b.9f", "tambien": ["ccj_28b.9f"], "tam": 131072, "crc": "fbcec223"},
+        {"nombre": "cc-5m.3a", "tambien": ["cc_01.3a"], "tam": 524288, "crc": "7261d8ba"},
+        {"nombre": "cc-7m.5a", "tambien": ["cc_02.4a"], "tam": 524288, "crc": "6a60f949"},
+        {"nombre": "cc-1m.4a", "tambien": ["cc_03.5a"], "tam": 524288, "crc": "00637302"},
+        {"nombre": "cc-3m.6a", "tambien": ["cc_04.6a"], "tam": 524288, "crc": "cc87cf61"},
+        {"nombre": "cc-6m.7a", "tambien": ["cc_05.7a"], "tam": 524288, "crc": "28718bed"},
+        {"nombre": "cc-8m.9a", "tambien": ["cc_06.8a"], "tam": 524288, "crc": "d4acc53a"},
+        {"nombre": "cc-2m.8a", "tambien": ["cc_07.9a"], "tam": 524288, "crc": "0c69f151"},
+        {"nombre": "cc-4m.10a", "tambien": ["cc_08.10a"], "tam": 524288, "crc": "1f9ebb97"},
+        {"nombre": "ccu_09.11a", "tambien": ["cc_09.11a", "ccj_09.12a"], "tam": 65536, "crc": "698e8b58"},
+        {"nombre": "ccu_18.11c", "tambien": ["cc_18.11c", "ccj_18.11c"], "tam": 131072, "crc": "6de2c2db"},
+        {"nombre": "ccu_19.12c", "tambien": ["cc_19.12c", "ccj_19.12c"], "tam": 131072, "crc": "b99091ae"}
+      ]
+    }
+  ]
+}

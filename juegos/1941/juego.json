@@ -1,0 +1,97 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "1941",
+  "sets": [
+    {
+      "set": "1941", "padre": null, "anio": "1990", "fabricante": "Capcom",
+      "titulo": "1941: Counter Attack (World 900227)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "41em_30.11f", "tam": 131072, "crc": "4249ec61"},
+        {"nombre": "41em_35.11h", "tam": 131072, "crc": "ddbee5eb"},
+        {"nombre": "41em_31.12f", "tam": 131072, "crc": "584e88e5"},
+        {"nombre": "41em_36.12h", "tam": 131072, "crc": "3cfc31d0"},
+        {"nombre": "41-32m.8h", "tam": 524288, "crc": "4e9648ca"},
+        {"nombre": "41-5m.7a", "tam": 524288, "crc": "01d1cb11"},
+        {"nombre": "41-7m.9a", "tam": 524288, "crc": "aeaa3509"},
+        {"nombre": "41-1m.3a", "tam": 524288, "crc": "ff77985a"},
+        {"nombre": "41-3m.5a", "tam": 524288, "crc": "983be58f"},
+        {"nombre": "41_9.12b", "tambien": ["41_23.13b"], "tam": 65536, "crc": "0f9d8527"},
+        {"nombre": "41_18.11c", "tambien": ["41_30.12c", "41e_18.11c"], "tam": 131072, "crc": "d1f15aeb"},
+        {"nombre": "41_19.12c", "tambien": ["41_31.13c"], "tam": 131072, "crc": "15aec3a6"}
+      ]
+    },
+    {
+      "set": "1941j", "padre": "1941", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "1941: Counter Attack (Japan)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "41_36.12f", "tam": 131072, "crc": "7fbd42ab"},
+        {"nombre": "41_42.12h", "tam": 131072, "crc": "c7781f89"},
+        {"nombre": "41_37.13f", "tam": 131072, "crc": "c6464b0b"},
+        {"nombre": "41_43.13h", "tam": 131072, "crc": "440fc0b5"},
+        {"nombre": "41_34.10f", "tam": 131072, "crc": "b5f341ec"},
+        {"nombre": "41_40.10h", "tam": 131072, "crc": "3979837d"},
+        {"nombre": "41_35.11f", "tam": 131072, "crc": "95cc979a"},
+        {"nombre": "41_41.11h", "tam": 131072, "crc": "57496819"},
+        {"nombre": "41_09.4b", "tam": 131072, "crc": "be1b6bc2"},
+        {"nombre": "41_01.4a", "tam": 131072, "crc": "d8946fc1"},
+        {"nombre": "41_13.9b", "tam": 131072, "crc": "2e06d0ec"},
+        {"nombre": "41_05.9a", "tam": 131072, "crc": "d8ba28e0"},
+        {"nombre": "41_24.5e", "tam": 131072, "crc": "5aa43cee"},
+        {"nombre": "41_17.5c", "tam": 131072, "crc": "bbeff902"},
+        {"nombre": "41_38.8h", "tam": 131072, "crc": "8889c0aa"},
+        {"nombre": "41_32.8f", "tam": 131072, "crc": "f0168249"},
+        {"nombre": "41_10.5b", "tam": 131072, "crc": "b7eb6a6d"},
+        {"nombre": "41_02.5a", "tam": 131072, "crc": "802e8153"},
+        {"nombre": "41_14.10b", "tam": 131072, "crc": "5a33f676"},
+        {"nombre": "41_06.10a", "tam": 131072, "crc": "4e53650b"},
+        {"nombre": "41_25.7e", "tam": 131072, "crc": "94add360"},
+        {"nombre": "41_18.7c", "tam": 131072, "crc": "a5e1c1f3"},
+        {"nombre": "41_39.9h", "tam": 131072, "crc": "5b5c3949"},
+        {"nombre": "41_33.9f", "tam": 131072, "crc": "7a31b0e2"},
+        {"nombre": "41_23.13b", "tambien": ["41_9.12b"], "tam": 65536, "crc": "0f9d8527"},
+        {"nombre": "41_30.12c", "tambien": ["41_18.11c", "41e_18.11c"], "tam": 131072, "crc": "d1f15aeb"},
+        {"nombre": "41_31.13c", "tambien": ["41_19.12c"], "tam": 131072, "crc": "15aec3a6"}
+      ]
+    },
+    {
+      "set": "1941r1", "padre": "1941", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "1941: Counter Attack (World)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "41e_30.11f", "tam": 131072, "crc": "9deb1e75"},
+        {"nombre": "41e_35.11h", "tam": 131072, "crc": "d63942b3"},
+        {"nombre": "41e_31.12f", "tam": 131072, "crc": "df201112"},
+        {"nombre": "41e_36.12h", "tam": 131072, "crc": "816a818f"},
+        {"nombre": "41-32m.8h", "tam": 524288, "crc": "4e9648ca"},
+        {"nombre": "41-5m.7a", "tam": 524288, "crc": "01d1cb11"},
+        {"nombre": "41-7m.9a", "tam": 524288, "crc": "aeaa3509"},
+        {"nombre": "41-1m.3a", "tam": 524288, "crc": "ff77985a"},
+        {"nombre": "41-3m.5a", "tam": 524288, "crc": "983be58f"},
+        {"nombre": "41_9.12b", "tambien": ["41_23.13b"], "tam": 65536, "crc": "0f9d8527"},
+        {"nombre": "41_18.11c", "tambien": ["41_30.12c", "41e_18.11c"], "tam": 131072, "crc": "d1f15aeb"},
+        {"nombre": "41_19.12c", "tambien": ["41_31.13c"], "tam": 131072, "crc": "15aec3a6"}
+      ]
+    },
+    {
+      "set": "1941u", "padre": "1941", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "1941: Counter Attack (USA 900227)",
+      "jugadores": 2, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "41u_30.11f", "tam": 131072, "crc": "be5439d0"},
+        {"nombre": "41u_35.11h", "tam": 131072, "crc": "6ac96595"},
+        {"nombre": "41u_31.12f", "tam": 131072, "crc": "9811d6eb"},
+        {"nombre": "41u_36.12h", "tam": 131072, "crc": "a87e6137"},
+        {"nombre": "41-32m.8h", "tam": 524288, "crc": "4e9648ca"},
+        {"nombre": "41-5m.7a", "tam": 524288, "crc": "01d1cb11"},
+        {"nombre": "41-7m.9a", "tam": 524288, "crc": "aeaa3509"},
+        {"nombre": "41-1m.3a", "tam": 524288, "crc": "ff77985a"},
+        {"nombre": "41-3m.5a", "tam": 524288, "crc": "983be58f"},
+        {"nombre": "41_9.12b", "tambien": ["41_23.13b"], "tam": 65536, "crc": "0f9d8527"},
+        {"nombre": "41e_18.11c", "tambien": ["41_18.11c", "41_30.12c"], "tam": 131072, "crc": "d1f15aeb"},
+        {"nombre": "41_19.12c", "tambien": ["41_31.13c"], "tam": 131072, "crc": "15aec3a6"}
+      ]
+    }
+  ]
+}

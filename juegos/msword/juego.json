@@ -1,0 +1,97 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "msword",
+  "sets": [
+    {
+      "set": "msword", "padre": null, "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Magic Sword: Heroic Fantasy (World 900725)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "mse_30.11f", "tam": 131072, "crc": "03fc8dbc"},
+        {"nombre": "mse_35.11h", "tam": 131072, "crc": "d5bf66cd"},
+        {"nombre": "mse_31.12f", "tam": 131072, "crc": "30332bcf"},
+        {"nombre": "mse_36.12h", "tam": 131072, "crc": "8f7d6ce9"},
+        {"nombre": "ms-32m.8h", "tam": 524288, "crc": "2475ddfc"},
+        {"nombre": "ms-5m.7a", "tam": 524288, "crc": "c00fe7e2"},
+        {"nombre": "ms-7m.9a", "tam": 524288, "crc": "4ccacac5"},
+        {"nombre": "ms-1m.3a", "tam": 524288, "crc": "0d2bbe00"},
+        {"nombre": "ms-3m.5a", "tam": 524288, "crc": "3a1a5bf4"},
+        {"nombre": "ms_09.12b", "tambien": ["ms_23.13b"], "tam": 65536, "crc": "57b29519"},
+        {"nombre": "ms_18.11c", "tambien": ["ms_30.12c"], "tam": 131072, "crc": "fb64e90d"},
+        {"nombre": "ms_19.12c", "tambien": ["ms_31.13c"], "tam": 131072, "crc": "74f892b9"}
+      ]
+    },
+    {
+      "set": "mswordj", "padre": "msword", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Magic Sword: Heroic Fantasy (Japan 900623)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "msj_36.12f", "tam": 131072, "crc": "04f0ef50"},
+        {"nombre": "msj_42.12h", "tam": 131072, "crc": "9fcbb9cd"},
+        {"nombre": "msj_37.13f", "tam": 131072, "crc": "6c060d70"},
+        {"nombre": "msj_43.13h", "tam": 131072, "crc": "aec77787"},
+        {"nombre": "ms_34.10f", "tam": 131072, "crc": "0e59a62d"},
+        {"nombre": "ms_40.10h", "tam": 131072, "crc": "babade3a"},
+        {"nombre": "ms_35.11f", "tam": 131072, "crc": "03da99d1"},
+        {"nombre": "ms_41.11h", "tam": 131072, "crc": "fadf99ea"},
+        {"nombre": "ms_09.4b", "tam": 131072, "crc": "4adee6f6"},
+        {"nombre": "ms_01.4a", "tam": 131072, "crc": "f7ab1b88"},
+        {"nombre": "ms_13.9b", "tam": 131072, "crc": "e01adc4b"},
+        {"nombre": "ms_05.9a", "tam": 131072, "crc": "f62c2369"},
+        {"nombre": "ms_24.5e", "tam": 131072, "crc": "be64a3a1"},
+        {"nombre": "ms_17.5c", "tam": 131072, "crc": "0bc1665f"},
+        {"nombre": "ms_38.8h", "tam": 131072, "crc": "904a2ed5"},
+        {"nombre": "ms_32.8f", "tam": 131072, "crc": "3d89c530"},
+        {"nombre": "ms_10.5b", "tam": 131072, "crc": "f02c0718"},
+        {"nombre": "ms_02.5a", "tam": 131072, "crc": "d071a405"},
+        {"nombre": "ms_14.10b", "tam": 131072, "crc": "dfb2e4df"},
+        {"nombre": "ms_06.10a", "tam": 131072, "crc": "d3ce2a91"},
+        {"nombre": "ms_25.7e", "tam": 131072, "crc": "0f199d56"},
+        {"nombre": "ms_18.7c", "tam": 131072, "crc": "1ba76df2"},
+        {"nombre": "ms_39.9h", "tam": 131072, "crc": "01efce86"},
+        {"nombre": "ms_33.9f", "tam": 131072, "crc": "ce25defc"},
+        {"nombre": "ms_23.13b", "tambien": ["ms_09.12b"], "tam": 65536, "crc": "57b29519"},
+        {"nombre": "ms_30.12c", "tambien": ["ms_18.11c"], "tam": 131072, "crc": "fb64e90d"},
+        {"nombre": "ms_31.13c", "tambien": ["ms_19.12c"], "tam": 131072, "crc": "74f892b9"}
+      ]
+    },
+    {
+      "set": "mswordr1", "padre": "msword", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Magic Sword: Heroic Fantasy (World 900623)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ms_30.11f", "tam": 131072, "crc": "21c1f078"},
+        {"nombre": "ms_35.11h", "tam": 131072, "crc": "a540a73a"},
+        {"nombre": "ms_31.12f", "tam": 131072, "crc": "d7e762b5"},
+        {"nombre": "ms_36.12h", "tam": 131072, "crc": "66f2dcdb"},
+        {"nombre": "ms-32m.8h", "tam": 524288, "crc": "2475ddfc"},
+        {"nombre": "ms-5m.7a", "tam": 524288, "crc": "c00fe7e2"},
+        {"nombre": "ms-7m.9a", "tam": 524288, "crc": "4ccacac5"},
+        {"nombre": "ms-1m.3a", "tam": 524288, "crc": "0d2bbe00"},
+        {"nombre": "ms-3m.5a", "tam": 524288, "crc": "3a1a5bf4"},
+        {"nombre": "ms_09.12b", "tambien": ["ms_23.13b"], "tam": 65536, "crc": "57b29519"},
+        {"nombre": "ms_18.11c", "tambien": ["ms_30.12c"], "tam": 131072, "crc": "fb64e90d"},
+        {"nombre": "ms_19.12c", "tambien": ["ms_31.13c"], "tam": 131072, "crc": "74f892b9"}
+      ]
+    },
+    {
+      "set": "mswordu", "padre": "msword", "anio": "1990", "fabricante": "Capcom",
+      "titulo": "Magic Sword: Heroic Fantasy (USA 900725)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "msu_30.11f", "tam": 131072, "crc": "d963c816"},
+        {"nombre": "msu_35.11h", "tam": 131072, "crc": "72f179b3"},
+        {"nombre": "msu_31.12f", "tam": 131072, "crc": "20cd7904"},
+        {"nombre": "msu_36.12h", "tam": 131072, "crc": "bf88c080"},
+        {"nombre": "ms-32m.8h", "tam": 524288, "crc": "2475ddfc"},
+        {"nombre": "ms-5m.7a", "tam": 524288, "crc": "c00fe7e2"},
+        {"nombre": "ms-7m.9a", "tam": 524288, "crc": "4ccacac5"},
+        {"nombre": "ms-1m.3a", "tam": 524288, "crc": "0d2bbe00"},
+        {"nombre": "ms-3m.5a", "tam": 524288, "crc": "3a1a5bf4"},
+        {"nombre": "ms_09.12b", "tambien": ["ms_23.13b"], "tam": 65536, "crc": "57b29519"},
+        {"nombre": "ms_18.11c", "tambien": ["ms_30.12c"], "tam": 131072, "crc": "fb64e90d"},
+        {"nombre": "ms_19.12c", "tambien": ["ms_31.13c"], "tam": 131072, "crc": "74f892b9"}
+      ]
+    }
+  ]
+}

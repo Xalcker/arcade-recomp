@@ -1,0 +1,116 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "varth",
+  "sets": [
+    {
+      "set": "varth", "padre": null, "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Varth: Operation Thunderstorm (World 920714)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "vae_30b.11f", "tam": 131072, "crc": "adb8d391"},
+        {"nombre": "vae_35b.11h", "tam": 131072, "crc": "44e5548f"},
+        {"nombre": "vae_31b.12f", "tam": 131072, "crc": "1749a71c"},
+        {"nombre": "vae_36b.12h", "tam": 131072, "crc": "5f2e2450"},
+        {"nombre": "vae_28b.9f", "tam": 131072, "crc": "e524ca50"},
+        {"nombre": "vae_33b.9h", "tam": 131072, "crc": "c0bbf8c9"},
+        {"nombre": "vae_29b.10f", "tam": 131072, "crc": "6640996a"},
+        {"nombre": "vae_34b.10h", "tam": 131072, "crc": "fa59be8a"},
+        {"nombre": "va-5m.7a", "tambien": ["va-5m.3a", "va_01.3a"], "tam": 524288, "crc": "b1fb726e"},
+        {"nombre": "va-7m.9a", "tambien": ["va-7m.5a", "va_02.4a"], "tam": 524288, "crc": "4c6588cd"},
+        {"nombre": "va-1m.3a", "tambien": ["va-1m.4a", "va_03.5a"], "tam": 524288, "crc": "0b1ace37"},
+        {"nombre": "va-3m.5a", "tambien": ["va-3m.6a", "va_04.6a"], "tam": 524288, "crc": "44dfe706"},
+        {"nombre": "va_09.12b", "tambien": ["va_09.11a", "va_09.12a", "va_23.13c"], "tam": 65536, "crc": "7a99446e"},
+        {"nombre": "va_18.11c", "tambien": ["va_30.12e"], "tam": 131072, "crc": "de30510e"},
+        {"nombre": "va_19.12c", "tambien": ["va_31.13e"], "tam": 131072, "crc": "0610a4ac"}
+      ]
+    },
+    {
+      "set": "varthj", "padre": "varth", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Varth: Operation Thunderstorm (Japan 920714)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "vaj_36b.12f", "tam": 131072, "crc": "1d798d6a"},
+        {"nombre": "vaj_42b.12h", "tam": 131072, "crc": "0f720233"},
+        {"nombre": "vaj_37b.13f", "tam": 131072, "crc": "24414b17"},
+        {"nombre": "vaj_43b.13h", "tam": 131072, "crc": "34b4b06c"},
+        {"nombre": "vaj_34b.10f", "tam": 131072, "crc": "87c79aed"},
+        {"nombre": "vaj_40b.10h", "tam": 131072, "crc": "210b4bd0"},
+        {"nombre": "vaj_35b.11f", "tam": 131072, "crc": "6b0da69f"},
+        {"nombre": "vaj_41b.11h", "tam": 131072, "crc": "6542c8a4"},
+        {"nombre": "va_09.4b", "tam": 131072, "crc": "183dfaa8"},
+        {"nombre": "va_01.4a", "tam": 131072, "crc": "c41312b5"},
+        {"nombre": "va_13.9b", "tam": 131072, "crc": "45537e69"},
+        {"nombre": "va_05.9a", "tam": 131072, "crc": "7065d4e9"},
+        {"nombre": "va_24.5e", "tam": 131072, "crc": "57191ccf"},
+        {"nombre": "va_17.5c", "tam": 131072, "crc": "054f5a5b"},
+        {"nombre": "va_38.8h", "tam": 131072, "crc": "e117a17e"},
+        {"nombre": "va_32.8f", "tam": 131072, "crc": "3b4f40b2"},
+        {"nombre": "va_10.5b", "tam": 131072, "crc": "d62750cd"},
+        {"nombre": "va_02.5a", "tam": 131072, "crc": "11590325"},
+        {"nombre": "va_14.10b", "tam": 131072, "crc": "dc2f4783"},
+        {"nombre": "va_06.10a", "tam": 131072, "crc": "06e833ac"},
+        {"nombre": "va_25.7e", "tam": 131072, "crc": "51d90690"},
+        {"nombre": "va_18.7c", "tam": 131072, "crc": "a17817c0"},
+        {"nombre": "va_39.9h", "tam": 131072, "crc": "b0b12f51"},
+        {"nombre": "va_33.9f", "tam": 131072, "crc": "4b003af7"},
+        {"nombre": "va_23.13c", "tambien": ["va_09.11a", "va_09.12a", "va_09.12b"], "tam": 65536, "crc": "7a99446e"},
+        {"nombre": "va_30.12e", "tambien": ["va_18.11c"], "tam": 131072, "crc": "de30510e"},
+        {"nombre": "va_31.13e", "tambien": ["va_19.12c"], "tam": 131072, "crc": "0610a4ac"}
+      ]
+    },
+    {
+      "set": "varthjr", "padre": "varth", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Varth: Operation Thunderstorm (Japan Resale Ver. 920714)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "vaj_23b.8f", "tam": 524288, "crc": "ad3d3522"},
+        {"nombre": "vaj_22b.7f", "tam": 524288, "crc": "034e3e55"},
+        {"nombre": "va_01.3a", "tambien": ["va-5m.3a", "va-5m.7a"], "tam": 524288, "crc": "b1fb726e"},
+        {"nombre": "va_02.4a", "tambien": ["va-7m.5a", "va-7m.9a"], "tam": 524288, "crc": "4c6588cd"},
+        {"nombre": "va_03.5a", "tambien": ["va-1m.3a", "va-1m.4a"], "tam": 524288, "crc": "0b1ace37"},
+        {"nombre": "va_04.6a", "tambien": ["va-3m.5a", "va-3m.6a"], "tam": 524288, "crc": "44dfe706"},
+        {"nombre": "va_09.12a", "tambien": ["va_09.11a", "va_09.12b", "va_23.13c"], "tam": 65536, "crc": "7a99446e"},
+        {"nombre": "va_18.11c", "tambien": ["va_30.12e"], "tam": 131072, "crc": "de30510e"},
+        {"nombre": "va_19.12c", "tambien": ["va_31.13e"], "tam": 131072, "crc": "0610a4ac"}
+      ]
+    },
+    {
+      "set": "varthr1", "padre": "varth", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Varth: Operation Thunderstorm (World 920612)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "vae_30a.11f", "tam": 131072, "crc": "7fcd0091"},
+        {"nombre": "vae_35a.11h", "tam": 131072, "crc": "35cf9509"},
+        {"nombre": "vae_31a.12f", "tam": 131072, "crc": "15e5ee81"},
+        {"nombre": "vae_36a.12h", "tam": 131072, "crc": "153a201e"},
+        {"nombre": "vae_28a.9f", "tam": 131072, "crc": "7a0e0d25"},
+        {"nombre": "vae_33a.9h", "tam": 131072, "crc": "f2365922"},
+        {"nombre": "vae_29a.10f", "tam": 131072, "crc": "5e2cd2c3"},
+        {"nombre": "vae_34a.10h", "tam": 131072, "crc": "3d9bdf83"},
+        {"nombre": "va-5m.7a", "tambien": ["va-5m.3a", "va_01.3a"], "tam": 524288, "crc": "b1fb726e"},
+        {"nombre": "va-7m.9a", "tambien": ["va-7m.5a", "va_02.4a"], "tam": 524288, "crc": "4c6588cd"},
+        {"nombre": "va-1m.3a", "tambien": ["va-1m.4a", "va_03.5a"], "tam": 524288, "crc": "0b1ace37"},
+        {"nombre": "va-3m.5a", "tambien": ["va-3m.6a", "va_04.6a"], "tam": 524288, "crc": "44dfe706"},
+        {"nombre": "va_09.12b", "tambien": ["va_09.11a", "va_09.12a", "va_23.13c"], "tam": 65536, "crc": "7a99446e"},
+        {"nombre": "va_18.11c", "tambien": ["va_30.12e"], "tam": 131072, "crc": "de30510e"},
+        {"nombre": "va_19.12c", "tambien": ["va_31.13e"], "tam": 131072, "crc": "0610a4ac"}
+      ]
+    },
+    {
+      "set": "varthu", "padre": "varth", "anio": "1992", "fabricante": "Capcom (Romstar license)",
+      "titulo": "Varth: Operation Thunderstorm (USA 920612)",
+      "jugadores": 2, "botones": 3, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "vau_23a.8f", "tam": 524288, "crc": "fbe68726"},
+        {"nombre": "vau_22a.7f", "tam": 524288, "crc": "0ed71bbd"},
+        {"nombre": "va-5m.3a", "tambien": ["va-5m.7a", "va_01.3a"], "tam": 524288, "crc": "b1fb726e"},
+        {"nombre": "va-7m.5a", "tambien": ["va-7m.9a", "va_02.4a"], "tam": 524288, "crc": "4c6588cd"},
+        {"nombre": "va-1m.4a", "tambien": ["va-1m.3a", "va_03.5a"], "tam": 524288, "crc": "0b1ace37"},
+        {"nombre": "va-3m.6a", "tambien": ["va-3m.5a", "va_04.6a"], "tam": 524288, "crc": "44dfe706"},
+        {"nombre": "va_09.11a", "tambien": ["va_09.12a", "va_09.12b", "va_23.13c"], "tam": 65536, "crc": "7a99446e"},
+        {"nombre": "va_18.11c", "tambien": ["va_30.12e"], "tam": 131072, "crc": "de30510e"},
+        {"nombre": "va_19.12c", "tambien": ["va_31.13e"], "tam": 131072, "crc": "0610a4ac"}
+      ]
+    }
+  ]
+}
