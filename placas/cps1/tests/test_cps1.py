@@ -8,6 +8,7 @@ tabla de sets se comprueba en placas/comun/tests) y que la placa no nombra a nin
 
   CPS1_ROMS      carpeta que contiene la de cada juego: sf2/, sf2ce/... (cada una con sus clones en subcarpetas): carga y
                  comprueba todos los sets y corre 200 000 instrucciones desde el reset de cada uno.
+  MAME_GUARDADO  (con MAME_EXE) dónde queda lo que deja MAME, para no repetirlo (placas/comun/tests/mame_guardado.py)
   MAME_EXE       (con CPS1_ROMS) compara, set por set, con MAME 0.289: las regiones del cargador
                  (`mame/volcar_regiones.lua`), qué direcciones son RAM, unas lecturas de direcciones sin dispositivo, lo que
                  contesta la E/S (`mame/perfil_es.lua`), el volcado por cuadro del arranque (`mame/volcado_cuadros.lua`, con la RAM
@@ -38,6 +39,7 @@ sys.path.insert(0, os.path.join(RAIZ, "tools", "oraculo"))
 sys.path.insert(0, os.path.join(RAIZ, "placas", "comun", "tests"))
 import chasis  # noqa: E402
 import comun  # noqa: E402
+import mame_guardado  # noqa: E402
 import oraculo  # noqa: E402
 NUCLEOS = os.path.join(RAIZ, "nucleos")
 JUEGOS = chasis.juegos_de("cps1")
@@ -245,9 +247,9 @@ class ConRom(unittest.TestCase):
                                   "--leer", LECTURAS, "--ram"])
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                     env = dict(os.environ, CPS1_SALIDA=suyo.replace("\\", "/"), CPS1_LECTURAS=LECTURAS, CPS1_RAM="1")
-                    m = ejecutar([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-skip_gameinfo",
-                                  "-seconds_to_run", "1", "-autoboot_delay", "0", "-autoboot_script", LUA],
-                                 cwd=d, env=env, timeout=300)
+                    m = mame_guardado.correr([mame, s, "-rompath", rompath, "-video", "none", "-sound", "none", "-skip_gameinfo",
+                                              "-seconds_to_run", "1", "-autoboot_delay", "0", "-autoboot_script", LUA],
+                                             d, env, {s, juego}, 300)
                     self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
                     huecos = sin_volcado(juego, s)
                     for region in ("maincpu", "gfx", "audiocpu", "oki"):
@@ -304,13 +306,13 @@ class Arranque(unittest.TestCase):
     def tearDownClass(cls):
         cls.dir.cleanup()
 
-    def mame_con(self, s, carpeta, script, env, segundos=None, extra=()):
+    def mame_con(self, juego, s, carpeta, script, env, segundos=None, extra=()):
         cmd = [self.mame, s, "-rompath", self.rompath, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                "-autoboot_delay", "0", "-autoboot_script", os.path.join(PLACA, "mame", script)]
         cmd += list(extra)
         if segundos:
             cmd += ["-seconds_to_run", str(segundos)]
-        return ejecutar(cmd, cwd=carpeta, env=dict(os.environ, **env), timeout=600)
+        return mame_guardado.correr(cmd, carpeta, dict(os.environ, **env), {s, juego}, 600)
 
     def por_set(self, funcion, sets):
         """Corre `funcion(juego, set)` en paralelo y devuelve {set: lo que difiere, o ''}"""
@@ -324,7 +326,7 @@ class Arranque(unittest.TestCase):
                 r = ejecutar([self.check[juego], os.path.join(self.roms, juego), "--set", s, "--perfil", nuestro])
                 if r.returncode:
                     return r.stdout + r.stderr
-                m = self.mame_con(s, d, "perfil_es.lua", {"CPS1_SALIDA": d.replace("\\", "/")}, segundos=20)
+                m = self.mame_con(juego, s, d, "perfil_es.lua", {"CPS1_SALIDA": d.replace("\\", "/")}, segundos=20)
                 suyo = os.path.join(d, "perfil.txt")
                 if not os.path.exists(suyo):
                     return "MAME no escribió el perfil: " + m.stdout + m.stderr
@@ -345,7 +347,7 @@ class Arranque(unittest.TestCase):
                               "--dump-samples", str(self.cuadros)], timeout=600)
                 if r.returncode:
                     return r.stdout + r.stderr
-                m = self.mame_con(s, d, "volcado_cuadros.lua",
+                m = self.mame_con(juego, s, d, "volcado_cuadros.lua",
                                   {"MAME_SALIDA": d.replace("\\", "/"), "MAME_VOLCADO": suyo.replace("\\", "/"),
                                    "MAME_IRQS": str(self.cuadros), "MAME_JUEGO": juego,
                                    "MAME_HASTA": str(3 * self.cuadros + 600)})
@@ -378,7 +380,7 @@ class Arranque(unittest.TestCase):
                               "--png", nuestro, "--cada", "100", "--wav", nuestro + ".wav"], timeout=600)
                 if r.returncode:
                     return r.stdout + r.stderr
-                m = self.mame_con(s, d, "captura.lua", {"MAME_CADA": "100", "MAME_CUADROS": str(cuadros)},
+                m = self.mame_con(juego, s, d, "captura.lua", {"MAME_CADA": "100", "MAME_CUADROS": str(cuadros)},
                                   extra=("-snapshot_directory", suyo, "-wavwrite", suyo + ".wav"))
                 carpeta = os.path.join(suyo, s)
                 if not os.path.isdir(carpeta) or len(os.listdir(carpeta)) != cuadros // 100:

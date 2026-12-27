@@ -104,6 +104,7 @@ la carpeta `mame/` del juego (o de la placa, si la comparten varios) quedan arch
 `MAME_ENTRADA` elige la entrada en todos; `MAME_JUGADORES` y `MAME_SEMILLA` son `--jugadores` y `--seed`. Los guiones que solo miden algo
 de una placa (los demás `medir_*.lua`, `variantes.lua`, `volcar_paleta.lua`) siguen en cada una.
 
+[`tests/mame_guardado.py`](tests/mame_guardado.py) corre MAME para todas las comparaciones y, con `MAME_GUARDADO`, guarda lo que deja para no repetirlo.
 `tests/test_guiones_mame.py` corre el volcado común en MAME con una máquina inventada (basta `MAME_EXE`, sin ninguna ROM).
 
 ## Cómo lo usa una placa nueva
