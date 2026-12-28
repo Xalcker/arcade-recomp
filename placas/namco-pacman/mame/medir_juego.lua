@@ -7,6 +7,7 @@
 --     chip ETIQUETA NOMBRE                                   cada dispositivo
 --     puerto NOMBRE VALOR                                    lo que se lee sin tocar nada
 --     nadie VALOR                                            lo que se lee en 0x4800, donde no hay ningún chip
+--     contesta DIRECCIÓN LEÍDO PUERTO VALOR                  la primera dirección de los puertos, espejos incluidos, que no da el suyo
 --     mando PUERTO MÁSCARA NOMBRE                            una línea que cambia con un mando o un interruptor
 --     latch SALIDA VECES                                     fotogramas en los que esa salida del latch (0x5000-0x5007) se apagó y se
 --                                                            encendió: es lo que hace la rutina de la IRQ con la que la abre
@@ -36,6 +37,14 @@ for etiqueta, p in pairs(maquina.ioport.ports) do
   linea("puerto %s %02x", etiqueta:sub(2), p:read())
   for _, c in pairs(p.fields) do linea("mando %s %02x %s", etiqueta:sub(2), c.mask, c.name) end
 end
+local function contesta()
+  for a = 0x5000, 0x50FF do
+    local nombre = ({ "IN0", "IN1", "DSW1", "DSW2" })[(a >> 6 & 3) + 1]
+    local p, v = maquina.ioport.ports[":" .. nombre], programa:read_u8(a)
+    if p and p:read() ~= v then return linea("contesta %04x %02x %s %02x", a, v, nombre, p:read()) end
+  end
+end
+contesta()
 sal:flush()         -- si el set tiene otros mandos, la entrada de prueba no se deja cargar: que al menos se sepa cuáles son
 local entrada = dofile(aqui .. "entrada.lua")
 

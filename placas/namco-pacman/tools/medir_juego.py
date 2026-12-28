@@ -101,6 +101,8 @@ def leer_medida(texto):
         elif que == "puerto":
             nombre, valor = resto.split()
             puertos[nombre] = int(valor, 16)
+        elif que == "contesta":
+            puertos[que] = resto
         elif que == "nadie":
             puertos[que] = int(resto, 16)
         elif que == "latch":
@@ -433,6 +435,9 @@ def medir_set(mame, rompath, set_, padre, roms, titulo, jugadores):
         fotos = medir_en_mame(mame, rompath, set_, padre, "medir_juego.lua", ["s"], MAME_ENTRADA="jugar")
         mapa, chips, puertos, mandos, im1, im2 = leer_medida(fotos["s"].decode("utf-8"))
         alta, *donde = mapa_de(mapa, chips, titulo)
+        if "contesta" in puertos:
+            raise ErrorHerramienta("lleva una protección que la placa no tiene: en 0x%s se lee %s, y el puerto %s vale %s" % tuple(
+                puertos["contesta"].split()))
         campos, a_la_vez = mandos_de(puertos, mandos, jugadores)
         vector = vector_de(im1, im2)
         if im2 and "io" not in mapa:
