@@ -381,6 +381,7 @@ El código de este repo es [MIT](LICENSE). Estas partes son ports a C de otros p
 |---|---|---|
 | [`nucleos/ym2151/`](nucleos/ym2151/PROCEDENCIA.md), [`nucleos/ym2610/`](nucleos/ym2610/PROCEDENCIA.md) y [`nucleos/ym3812/`](nucleos/ym3812/PROCEDENCIA.md) | [ymfm](https://github.com/aaronsgiles/ymfm) | Aaron Giles |
 | [`nucleos/upd4990a/`](nucleos/upd4990a/PROCEDENCIA.md) | MAME, `upd1990a.cpp` | Curt Coder, hap |
+| `placas/neogeo/src/neogeo_video.c` | MAME, `neogeo_spr.cpp` y `neogeo_v.cpp` | Bryan McPhail, Ernesto Corvi, Andrew Prime, Zsolt Vasvari |
 | [`nucleos/k053260/`](nucleos/k053260/PROCEDENCIA.md) | MAME, `k053260.cpp` | Ernesto Corvi, Alex W. Jackson |
 | [`nucleos/k054539/`](nucleos/k054539/PROCEDENCIA.md) y [`nucleos/k054321/`](nucleos/k054321/PROCEDENCIA.md) | MAME, `k054539.cpp` y `k054321.cpp` | Olivier Galibert |
 | [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md) | MAME, `okim6295.cpp` | Mirko Buffoni, Aaron Giles |

@@ -42,14 +42,15 @@ class Afectados(unittest.TestCase):
 
     def test_quienes_usan_un_archivo(self):
         todos = set(pruebas.usos())
-        de_cps1, de_pacman = ({j for j, (placa, _) in pruebas.usos().items() if placa == p} for p in ("cps1", "namco-pacman"))
+        de_cps1, de_neogeo, de_pacman = ({j for j, (placa, _) in pruebas.usos().items() if placa == p}
+                                         for p in ("cps1", "neogeo", "namco-pacman"))
         for ruta, juegos in (
                 ("docs/PLAN.md", set()),
                 ("juegos/xmen/src/xmen.c", {"xmen"}),
                 ("placas/cps1/src/cps1.h", de_cps1),
                 ("placas/konami-tmnt2/kt2.cmake", {"tmnt2", "ssriders"}),
                 ("nucleos/namco_wsg/namco_wsg.c", de_pacman | {"pengo"}),
-                ("nucleos/m68k/m68k.c", de_cps1 | {"snowbros", "ssriders", "tmnt2", "xmen"}),
+                ("nucleos/m68k/m68k.c", de_cps1 | de_neogeo | {"snowbros", "ssriders", "tmnt2", "xmen"}),
                 ("nucleos/m68k/metrica.h", todos),
                 ("placas/comun/src/planificador.c", todos),
                 ("tools/oraculo/oraculo.py", todos)):
@@ -65,7 +66,7 @@ class Afectados(unittest.TestCase):
                 ("placas/cps1/src/cps1.h", ["cps1"]),
                 ("placas/konami-tmnt2/kt2.cmake", ["konami-tmnt2"]),
                 ("nucleos/namco_wsg/namco_wsg.c", ["namco-pacman", "pengo"]),
-                ("nucleos/m68k/m68k.c", ["cps1", "konami-tmnt2", "snowbros", "xmen"]),
+                ("nucleos/m68k/m68k.c", ["cps1", "konami-tmnt2", "neogeo", "snowbros", "xmen"]),
                 ("nucleos/m68k/metrica.h", todas), ("placas/comun/src/planificador.c", todas), ("tools/oraculo/oraculo.py", todas),
                 ("tools/alta/validar_juego.py", todas), ("placas/comun/tests/compuertas.py", todas), ("placas/comun/tools/dips_menu.py", todas),
                 ("placas/comun/mame/captura.lua", todas), ("placas/comun/comun.cmake", todas), ("nucleos/nucleos.cmake", todas),

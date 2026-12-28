@@ -63,6 +63,9 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
   primero, se compara a propósito en su propia prueba.
 - *Mr. TNT.* **Comparar volcados no puede cargarlos enteros.** Toca el perro guardián unas 300 veces por cuadro: su partida larga tiene millones
   de eventos, `oraculo.py` los guardaba como objetos y llegó a 8 GB, con el equipo sin memoria. Ahora empareja cada flujo al leerlo.
+- *Neo Geo.* **El reloj de la placa arranca con la hora del equipo.** MAME la toma al encender, así que dos corridas no dan el mismo
+  volcado. Reproducir una grabación de entradas vacía (`.inp`, solo la cabecera) la fija a la hora que dice; las pruebas la escriben
+  (`placas/neogeo/tests/neogeo_compuertas.py`) y `<id>run` enciende a la misma.
 
 ## ROM, CPU y bus (G1)
 
@@ -201,6 +204,12 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Warriors of Fate.* **La ROM de un dispositivo no está en el set.** La del QSound (`dl-1425.bin`) va en `qsound.zip`. En la ficha y en la tabla
   se llama `qsound/dl-1425.bin`, y el cargador y `arcade` buscan también en `qsound.zip` o en la carpeta `qsound/`, con las demás o junto a la del
   juego.
+- *Neo Geo.* **Cada temporizador de MAME corta el tramo de las CPU,** no solo las IRQ: la línea, los del YM2610, los pulsos del reloj
+  (la BIOS lo pone a 4096 Hz) y la mezcla de 50 Hz. Todos van en el reparto (`placas/comun/src/reparto.c`).
+- *Neo Geo.* **El 68000 de MAME corta a media instrucción,** también dentro de la entrada a una IRQ, antes de leer el vector. Las demás
+  CPU corren hasta ahí antes de que siga, y la muestra del volcado se toma en ese acceso. Con un latch hacia el Z80, además, el
+  corte es el ciclo en que escribe (no 4 después) y le sigue un tramo de `perfect_quantum(50 us)`.
+- *Neo Geo.* **La VRAM no se lee por el bus:** el chip de vídeo da la palabra que ya tenía guardada de la dirección.
 
 ## Recompilación (G3)
 
@@ -438,6 +447,13 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Double Dragon II.* **Una CPU puede ir hasta un ciclo detrás de la última mezcla.** Lo que escribe entonces tiene una hora anterior, y restar sin
   signo daba la vuelta: el YM2151 sacaba un millón de muestras de más y luego se quedaba mudo. Pasó en el segundo 48 justo, donde el ciclo del Z80 y
   la mezcla coinciden salvo por 2,5 billonésimas de segundo.
+- *Neo Geo.* **El YM2610 no usa el AY8910 de MAME:** su SSG es el de ymfm, con fidelidad media (9 pasos promediados en 2 muestras),
+  en `ymfm_mame.h` y `ymfm_opn.cpp`. Los ADPCM, la FM y el SSG salen así idénticos muestra a muestra (`nucleos/ym2610`).
+- *Neo Geo.* **La frecuencia entera del flujo mueve el temporizador B** (55 555 Hz del YM2610): se cuenta en muestras generadas, no en
+  ciclos del chip.
+- *Neo Geo.* **El bit de ocupado sobrevive al reset del chip:** en MAME lo guarda el dispositivo, no ymfm.
+- **Un chip nuevo se compara también con su original, sin juego:** la misma secuencia de escrituras al azar en los dos, muestra a
+  muestra, con los puertos y la IRQ (`nucleos/ym2610/cmp_ym2610.cpp`). Encuentra lo que un juego no toca en 3000 cuadros.
 
 ## Partida (G6)
 
