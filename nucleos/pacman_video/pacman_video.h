@@ -53,6 +53,7 @@ typedef struct {
     const uint8_t *gfx_losetas, *gfx_sprites;   /* sus dibujos: PACV_GFX_BANCO de cada uno por banco, seguidos */
     const uint8_t *proms;       /* 32 bytes de colores y los de la tabla de paletas: 4 por paleta */
     int corridos;               /* cuántos de los primeros sprites salen un píxel más allá: 3 en Pac-Man */
+    int girados;                /* 1: los sprites van girados 180 grados, ellos y su posición, como en la placa de Birdiy */
 } PacmanVideo;
 
 /* Dibuja la imagen en rgb (PACV_ANCHO * PACV_ALTO * 3 bytes, fila a fila) */

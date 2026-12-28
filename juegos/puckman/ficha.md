@@ -1081,7 +1081,7 @@ Titan (hack of Pac-Man)
 - Puertos (activos bajos, medidos en los 41 sets). `IN0` (0x5000): bits 0-3 la palanca 1 (arriba, izquierda, derecha, abajo), 4 la prueba
   de tableros (un interruptor de MAME), 5 y 6 las monedas 1 y 2, y 7 el crédito de servicio. `IN1` (0x5040): bits 0-3 la palanca 2,
   que solo se usa en la mesa, 4 el interruptor de prueba, 5 y 6 Start 1 y 2, y 7 el tipo de mueble (1: vertical). En `pacmanpe`, MAME
-  llama «Coin 2» al bit 5 y «Coin 1» al 6.
+  llama «Coin 2» al bit 5 y «Coin 1» al 6; la moneda 1 de la entrada de prueba y de la ventana es la que él llama así.
 - Entrada de prueba del oráculo: la misma en `mame/entrada.lua` y en `puckmanrun`, por fotograma. Moneda 1 en los fotogramas 300-302 de cada
   500, Start 1 en los 330-332, y la palanca 1 en una dirección distinta cada 40 fotogramas, los 8 primeros: `((k / 40) * 7 + semilla) mod
   4` (arriba, abajo, izquierda y derecha). Con la semilla 1 la partida arranca.

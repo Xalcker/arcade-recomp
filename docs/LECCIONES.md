@@ -54,6 +54,11 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - **El modelo de ciclos no se cambia sin volver a fijar las huellas de referencia:** se hace en un PR aparte y se anota.
 - **El código de MAME no se copia «por comodidad».** El port de `k053260.cpp` de Sunset es una excepción aceptada y anotada en el
   plan (BSD-3-Clause con su aviso), no un precedente.
+- *Mr. TNT.* **La entrada de prueba no toca nada en el fotograma 0.** Un guion de MAME pulsa a partir del primer fin de cuadro, y `<id>run` ya
+  pulsaba desde el encendido. Mr. TNT y Lizard Wizard leen los mandos antes de ese primer cuadro, así que todas sus comparaciones diferían en
+  un evento, y nada más.
+- *Mr. TNT.* **Comparar volcados no puede cargarlos enteros.** Toca el perro guardián unas 300 veces por cuadro: su partida larga tiene millones
+  de eventos, `oraculo.py` los guardaba como objetos y llegó a 8 GB, con el equipo sin memoria. Ahora empareja cada flujo al leerlo.
 
 ## ROM, CPU y bus (G1)
 
@@ -80,6 +85,13 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *Todos.* **Un AddressSanitizer que no estaba corriendo:** en Windows, clang compila con `-fsanitize=address` pero el programa no arranca,
   porque su DLL no está en el PATH, y la prueba usaba sin avisar la versión sin él. La carpeta la dice
   `clang -print-file-name=clang_rt.asan_dynamic-x86_64.dll` (`nucleos/zip/test_zip.py`).
+- *Ponpoko.* **Las ROM con los cables cruzados no se descifran leyendo código.** Se compara cada archivo con lo que la CPU o el vídeo ven en MAME,
+  de lo más simple a lo más raro: los datos cruzados siempre igual, las direcciones cruzadas dentro de grupos de 2 a 64 bytes, y los datos según
+  unos bits de la dirección. Lo hace `placas/namco-pacman/tools/cables.py`, y solo vale lo que explica todos los bytes del tramo.
+- *Birdiy.* **Para qué sirve cada salida de un latch se pregunta con un programa inventado,** no mirando el juego: Birdiy nunca escribe en la
+  del sonido porque en su placa está siempre encendido, y de verlo correr no se sabe. El programa deja puestos un tono y una imagen, prueba las
+  ocho salidas una por una y compara lo que MAME da en cada paso (`programa_del_latch`, en `placas/namco-pacman/tools/medir_juego.py`). Con otro
+  igual se ve para dónde se mueven los sprites: los de esa placa van girados 180 grados.
 
 ## Arranque y tiempos (G2)
 
@@ -161,6 +173,13 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *CPS1.* **MAME también se cae.** Con `pokonyan`, MAME 0.289 termina con una violación de acceso al leer el registro del CPS-B donde otros
   juegos tienen los botones 4 a 6, porque busca un puerto que ese set no declara. Un guion que recorre toda la E/S lo encuentra; el volcado
   marca esa palabra como no leída (`----`) y la prueba la salta en los dos lados.
+- *Naughty Mouse.* **En qué vector entra una interrupción se ve en la pila, no en el bus.** Las lecturas de la página de `I` engañan: aquí es la
+  0, y ahí también hay código. Al empezar una rutina de interrupción, lo último apilado es el PC de la instrucción que se cortó
+  (`placas/namco-pacman/mame/medir_juego.lua`).
+- *Ponpoko.* **Los mandos se piden por su nombre, no por su bit.** En la placa de Pac-Man hay juegos con las entradas activas altas y otros con las
+  bajas, y el mismo botón en otro lado. Con `P1 Up` o `Coin 1`, un solo guion de MAME sirve para todos.
+- *Birdiy.* **Un registro con espejos se vigila en todos ellos.** El juego borra 64 bytes desde 0x50C0, que son 64 toques al perro guardián, y el
+  guion de MAME solo contaba el primero: parecía que sobraban 63 toques en el recompilado.
 
 ## Recompilación (G3)
 
@@ -220,6 +239,10 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   entre sus entradas, tablas de tablas, una rutina corta que cambia el banco y vuelve, una rutina elegida entre varias ramas y una lista que se
   recorre hasta dar con la suya. El recorrido lleva ahora las constantes por las ramas y las llamadas (`nucleos/familia6809/familia6809_gen.h`), y no
   hizo falta ninguna traza. Las dos últimas solo salieron con la partida de G6: 3000 cuadros de la entrada al azar no pasaban por ahí.
+- *Ponpoko.* **Una tabla de saltos leída de más puede tapar a otra.** El generador del Z80 lee una tabla hasta que sus entradas dejan de parecer
+  código, y a veces se pasa: tomó por código el principio de la siguiente, que ya nadie leyó, y 995 instrucciones se quedaron para el intérprete.
+  La primera solución fue dar esas direcciones a mano; la buena, que el generador lea también las tablas que otra tapó (`tablas_tapadas`, en
+  `nucleos/z80_gen`). Si un juego pide direcciones a mano, antes se busca por qué no salieron solas.
 
 ## Vídeo (G4)
 

@@ -10,13 +10,13 @@ void pac_estado(Pac *g, EstadoPlaca *e)
 {
     memset(e, 0, sizeof *e);
     e->magia = 0x314D4B50u;         /* «PKM1» */
-    e->version = 2;
+    e->version = 3;
     e->rom = g->rom;
     e->rom_tam = sizeof g->rom;
     estado_tramo(e, g, offsetof(Pac, rom));
     ESTADO_APARTE(e, g->trace);
     ESTADO_APARTE(e, g->plan.fijo);
-    estado_del_gabinete(e, &g->dsw1, sizeof g->dsw1);
+    estado_del_gabinete(e, g->dsw, sizeof g->dsw);
     estado_del_gabinete(e, &g->servicio, sizeof g->servicio);
     estado_del_gabinete(e, &g->mesa, sizeof g->mesa);
     estado_del_gabinete(e, &g->tableros, sizeof g->tableros);

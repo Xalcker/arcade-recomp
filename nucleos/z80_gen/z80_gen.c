@@ -198,6 +198,27 @@ static int sembrar_tabla(uint32_t base)
     return nuevas;
 }
 
+/* Las tablas de saltos (LD HL,tabla y, tras sumarle algo, JP (HL)) las lee z80h_heuristics, que se detiene donde ya hay código. Si otra
+ * tabla, leída más allá de su final, tomó por código el principio de una, esa se queda sin leer: aquí se lee con lo que dicen sus
+ * propias rutinas, haya lo que haya encima */
+static int tablas_tapadas(const Z80Rc *r)
+{
+    int nuevas = 0;
+    for (uint32_t a = r->lo; a <= r->hi; a++) {
+        if (!r->ins[a] || h_byte(NULL, a) != 0xE9) continue;
+        uint32_t base = 0x10000;
+        int sumado = 0;
+        for (uint32_t x = a > r->lo + 24u ? a - 24u : r->lo; x < a; x++) {
+            const int op = r->ins[x] ? h_byte(NULL, x) : 0;
+            if (op == 0x21 && x + 2u < a) { base = palabra(x + 1u); sumado = 0; }
+            else if ((op & 0xCF) == 0x09) sumado = 1;
+        }
+        const Z80Rc *t = sumado && base < 0xFFFC ? tramo_de(base) : NULL;
+        if (t && base + 3u <= t->hi && (t->ins[base + 2u] || t->ins[base + 3u])) nuevas += sembrar_tabla(base);
+    }
+    return nuevas;
+}
+
 /* LD rr,nn en `a` (`carga` es su primer byte) y, siguiendo el código, un PUSH rr que nadie saca hasta un RET: ese RET salta a nn. Lo mismo
  * si en vez del RET hay una llamada con una tabla detrás, que también es un salto: la rutina a la que va vuelve a nn. Es lo que a
  * z80h_heuristics se le escapa por el JR que haya en medio, las llamadas o el propio RET */
@@ -290,6 +311,7 @@ static void descubrir(void)
         for (int i = 0; i < n_tramos; i++) nuevas += cruces(tramo[i]);
         for (int i = 0; i < n_tramos && !gen_op.sin_tablas; i++) nuevas += datos_tras_llamada(tramo[i]);
         for (int i = 0; i < n_tramos && !nuevas && !gen_op.sin_tablas; i++) nuevas += z80h_heuristics(&host, NULL, tramo[i]);
+        for (int i = 0; i < n_tramos && !nuevas && !gen_op.sin_tablas; i++) nuevas += tablas_tapadas(tramo[i]);
     }
 }
 

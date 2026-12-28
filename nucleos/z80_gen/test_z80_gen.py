@@ -106,6 +106,27 @@ class Generador(unittest.TestCase):
         self.assertIn(programa.SOLO_EN_LA_TRAZA, self.etiquetas(textos))
         self.assertIn("2 más con las trazas (1 entradas de traza sin descubrir antes)", salida)
 
+    def test_una_tabla_de_saltos_que_otra_tomo_por_codigo(self):
+        """Tras la primera tabla (0x0140) va una lista de datos con la dirección de la segunda (0x0300): leída de más, la da por código. Sus
+        tres rutinas tienen que salir de todos modos."""
+        rom = bytearray(b"\xFF" * 0x1000)
+
+        def pon(a, codigo):
+            b = bytes.fromhex(codigo)
+            rom[a:a + len(b)] = b
+        # ld a,(4000) / ld hl,tabla / add a,a / ld e,a / ld d,0 / add hl,de / ld e,(hl) / inc hl / ld d,(hl) / ex de,hl / jp (hl)
+        salta = "3A 00 40 21 %s 87 5F 16 00 19 5E 23 56 EB E9"
+        pon(0x0000, "C3 00 01")
+        pon(0x0100, salta % "40 01")
+        pon(0x0140, "80 01 A0 01 00 03")
+        pon(0x0180, salta % "00 03")
+        pon(0x01A0, "AF C9")
+        pon(0x0300, "05 02 46 02 5E 02 C9")
+        for rutina in (0x0205, 0x0246, 0x025E):
+            pon(rutina, "3E 01 32 00 40 C9")
+        _, textos = self.generar("tapada", imagen=self.escribir("tapada.bin", bytes(rom)))
+        self.assertLessEqual({0x0205, 0x0246, 0x025E}, self.etiquetas(textos))
+
     def test_es_determinista_y_no_reescribe_lo_que_sale_igual(self):
         _, antes = self.generar("d")
         self.assertEqual(antes, self.generar("e")[1])

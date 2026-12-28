@@ -14,17 +14,20 @@ static void regiones(Pac *g, RomRegion r[PAC_REGIONES])
     r[PAC_REG_ONDAS] = (RomRegion){ g->ondas, sizeof g->ondas };
 }
 
-/* Endereza una región con los cables cruzados (pac_juego.h) */
-static void enderezar(u8 *rom, u32 tam, const PacCables *c)
+/* Endereza un tramo con los cables cruzados (pac_juego.h). `desde` es su dirección en la región */
+static void enderezar(u8 *rom, u32 desde, u32 tam, const PacCables *c)
 {
     const u32 grupo = c->grupo ? c->grupo : 1;
-    for (u32 i = 0; i < tam; i += grupo) {
+    for (u32 i = desde; i < desde + tam; i += grupo) {
         u8 b[sizeof c->orden];
         memcpy(b, rom + i, grupo);
         for (u32 j = 0; j < grupo; j++) {
+            unsigned cual = 0;
+            for (int k = 0; k < c->n_elige; k++) cual |= ((i + j) >> c->elige[k] & 1) << k;
+            const PacBits *bits = &c->bits[c->fila[cual]];
             u8 dato = 0;
-            for (int k = 0; k < 8; k++) dato |= (u8)((b[grupo > 1 ? c->orden[j] : 0] >> c->bit[k] & 1) << k);
-            rom[i + j] = dato;
+            for (int k = 0; k < 8; k++) dato |= (u8)((b[grupo > 1 ? c->orden[j] : 0] >> bits->de[k] & 1) << k);
+            rom[i + j] = dato ^ bits->al_reves;
         }
     }
 }
@@ -49,7 +52,7 @@ u8 pac_perfil_de(const char *set)
 static const PacPerfil *poner_perfil(Pac *g, u8 cual)
 {
     g->perfil = cual;
-    g->dsw1 = pac_juego.perfiles[cual].dsw1;
+    memcpy(g->dsw, pac_juego.perfiles[cual].dsw, sizeof g->dsw);
     return pac_perfil(g);
 }
 
@@ -59,8 +62,10 @@ int pac_cargar_set(Pac *g, const char *carpeta, const char *set, char *err, size
     regiones(g, r);
     if (roms_cargar(&pac_roms, carpeta, set, r, PAC_REGIONES, err, errn)) return 1;
     const PacPerfil *p = poner_perfil(g, pac_perfil_de(set));
-    if (p->programa) enderezar(g->rom, sizeof g->rom, p->programa);
-    if (p->gfx) enderezar(g->gfx, sizeof g->gfx, p->gfx);
+    for (int i = 0; i < p->n_tramos; i++) {
+        const PacTramo *t = &p->tramos[i];
+        enderezar(r[t->region].datos, t->desde, t->tam, t->cables);
+    }
     if (!p->rom_alta) repetir(g);
     return 0;
 }
@@ -75,4 +80,4 @@ int pac_cargar_imagen(Pac *g, const char *ruta, char *err, size_t errn)
     return 0;
 }
 
-u8 *pac_interruptor(Pac *g, int banco) { (void)banco; return &g->dsw1; }
+u8 *pac_interruptor(Pac *g, int banco) { return &g->dsw[banco]; }

@@ -22,18 +22,19 @@ class Afectados(unittest.TestCase):
 
     def test_los_que_usan_lo_que_cambio(self):
         todos = set(pruebas.usos())
-        de_cps1 = {j for j, (placa, _) in pruebas.usos().items() if placa == "cps1"}
+        de_cps1, de_pacman = ({j for j, (placa, _) in pruebas.usos().items() if placa == p} for p in ("cps1", "namco-pacman"))
         for rutas, juegos in (
                 ([], set()),
                 (["README.md", "docs/LECCIONES.md", "juegos/xmen/README.md", ".claude/skills/alta-juego/SKILL.md"], set()),
                 (["nucleos/z80/test_z80.py", "nucleos/z80/PROCEDENCIA.md", "placas/comun/tests/test_reparto.c", "arcade/src/a.c"], set()),
                 (["tools/alta/nuevo_juego.py", "tools/alta/test_alta.py"], set()),
+                (["placas/comun/plantilla_z80/driver.c", "placas/namco-pacman/plantilla/mame/irq.lua"], set()),
                 (["juegos/xmen/ficha.md"], {"xmen"}),
                 (["juegos/xmen/ESTADO.md", "juegos/pengo/src/pengo.h"], {"xmen", "pengo"}),
                 (["juegos/no_esta/driver.c"], set()),
                 (["placas/cps1/src/cps1.h"], de_cps1),
                 (["placas/konami-tmnt2/kt2.cmake"], {"tmnt2", "ssriders"}),
-                (["nucleos/namco_wsg/namco_wsg.c"], {"puckman", "pengo"}),
+                (["nucleos/namco_wsg/namco_wsg.c"], de_pacman | {"pengo"}),
                 (["nucleos/ym3812/opl2.c"], {"snowbros"}),
                 (["placas/comun/src/planificador.c"], todos),
                 (["docs/ALTA-JUEGO.md", "frontal/frontal.cmake"], todos),

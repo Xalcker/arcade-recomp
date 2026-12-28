@@ -4,32 +4,46 @@
 --   MAME_ENTRADA    ficha (la de la ficha) o jugar (la de `<id>run --jugar`)
 --   MAME_MESA       1 = el mueble de mesa, como --mesa
 --   MAME_TABLEROS   1 = la prueba de tableros, como --tableros
+--
+-- Cada mando se busca por el nombre que le da MAME, y no por su cable: así, si los que dice el perfil del juego (PacMandos) no son esos, las
+-- dos partidas no se parecen.
 local aqui = debug.getinfo(1, "S").source:match("^@?(.*[/\\])") or ""
 local E = dofile(aqui .. "../../comun/mame/entrada.lua")
 
--- La palanca va cableada como arriba, izquierda, derecha y abajo; aquí, como en `<id>run`: arriba, abajo, izquierda, derecha
-local function palanca(puerto)
-  return { [0] = E.campo(puerto, 0x01), E.campo(puerto, 0x08), E.campo(puerto, 0x02), E.campo(puerto, 0x04) }
+-- El campo que MAME llama así, o nil si el set no lo tiene. IN0 e IN1 son los puertos de los mandos
+local function campo(nombre)
+  for _, puerto in ipairs({ ":IN0", ":IN1" }) do
+    for _, c in pairs(manager.machine.ioport.ports[puerto].fields) do
+      if c.name == nombre then return c end
+    end
+  end
 end
 
--- Las monedas, por el cable y no por el nombre: en `pacmanpe`, MAME llama «Coin 1» a la que en los demás es la 2
+-- Los bits de un mando son los de `<id>run`: arriba, abajo, izquierda, derecha y el botón
+local NADA = { set_value = function() end }
 local jugadores = {}
 for j = 0, 1 do
-  jugadores[j] = { mando = palanca(j == 0 and ":IN0" or ":IN1"), moneda = E.campo(":IN0", 0x20 << j), start = E.campo(":IN1", 0x20 << j) }
+  local mando = {}
+  for b, control in ipairs({ "Up", "Down", "Left", "Right", "Button 1" }) do mando[b - 1] = campo("P" .. j + 1 .. " " .. control) end
+  jugadores[j] = { mando = mando, moneda = campo("Coin " .. j + 1) or NADA,
+                   start = campo(j == 0 and "1 Player Start" or "2 Players Start") or NADA }
 end
+local controles = jugadores[0].mando[4] and 5 or 4
 
--- Un interruptor de MAME: encendido es con sus bits en 0
-local function interruptor(variable, puerto, mascara)
-  if os.getenv(variable) == "1" then E.campo(puerto, mascara).user_value = 0 end
+-- Un interruptor de los que van en los puertos de los mandos: encendido es con sus bits al revés que de fábrica
+local function interruptor(variable, nombre)
+  local c = os.getenv(variable) == "1" and campo(nombre)
+  if c then c.user_value = ~c.defvalue & c.mask end
 end
-interruptor("MAME_MESA", ":IN1", 0x80)
-interruptor("MAME_TABLEROS", ":IN0", 0x10)
+interruptor("MAME_MESA", "Cabinet")
+interruptor("MAME_TABLEROS", "Rack Test (Cheat)")
 
 -- Al jugar, cada uno sigue la regla de la ficha, con su moneda 12 fotogramas después de la del anterior. La partida grabada, mientras
--- dura, manda en las palancas, y el Start es el de tantos jugadores como sean
-local partida, fichas = E.partida("abid"), {}
+-- dura, manda en los controles (las letras, en tools/pacrun.c), y el Start es el de tantos jugadores como sean
+local LETRAS = { [0] = 1, 2, 4, 8, 17, 18, 20, 24, 16, 0 }
+local partida, fichas = E.partida("abidABIDx."), {}
 for j = 0, E.jugadores - 1 do
-  fichas[j] = E.ficha({ mando = jugadores[j].mando, moneda = jugadores[j].moneda }, { moneda_en = 300 + 12 * j, controles = 4 })
+  fichas[j] = E.ficha({ mando = jugadores[j].mando, moneda = jugadores[j].moneda }, { moneda_en = 300 + 12 * j, controles = controles })
 end
 
 -- El fotograma k de `<id>run` es el que ve lo que se pone al terminar el k - 1
@@ -38,12 +52,12 @@ local function jugar(k)
   local letra = partida(k)
   for j = 0, E.jugadores - 1 do
     fichas[j](k)
-    if letra then E.pulsar(jugadores[j].mando, 1 << letra) end
+    if letra then E.pulsar(jugadores[j].mando, LETRAS[letra]) end
   end
   E.pon(jugadores[E.jugadores - 1].start, E.cae(k, 500, 330, 3))
 end
 
-local ficha = E.ficha(jugadores[0], { moneda_en = 300, controles = 4 })
+local ficha = E.ficha(jugadores[0], { moneda_en = 300, controles = controles })
 return E.elegir({
   ficha = { poner = function(k) ficha(k + 1) end,
             texto = "moneda 1 en los fotogramas 300-302 de cada 500, start 1 en los 330-332 y P1 con la regla de la ficha" },

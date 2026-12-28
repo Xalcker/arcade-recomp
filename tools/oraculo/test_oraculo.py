@@ -4,6 +4,7 @@
 """
 import json
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -205,6 +206,69 @@ H 3 55555555 66666666
         r = oraculo.comparar(a, b)
         self.assertTrue(r["iguales"])
         self.assertTrue(any("1fca" in x and "solo está" in x for x in r["avisos"]))
+
+
+class DePaso(Base):
+    """Comparar los eventos al leerlos da lo mismo que cargar los dos volcados."""
+
+    def rutas(self, a, b):
+        return self.escribir("a.txt", a), self.escribir("b.txt", b)
+
+    def test_da_lo_mismo(self):
+        cola = CUERPO_BASE + "W 4 main 1fc6 01\nR 4 main 1f81 01\n"          # el cuadro que quedó a medias no cuenta
+        muchos = "W 0 main 1fc6 00\n" * 5 + "W 0 main 1fc7 -\n" + CUERPO_BASE.replace("R 0 main 1f81 ef\n", "")
+        otro = lambda *x, **y: volcado(cuerpo=CUERPO_BASE.replace(*x), **y)
+        a = volcado("mame", CUERPO_BASE)
+        for a, b, iguales in (
+                (a, volcado(cuerpo=CUERPO_BASE, pie="# fin cuadros 3 fotogramas 9\n"), True),
+                (volcado("mame", cola), volcado(cuerpo=cola), True),
+                (volcado("mame", muchos), volcado(cuerpo=muchos), True),
+                (volcado("mame", muchos), volcado(cuerpo=muchos.replace("1fc7 -", "1fc7 12")), True),
+                (a, volcado(cuerpo=CUERPO_BASE, pie="# fin cuadros 2 fotogramas 3\n"), True),
+                (a, otro("R 1 main 1f81 ef", "R 1 main 1f81 00"), True),         # más allá de «primeras»
+                (a, volcado(cuerpo=CUERPO_BASE, cabecera=CABECERA.replace("primeras 2", "primeras 1")), True),
+                (a, otro("W 1 main 1fc6 80\nR 1 main 1f81 ff\n", "R 1 main 1f81 ff\nW 1 main 1fc6 80\n"), True),       # otro orden entre flujos
+                (a, volcado(cuerpo=CUERPO_BASE + "R 3 main 1fca 00\n", cabecera=CABECERA + "# observa R main 1fca 1fca\n"), True),
+                (a, otro("W 1 main 1fc6 80", "W 1 main 1fc6 81"), False),
+                (a, otro("W 1 main 1fc6 80", "W 1 main 1fc6 0080"), False),
+                (a, otro("W 1 main 1fc6 80\n", ""), False),
+                (a, otro("W 1 main 1fc6 80\n", "W 1 main 1fc6 80\n" * 4), False),
+                (a, volcado(cuerpo=CUERPO_BASE + "W 3 main 1fc6 81\n"), False),
+                (a, otro("H 2 33333333", "H 2 33333334"), False),
+                (a, otro("W 0 main 1fc6 00", "W 0 main 1fc6 01").replace("H 1 11111111", "H 1 11111112"), False),
+                (a, volcado(cuerpo=CUERPO_BASE, cabecera=CABECERA.replace("fnv1a32", "adler32")), True),
+                (a, volcado(cuerpo=CUERPO_BASE, cabecera=CABECERA.replace("simpsons", "ssriders")), False)):
+            with self.subTest(b=b[-160:]):
+                rutas = self.rutas(a, b)
+                de_paso = oraculo._comparar_de_paso(*rutas)
+                self.assertEqual(de_paso, oraculo.comparar(*map(oraculo.Volcado.leer, rutas)))
+                self.assertEqual(de_paso["iguales"], iguales)
+
+    def test_al_azar_da_lo_mismo(self):
+        azar = random.Random(1)
+        for caso in range(150):
+            a = []
+            for cuadro in range(6):
+                a += ["%s %d main %s %02x\n" % (*x, azar.randrange(3)) for x in azar.choices(
+                    [("W", cuadro, "1fc6"), ("W", cuadro, "1fc7"), ("R", cuadro, "1f81")], k=azar.randrange(5))]
+                a.append("H %d 0000000%d 00000000\n" % (cuadro + 1, azar.randrange(2)))
+            b = [x for x in a if azar.random() > 0.05 or x[0] == "H"]
+            b = [x.replace("1fc6", "1fc7") if azar.random() < 0.05 else x for x in b]
+            with self.subTest(caso=caso):
+                # Una H cierra su cuadro: lo que sigue es del mismo número o de uno mayor
+                rutas = self.rutas(*(volcado(e, "".join(x), "# fin cuadros %d fotogramas 9\n" % azar.randrange(3, 7)) for e, x in (("mame", a), ("recomp", b))))
+                self.assertEqual(oraculo._comparar_de_paso(*rutas), oraculo.comparar(*map(oraculo.Volcado.leer, rutas)))
+
+    def test_sin_pie_se_compara_como_siempre(self):
+        rutas = self.rutas(volcado("mame", CUERPO_BASE), volcado(cuerpo=CUERPO_BASE, pie=""))
+        self.assertIsNone(oraculo._comparar_de_paso(*rutas))
+        self.assertTrue(any("incompleto" in x for x in oraculo.comparar_archivos(*rutas)["avisos"]))
+
+    def test_lo_mal_formado_sigue_siendo_un_error(self):
+        for malo in ("W 1 main 1fc6 8\n", "W 1 main 2000 80\n", "H 1 11111111\n", "W 1 main 1fc6 80\nW 0 main 1fc6 80\n", "X 1\n",
+                     "H 1 11111111 22222222\nH 1 11111111 22222222\n", "W 1 main 1fc6 80\n# fin cuadros 1 fotogramas 1\nW 1 main 1fc6 80\n"):
+            with self.subTest(malo=malo), self.assertRaises(oraculo.ErrorFormato):
+                oraculo.comparar_archivos(*self.rutas(volcado("mame", malo), volcado("recomp", malo)))
 
 
 class Legado(Base):

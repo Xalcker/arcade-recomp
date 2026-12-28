@@ -3,9 +3,11 @@
  */
 #include <string.h>
 
-#include "pac_load.h"
+#include "pac_juego.h"
 #include "pac_oraculo.h"
 #include "pac_placa.h"
+
+static int siempre_suena(const Pac *g) { return pac_mapa_de(g)->altavoz == PAC_SIN_SALIDA; }
 
 void pac_encender(Pac *g)
 {
@@ -15,16 +17,17 @@ void pac_encender(Pac *g)
     memset(&g->escritura, 0, sizeof g->escritura);
     memset(&g->corte, 0, sizeof g->corte);
     wsg_salida_iniciar(&g->sonido, PAC_RELOJ);
+    if (siempre_suena(g)) wsg_salida_encender(&g->sonido, g->ondas, 1, 0);
     g->p1 = g->p2 = g->monedas = g->start = 0;
-    plan_encender(g, &pac_maquina);
+    plan_encender(g, pac_roms.sets[0].maquina);
 }
 
-static int irq_abierta(const Pac *g, int nivel) { (void)nivel; return g->latch >> PAC_L_IRQ & 1; }
+static int irq_abierta(const Pac *g, int nivel) { (void)nivel; return g->latch >> pac_mapa_de(g)->irq & 1; }
 
 void pac_reiniciar(Pac *g)
 {
     g->latch = 0;
-    wsg_salida_encender(&g->sonido, g->ondas, 0, g->cyc);
+    if (!siempre_suena(g)) wsg_salida_encender(&g->sonido, g->ondas, 0, g->cyc);
     plan_reiniciar(g);
 }
 

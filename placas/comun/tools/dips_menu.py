@@ -49,6 +49,7 @@ NOMBRES = {
     "Enemy's attack frequency": "Ataques enemigos",
     "Enemy's attack power": "Fuerza enemiga",
     "Enemy's vitality and attacking power": "Fuerza enemiga",
+    "First Pattern": "Primer laberinto",
     "Flip Screen": "Pantalla volteada",
     "Free Play": "Juego libre",
     "Freeze": "Congelar la imagen",
@@ -67,7 +68,10 @@ NOMBRES = {
     "Max Stage": "Etapas",
     "Nando Speed": "Velocidad de Nando",
     "Play Mode": "Jugadores",
+    "Player 1 Skin Tone": "Piel del jugador 1",
+    "Player 2 Skin Tone": "Piel del jugador 2",
     "Player's vitality consumption": "Gasto de vida",
+    "Players Skin Tone": "Piel de los dos",
     "Prize Mode": "Modo de premios",
     "Projectile Path": "Proyectiles",
     "Region": "Región",
@@ -77,8 +81,10 @@ NOMBRES = {
     "Shot Type": "Disparos",
     "Stage Magic Continue": "Conserva la magia",
     "Stage Select": "Elegir etapa",
+    "Teleport Holes": "Túneles",
     "Throttle Game Speed": "Limitar velocidad",
     "Time": "Tiempo",
+    "Time Limit": "Límite de tiempo",
     "Timer": "Reloj",
     "Turbo Mode": "Turbo",
     "Turbo Mode Enable": "Turbo",
@@ -102,10 +108,13 @@ VALORES = {
     "3 (2 when continue)": "3 (2 al seguir)",
     "4 (3 when continue)": "4 (3 al seguir)",
     "3D wave shots slow-med-fast": "Ondas",
+    "Above Average": "Largo",
     "America (Romstar license)": "América (Romstar)",
+    "Average": "Medio",
     "Big": "Grande",
     "Biggest": "Muy grande",
     "Cocktail": "Mesa",
+    "Darker": "Más oscura",
     "Default": "Normal",
     "Directional shots curve up or down": "Con curva",
     "Easier": "Más fácil",
@@ -125,6 +134,7 @@ VALORES = {
     "Hardest": "Muy difícil",
     "High": "Alto",
     "Homing": "Dirigidos",
+    "Lighter": "Más clara",
     "Low": "Bajo",
     "Maximum": "Máxima",
     "Medium": "Media",
@@ -138,6 +148,7 @@ VALORES = {
     "Off": "No",
     "On": "Sí",
     "Quickly": "Rápido",
+    "Short": "Corto",
     "Slow": "Lento",
     "Slowest": "Lentísimo",
     "Slowly": "Lento",
@@ -161,6 +172,9 @@ REGLAS = [(re.compile(patron), nuevo) for patron, nuevo in (
     (r"^(\d+) Coins?/(\d+) Credits? (\d+)/(\d+)$", r"\1 = \2 créd, \3 = \4"),
     (r"^(\d+) Coins?/(\d+) Credits?$", r"\1 mon = \2 créd"),
     (r"^(\d+)C/(\d+)C, (\d+)C/(\d+)C$", r"\1 = \2, \3 = \4 créd"),
+    (r"^A (\d+)/(\d+) B (\d+)/(\d+)$", r"A \1 = \2, B \3 = \4"),
+    (r"^(\d+) Credits?$", r"\1 créd"),
+    (r"^(\d+) Minutes$", r"\1 minutos"),
     (r"^(\d+) \(Easiest\)$", r"\1 (fácil)"),
     (r"^(\d+) \(Hardest\)$", r"\1 (difícil)"),
     (r"^(\d+) \(Normal\)$", r"\1 (normal)"),
@@ -185,7 +199,7 @@ FEMENINOS = {"Bullet's Speed", "Game Speed", "Game speed", "Nando Speed"}
 
 NADA = {"Unused", "Unknown", "It needs to be High"}
 MARCA_DE_TRUCO = "(Cheat)"
-TRUCOS = {"Invulnerability"}
+TRUCOS = {"Invulnerability", "Skip Screen"}
 
 
 def valor_en_espanol(v, de=""):

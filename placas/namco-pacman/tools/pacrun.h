@@ -17,7 +17,7 @@
 #define PAC_RUN_RECOMP .set_recomp = NULL
 #endif
 
-enum { PAC_RUN_ENTRADAS = 2, PAC_RUN_OPCIONES = 3, PAC_RUN_REGIONES = 3 };
+enum { PAC_RUN_ENTRADAS = 2, PAC_RUN_OPCIONES = 2, PAC_RUN_REGIONES = 3 };
 extern const RunEntrada pac_run_entradas[PAC_RUN_ENTRADAS];
 extern const RunOpcion pac_run_opciones[PAC_RUN_OPCIONES];
 extern const RunRegion pac_run_regiones[PAC_RUN_REGIONES];
@@ -33,7 +33,7 @@ void pac_run_resumen(const Pac *g, const char *set);
         .sets = &pac_roms, PAC_RUN_RECOMP, .frames = 600, .ram_base = PAC_RAM_BASE, .entradas = pac_run_entradas,                 \
         .n_entradas = PAC_RUN_ENTRADAS, .cargar = pac_run_cargar, .comparar = pac_run_comparar, .oraculo = pac_oraculo_abrir,     \
         .estado = pac_estado, .audio = pac_audio, .dibujar = pac_run_dibujar, .medir_irq = pac_run_medir_irq,                     \
-        .resumen = pac_run_resumen, .interruptor = pac_interruptor, .letras = "abid", .opciones = pac_run_opciones,               \
+        .resumen = pac_run_resumen, .interruptor = pac_interruptor, .letras = "abidABIDx.", .opciones = pac_run_opciones,               \
         .n_opciones = PAC_RUN_OPCIONES, .regiones = pac_run_regiones, .n_regiones = PAC_RUN_REGIONES }
 
 #endif
