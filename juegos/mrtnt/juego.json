@@ -1,0 +1,46 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "mrtnt",
+  "sets": [
+    {
+      "set": "mrtnt", "padre": null, "anio": "1983", "fabricante": "Techstar (Telko license)",
+      "titulo": "Mr. TNT",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tnt.1", "tam": 4096, "crc": "0e836586"},
+        {"nombre": "tnt.2", "tam": 4096, "crc": "779c4c5b"},
+        {"nombre": "tnt.3", "tam": 4096, "crc": "ad6fc688"},
+        {"nombre": "tnt.4", "tam": 4096, "crc": "d77557b3"},
+        {"nombre": "tnt.5", "tam": 4096, "crc": "3038cc0e"},
+        {"nombre": "tnt.6", "tam": 4096, "crc": "97634d8b"},
+        {"nombre": "82s123.7f", "tambien": ["gorkprom.4"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tambien": ["gorkprom.1"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tambien": ["gorkprom.3"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["gorkprom.2"], "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "gorkans", "padre": "mrtnt", "anio": "1983", "fabricante": "Techstar",
+      "titulo": "Gorkans",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "gorkans8.rom", "tam": 2048, "crc": "55100b18"},
+        {"nombre": "gorkans4.rom", "tam": 2048, "crc": "b5c604bf"},
+        {"nombre": "gorkans7.rom", "tam": 2048, "crc": "b8c6def4"},
+        {"nombre": "gorkans3.rom", "tam": 2048, "crc": "4602c840"},
+        {"nombre": "gorkans6.rom", "tam": 2048, "crc": "21412a62"},
+        {"nombre": "gorkans2.rom", "tam": 2048, "crc": "a013310b"},
+        {"nombre": "gorkans5.rom", "tam": 2048, "crc": "122969b2"},
+        {"nombre": "gorkans1.rom", "tam": 2048, "crc": "f2524b11"},
+        {"nombre": "gorkgfx4.rom", "tam": 2048, "crc": "39cd0dbc"},
+        {"nombre": "gorkgfx2.rom", "tam": 2048, "crc": "33d52535"},
+        {"nombre": "gorkgfx3.rom", "tam": 2048, "crc": "4b6b7970"},
+        {"nombre": "gorkgfx1.rom", "tam": 2048, "crc": "ed70bb3c"},
+        {"nombre": "gorkprom.4", "tambien": ["82s123.7f"], "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "gorkprom.1", "tambien": ["82s126.4a"], "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "gorkprom.3", "tambien": ["82s126.1m"], "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "gorkprom.2", "tambien": ["82s126.3m"], "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "pacplus",
+  "sets": [
+    {
+      "set": "pacplus", "padre": null, "anio": "1982", "fabricante": "Namco (Midway license)",
+      "titulo": "Pac-Man Plus",
+      "jugadores": 2, "botones": 0, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "pacplus.6e", "tam": 4096, "crc": "d611ef68"},
+        {"nombre": "pacplus.6f", "tam": 4096, "crc": "c7207556"},
+        {"nombre": "pacplus.6h", "tam": 4096, "crc": "ae379430"},
+        {"nombre": "pacplus.6j", "tam": 4096, "crc": "5a6dff7b"},
+        {"nombre": "pacplus.5e", "tam": 4096, "crc": "022c35da"},
+        {"nombre": "pacplus.5f", "tam": 4096, "crc": "4de65cdd"},
+        {"nombre": "pacplus.7f", "tam": 32, "crc": "063dd53a"},
+        {"nombre": "pacplus.4a", "tam": 256, "crc": "e271a166"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

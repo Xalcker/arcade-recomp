@@ -1,0 +1,52 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "nmouse",
+  "sets": [
+    {
+      "set": "nmouse", "padre": null, "anio": "1981", "fabricante": "Amenip (Palcom Queen River)",
+      "titulo": "Naughty Mouse (set 1)",
+      "jugadores": 2, "botones": 0, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "naumouse.d7", "tam": 2048, "crc": "e447ecfa"},
+        {"nombre": "naumouse.d6", "tam": 2048, "crc": "2e6f13d9"},
+        {"nombre": "naumouse.e7", "tam": 2048, "crc": "44a80f97"},
+        {"nombre": "naumouse.e6", "tam": 2048, "crc": "9c7a46bd"},
+        {"nombre": "naumouse.h7", "tam": 2048, "crc": "5bc94c5d"},
+        {"nombre": "naumouse.h6", "tam": 2048, "crc": "1af29e22"},
+        {"nombre": "naumouse.j7", "tam": 2048, "crc": "cc3be185"},
+        {"nombre": "naumouse.j6", "tam": 2048, "crc": "66b3e5dc"},
+        {"nombre": "naumouse.d5", "tam": 2048, "crc": "2ea7cc3f"},
+        {"nombre": "naumouse.h5", "tam": 2048, "crc": "0511fcea"},
+        {"nombre": "naumouse.e5", "tam": 2048, "crc": "f5a627cd"},
+        {"nombre": "naumouse.j5", "tam": 2048, "crc": "65f2580e"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "naumouse.a4", "tam": 256, "crc": "d8772167"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "nmouseb", "padre": "nmouse", "anio": "1981", "fabricante": "Amenip Nova Games Ltd.",
+      "titulo": "Naughty Mouse (set 2)",
+      "jugadores": 2, "botones": 0, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "naumouse.d7", "tam": 2048, "crc": "e447ecfa"},
+        {"nombre": "naumouse.d6", "tam": 2048, "crc": "2e6f13d9"},
+        {"nombre": "naumouse.e7", "tam": 2048, "crc": "44a80f97"},
+        {"nombre": "naumouse.e6", "tam": 2048, "crc": "9c7a46bd"},
+        {"nombre": "snatch2.bin", "tam": 2048, "crc": "405aa389"},
+        {"nombre": "snatch6.bin", "tam": 2048, "crc": "f58e7df4"},
+        {"nombre": "snatch3.bin", "tam": 2048, "crc": "06fb18ec"},
+        {"nombre": "snatch7.bin", "tam": 2048, "crc": "d187b82b"},
+        {"nombre": "naumouse.d5", "tam": 2048, "crc": "2ea7cc3f"},
+        {"nombre": "naumouse.h5", "tam": 2048, "crc": "0511fcea"},
+        {"nombre": "naumouse.e5", "tam": 2048, "crc": "f5a627cd"},
+        {"nombre": "snatch11.bin", "tam": 2048, "crc": "330230a5"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "naumouse.a4", "tam": 256, "crc": "d8772167"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}
