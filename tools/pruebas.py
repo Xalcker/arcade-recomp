@@ -194,9 +194,9 @@ def solo_de_cps1(juegos):
 
 
 # -- Con qué código se comparó cada juego con MAME ------------------------------------------------------------------------------
-# Lo que usan todos y no va dentro de ningún juego: las herramientas, las pruebas comunes, cómo se compila y la ventana. No entra en la huella:
-# si contara, cambiar una línea de una herramienta dejaría pendientes a todos
-HERRAMIENTAS = re.compile(r"^(tools|frontal)/|^placas/comun/(tests|tools|mame)/|^(nucleos|placas/comun)/[^/]+\.cmake$")
+# Lo que usan varios y no va dentro de ningún juego: las herramientas, las pruebas comunes y las de una placa, cómo se compila y la ventana. No
+# entra en la huella: si contara, cambiar una línea de una herramienta dejaría pendientes a todos
+HERRAMIENTAS = re.compile(r"^(tools|frontal)/|^placas/[\w-]+/tests/|^placas/comun/(tools|mame)/|^(nucleos|placas/comun)/[^/]+\.cmake$")
 
 
 def huellas():

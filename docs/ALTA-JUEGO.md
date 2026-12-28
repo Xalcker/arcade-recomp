@@ -238,7 +238,7 @@ unos juegos en concreto, corre también las pruebas de esos.
 
 **Los pendientes.** Cuando un juego pasa sus pruebas y todos sus sets corrieron en MAME, `tools/pruebas.py` anota la huella de su código en
 `juegos/<id>/comparado.json`, con el commit, la fecha y lo que tardó. Entra en ella lo que el juego lleva dentro (su carpeta, su placa, sus núcleos y
-`placas/comun/src`), pero no los documentos, las herramientas ni la ventana. Si algo de eso cambia, el juego queda pendiente hasta que se compare otra
+`placas/comun/src`), pero no los documentos, las herramientas, las pruebas comunes ni la ventana. Si algo de eso cambia, el juego queda pendiente hasta que se compare otra
 vez. Cuáles son, sin correr nada:
 
 ```powershell

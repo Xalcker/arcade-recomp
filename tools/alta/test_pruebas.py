@@ -184,6 +184,14 @@ class Comparados(unittest.TestCase):
         self.escribir("nucleos/raro/raro.c", "antes")
         self.assertEqual(pruebas.pendientes(), ["dos"], "si vuelve a ser como se comparó, no hace falta repetirlo")
 
+    def test_que_entra_en_la_huella(self):
+        """Lo que va dentro de los juegos, también el recompilador de la placa, y no las pruebas de una placa ni lo de placas/comun que no se compila."""
+        for ruta, entra in (("placas/cps1/src/cps1.c", True), ("placas/cps1/tools/cps1recomp.c", True), ("placas/cps1/tests/test_cps1.py", False),
+                            ("placas/comun/src/planificador.c", True), ("placas/comun/tests/compuertas.py", False), ("nucleos/m68k/m68k.c", True),
+                            ("placas/comun/tools/dips_menu.py", False), ("placas/comun/comun.cmake", False), ("frontal/src/ventana.c", False)):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(not pruebas.HERRAMIENTAS.search(ruta), entra)
+
     def test_el_fin_de_linea_no_cuenta(self):
         antes = pruebas.huellas()
         self.escribir("nucleos/raro/raro.c", "a\nb\n")
