@@ -82,8 +82,7 @@ falta a un juego concreto.
      [retrorecomp](https://github.com/Xalcker/retrorecomp), que es MIT y del mismo titular. Falta traerlos y compararlos con MAME. Para que el audio
      salga idéntico quizá convenga portar el YM2610 de MAME (ymfm, BSD-3-Clause), como se hizo con el YM2151.
    - **CPS2** se parece a CPS1 en el vídeo, pero su programa va cifrado y su sonido (QSound) no está en `nucleos/`.
-   - **La familia de Pac-Man** es la más barata para probar esta guía con un Z80: su placa ya existe, dentro de `juegos/puckman`. Antes hay que llevarla
-     a `placas/` ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)).
+   - **La familia de Pac-Man** es la más barata para probar esta guía con un Z80: su placa ya está en `placas/namco-pacman`.
 2. **Dos CPU iguales como principales.** No piden un núcleo nuevo y abren más juegos que cualquier CPU de la tabla. Lo que falta está medido y en orden en
    [`placas/comun/README.md`](../placas/comun/README.md#dos-cpu-iguales).
 3. **El 6502,** la CPU nueva que más suma. El núcleo de `nes/` de retrorecomp sirve de base; le falta el modo decimal, que la NES no tiene.

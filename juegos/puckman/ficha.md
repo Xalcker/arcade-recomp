@@ -955,7 +955,7 @@ Titan (hack of Pac-Man)
   queda en 0.
 - **La placa pirata** (`abscam`, `mspacmab3`, `mspacmab5`, `piranha`, `piranhao` y `titanpac`): el Z80 ve otra ROM en 0x8000 y los chips
   tienen líneas cruzadas. En el programa, los bits de datos 3 y 5; en los gráficos, los de datos 4 y 6 y los de dirección 0 y 2. Se
-  midió comparando los archivos con lo que ve MAME, y lo deshace el cargador (`puckman_load.c`).
+  midió comparando los archivos con lo que ve MAME, y lo deshace el cargador (`placas/namco-pacman/src/pac_load.c`) con lo que dice `src/puckman_juego.c`.
 - **Chips más grandes que el original:** de `1.bin` (32 KB, `pacmansp`) el Z80 solo ve los primeros 16 KB, y su `2.bin` trae al revés
   los dos bloques de 2 KB de en medio. De las tres PROM de 512 bytes de `mspacmab3` se usa la primera mitad, y su cuarta PROM
   (`gdp02_prom`) no la lee nada de lo que se emula.
@@ -991,7 +991,7 @@ Titan (hack of Pac-Man)
   - El bit 3 del latch voltea las losetas. A los sprites no los cambia.
   - Cada paleta tiene 4 de los 16 colores. Los pesos de las resistencias son 0x21, 0x47 y 0x97 para rojo y verde, y 0x51 y 0xAE para azul.
   - MAME corta el cuadro a media instrucción: lo que se escribe después no sale en su imagen. Aquí la instrucción termina y la imagen lo
-    deja fuera (`puckman_video_escribir`). Si la escritura cae en el mismo ciclo del corte, en MAME decide el redondeo de sus tiempos.
+    deja fuera (`pacv_escribir`). Si la escritura cae en el mismo ciclo del corte, en MAME decide el redondeo de sus tiempos.
 - Línea en la que se pide la IRQ de vídeo: la 224, al empezar el vblank (la primera, un cuadro después de encender). Medido en MAME 0.289 con
   programas propios en lugar de la ROM:
   - Se pide solo si el bit 0 del latch está en 1 en ese momento, y sigue pedida hasta que el juego lo pone en 0. Escribir el vector no la
