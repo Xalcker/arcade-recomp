@@ -50,7 +50,8 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
 - **Congruencia:** antes de inventar una opción, un nombre o una región, mira cómo se llama en el modelo.
 - **Si el usuario pide las pruebas solo al final,** escribe G1 a G7 seguidas con la medida corta (el padre contra MAME) y corre todo una vez, con
   G7 escrita y antes de la primera fusión («Las pruebas, solo al final» en `docs/ALTA-JUEGO.md`). Si no lo pide, cada compuerta corre las suyas.
-- **Mientras trabajas,** `python tools/pruebas.py --cambios origin/main` corre solo los juegos que usan lo que cambiaste. No cierra ninguna.
+- **Solo se prueba lo que cambió.** `python tools/pruebas.py` elige los juegos que tocan tus cambios («Qué se prueba» en `docs/ALTA-JUEGO.md`), y
+  con eso se cierra la compuerta. La batería entera, `--todo`, tarda horas: córrela solo si el usuario la pide.
 - **G6 termina con la partida de 30 000 fotogramas** contra MAME en todos los sets (`CUADROS_PARTIDA=30000`).
 - **Cierra con** las pruebas del juego, `validar_juego.py` sin errores y `python tools/pruebas.py`, todo con las ROM y MAME.
   Guarda en la fila el comando exacto y su resultado.

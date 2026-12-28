@@ -1,10 +1,13 @@
-"""Pruebas de qué juegos elige `tools/pruebas.py --cambios`, con los del repo.
+"""Pruebas de qué juegos elige `tools/pruebas.py`, con los del repo.
 
     python -m unittest discover -s tools/alta -p "test_pruebas.py"
 """
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pruebas  # noqa: E402
@@ -27,7 +30,7 @@ class Afectados(unittest.TestCase):
                 ([], set()),
                 (["README.md", "docs/LECCIONES.md", "juegos/xmen/README.md", ".claude/skills/alta-juego/SKILL.md"], set()),
                 (["nucleos/z80/test_z80.py", "nucleos/z80/PROCEDENCIA.md", "placas/comun/tests/test_reparto.c", "arcade/src/a.c"], set()),
-                (["tools/alta/nuevo_juego.py", "tools/alta/test_alta.py"], set()),
+                (["tools/alta/nuevo_juego.py", "tools/alta/test_alta.py", "tools/pruebas.py"], set()),
                 (["placas/comun/plantilla_z80/driver.c", "placas/namco-pacman/plantilla/mame/irq.lua"], set()),
                 (["juegos/xmen/ficha.md"], {"xmen"}),
                 (["juegos/xmen/ESTADO.md", "juegos/pengo/src/pengo.h"], {"xmen", "pengo"}),
@@ -36,14 +39,58 @@ class Afectados(unittest.TestCase):
                 (["placas/konami-tmnt2/kt2.cmake"], {"tmnt2", "ssriders"}),
                 (["nucleos/namco_wsg/namco_wsg.c"], de_pacman | {"pengo"}),
                 (["nucleos/ym3812/opl2.c"], {"snowbros"}),
+                (["nucleos/m68k/m68k.c"], de_cps1 | {"snowbros", "ssriders", "tmnt2", "xmen"}),
+                (["nucleos/m68k/metrica.h"], todos),
                 (["placas/comun/src/planificador.c"], todos),
-                (["docs/ALTA-JUEGO.md", "frontal/frontal.cmake"], todos),
-                (["tools/pruebas.py"], todos),
-                (["tools/oraculo/oraculo.py"], todos),
-                (["tools/alta/validar_juego.py"], todos),
-                (["nucleos/nucleos.cmake"], todos)):
+                (["placas/comun/src/planificador.c", "tools/oraculo/oraculo.py"], todos)):
             with self.subTest(rutas=rutas):
                 self.assertEqual(pruebas.afectados(rutas), juegos)
+
+    def test_de_lo_comun_que_no_se_compara_basta_un_juego_por_placa(self):
+        usos = pruebas.usos()
+
+        def placas(juegos):
+            return sorted(usos[j][0] or j for j in juegos)
+        una_de_cada = sorted({placa or j for j, (placa, _) in usos.items()})
+        for ruta in ("tools/oraculo/oraculo.py", "tools/alta/validar_juego.py", "placas/comun/tests/compuertas.py", "placas/comun/tools/dips_menu.py",
+                     "placas/comun/mame/captura.lua", "placas/comun/comun.cmake", "nucleos/nucleos.cmake", "frontal/src/ventana.c"):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(placas(pruebas.afectados([ruta])), una_de_cada)
+        # El de la placa del juego que cambió es él, y no se agrega otro
+        juegos = pruebas.afectados(["tools/oraculo/oraculo.py", "juegos/sf2ce/ficha.md", "juegos/puckman/src/a.c"])
+        self.assertLessEqual({"sf2ce", "puckman"}, juegos)
+        self.assertEqual(placas(juegos), una_de_cada)
+
+    def test_de_cps1_se_piden_solo_los_elegidos(self):
+        de_cps1 = {j for j, (placa, _) in pruebas.usos().items() if placa == "cps1"}
+        self.assertEqual(pruebas.solo_de_cps1({"varth", "xmen", "1941"}), {"CPS1_JUEGOS": "1941 varth"})
+        self.assertEqual(pruebas.solo_de_cps1(de_cps1 | {"xmen"}), {})
+
+    def test_lo_que_cambio_se_cuenta_desde_que_salio_la_rama(self):
+        """Lo que entró después en la otra rama no es de esta."""
+        with tempfile.TemporaryDirectory() as d:
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "commit.gpgsign=false"] + list(args), cwd=d,
+                               check=True, capture_output=True)
+
+            def escribir(nombre):
+                with open(os.path.join(d, nombre), "w", encoding="utf-8") as f:
+                    f.write(nombre)
+            git("init", "-q", "-b", "principal")
+            for rama, nombre in (("principal", "base.c"), ("mia", "mio.c"), ("principal", "de_otro.c")):
+                if rama != "principal":
+                    git("switch", "-q", "-c", rama)
+                elif nombre != "base.c":
+                    git("switch", "-q", rama)
+                escribir(nombre)
+                git("add", nombre)
+                git("commit", "-q", "-m", nombre)
+            git("switch", "-q", "mia")
+            escribir("sin_git.c")
+            with unittest.mock.patch.object(pruebas, "RAIZ", d):
+                self.assertEqual(sorted(pruebas.cambiados("principal")), ["mio.c", "sin_git.c"])
+                with self.assertRaises(SystemExit):
+                    pruebas.cambiados("no_existe")
 
     def test_lo_que_un_nucleo_incluye_cuenta(self):
         self.assertLessEqual({"simpsons", "ddragon"}, pruebas.afectados(["nucleos/familia6809/familia6809_ops.h"]))

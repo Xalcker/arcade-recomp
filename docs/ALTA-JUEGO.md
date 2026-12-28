@@ -165,12 +165,12 @@ python -m unittest discover -s juegos/mijuego/tests -k las_partidas_son -v
 
 ### Cómo se trabaja cada una
 
-Cada compuerta corre todas sus pruebas y la batería antes de cerrarse. (Con Pengo se probó correrlas una sola vez, después de G7, y el 26 de
-diciembre de 2026 decidiste volver a esto.)
+Cada compuerta corre todas sus pruebas y las de lo que cambió antes de cerrarse. (Con Pengo se probó correrlas una sola vez, después de G7, y el
+26 de diciembre de 2026 decidiste volver a esto. El 27 decidiste que la batería entera, con todos los juegos, corra solo cuando la pidas.)
 
 **Las pruebas, solo al final, si lo pides al dar el alta** (como con Double Dragon II). Entonces G1 a G7 se escriben seguidas en una rama, con la
-medida corta de cada una: el set padre contra MAME. Las pruebas completas, la partida larga, el validador y la batería corren una sola vez, con
-todo escrito, y nada entra a `main` hasta que pasan. Conviene cuando la placa ya está y el juego cambia poco: con una placa nueva, un error de G2
+medida corta de cada una: el set padre contra MAME. Las pruebas completas, la partida larga, el validador y las de lo que cambió corren una sola
+vez, con todo escrito, y nada entra a `main` hasta que pasan. Conviene cuando la placa ya está y el juego cambia poco: con una placa nueva, un error de G2
 se arrastra hasta G7.
 
 1. En `ESTADO.md`, la compuerta pasa a `en curso`. **Eso activa sus pruebas:** las de una compuerta `pendiente` se saltan.
@@ -201,8 +201,8 @@ se arrastra hasta G7.
    python tools/alta/validar_juego.py juegos/mijuego --roms C:\ruta\a\roms\mijuego --mame C:\ruta\a\mame.exe
    ```
 
-5. La batería entera, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego. Mientras
-   trabajas, `--cambios origin/main` corre solo los juegos que usan algo de lo que cambiaste.
+5. Las pruebas de lo que cambió, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
+   Qué juegos elige está en «Qué se prueba», abajo.
 6. La fila en `ESTADO.md`, el PR y la siguiente.
 
 **Se comparan todos los sets, no solo el padre.** Ahí han salido los puertos cambiados de los piratas, los sets sin botón Start y el
@@ -222,10 +222,22 @@ se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
 - `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y no se ve si
   un cambio común alteró otro juego).
 
-**Qué corrida sirve.** Con las ROM y MAME, `tools/pruebas.py` tarda de hora y media a casi tres horas, porque compara con MAME todos los sets de
-todos los juegos: es el 95 % del tiempo. Una corrida vale para una
-compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo muestra `ESTADO.md` o la ficha sin
-cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.
+**Qué se prueba.** `tools/pruebas.py` mira qué archivos cambiaron desde que la rama salió de `origin/main` y corre las pruebas cortas y los juegos
+que tocan. Los demás no corren, y al final dice cuáles fueron. En una rama apilada, `--cambios RAMA` cuenta desde la de abajo, si esa ya se probó:
+
+| Qué cambió | Qué corre, además de lo corto |
+|---|---|
+| Un juego | Ese juego, con todos sus sets, y su compilación |
+| Un núcleo, una placa o `placas/comun/src` | Los juegos que lo usan |
+| Una herramienta o prueba común, cómo se compila o la ventana | Un juego por placa: el que ya esté elegido o, si no hay, el que lleva menos sets |
+| Un documento, una plantilla o el propio `tools/pruebas.py` | Nada más |
+
+**La batería entera** es `python tools/pruebas.py --todo`, y corre solo cuando la pides. Compara con MAME todos los sets de todos los juegos, tarda
+horas y no hace falta para cerrar una compuerta. Lo que se deja de ver: si una herramienta o prueba común rompió un juego que no se eligió, no se
+sabe hasta la siguiente entera.
+
+**Qué corrida sirve.** Una corrida vale para una compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo
+muestra `ESTADO.md` o la ficha sin cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.
 Para seguir trabajando mientras corre, se prueba una copia del árbol (`git archive RAMA`); dos copias pueden correr a la vez.
 
 **No repetir lo que ya hizo MAME.** Con la misma entrada, MAME siempre deja lo mismo. Con `MAME_GUARDADO`, una carpeta de un disco con espacio, cada

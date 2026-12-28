@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Corre en local lo mismo que el CI: las pruebas de Python y la compilación de cada juego con CMake (y su ctest).
+"""Corre en local las pruebas de lo que cambió: las de Python y la compilación con CMake (y su ctest) de los juegos que lo usan.
 
-    python tools/pruebas.py [--hilos N] [--cambios REF]
+    python tools/pruebas.py [--hilos N] [--cambios REF | --todo]
 
 Con --hilos N corre a la vez N carpetas de pruebas (o compilaciones), que no dependen unas de otras: son las mismas. Lo que dice cada una
 sale junto, cuando termina. Sin la opción, una tras otra. Con las ROM y MAME, en un equipo de 16 GB no pases de 2: sin memoria, MAME y clang
 fallan de una forma que parece un error del código (docs/LECCIONES.md).
 
-Casi todo el tiempo se va en comparar cada set de cada juego con MAME. Con --cambios REF (por ejemplo, origin/main) corren solo los juegos que
-usan algo de lo que cambió desde ahí, según sus CMakeLists.txt, y todo lo corto. Es para mientras se trabaja: lo que cierra una compuerta es la
-batería entera. Un cambio en lo que usan todos (placas/comun, frontal, este archivo) los corre todos.
+Casi todo el tiempo se va en comparar cada set de cada juego con MAME. Por eso corre todo lo corto y, de los juegos, solo los que toca lo que
+cambió desde que la rama salió de origin/main (o de la que diga --cambios), con lo que todavía no está en git:
+
+  - lo de un juego: ese juego. De los de CPS1, que se prueban juntos en placas/cps1/tests, van solo los elegidos (CPS1_JUEGOS);
+  - un núcleo o una placa, también lo que placas/comun pone dentro de todos: los juegos que lo usan, según sus CMakeLists.txt;
+  - las herramientas y pruebas comunes, cómo se compila y la ventana: un juego de cada placa, el que lleva menos sets.
+
+Con eso se cierra una compuerta. La batería entera, con todos los juegos, es --todo: tarda horas y corre cuando se pide.
 
 Necesita Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs. Con <ID>_ROMS (SNOWBROS_ROMS, XMEN_ROMS,
 TMNT2_ROMS, SSRIDERS_ROMS...), CPS1_ROMS, MAME_EXE o SST_M68K se activan además las pruebas que las usan
@@ -22,6 +27,7 @@ import argparse
 import concurrent.futures
 import functools
 import glob
+import json
 import os
 import re
 import shutil
@@ -53,11 +59,15 @@ def en_raiz(*patron):
 
 
 # -- Qué juegos usan lo que cambió ----------------------------------------------------------------------------------------------
-# Lo que no cambia ningún juego: documentos (menos la ficha y el estado de cada uno), las plantillas de los nuevos, y lo que se prueba solo en
-# su carpeta
-SIN_JUEGOS = re.compile(r"^(docs|arcade|\.claude|\.github)/|^tools/inventario/|^tools/alta/(nuevo_juego|ficha_desde_mame|test_\w+)\.py$|"
+# Lo que no cambia ningún juego: documentos (menos la ficha y el estado de cada uno), las plantillas de los nuevos, este archivo, y lo que se
+# prueba solo en su carpeta
+SIN_JUEGOS = re.compile(r"^(docs|arcade|\.claude|\.github)/|^tools/(inventario/|pruebas\.py$)|"
+                        r"^tools/alta/(nuevo_juego|ficha_desde_mame|test_\w+)\.py$|"
                         r"^(nucleos/\w+|placas/comun/tests|tools/\w+)/(test_[^/]+|pruebas/.*)$|^placas/[\w-]+/plantilla(_\w+)?/|"
                         r"(?<!/ficha)(?<!/ESTADO)\.md$|^[^/]+$")
+# Lo que usan todos y no entra en lo que se compara con MAME: las herramientas, las pruebas, cómo se compila y la ventana. Se prueba con un juego
+# de cada placa; lo que solo falle en otro no se ve hasta un --todo
+DE_MUESTRA = re.compile(r"^(tools|frontal)/|^placas/comun/(tests|tools|mame)/|^(nucleos|placas/comun)/[^/]+\.cmake$")
 
 
 def leer(ruta):
@@ -86,8 +96,10 @@ def nucleos_de(textos):
 def usos():
     """{juego: (su placa de placas/ o None, sus núcleos)}"""
     res = {}
+    # A los de otra CPU les da también la carpeta del 68000, pero solo por metrica.h (en afectados): no lo llevan
+    comun = re.sub(r".*include_directories.*", "", leer("placas/comun/comun.cmake"))
     for lista in en_raiz("juegos", "*", "CMakeLists.txt"):
-        textos = [leer(lista), leer("placas/comun/comun.cmake")]
+        textos = [leer(lista), comun]
         placa = next((p for p in re.findall(r"/placas/([\w-]+)/", textos[0]) if p != "comun"), None)
         if placa:
             textos += [leer(r) for r in en_raiz("placas", placa, "*.cmake")]
@@ -95,31 +107,45 @@ def usos():
     return res
 
 
+def muestra(ya):
+    """Un juego de cada placa que no tenga ninguno en `ya`: el que lleva menos sets. El que tiene placa propia es el de la suya."""
+    placas = {}
+    for juego, (placa, _) in usos().items():
+        placas.setdefault(placa or juego, []).append(juego)
+
+    def cuesta(juego):
+        return len(json.loads(leer("juegos/%s/juego.json" % juego))["sets"]), juego
+    return {min(juegos, key=cuesta) for juegos in placas.values() if not ya.intersection(juegos)}
+
+
 def afectados(rutas):
-    """Los juegos que usan alguno de esos archivos."""
-    juegos, res = usos(), set()
+    """Los juegos que hay que probar si cambian esos archivos."""
+    juegos, res, comun = usos(), set(), False
     for ruta in rutas:
         partes = ruta.split("/")
         if SIN_JUEGOS.search(ruta):
             continue
-        if partes[0] == "juegos" and len(partes) > 2:
+        if DE_MUESTRA.search(ruta):
+            comun = True
+        elif partes[0] == "juegos" and len(partes) > 2:
             res.add(partes[1])
         elif partes[0] == "placas" and partes[1] != "comun":
             res.update(j for j, (placa, _) in juegos.items() if placa == partes[1])
-        elif partes[0] == "nucleos" and len(partes) > 2:
+        elif partes[0] == "nucleos" and len(partes) > 2 and partes[2] != "metrica.h":      # esa la incluyen todos
             res.update(j for j, (_, nucleos) in juegos.items() if partes[1] in nucleos)
         else:
             return set(juegos)
-    return res & set(juegos)
+    res &= set(juegos)
+    return res | muestra(res) if comun else res
 
 
 def cambiados(ref):
-    """Los archivos distintos de los de `ref`, también los que todavía no están en git."""
+    """Los archivos que cambiaron desde que esta rama se separó de `ref`, también los que todavía no están en git."""
     res = []
-    for orden in (["diff", "--name-only", "--no-renames", ref, "--"], ["ls-files", "--others", "--exclude-standard"]):
+    for orden in (["diff", "--name-only", "--no-renames", "--merge-base", ref, "--"], ["ls-files", "--others", "--exclude-standard"]):
         r = subprocess.run(["git", "-c", "core.quotePath=off"] + orden, cwd=RAIZ, capture_output=True, encoding="utf-8")
         if r.returncode:
-            sys.exit("error: git no pudo comparar con %s: %s" % (ref, r.stderr.strip()))
+            sys.exit("error: git no pudo comparar con %s (di otra con --cambios, o --todo): %s" % (ref, r.stderr.strip()))
         res += r.stdout.splitlines()
     return res
 
@@ -134,6 +160,13 @@ def de_los_juegos(tareas, juegos):
             return True
         return de.group(2) in placas if de.group(1) == "placas" else (de.group(2) or de.group(3)) in juegos
     return [t for t in tareas if toca(t[0])]
+
+
+def solo_de_cps1(juegos):
+    """Las variables con que placas/cps1/tests prueba solo esos juegos. Ninguna si están todos los de la placa: así comprueba también que no
+    falte ninguno."""
+    de_cps1 = {j for j, (placa, _) in usos().items() if placa == "cps1"}
+    return {} if de_cps1 <= juegos else {"CPS1_JUEGOS": " ".join(sorted(de_cps1 & juegos))}
 
 
 # -- Las tareas ------------------------------------------------------------------------------------------------------------------
@@ -181,14 +214,18 @@ def hacer(tarea, entorno, hilos):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--hilos", type=int, default=1, metavar="N", help="carpetas que corren a la vez (por omisión, 1)")
-    ap.add_argument("--cambios", metavar="REF", help="de los juegos, solo los que usan algo de lo que cambió desde esa rama o commit")
+    cuales = ap.add_mutually_exclusive_group()
+    cuales.add_argument("--cambios", metavar="REF", default="origin/main",
+                        help="los juegos que toca lo que cambió desde esa rama o commit (por omisión, origin/main)")
+    cuales.add_argument("--todo", action="store_true", help="la batería entera, con todos los juegos: tarda horas")
     args = ap.parse_args()
     hilos = max(1, args.hilos)
-    if os.environ.get("SOLO_PADRE"):
-        print("error: SOLO_PADRE está puesta y las pruebas de los juegos no correrían con todos sus sets. Quítala.", file=sys.stderr)
-        return 2
     for salida in (sys.stdout, sys.stderr):
         salida.reconfigure(encoding="utf-8", errors="replace")
+    for variable, falta in (("SOLO_PADRE", "todos sus sets"), ("CPS1_JUEGOS", "todos los juegos que hacen falta")):
+        if os.environ.get(variable):
+            print("error: %s está puesta y las pruebas no correrían con %s. Quítala." % (variable, falta), file=sys.stderr)
+            return 2
     entorno = dict(os.environ, PYTHONUTF8="1")
     tareas, fallos = pruebas_de_python(), []
     faltan = [h for h in ("cmake", "ninja", "clang") if not shutil.which(h)]
@@ -197,11 +234,12 @@ def main():
     else:
         tareas += compilaciones(entorno)
     fuera = ""
-    if args.cambios:
+    if not args.todo:
         juegos = afectados(cambiados(args.cambios))
         tareas = de_los_juegos(tareas, juegos)
+        entorno.update(solo_de_cps1(juegos))
         fuera = ", ".join(sorted(set(usos()) - juegos))
-        print("Juegos que usan algo de lo que cambió desde %s: %s" % (args.cambios, ", ".join(sorted(juegos)) or "ninguno"), flush=True)
+        print("Juegos que se prueban por lo que cambió desde %s: %s" % (args.cambios, ", ".join(sorted(juegos)) or "ninguno"), flush=True)
     if hilos > 1:       # primero las de los juegos y las placas, que son las largas
         tareas.sort(key=lambda t: "de juegos/" not in t[0] and "de placas/" not in t[0])
     with concurrent.futures.ThreadPoolExecutor(hilos) as grupo:
@@ -211,8 +249,8 @@ def main():
     print()
     for f in fallos:
         print("FALLÓ: %s" % f)
-    print("%d fallos" % len(fallos) if fallos else "Todo pasó." if not fuera else "Pasó lo que corrió. Sin correr, porque no usan nada de lo que "
-          "cambió: %s." % fuera)
+    print("%d fallos" % len(fallos) if fallos else "Todo pasó." if not fuera else "Pasó lo que toca lo que cambió. Sin correr (con --todo "
+          "corren): %s." % fuera)
     return 1 if fallos else 0
 
 

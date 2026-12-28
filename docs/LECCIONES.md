@@ -517,7 +517,7 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   escribe al cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
 - *Double Dragon.* **En qué se va la batería** (26 de diciembre de 2026, 66 carpetas, 14 600 s de trabajo; con tres a la vez, hora y media): el
   95 % son las comparaciones con MAME de los 13 juegos, y el juego nuevo es el 7 %. En una de 6000 cuadros, MAME tarda 13 s, el nuestro 8 y
-  compararlos 6. Para ver un cambio mientras se trabaja está `tools/pruebas.py --cambios`.
+  compararlos 6. Por eso `tools/pruebas.py` corre solo los juegos que toca lo que cambió, y la batería entera es `--todo`.
 - *Double Dragon II.* **Mira cuánto pesa el volcado antes de alargar la partida.** El juego espera soltando la NMI unas 900 veces por cuadro: 18
   millones de sucesos, 380 MB por lado y más de diez minutos para compararlos. Con las primeras 20 000 (`primeras`, en `DD_OBSERVA_CONTROL`), los 4
   sets se comparan en minuto y medio; que las interrupciones caen en su ciclo se mide aparte.
