@@ -1,63 +1,60 @@
-# Integración continua sin las ROM de ningún juego: el repo no las trae. Corre las pruebas que no las necesitan (las que sí, las de
-# MAME y las de SingleStepTests se saltan solas si faltan TMNT2_ROMS, MAME_EXE o SST_*) y compila los programas de cada juego con
-# CMake; en Sunset Riders y Simpsons corre además sus pruebas en C con ctest.
+# Integración continua, sin las ROM de ningún juego: el repo no las trae. Es la misma batería que en local, `tools/pruebas.py --todo`: todas las
+# pruebas de Python y, de cada juego, su compilación con CMake y su ctest. Las que piden ROM, MAME o las SingleStepTests se saltan solas, así que
+# aquí no se ve si un juego dejó de ser igual a MAME: eso se compara en local (docs/ALTA-JUEGO.md, «Qué se prueba»).
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:        # otro push al mismo PR cancela la corrida anterior; en main corren todas
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   pruebas:
-    # Mientras el repo sea privado no corre (no gasta minutos): se prueba en local con `python tools/pruebas.py`.
-    # Si el repo pasa a público, vuelve a correr sin tocar nada.
-    if: ${{ !github.event.repository.private }}
+    # Mientras el repo sea privado gasta minutos de la cuenta: corre solo si alguien lo lanza a mano (`gh workflow run ci.yml --ref RAMA`).
+    # Si el repo pasa a público, corre en cada PR y en main sin tocar nada.
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     env:
       PYTHONUTF8: "1"
+      # Para la ventana común y el programa `arcade`. En Linux, el del sistema
+      SDL3: "3.4.22"
+      SDL3_SHA256: 8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b
     steps:
       - uses: actions/checkout@v5
-      - name: Herramientas
-        shell: bash
+        with:
+          persist-credentials: false
+      - name: Herramientas (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang libsdl3-dev
+      - name: SDL 3 (Windows)
+        if: runner.os == 'Windows'
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ninja-build clang; fi
+          cd "$RUNNER_TEMP"
+          curl -fsSLo sdl3.zip "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3/SDL3-devel-$SDL3-VC.zip"
+          echo "$SDL3_SHA256 *sdl3.zip" | sha256sum -c
+          python -m zipfile -e sdl3.zip .          # aquí no hay unzip
+          echo "SDL3_DIR=$(cygpath -m "$RUNNER_TEMP")/SDL3-$SDL3/cmake" >> "$GITHUB_ENV"
+      - name: Versiones
+        run: |
+          python --version
           clang --version
           cmake --version
-          python --version
-      - name: Pruebas sin ROM
-        shell: bash
-        run: |
-          estado=0
-          for d in tools/alta tools/oraculo tools/inventario nucleos/*/ frontal/tests juegos/*/tests; do
-            ls "$d"/test*.py > /dev/null 2>&1 || continue       # un núcleo sin pruebas propias
-            echo "::group::$d"
-            python -m unittest discover -s "$d" -v || estado=1
-            echo "::endgroup::"
-          done
-          exit $estado
-      - name: Compilar TMNT2 (sin ROM, con el intérprete)
-        shell: bash
-        run: |
-          cmake -S juegos/tmnt2 -B build/tmnt2 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/tmnt2
-      - name: Compilar y probar Sunset Riders (sin ROM, con el intérprete)
-        shell: bash
-        run: |
-          cmake -S juegos/ssriders -B build/ssriders -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/ssriders
-          ctest --test-dir build/ssriders --output-on-failure
-      - name: Compilar y probar Simpsons (sin ROM, con el intérprete)
-        shell: bash
-        run: |
-          cmake -S juegos/simpsons -B build/simpsons -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/simpsons
-          ctest --test-dir build/simpsons --output-on-failure
+          ninja --version
+      - name: Pruebas y compilación de todos los juegos, sin ROM
+        run: python tools/pruebas.py --todo --hilos 4

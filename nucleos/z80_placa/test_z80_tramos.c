@@ -3,6 +3,7 @@
  * en los mismos ciclos; dónde se para, el corte de un tramo y las líneas. Con «--accesos», corre los casos que recibe, de una instrucción, y escribe
  * sus accesos, para compararlos con las SingleStepTests (test_z80_tramos.py).
  */
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
