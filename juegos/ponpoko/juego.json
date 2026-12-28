@@ -1,0 +1,69 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "ponpoko",
+  "sets": [
+    {
+      "set": "ponpoko", "padre": null, "anio": "1982", "fabricante": "Sigma Enterprises Inc.",
+      "titulo": "Ponpoko",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ppokoj1.bin", "tam": 4096, "crc": "ffa3c004"},
+        {"nombre": "ppokoj2.bin", "tam": 4096, "crc": "4a496866"},
+        {"nombre": "ppokoj3.bin", "tam": 4096, "crc": "17da6ca3"},
+        {"nombre": "ppokoj4.bin", "tam": 4096, "crc": "9d39a565"},
+        {"nombre": "ppoko5.bin", "tam": 4096, "crc": "54ca3d7d"},
+        {"nombre": "ppoko6.bin", "tam": 4096, "crc": "3055c7e0"},
+        {"nombre": "ppoko7.bin", "tam": 4096, "crc": "3cbe47ca"},
+        {"nombre": "ppokoj8.bin", "tam": 4096, "crc": "04b63fc6"},
+        {"nombre": "ppoko9.bin", "tam": 4096, "crc": "b73e1a06"},
+        {"nombre": "ppoko10.bin", "tam": 4096, "crc": "62069b5d"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "candory", "padre": "ponpoko", "anio": "1982", "fabricante": "bootleg",
+      "titulo": "Candory (Ponpoko bootleg with Mario)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ppokoj1.bin", "tam": 4096, "crc": "ffa3c004"},
+        {"nombre": "ppokoj2.bin", "tam": 4096, "crc": "4a496866"},
+        {"nombre": "ppokoj3.bin", "tam": 4096, "crc": "17da6ca3"},
+        {"nombre": "ppokoj4.bin", "tam": 4096, "crc": "9d39a565"},
+        {"nombre": "ppoko5.bin", "tam": 4096, "crc": "54ca3d7d"},
+        {"nombre": "ppoko6.bin", "tam": 4096, "crc": "3055c7e0"},
+        {"nombre": "ppoko7.bin", "tam": 4096, "crc": "3cbe47ca"},
+        {"nombre": "ppokoj8.bin", "tam": 4096, "crc": "04b63fc6"},
+        {"nombre": "candory.v2", "tam": 4096, "crc": "7d16bdff"},
+        {"nombre": "candory.v1", "tam": 4096, "crc": "e08ac188"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "ponpokov", "padre": "ponpoko", "anio": "1982", "fabricante": "Sigma Enterprises Inc. (Venture Line license)",
+      "titulo": "Ponpoko (Venture Line)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "ppoko1.bin", "tam": 4096, "crc": "49077667"},
+        {"nombre": "ppoko2.bin", "tam": 4096, "crc": "5101781a"},
+        {"nombre": "ppoko3.bin", "tam": 4096, "crc": "d790ed22"},
+        {"nombre": "ppoko4.bin", "tam": 4096, "crc": "4e449069"},
+        {"nombre": "ppoko5.bin", "tam": 4096, "crc": "54ca3d7d"},
+        {"nombre": "ppoko6.bin", "tam": 4096, "crc": "3055c7e0"},
+        {"nombre": "ppoko7.bin", "tam": 4096, "crc": "3cbe47ca"},
+        {"nombre": "ppoko8.bin", "tam": 4096, "crc": "b39be27d"},
+        {"nombre": "ppoko9.bin", "tam": 4096, "crc": "b73e1a06"},
+        {"nombre": "ppoko10.bin", "tam": 4096, "crc": "62069b5d"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s126.4a", "tam": 256, "crc": "3eb3a8e4"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}
