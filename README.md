@@ -123,7 +123,13 @@ uv run python tools/pruebas.py
 
 Corre las pruebas cortas (`tools/`, `nucleos/`, `frontal/`, `arcade/` y `placas/comun`) y, de los juegos, solo los que pide lo que cambió desde `origin/main` (los que cambiaron y, por lo que comparten varios, uno de cada placa): sus pruebas, su compilación con CMake y clang en `build/pruebas/` y su `ctest`. Qué elige está en [«Qué se prueba»](docs/ALTA-JUEGO.md#de-corrido-cuándo-se-fusiona-y-cuándo-se-para). Los demás quedan pendientes de comparar con MAME: `--pendientes` dice cuáles son y `--pendientes --minutos 60` los compara mientras quepan en ese tiempo. Con `--todo` corre la batería entera, con todos los juegos, que tarda horas. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `<ID>_ROMS` (`TMNT2_ROMS`, `SSRIDERS_ROMS`, `PUCKMAN_ROMS`...), `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre esa batería entera en GitHub, en Linux y Windows, sin ROM ni MAME: las pruebas que no las piden y la compilación de todos los juegos. No dice si un juego dejó de ser igual a MAME; eso se compara en local. Mientras el repo sea privado corre solo si se lanza a mano (gasta minutos de la cuenta):
+
+```powershell
+gh workflow run ci.yml --ref MI-RAMA
+```
+
+Si pasa a público, corre en cada PR y en `main`. Un commit con `[skip ci]` en el mensaje lo apaga: no lo pongas.
 
 [`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
 
