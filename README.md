@@ -116,10 +116,12 @@ Las pruebas de los dos son las comunes de las compuertas ([`placas/comun/tests/c
 Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusionar un PR:
 
 ```powershell
-python tools/pruebas.py
+uv run python tools/pruebas.py
 ```
 
-Corre las pruebas cortas (`tools/`, `nucleos/`, `frontal/`, `arcade/` y `placas/comun`) y, de los juegos, solo los que toca lo que cambió desde `origin/main`: sus pruebas, su compilación con CMake y clang en `build/pruebas/` y su `ctest`. Qué elige está en [«Qué se prueba»](docs/ALTA-JUEGO.md#de-corrido-cuándo-se-fusiona-y-cuándo-se-para). Con `--todo` corre la batería entera, con todos los juegos, que tarda horas. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `<ID>_ROMS` (`TMNT2_ROMS`, `SSRIDERS_ROMS`, `PUCKMAN_ROMS`...), `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
+(Con [`uv`](https://docs.astral.sh/uv/) no hace falta tener Python en el PATH: donde estos documentos dicen `python`, sirve `uv run python`.)
+
+Corre las pruebas cortas (`tools/`, `nucleos/`, `frontal/`, `arcade/` y `placas/comun`) y, de los juegos, solo los que pide lo que cambió desde `origin/main` (los que cambiaron y, por lo que comparten varios, uno de cada placa): sus pruebas, su compilación con CMake y clang en `build/pruebas/` y su `ctest`. Qué elige está en [«Qué se prueba»](docs/ALTA-JUEGO.md#de-corrido-cuándo-se-fusiona-y-cuándo-se-para). Con `--todo` corre la batería entera, con todos los juegos, que tarda horas. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `<ID>_ROMS` (`TMNT2_ROMS`, `SSRIDERS_ROMS`, `PUCKMAN_ROMS`...), `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se conserva, pero no corre mientras el repo sea privado. Si pasa a público, vuelve a correr en cada PR y en `main`, en Linux y Windows.
 

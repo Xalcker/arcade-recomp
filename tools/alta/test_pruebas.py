@@ -24,8 +24,6 @@ class Afectados(unittest.TestCase):
                 self.assertEqual(len([n for n in nucleos if n in ("m68k_gen", "konami_gen", "m6809_gen")]) + (nucleos >= {"bus_z80", "z80_gen"}), 1)
 
     def test_los_que_usan_lo_que_cambio(self):
-        todos = set(pruebas.usos())
-        de_cps1, de_pacman = ({j for j, (placa, _) in pruebas.usos().items() if placa == p} for p in ("cps1", "namco-pacman"))
         for rutas, juegos in (
                 ([], set()),
                 (["README.md", "docs/LECCIONES.md", "juegos/xmen/README.md", ".claude/skills/alta-juego/SKILL.md"], set()),
@@ -35,31 +33,57 @@ class Afectados(unittest.TestCase):
                 (["juegos/xmen/ficha.md"], {"xmen"}),
                 (["juegos/xmen/ESTADO.md", "juegos/pengo/src/pengo.h"], {"xmen", "pengo"}),
                 (["juegos/no_esta/driver.c"], set()),
-                (["placas/cps1/src/cps1.h"], de_cps1),
-                (["placas/konami-tmnt2/kt2.cmake"], {"tmnt2", "ssriders"}),
-                (["nucleos/namco_wsg/namco_wsg.c"], de_pacman | {"pengo"}),
-                (["nucleos/ym3812/opl2.c"], {"snowbros"}),
-                (["nucleos/m68k/m68k.c"], de_cps1 | {"snowbros", "ssriders", "tmnt2", "xmen"}),
-                (["nucleos/m68k/metrica.h"], todos),
-                (["placas/comun/src/planificador.c"], todos),
-                (["placas/comun/src/planificador.c", "tools/oraculo/oraculo.py"], todos)):
+                (["nucleos/ym3812/opl2.c"], {"snowbros"})):
             with self.subTest(rutas=rutas):
                 self.assertEqual(pruebas.afectados(rutas), juegos)
 
-    def test_de_lo_comun_que_no_se_compara_basta_un_juego_por_placa(self):
-        usos = pruebas.usos()
-
-        def placas(juegos):
-            return sorted(usos[j][0] or j for j in juegos)
-        una_de_cada = sorted({placa or j for j, (placa, _) in usos.items()})
-        for ruta in ("tools/oraculo/oraculo.py", "tools/alta/validar_juego.py", "placas/comun/tests/compuertas.py", "placas/comun/tools/dips_menu.py",
-                     "placas/comun/mame/captura.lua", "placas/comun/comun.cmake", "nucleos/nucleos.cmake", "frontal/src/ventana.c"):
+    def test_quienes_usan_un_archivo(self):
+        todos = set(pruebas.usos())
+        de_cps1, de_pacman = ({j for j, (placa, _) in pruebas.usos().items() if placa == p} for p in ("cps1", "namco-pacman"))
+        for ruta, juegos in (
+                ("docs/PLAN.md", set()),
+                ("juegos/xmen/src/xmen.c", {"xmen"}),
+                ("placas/cps1/src/cps1.h", de_cps1),
+                ("placas/konami-tmnt2/kt2.cmake", {"tmnt2", "ssriders"}),
+                ("nucleos/namco_wsg/namco_wsg.c", de_pacman | {"pengo"}),
+                ("nucleos/m68k/m68k.c", de_cps1 | {"snowbros", "ssriders", "tmnt2", "xmen"}),
+                ("nucleos/m68k/metrica.h", todos),
+                ("placas/comun/src/planificador.c", todos),
+                ("tools/oraculo/oraculo.py", todos)):
             with self.subTest(ruta=ruta):
-                self.assertEqual(placas(pruebas.afectados([ruta])), una_de_cada)
-        # El de la placa del juego que cambió es él, y no se agrega otro
+                self.assertEqual(pruebas.quienes(ruta), juegos)
+
+    def placas(self, juegos):
+        return sorted(pruebas.usos()[j][0] or j for j in juegos)
+
+    def test_de_lo_que_comparten_varios_basta_un_juego_por_placa(self):
+        todas = sorted({placa or j for j, (placa, _) in pruebas.usos().items()})
+        for ruta, placas in (
+                ("placas/cps1/src/cps1.h", ["cps1"]),
+                ("placas/konami-tmnt2/kt2.cmake", ["konami-tmnt2"]),
+                ("nucleos/namco_wsg/namco_wsg.c", ["namco-pacman", "pengo"]),
+                ("nucleos/m68k/m68k.c", ["cps1", "konami-tmnt2", "snowbros", "xmen"]),
+                ("nucleos/m68k/metrica.h", todas), ("placas/comun/src/planificador.c", todas), ("tools/oraculo/oraculo.py", todas),
+                ("tools/alta/validar_juego.py", todas), ("placas/comun/tests/compuertas.py", todas), ("placas/comun/tools/dips_menu.py", todas),
+                ("placas/comun/mame/captura.lua", todas), ("placas/comun/comun.cmake", todas), ("nucleos/nucleos.cmake", todas),
+                ("frontal/src/ventana.c", todas)):
+            with self.subTest(ruta=ruta):
+                juegos = pruebas.afectados([ruta])
+                self.assertEqual(self.placas(juegos), placas)
+                self.assertLessEqual(juegos, pruebas.quienes(ruta))
+
+    def test_el_juego_que_cambio_es_el_de_su_placa(self):
+        todas = self.placas(pruebas.afectados(["tools/oraculo/oraculo.py"]))
         juegos = pruebas.afectados(["tools/oraculo/oraculo.py", "juegos/sf2ce/ficha.md", "juegos/puckman/src/a.c"])
         self.assertLessEqual({"sf2ce", "puckman"}, juegos)
-        self.assertEqual(placas(juegos), una_de_cada)
+        self.assertEqual(self.placas(juegos), todas)
+
+    def test_si_el_que_cambio_no_usa_lo_compartido_se_agrega_otro_de_su_placa(self):
+        """sf2 no prueba un núcleo que solo lleva ffight, aunque sean de la misma placa; y lo que usan menos juegos elige por lo demás."""
+        usos = {"sf2": ("cps1", {"m68k"}), "ffight": ("cps1", {"m68k", "raro"}), "varth": ("cps1", {"m68k"}), "xmen": (None, {"m68k"})}
+        with unittest.mock.patch.object(pruebas, "usos", lambda: usos):
+            self.assertEqual(pruebas.afectados(["juegos/sf2/src/a.c", "nucleos/raro/raro.c"]), {"sf2", "ffight"})
+            self.assertEqual(pruebas.afectados(["nucleos/m68k/m68k.c", "nucleos/raro/raro.c"]), {"ffight", "xmen"})
 
     def test_de_cps1_se_piden_solo_los_elegidos(self):
         de_cps1 = {j for j, (placa, _) in pruebas.usos().items() if placa == "cps1"}
@@ -93,10 +117,10 @@ class Afectados(unittest.TestCase):
                     pruebas.cambiados("no_existe")
 
     def test_lo_que_un_nucleo_incluye_cuenta(self):
-        self.assertLessEqual({"simpsons", "ddragon"}, pruebas.afectados(["nucleos/familia6809/familia6809_ops.h"]))
-        self.assertIn("ffight", pruebas.afectados(["nucleos/oki_adpcm/oki_adpcm.h"]))
-        self.assertIn("snowbros", pruebas.afectados(["nucleos/ym2151/opm_tablas.h"]))
-        self.assertNotIn("simpsons", pruebas.afectados(["nucleos/m68k_gen/m68k_gen.c"]))
+        self.assertLessEqual({"simpsons", "ddragon"}, pruebas.quienes("nucleos/familia6809/familia6809_ops.h"))
+        self.assertIn("ffight", pruebas.quienes("nucleos/oki_adpcm/oki_adpcm.h"))
+        self.assertIn("snowbros", pruebas.quienes("nucleos/ym2151/opm_tablas.h"))
+        self.assertNotIn("simpsons", pruebas.quienes("nucleos/m68k_gen/m68k_gen.c"))
 
     def test_lo_corto_corre_siempre(self):
         tareas = [(n, []) for n in ("pruebas de tools/alta", "pruebas de nucleos/z80", "pruebas de frontal/tests", "pruebas de placas/comun/tests",

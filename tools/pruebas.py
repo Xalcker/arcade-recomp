@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Corre en local las pruebas de lo que cambió: las de Python y la compilación con CMake (y su ctest) de los juegos que lo usan.
 
-    python tools/pruebas.py [--hilos N] [--cambios REF | --todo]
+    uv run python tools/pruebas.py [--hilos N] [--cambios REF | --todo]
 
 Con --hilos N corre a la vez N carpetas de pruebas (o compilaciones), que no dependen unas de otras: son las mismas. Lo que dice cada una
 sale junto, cuando termina. Sin la opción, una tras otra. Con las ROM y MAME, en un equipo de 16 GB no pases de 2: sin memoria, MAME y clang
 fallan de una forma que parece un error del código (docs/LECCIONES.md).
 
-Casi todo el tiempo se va en comparar cada set de cada juego con MAME. Por eso corre todo lo corto y, de los juegos, solo los que toca lo que
+Casi todo el tiempo se va en comparar cada set de cada juego con MAME. Por eso corre todo lo corto y, de los juegos, solo unos, según lo que
 cambió desde que la rama salió de origin/main (o de la que diga --cambios), con lo que todavía no está en git:
 
   - lo de un juego: ese juego. De los de CPS1, que se prueban juntos en placas/cps1/tests, van solo los elegidos (CPS1_JUEGOS);
-  - un núcleo o una placa, también lo que placas/comun pone dentro de todos: los juegos que lo usan, según sus CMakeLists.txt;
-  - las herramientas y pruebas comunes, cómo se compila y la ventana: un juego de cada placa, el que lleva menos sets.
+  - lo que comparten varios (un núcleo, una placa, placas/comun, las herramientas y pruebas comunes, cómo se compila, la ventana): un juego
+    de cada placa que lo usa, según sus CMakeLists.txt. Es uno que ya esté elegido o, si no hay, el que lleva menos sets.
 
 Con eso se cierra una compuerta. La batería entera, con todos los juegos, es --todo: tarda horas y corre cuando se pide.
 
@@ -65,9 +65,6 @@ SIN_JUEGOS = re.compile(r"^(docs|arcade|\.claude|\.github)/|^tools/(inventario/|
                         r"^tools/alta/(nuevo_juego|ficha_desde_mame|test_\w+)\.py$|"
                         r"^(nucleos/\w+|placas/comun/tests|tools/\w+)/(test_[^/]+|pruebas/.*)$|^placas/[\w-]+/plantilla(_\w+)?/|"
                         r"(?<!/ficha)(?<!/ESTADO)\.md$|^[^/]+$")
-# Lo que usan todos y no entra en lo que se compara con MAME: las herramientas, las pruebas, cómo se compila y la ventana. Se prueba con un juego
-# de cada placa; lo que solo falle en otro no se ve hasta un --todo
-DE_MUESTRA = re.compile(r"^(tools|frontal)/|^placas/comun/(tests|tools|mame)/|^(nucleos|placas/comun)/[^/]+\.cmake$")
 
 
 def leer(ruta):
@@ -107,36 +104,44 @@ def usos():
     return res
 
 
-def muestra(ya):
-    """Un juego de cada placa que no tenga ninguno en `ya`: el que lleva menos sets. El que tiene placa propia es el de la suya."""
+def quienes(ruta):
+    """Los juegos que usan ese archivo."""
+    juegos, partes = usos(), ruta.split("/")
+    if SIN_JUEGOS.search(ruta):
+        return set()
+    if partes[0] == "juegos" and len(partes) > 2:
+        return {partes[1]} & set(juegos)
+    if partes[0] == "placas" and partes[1] != "comun":
+        return {j for j, (placa, _) in juegos.items() if placa == partes[1]}
+    if partes[0] == "nucleos" and len(partes) > 2 and partes[2] != "metrica.h":      # esa la incluyen todos
+        return {j for j, (_, nucleos) in juegos.items() if partes[1] in nucleos}
+    return set(juegos)
+
+
+def muestra(juegos, ya):
+    """De esos juegos, uno de cada placa que no tenga ya uno de ellos en `ya`: el que lleva menos sets. El que tiene placa propia es el de la
+    suya."""
     placas = {}
-    for juego, (placa, _) in usos().items():
-        placas.setdefault(placa or juego, []).append(juego)
+    for juego in juegos:
+        placas.setdefault(usos()[juego][0] or juego, []).append(juego)
 
     def cuesta(juego):
         return len(json.loads(leer("juegos/%s/juego.json" % juego))["sets"]), juego
-    return {min(juegos, key=cuesta) for juegos in placas.values() if not ya.intersection(juegos)}
+    return {min(de_ella, key=cuesta) for de_ella in placas.values() if not ya.intersection(de_ella)}
 
 
 def afectados(rutas):
-    """Los juegos que hay que probar si cambian esos archivos."""
-    juegos, res, comun = usos(), set(), False
+    """Los juegos que hay que probar si cambian esos archivos: cada uno que cambió y, por lo que comparten varios, uno de cada placa que lo usa.
+    Lo que solo falle en otro no se ve hasta que se compare ese."""
+    res, compartidos = set(), set()
     for ruta in rutas:
-        partes = ruta.split("/")
-        if SIN_JUEGOS.search(ruta):
-            continue
-        if DE_MUESTRA.search(ruta):
-            comun = True
-        elif partes[0] == "juegos" and len(partes) > 2:
-            res.add(partes[1])
-        elif partes[0] == "placas" and partes[1] != "comun":
-            res.update(j for j, (placa, _) in juegos.items() if placa == partes[1])
-        elif partes[0] == "nucleos" and len(partes) > 2 and partes[2] != "metrica.h":      # esa la incluyen todos
-            res.update(j for j, (_, nucleos) in juegos.items() if partes[1] in nucleos)
+        if ruta.startswith("juegos/"):
+            res |= quienes(ruta)
         else:
-            return set(juegos)
-    res &= set(juegos)
-    return res | muestra(res) if comun else res
+            compartidos.add(frozenset(quienes(ruta)))
+    for juegos in sorted(compartidos, key=lambda j: (len(j), sorted(j))):       # primero lo que usan menos: el elegido sirve para lo demás
+        res |= muestra(juegos, res)
+    return res
 
 
 def cambiados(ref):
