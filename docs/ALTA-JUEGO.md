@@ -128,9 +128,11 @@ de ahí el alta sigue a mano: las causas, el PR y la revisión final son las de 
 
 - **Si la partida avanza.** Comprueba que los mandos cambian la imagen y que la partida es la de MAME, no que se pase un nivel. Eso se mira
   jugando.
-- **Los juegos que no caben en la placa.** La placa de CPS1 admite hasta cuatro jugadores, el monitor acostado o de pie y las capas de
-  estrellas. La de Pac-Man, una palanca y un botón por jugador, y el mapa de memoria del original, con otros 16 KB de ROM o sin ellos. Si el set
-  padre lleva controles, un mapa, un CPS-B o un mapeador que la placa no tiene, el comando lo dice y se detiene. Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue con los demás.
+- **Los juegos que no caben en la placa.** La placa de CPS1 admite hasta cuatro jugadores, el monitor acostado o de pie, las capas de
+  estrellas y la placa de sonido con QSound y EEPROM. La de Pac-Man, una palanca y un botón por jugador, y el mapa de memoria del
+  original, con otros 16 KB de ROM o sin ellos. Si el set padre lleva controles, un mapa, un CPS-B o un mapeador que la placa no tiene,
+  el comando lo dice y se detiene. Si es un clon, lo deja fuera de la ficha, como «no funciona» y con su motivo en el informe, y sigue
+  con los demás.
 
 Para otra placa hace falta su `placas/<placa>/tools/automatico.py`: qué programa mide un juego, cuál rellena su ficha y qué pruebas cierran cada
 compuerta. Cómo se llega a eso, y qué dieron los pilotos, está en [`FAMILIAS.md`](FAMILIAS.md#una-familia-que-se-da-de-alta-sola).

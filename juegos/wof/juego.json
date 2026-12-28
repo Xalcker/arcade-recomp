@@ -1,0 +1,121 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "wof",
+  "sets": [
+    {
+      "set": "wof", "padre": null, "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Warriors of Fate (World 921031)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tk2e_23c.8f", "tam": 524288, "crc": "0d708505"},
+        {"nombre": "tk2e_22c.7f", "tam": 524288, "crc": "608c17e3"},
+        {"nombre": "tk2-1m.3a", "tambien": ["tk2_01.3a"], "tam": 524288, "crc": "0d9cb9bf"},
+        {"nombre": "tk2-3m.5a", "tambien": ["tk2_02.4a"], "tam": 524288, "crc": "45227027"},
+        {"nombre": "tk2-2m.4a", "tambien": ["tk2_03.5a"], "tam": 524288, "crc": "c5ca2460"},
+        {"nombre": "tk2-4m.6a", "tambien": ["tk2_04.6a"], "tam": 524288, "crc": "e349551c"},
+        {"nombre": "tk2-5m.7a", "tam": 524288, "crc": "291f0f0b"},
+        {"nombre": "tk2-7m.9a", "tam": 524288, "crc": "3edeb949"},
+        {"nombre": "tk2-6m.8a", "tam": 524288, "crc": "1abd14d6"},
+        {"nombre": "tk2-8m.10a", "tam": 524288, "crc": "b27948e3"},
+        {"nombre": "tk2_qa.5k", "tam": 131072, "crc": "c9183a0d"},
+        {"nombre": "tk2-q1.1k", "tam": 524288, "crc": "611268cf"},
+        {"nombre": "tk2-q2.2k", "tam": 524288, "crc": "20f55ca9"},
+        {"nombre": "tk2-q3.3k", "tam": 524288, "crc": "bfcf6f52"},
+        {"nombre": "tk2-q4.4k", "tam": 524288, "crc": "36642e88"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "wofa", "padre": "wof", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Sangokushi II (Asia 921005)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tk2a_23c.8f", "tam": 524288, "crc": "2e024628"},
+        {"nombre": "tk2a_22c.7f", "tam": 524288, "crc": "900ad4cd"},
+        {"nombre": "tk2-1m.3a", "tambien": ["tk2_01.3a"], "tam": 524288, "crc": "0d9cb9bf"},
+        {"nombre": "tk2-3m.5a", "tambien": ["tk2_02.4a"], "tam": 524288, "crc": "45227027"},
+        {"nombre": "tk2-2m.4a", "tambien": ["tk2_03.5a"], "tam": 524288, "crc": "c5ca2460"},
+        {"nombre": "tk2-4m.6a", "tambien": ["tk2_04.6a"], "tam": 524288, "crc": "e349551c"},
+        {"nombre": "tk2-5m.7a", "tam": 524288, "crc": "291f0f0b"},
+        {"nombre": "tk2-7m.9a", "tam": 524288, "crc": "3edeb949"},
+        {"nombre": "tk2-6m.8a", "tam": 524288, "crc": "1abd14d6"},
+        {"nombre": "tk2-8m.10a", "tam": 524288, "crc": "b27948e3"},
+        {"nombre": "tk2_qa.5k", "tam": 131072, "crc": "c9183a0d"},
+        {"nombre": "tk2-q1.1k", "tam": 524288, "crc": "611268cf"},
+        {"nombre": "tk2-q2.2k", "tam": 524288, "crc": "20f55ca9"},
+        {"nombre": "tk2-q3.3k", "tam": 524288, "crc": "bfcf6f52"},
+        {"nombre": "tk2-q4.4k", "tam": 524288, "crc": "36642e88"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "wofj", "padre": "wof", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tk2j_23c.8f", "tam": 524288, "crc": "9b215a68"},
+        {"nombre": "tk2j_22c.7f", "tam": 524288, "crc": "b74b09ac"},
+        {"nombre": "tk2_01.3a", "tambien": ["tk2-1m.3a"], "tam": 524288, "crc": "0d9cb9bf"},
+        {"nombre": "tk2_02.4a", "tambien": ["tk2-3m.5a"], "tam": 524288, "crc": "45227027"},
+        {"nombre": "tk2_03.5a", "tambien": ["tk2-2m.4a"], "tam": 524288, "crc": "c5ca2460"},
+        {"nombre": "tk2_04.6a", "tambien": ["tk2-4m.6a"], "tam": 524288, "crc": "e349551c"},
+        {"nombre": "tk2_05.7a", "tam": 524288, "crc": "e4a44d53"},
+        {"nombre": "tk2_06.8a", "tam": 524288, "crc": "58066ba8"},
+        {"nombre": "tk2_07.9a", "tam": 524288, "crc": "d706568e"},
+        {"nombre": "tk2_08.10a", "tam": 524288, "crc": "d4a19a02"},
+        {"nombre": "tk2_qa.5k", "tam": 131072, "crc": "c9183a0d"},
+        {"nombre": "tk2-q1.1k", "tam": 524288, "crc": "611268cf"},
+        {"nombre": "tk2-q2.2k", "tam": 524288, "crc": "20f55ca9"},
+        {"nombre": "tk2-q3.3k", "tam": 524288, "crc": "bfcf6f52"},
+        {"nombre": "tk2-q4.4k", "tam": 524288, "crc": "36642e88"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "wofr1", "padre": "wof", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Warriors of Fate (World 921002)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tk2e_23b.8f", "tam": 524288, "crc": "11fb2ed1"},
+        {"nombre": "tk2e_22b.7f", "tam": 524288, "crc": "479b3f24"},
+        {"nombre": "tk2-1m.3a", "tambien": ["tk2_01.3a"], "tam": 524288, "crc": "0d9cb9bf"},
+        {"nombre": "tk2-3m.5a", "tambien": ["tk2_02.4a"], "tam": 524288, "crc": "45227027"},
+        {"nombre": "tk2-2m.4a", "tambien": ["tk2_03.5a"], "tam": 524288, "crc": "c5ca2460"},
+        {"nombre": "tk2-4m.6a", "tambien": ["tk2_04.6a"], "tam": 524288, "crc": "e349551c"},
+        {"nombre": "tk2-5m.7a", "tam": 524288, "crc": "291f0f0b"},
+        {"nombre": "tk2-7m.9a", "tam": 524288, "crc": "3edeb949"},
+        {"nombre": "tk2-6m.8a", "tam": 524288, "crc": "1abd14d6"},
+        {"nombre": "tk2-8m.10a", "tam": 524288, "crc": "b27948e3"},
+        {"nombre": "tk2_qa.5k", "tam": 131072, "crc": "c9183a0d"},
+        {"nombre": "tk2-q1.1k", "tam": 524288, "crc": "611268cf"},
+        {"nombre": "tk2-q2.2k", "tam": 524288, "crc": "20f55ca9"},
+        {"nombre": "tk2-q3.3k", "tam": 524288, "crc": "bfcf6f52"},
+        {"nombre": "tk2-q4.4k", "tam": 524288, "crc": "36642e88"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "wofu", "padre": "wof", "anio": "1992", "fabricante": "Capcom",
+      "titulo": "Warriors of Fate (USA 921031)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "tk2u_23c.8f", "tam": 524288, "crc": "29b89c12"},
+        {"nombre": "tk2u_22c.7f", "tam": 524288, "crc": "f5af4774"},
+        {"nombre": "tk2-1m.3a", "tambien": ["tk2_01.3a"], "tam": 524288, "crc": "0d9cb9bf"},
+        {"nombre": "tk2-3m.5a", "tambien": ["tk2_02.4a"], "tam": 524288, "crc": "45227027"},
+        {"nombre": "tk2-2m.4a", "tambien": ["tk2_03.5a"], "tam": 524288, "crc": "c5ca2460"},
+        {"nombre": "tk2-4m.6a", "tambien": ["tk2_04.6a"], "tam": 524288, "crc": "e349551c"},
+        {"nombre": "tk2-5m.7a", "tam": 524288, "crc": "291f0f0b"},
+        {"nombre": "tk2-7m.9a", "tam": 524288, "crc": "3edeb949"},
+        {"nombre": "tk2-6m.8a", "tam": 524288, "crc": "1abd14d6"},
+        {"nombre": "tk2-8m.10a", "tam": 524288, "crc": "b27948e3"},
+        {"nombre": "tk2_qa.5k", "tam": 131072, "crc": "c9183a0d"},
+        {"nombre": "tk2-q1.1k", "tam": 524288, "crc": "611268cf"},
+        {"nombre": "tk2-q2.2k", "tam": 524288, "crc": "20f55ca9"},
+        {"nombre": "tk2-q3.3k", "tam": 524288, "crc": "bfcf6f52"},
+        {"nombre": "tk2-q4.4k", "tam": 524288, "crc": "36642e88"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    }
+  ]
+}
