@@ -36,6 +36,9 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 - Un salto cuyo destino es la suma de dos campos de un objeto, la base y el desplazamiento (`ghouls`, 27 de diciembre de 2026): el
   despachador dice qué campos son, y el destino sale de lo que el programa escribe en ellos. Solo cambia el código generado de los juegos
   que tienen esa forma.
+- Una entrada de una tabla puede llevar a una rutina con hasta dos instrucciones tapadas con ceros, si van detrás de una llamada a código
+  conocido (`dinoj`, 28 de diciembre de 2026). De los 176 sets de CPS1 cambia el código generado de seis, y solo gana rutinas: los cuatro de
+  `dino`, `sf2m4` y `sf2rb2`.
 
 Y una que pidió el build: los archivos se escriben en binario (LF en todos los sistemas) y el que sale igual no se reescribe, así
 que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cmake`.

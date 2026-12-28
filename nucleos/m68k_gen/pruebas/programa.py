@@ -5,6 +5,7 @@ escribe. Cada rutina es un caso que el análisis tiene que ver:
   punteros    tabla de punteros cuya primera entrada no se usa
   X e Y/Z     la tabla de X se lee una entrada de más (la primera instrucción de Y) y marca una ranura de la tabla de Z
   OBJETO      un objeto guarda la base de sus rutinas y el desplazamiento de la que le toca, y otra rutina los suma y salta
+  TAPADA      una entrada de la tabla lleva a una rutina con dos instrucciones tapadas con ceros
   CORTA       código en 0x0000C0, donde Motorola reserva vectores
   RAM_1/RAM_2 dos rutinas ofuscadas que el programa copia a la RAM de vídeo (por bytes y por palabras) y llama ahí
   BLOQUE      una rutina que el programa copia a la RAM de trabajo en un bloque que lleva además una variable que cambia
@@ -29,6 +30,8 @@ TB = TA + 0x102C                # la primera palabra de Y (0x102E) da, desde TA,
 Z = TB - 18
 TABLA_PARES, TABLA_PUNTEROS = PARES + 0x1E, PUNTEROS + 0x16
 OBJETO, BASE_OBJETO = 0xB00, 0xB40      # sus dos rutinas, a 0x20 y 0x30 de la base
+TAPADA = 0xC00
+TABLA_TAPADA = TAPADA + 0x12
 
 # Lo que el análisis tiene que encontrar además del flujo directo: {nombre: dirección}
 DESTINOS = {
@@ -36,6 +39,7 @@ DESTINOS = {
     "punteros 1": TABLA_PUNTEROS + 12, "punteros 2": TABLA_PUNTEROS + 24,
     "tabla de X": X1, "tabla de Z, entrada 0": TB + 0x10, "tabla de Z, entrada 1": TB + 0x18,
     "objeto, la base antes": BASE_OBJETO + 0x20, "objeto, la base después": BASE_OBJETO + 0x30,
+    "tapada, la entrada de antes": TABLA_TAPADA + 4, "tapada con ceros": TABLA_TAPADA + 0x10,
     "código en 0xC0": CORTA, "rutina en RAM por bytes": RAM_1, "rutina en RAM por palabras": RAM_2,
 }
 
@@ -95,7 +99,7 @@ def programa(modifica=False):
     im.w(0x46FC, 0x2000, 0x4FF9)                                    # move #$2000,sr / lea $FFF000,a7
     im.largo(PRINCIPAL_PILA)
     im.w(0x7400, 0x7600)                                            # moveq #0,d2 / moveq #0,d3
-    for d in range(0xFF0002, 0xFF001A, 2):
+    for d in range(0xFF0002, 0xFF001E, 2):
         im.w(0x33C2)                                                # move.w d2,d
         im.largo(d)
 
@@ -121,7 +125,7 @@ def programa(modifica=False):
     principal = im.pc
     im.w(0x5279)                                                    # addq.w #1,$FF0002
     im.largo(0xFF0002)
-    for destino in (PARES, PUNTEROS, Y, X, OBJETO):                 # Y antes que X: ver TB
+    for destino in (PARES, PUNTEROS, Y, X, OBJETO, TAPADA):         # Y antes que X: ver TB
         im.rama(0x6100, destino)
     im.w(0x4EB8, CORTA)                                             # jsr $C0.w
     if modifica:
@@ -198,6 +202,19 @@ def programa(modifica=False):
     contar(im, 0xFF0014)
     im.en(BASE_OBJETO + 0x30)
     contar(im, 0xFF0016)
+
+    im.en(TAPADA)
+    im.w(0x3039)
+    im.largo(0xFF0002)
+    im.w(0x0240, 2)                                                 # entrada 0 o 1
+    im.indexado(0x323B, 0, TABLA_TAPADA)
+    im.indexado(0x4EFB, 1, TABLA_TAPADA)
+    assert im.pc == TABLA_TAPADA
+    im.w(4, 0x10)
+    contar(im, 0xFF001A)
+    im.w(0xFFFF, 0xFFFF)
+    im.w(0x4EB8, CORTA, 0, 0, 0, 0)                                 # jsr $C0.w / ori.b #0,d0 dos veces
+    contar(im, 0xFF001C)
 
     im.en(Z)
     im.w(0x3039)

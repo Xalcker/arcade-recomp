@@ -114,11 +114,14 @@ static int abs_evidence(size_t off, u16 op, int kind);
 
 #define PLAUSIBLE_SHORT 64
 #define PLAUSIBLE_LONG  160
+/* Dos palabras en cero suelen ser datos, pero también son ORI.B #0,D0, que no hace nada: así tapó una versión dos instrucciones en medio de
+ * una rutina (dinoj, $0459D0). Se aceptan hasta estas, detrás de una llamada a código conocido y solo si una tabla lleva ahí */
+#define TAPADAS 2
 
 static int plausible(u32 off, u32 addr, int strict)
 {
     if ((off & 1) || (addr & 1) || addr < placa->codigo_desde) return 0;
-    int evidence = 0, nstart = 0, nfwd = 0, n, max = strict ? PLAUSIBLE_LONG : PLAUSIBLE_SHORT, ended = 0;
+    int evidence = 0, nstart = 0, nfwd = 0, n, max = strict ? PLAUSIBLE_LONG : PLAUSIBLE_SHORT, ended = 0, llama = 0, tapadas = 0;
     u32 starts[PLAUSIBLE_LONG], fwd[PLAUSIBLE_LONG];
     for (n = 0; n < max && !ended; n++) {
         if (off + 2 > rom_size) return 0;
@@ -126,7 +129,8 @@ static int plausible(u32 off, u32 addr, int strict)
         starts[nstart++] = addr;
         u16 op = romw(off);
         int kind = m68k_decode(op), len = ins_len(off);
-        if ((op == 0x0000 && romw(off + 2) == 0x0000) || kind == K_ILLEGAL || kind == K_LINEA || kind == K_LINEF) return 0;
+        if (kind == K_ILLEGAL || kind == K_LINEA || kind == K_LINEF) return 0;
+        if (op == 0x0000 && romw(off + 2) == 0x0000 && (strict || !llama || ++tapadas > TAPADAS)) return 0;
         if (off + (u32)len > rom_size || !sane_operands(off, op, kind)) return 0;
         switch (kind) {
         case K_BCC: case K_DBCC: {
@@ -143,7 +147,7 @@ static int plausible(u32 off, u32 addr, int strict)
             if (kind == K_JMP) { ended = 1; break; }
             if (t >= 0) {                                /* llamada a una rutina ya descubierta */
                 long to = target_offset(off, addr, (u32)t);
-                if (to >= 0 && is_ins[to >> 1]) evidence += 3;
+                if (to >= 0 && is_ins[to >> 1]) { evidence += 3; llama = 1; }
             }
             break; }
         case K_RTS: case K_RTE: case K_RTR: ended = 1; break;

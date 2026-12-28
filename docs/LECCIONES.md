@@ -223,6 +223,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   trabajo con un bucle de copia y saltan allí. El recompilador reconoce el bucle (solo si además el programa llama a lo copiado) y
   comprueba contra la memoria **cada función por separado**, porque dentro del bloque hay variables que cambian. Sin eso quedaban 12
   385 instrucciones al intérprete en cada uno, que solo se ven recompilando **todos** los sets (`CPS1_CLONES=1`).
+- *Cadillacs and Dinosaurs.* **Unos ceros en medio de una rutina no siempre son datos.** En `dinoj`, una versión tapó dos instrucciones con ceros,
+  que son `ORI.B #0,D0` y no hacen nada. El generador los tomaba por datos y cortaba ahí la tabla de saltos: 18 instrucciones de 194 millones, solo
+  en ese set y con una semilla. Ahora acepta hasta dos si van detrás de una llamada a código conocido.
 - *TMNT2.* **Lo que el recompilado no había visto aparece jugando:** la cobertura de G3 (una traza corta) dejaba miles de
   instrucciones al intérprete en el jefe y el nivel 2. La mayoría colgaban de un despachador que recibe la tabla de punteros en un
   registro (`LEA tabla,a6` + `JMP`, más de 300 sitios): el generador aprendió a reconocer el patrón, sin direcciones fijas. El resto
