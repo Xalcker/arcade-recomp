@@ -28,6 +28,7 @@ class Afectados(unittest.TestCase):
                 (["README.md", "docs/LECCIONES.md", "juegos/xmen/README.md", ".claude/skills/alta-juego/SKILL.md"], set()),
                 (["nucleos/z80/test_z80.py", "nucleos/z80/PROCEDENCIA.md", "placas/comun/tests/test_reparto.c", "arcade/src/a.c"], set()),
                 (["tools/alta/nuevo_juego.py", "tools/alta/test_alta.py"], set()),
+                (["placas/comun/plantilla_z80/driver.c", "placas/namco-pacman/plantilla/mame/irq.lua"], set()),
                 (["juegos/xmen/ficha.md"], {"xmen"}),
                 (["juegos/xmen/ESTADO.md", "juegos/pengo/src/pengo.h"], {"xmen", "pengo"}),
                 (["juegos/no_esta/driver.c"], set()),

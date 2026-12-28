@@ -19,7 +19,7 @@ static int cargar(const char *carpeta, const char *set, const char *imagen, cons
 int main(int argc, char **argv)
 {
     /* POR COMPLETAR (G3): lo que el análisis no encuentra solo. Con NMI, .entradas lleva 0x0066; con IM 2, .vectores lleva la dirección
-     * de cada entrada de su tabla (juegos/puckman/tools/puckmanrecomp.c) */
+     * de cada entrada de su tabla (placas/namco-pacman/tools/pacrecomp.c) */
     static const Z80GenPlaca placa = {
         .programa = "mijuegorecomp", .prefijo = "mijuego", .set_padre = "mijuego", .mapa = &z80_mapa, .cargar = cargar,
     };

@@ -53,9 +53,11 @@ def en_raiz(*patron):
 
 
 # -- Qué juegos usan lo que cambió ----------------------------------------------------------------------------------------------
-# Lo que no cambia ningún juego: documentos (menos la ficha y el estado de cada uno), y lo que se prueba solo en su carpeta
+# Lo que no cambia ningún juego: documentos (menos la ficha y el estado de cada uno), las plantillas de los nuevos, y lo que se prueba solo en
+# su carpeta
 SIN_JUEGOS = re.compile(r"^(docs|arcade|\.claude|\.github)/|^tools/inventario/|^tools/alta/(nuevo_juego|ficha_desde_mame|test_\w+)\.py$|"
-                        r"^(nucleos/\w+|placas/comun/tests|tools/\w+)/(test_[^/]+|pruebas/.*)$|(?<!/ficha)(?<!/ESTADO)\.md$|^[^/]+$")
+                        r"^(nucleos/\w+|placas/comun/tests|tools/\w+)/(test_[^/]+|pruebas/.*)$|^placas/[\w-]+/plantilla(_\w+)?/|"
+                        r"(?<!/ficha)(?<!/ESTADO)\.md$|^[^/]+$")
 
 
 def leer(ruta):
