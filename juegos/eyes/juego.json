@@ -1,0 +1,104 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "eyes",
+  "sets": [
+    {
+      "set": "eyes", "padre": null, "anio": "1982", "fabricante": "Techstar (Rock-Ola license)",
+      "titulo": "Eyes (US, set 1)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "d7", "tam": 4096, "crc": "3b09ac89"},
+        {"nombre": "e7", "tam": 4096, "crc": "97096855"},
+        {"nombre": "f7", "tam": 4096, "crc": "731e294e"},
+        {"nombre": "h7", "tam": 4096, "crc": "22f7a719"},
+        {"nombre": "d5", "tambien": ["5.5d"], "tam": 4096, "crc": "d6af0030"},
+        {"nombre": "e5", "tambien": ["6.5f", "g38206.5e"], "tam": 4096, "crc": "a42b5201"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s129.4a", "tambien": ["7051-3.bin"], "tam": 256, "crc": "d8d78829"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["7051-2.bin"], "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "eyes2", "padre": "eyes", "anio": "1982", "fabricante": "Techstar (Rock-Ola license)",
+      "titulo": "Eyes (US, set 2)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "g38201.7d", "tam": 4096, "crc": "2cda7185"},
+        {"nombre": "g38202.7e", "tam": 4096, "crc": "b9fe4f59"},
+        {"nombre": "g38203.7f", "tam": 4096, "crc": "d618ba66"},
+        {"nombre": "g38204.7h", "tam": 4096, "crc": "cf038276"},
+        {"nombre": "g38205.5d", "tam": 4096, "crc": "03b1b4c7"},
+        {"nombre": "g38206.5e", "tambien": ["6.5f", "e5"], "tam": 4096, "crc": "a42b5201"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s129.4a", "tambien": ["7051-3.bin"], "tam": 256, "crc": "d8d78829"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["7051-2.bin"], "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "eyesb", "padre": "eyes", "anio": "1982", "fabricante": "bootleg",
+      "titulo": "Eyes (bootleg, set 1)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "1.bin", "tam": 2048, "crc": "339d279a"},
+        {"nombre": "5.bin", "tam": 2048, "crc": "1b68a61d"},
+        {"nombre": "2.bin", "tam": 2048, "crc": "d4f9aaf8"},
+        {"nombre": "6.bin", "tam": 2048, "crc": "6b41bb80"},
+        {"nombre": "3.bin", "tam": 2048, "crc": "748e0e48"},
+        {"nombre": "7.bin", "tam": 2048, "crc": "7b7f4a74"},
+        {"nombre": "4.bin", "tam": 2048, "crc": "367a3884"},
+        {"nombre": "8.bin", "tam": 2048, "crc": "2baaadae"},
+        {"nombre": "9.bin", "tam": 2048, "crc": "342c0653"},
+        {"nombre": "12.bin", "tambien": ["p.bin"], "tam": 2048, "crc": "99af4b30"},
+        {"nombre": "10.bin", "tam": 2048, "crc": "b247b82c"},
+        {"nombre": "11.bin", "tambien": ["c.bin"], "tam": 2048, "crc": "aaa7a537"},
+        {"nombre": "7051.bin", "tam": 32, "crc": "2c3cc909"},
+        {"nombre": "7051-3.bin", "tambien": ["82s129.4a"], "tam": 256, "crc": "d8d78829"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "7051-2.bin", "tambien": ["82s126.3m"], "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "eyeszac", "padre": "eyes", "anio": "1982", "fabricante": "Techstar (Zaccaria license)",
+      "titulo": "Eyes (Italy)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "1.7e", "tam": 4096, "crc": "e555b265"},
+        {"nombre": "2.7f", "tam": 4096, "crc": "d6d73eb5"},
+        {"nombre": "3.7h", "tam": 4096, "crc": "604c940c"},
+        {"nombre": "4.7i", "tam": 4096, "crc": "acc9cd8b"},
+        {"nombre": "5.5d", "tambien": ["d5"], "tam": 4096, "crc": "d6af0030"},
+        {"nombre": "6.5f", "tambien": ["e5", "g38206.5e"], "tam": 4096, "crc": "a42b5201"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s129.4a", "tambien": ["7051-3.bin"], "tam": 256, "crc": "d8d78829"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["7051-2.bin"], "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "eyeszacb", "padre": "eyes", "anio": "1982", "fabricante": "bootleg",
+      "titulo": "Eyes (bootleg, set 2, decrypted)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "zacb_11.bin", "tam": 2048, "crc": "69c1602a"},
+        {"nombre": "zacb_1.bin", "tam": 2048, "crc": "a4a9d7a0"},
+        {"nombre": "zacb_5.bin", "tam": 2048, "crc": "c32b3f73"},
+        {"nombre": "zacb_2.bin", "tam": 2048, "crc": "195b9473"},
+        {"nombre": "zacb_6.bin", "tam": 2048, "crc": "292886cb"},
+        {"nombre": "zacb_3.bin", "tam": 2048, "crc": "ff94b015"},
+        {"nombre": "zacb_7.bin", "tam": 2048, "crc": "9271c58c"},
+        {"nombre": "zacb_4.bin", "tam": 2048, "crc": "965cf32b"},
+        {"nombre": "zacb_8.bin", "tam": 2048, "crc": "c254e92e"},
+        {"nombre": "x.bin", "tam": 2048, "crc": "59dce22e"},
+        {"nombre": "c.bin", "tambien": ["11.bin"], "tam": 2048, "crc": "aaa7a537"},
+        {"nombre": "b.bin", "tam": 2048, "crc": "1969792b"},
+        {"nombre": "p.bin", "tambien": ["12.bin"], "tam": 2048, "crc": "99af4b30"},
+        {"nombre": "82s123.7f", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "82s129.4a", "tambien": ["7051-3.bin"], "tam": 256, "crc": "d8d78829"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tambien": ["7051-2.bin"], "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

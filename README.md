@@ -2,7 +2,7 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
-**Estado (27 de diciembre de 2026):** en este repo viven treinta y dos juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). [Double Dragon II](juegos/ddragon2/README.md) usa esa misma placa con dos Z80 y un MSM6295; sus compuertas, en [`juegos/ddragon2/ESTADO.md`](juegos/ddragon2/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)), y [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md), los primeros que [`tools/alta/auto.py`](docs/ALTA-JUEGO.md#un-juego-de-cps1-o-de-la-placa-de-pac-man-solo) dio de alta sin intervención, y otros catorce que entraron después con ese mismo comando ([la lista](#cps1-sf2-sf2ce-sf2hf-sfzch)).
+**Estado (27 de diciembre de 2026):** en este repo viven cuarenta y un juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). [Double Dragon II](juegos/ddragon2/README.md) usa esa misma placa con dos Z80 y un MSM6295; sus compuertas, en [`juegos/ddragon2/ESTADO.md`](juegos/ddragon2/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)), y [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md), los primeros que [`tools/alta/auto.py`](docs/ALTA-JUEGO.md#un-juego-de-cps1-o-de-la-placa-de-pac-man-solo) dio de alta sin intervención, y otros catorce que entraron después con ese mismo comando ([la lista](#cps1-sf2-sf2ce-sf2hf-sfzch)). Sobre la placa de Pac-Man están [Ponpoko](juegos/ponpoko/README.md) y ocho más que entraron solos ([la lista](#la-placa-de-pac-man)).
 
 ## Jugar
 
@@ -109,7 +109,7 @@ Las pruebas de los dos son las comunes de las compuertas ([`placas/comun/tests/c
 
 ## La ventana común
 
-[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los treinta y dos juegos: Simpsons, Sunset Riders, TMNT2, los veintitrés de [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch), Snow Bros, X-Men, Pac-Man, Pengo y los dos Double Dragon. Cómo encaja todo está en el [estándar](docs/ESTANDAR.md).
+[`frontal/`](frontal/README.md) es la ventana que comparten los juegos (SDL3: vídeo, audio, teclado y mandos, menú del juego, ranuras de estado, rebobinado y avance rápido); cada juego pone solo su `driver.c`. La usan los cuarenta y un juegos: Simpsons, Sunset Riders, TMNT2, los veintitrés de [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch), Snow Bros, X-Men, los diez de [la placa de Pac-Man](#la-placa-de-pac-man), Pengo y los dos Double Dragon. Cómo encaja todo está en el [estándar](docs/ESTANDAR.md).
 
 ## Pruebas en local
 
@@ -302,8 +302,6 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
 `placas/technos-ddragon/`: la placa de Technos de Double Dragon y Double Dragon II: su CPU principal, su mapa, su vídeo, el YM2151 con la mezcla, y el reparto del tiempo entre sus tres CPU. Cada juego pone la segunda CPU, la del sonido con sus voces, y sus sets.
 
-`placas/namco-pacman/`: la placa de Pac-Man, con un Z80 y el generador de sonido de Namco. Cada juego pone su tabla de sets y el perfil de cada set (`src/<id>_juego.c`): sus interruptores de fábrica, sus mandos, qué cables de sus ROM van cruzados y lo que cambie su placa. Ese archivo lo escribe `tools/medir_juego.py` midiendo en MAME, y `tools/alta/auto.py` da de alta el juego entero.
-
 [`nucleos/crc32/`](nucleos/crc32/): el CRC-32 de MAME y de zip, para no repetirlo en cada juego.
 
 [`nucleos/zip/`](nucleos/zip/PROCEDENCIA.md): lee las ROM de los `.zip` de MAME (merged, split y non-merged), sin zlib. Lo usan el cargador de los juegos y `arcade`.
@@ -311,6 +309,23 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 [`nucleos/estado/`](nucleos/estado/): el envoltorio de los estados guardados (compresión y cabecera), para no repetirlo en cada placa.
 
 [`nucleos/png/`](nucleos/png/): capturas PNG sin compresión y sin zlib, para comparar el vídeo con MAME.
+
+## La placa de Pac-Man
+
+`placas/namco-pacman/`: la placa de Pac-Man, con un Z80 y el generador de sonido de Namco. Cada juego pone su tabla de sets y el perfil de cada set (`src/<id>_juego.c`): sus interruptores de fábrica, sus mandos, qué cables de sus ROM van cruzados y lo que cambie su placa. Ese archivo lo escribe `tools/medir_juego.py` midiendo en MAME, y `tools/alta/auto.py` da de alta el juego entero.
+
+[Pac-Man](juegos/puckman/README.md) y [Ponpoko](juegos/ponpoko/README.md) se dieron de alta a mano, y tienen grabada una partida que pasa de nivel. Los demás los dio de alta `tools/alta/auto.py`: son iguales a MAME en el arranque, el vídeo, el sonido y la partida de todos sus sets, pero nadie los ha jugado en la ventana. Cuáles no caben y por qué está en [`docs/FAMILIAS.md`](docs/FAMILIAS.md#lo-que-dio-el-piloto-de-la-placa-de-pac-man).
+
+| Juego | Sets | Jugadores | De particular |
+|---|---|---|---|
+| [Birdiy](juegos/birdiy/README.md) | 1 | 2, por turnos | Los sprites girados y el sonido siempre encendido |
+| [Eyes](juegos/eyes/README.md) | 5 | 2, por turnos | |
+| [Jump Shot](juegos/jumpshot/README.md) | 2 | 2 a la vez | |
+| [Lizard Wizard](juegos/lizwiz/README.md) | 1 | 2, por turnos | |
+| [Mr. TNT](juegos/mrtnt/README.md) | 2 | 2, por turnos | |
+| [Naughty Mouse](juegos/nmouse/README.md) | 2 | 2, por turnos | |
+| [Pac-Man Plus](juegos/pacplus/README.md) | 1 | 2, por turnos | |
+| [Woodpecker](juegos/woodpeck/README.md) | 2 | 2, por turnos | |
 
 ## Decisiones
 

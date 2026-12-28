@@ -1,0 +1,23 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "birdiy",
+  "sets": [
+    {
+      "set": "birdiy", "padre": null, "anio": "1983", "fabricante": "Mama Top",
+      "titulo": "Birdiy",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "a6.6a", "tam": 4096, "crc": "3a58f8ad"},
+        {"nombre": "c6.6c", "tam": 4096, "crc": "fec61ea2"},
+        {"nombre": "a4.4a", "tam": 4096, "crc": "3392783b"},
+        {"nombre": "c4.4c", "tam": 4096, "crc": "2391d83d"},
+        {"nombre": "c1.1c", "tam": 4096, "crc": "8f6bf54f"},
+        {"nombre": "c3.3c", "tam": 4096, "crc": "10b55440"},
+        {"nombre": "n82s123n.10n", "tam": 32, "crc": "ff344446"},
+        {"nombre": "n82s129n.9m", "tam": 256, "crc": "63efb927"},
+        {"nombre": "n82s129n.4k", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "n82s129n.6l", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

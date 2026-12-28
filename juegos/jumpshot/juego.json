@@ -1,0 +1,40 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "jumpshot",
+  "sets": [
+    {
+      "set": "jumpshot", "padre": null, "anio": "1985", "fabricante": "Bally Midway",
+      "titulo": "Jump Shot",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "6e", "tam": 4096, "crc": "f00def9a"},
+        {"nombre": "6f", "tam": 4096, "crc": "f70deae2"},
+        {"nombre": "6h", "tam": 4096, "crc": "894d6f68"},
+        {"nombre": "6j", "tam": 4096, "crc": "f15a108a"},
+        {"nombre": "5e", "tam": 4096, "crc": "d9fa90f5"},
+        {"nombre": "5f", "tam": 4096, "crc": "2ec711c1"},
+        {"nombre": "prom.7f", "tam": 32, "crc": "872b42f3"},
+        {"nombre": "prom.4a", "tam": 256, "crc": "0399f39f"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "jumpshotp", "padre": "jumpshot", "anio": "1985", "fabricante": "Bally Midway",
+      "titulo": "Jump Shot Engineering Sample",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "js6e.bin", "tam": 4096, "crc": "acc5e15e"},
+        {"nombre": "js6f.bin", "tam": 4096, "crc": "62b48ba4"},
+        {"nombre": "js6h.bin", "tam": 4096, "crc": "7c9b5e30"},
+        {"nombre": "js6j.bin", "tam": 4096, "crc": "9f0c39f6"},
+        {"nombre": "5e", "tam": 4096, "crc": "d9fa90f5"},
+        {"nombre": "5f", "tam": 4096, "crc": "2ec711c1"},
+        {"nombre": "prom.7f", "tam": 32, "crc": "872b42f3"},
+        {"nombre": "prom.4a", "tam": 256, "crc": "0399f39f"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

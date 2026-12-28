@@ -1,0 +1,25 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "lizwiz",
+  "sets": [
+    {
+      "set": "lizwiz", "padre": null, "anio": "1985", "fabricante": "Techstar (Sunn license)",
+      "titulo": "Lizard Wizard",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "6e.cpu", "tam": 4096, "crc": "32bc1990"},
+        {"nombre": "6f.cpu", "tam": 4096, "crc": "ef24b414"},
+        {"nombre": "6h.cpu", "tam": 4096, "crc": "30bed83d"},
+        {"nombre": "6j.cpu", "tam": 4096, "crc": "dd09baeb"},
+        {"nombre": "wiza", "tam": 4096, "crc": "f6dea3a6"},
+        {"nombre": "wizb", "tam": 4096, "crc": "f27fb5a8"},
+        {"nombre": "5e.cpu", "tam": 4096, "crc": "45059e73"},
+        {"nombre": "5f.cpu", "tam": 4096, "crc": "d2469717"},
+        {"nombre": "7f.cpu", "tam": 32, "crc": "7549a947"},
+        {"nombre": "4a.cpu", "tam": 256, "crc": "5fdca536"},
+        {"nombre": "82s126.1m", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "82s126.3m", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

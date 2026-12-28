@@ -1,0 +1,44 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "woodpeck",
+  "sets": [
+    {
+      "set": "woodpeck", "padre": null, "anio": "1981", "fabricante": "Amenip (Palcom Queen River)",
+      "titulo": "Woodpecker (set 1)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "f.bin", "tam": 4096, "crc": "37ea66ca"},
+        {"nombre": "i.bin", "tam": 4096, "crc": "cd115dba"},
+        {"nombre": "e.bin", "tam": 4096, "crc": "d40b2321"},
+        {"nombre": "g.bin", "tam": 4096, "crc": "024092f4"},
+        {"nombre": "h.bin", "tam": 4096, "crc": "18ef0fc8"},
+        {"nombre": "a.5e", "tam": 2048, "crc": "15a87f62"},
+        {"nombre": "c.5h", "tam": 2048, "crc": "ab4abd88"},
+        {"nombre": "b.5f", "tam": 2048, "crc": "5b9ba95b"},
+        {"nombre": "d.5j", "tam": 2048, "crc": "d7b80a45"},
+        {"nombre": "pr.8h", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pr.4a", "tam": 256, "crc": "d8772167"},
+        {"nombre": "pr.1k", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pr.3k", "tam": 256, "crc": "77245b66"}
+      ]
+    },
+    {
+      "set": "woodpeca", "padre": "woodpeck", "anio": "1981", "fabricante": "Amenip",
+      "titulo": "Woodpecker (set 2)",
+      "jugadores": 2, "botones": 1, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "0", "tam": 4096, "crc": "b5ee8bca"},
+        {"nombre": "1", "tam": 4096, "crc": "c5ec2de6"},
+        {"nombre": "2", "tam": 4096, "crc": "07ea534e"},
+        {"nombre": "3", "tam": 4096, "crc": "a3a3253a"},
+        {"nombre": "4", "tam": 4096, "crc": "6c50546b"},
+        {"nombre": "10.5f", "tam": 4096, "crc": "0bf52102"},
+        {"nombre": "11.5h", "tam": 4096, "crc": "0ed8def8"},
+        {"nombre": "pr.8h", "tam": 32, "crc": "2fc650bd"},
+        {"nombre": "pr.4a", "tam": 256, "crc": "d8772167"},
+        {"nombre": "pr.1k", "tam": 256, "crc": "a9cc86bf"},
+        {"nombre": "pr.3k", "tam": 256, "crc": "77245b66"}
+      ]
+    }
+  ]
+}

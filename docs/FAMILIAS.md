@@ -63,7 +63,7 @@ Los archivos de MAME con más juegos cuyas CPU ya están:
 | `sega/segas16b.cpp` | 31 | 26 | 0 | - |
 | `sega/system1.cpp` | 27 | 24 | 24 | - |
 | `bally/balsente.cpp` | 23 | 23 | 0 | - |
-| `pacman/pacman.cpp` | 24 | 22 | 0 | 1 |
+| `pacman/pacman.cpp` | 24 | 22 | 0 | 10 |
 | `sega/segac2.cpp` | 22 | 22 | 0 | - |
 | `namco/namcos1.cpp` | 20 | 20 | 20 | - |
 | `snk/snk.cpp` | 20 | 20 | 20 | - |
@@ -82,7 +82,8 @@ falta a un juego concreto.
      [retrorecomp](https://github.com/Xalcker/retrorecomp), que es MIT y del mismo titular. Falta traerlos y compararlos con MAME. Para que el audio
      salga idéntico quizá convenga portar el YM2610 de MAME (ymfm, BSD-3-Clause), como se hizo con el YM2151.
    - **CPS2** se parece a CPS1 en el vídeo, pero su programa va cifrado y su sonido (QSound) no está en `nucleos/`.
-   - **La familia de Pac-Man** es la más barata para probar esta guía con un Z80: su placa ya está en `placas/namco-pacman`.
+   - **La familia de Pac-Man** ya entra sola ([lo que dio](#lo-que-dio-el-piloto-de-la-placa-de-pac-man)). A la que más le falta poco es Ms. Pac-Man: su
+     placa cambia todo el programa al leer unas direcciones, y eso pide bancos en el bus del Z80 y en su recompilador.
 2. **Dos CPU iguales como principales.** No piden un núcleo nuevo y abren más juegos que cualquier CPU de la tabla. Lo que falta está medido y en orden en
    [`placas/comun/README.md`](../placas/comun/README.md#dos-cpu-iguales).
 3. **El 6502,** la CPU nueva que más suma. El núcleo de `nes/` de retrorecomp sirve de base; le falta el modo decimal, que la NES no tiene.
@@ -133,7 +134,8 @@ Una CPU que no es la principal solo necesita la primera fila, y su nombre en `NU
 
 ## Una familia que se da de alta sola
 
-CPS1 lo hace: `tools/alta/auto.py SET` mide el juego en MAME, escribe lo suyo, corre las compuertas y da un veredicto. Para otra placa se llega así:
+CPS1 y la placa de Pac-Man lo hacen: `tools/alta/auto.py SET` mide el juego en MAME, escribe lo suyo, corre las compuertas y da un veredicto. Para
+otra placa se llega así:
 
 1. **Los dos primeros juegos, a mano.** Con uno no se sabe qué es de la placa y qué es del juego; el segundo lo enseña.
 2. **Lo que cambia de un juego a otro, en un solo archivo de datos** (`cps1_juego.h` define qué lleva y cada juego lo llena). Si hace falta código por
@@ -154,7 +156,9 @@ CPS1 lo hace: `tools/alta/auto.py SET` mide el juego en MAME, escribe lo suyo, c
    | `leve(texto)` | Si un fallo deja que el juego funcione |
    | `entorno(juego, roms)` | Las variables que piden las pruebas |
 
-6. **Un piloto que mida cuántos salen a la primera.** La muestra se fija antes de correr nada, y lo que se arregló gracias a ella no cuenta como acierto.
+6. **Las pruebas completas en los dos juegos hechos a mano, antes del piloto.** Una prueba escrita con un solo juego delante supone cosas de ese juego.
+   En la placa de Pac-Man, eso frenó a seis de los ocho que no entraron a la primera.
+7. **Un piloto que mida cuántos salen a la primera.** La muestra se fija antes de correr nada, y lo que se arregló gracias a ella no cuenta como acierto.
 
 Vale la pena cuando quedan muchos juegos por entrar. Los tres programas de CPS1 son unas 800 líneas, sin contar las pruebas ni los guiones de MAME: para una placa de tres o
 cuatro juegos sale mejor darlos de alta a mano.
@@ -174,3 +178,32 @@ Con lo arreglado entraron 18 juegos, todos iguales a MAME en estado, imagen y au
 - **Los fallos casi nunca fueron del juego.** Eran de la placa, del núcleo o de la herramienta, así que cada arreglo sirve para los que siguen.
 - **La herramienta no quita el trabajo de investigar;** lo deja en lo que nadie había visto. Repetir un alta, recompilar y comparar no piden a nadie.
 - **«Bueno» no quiere decir que alguien lo haya jugado.** Las pruebas ven que la partida es la de MAME, no que se pueda terminar.
+
+### Lo que dio el piloto de la placa de Pac-Man
+
+Diciembre de 2026, contra MAME 0.289, con Ponpoko dado de alta a mano para saber qué era de la placa y qué de Pac-Man:
+
+| Tanda | A la primera | Qué frenó a los demás |
+|---|---|---|
+| Nueve juegos elegidos antes de escribir la herramienta | 1 de 9 (Jump Shot) | A seis, las pruebas: la entrada ya pulsaba en el fotograma 0, dos semillas daban la misma palanca, un espejo del perro guardián sin vigilar y un modo de prueba mudo. A Birdiy, su mapa. A Crush Roller, una protección |
+
+Con lo arreglado, ocho de los nueve entraron en una segunda vuelta desde cero, iguales a MAME en estado, imagen y audio en todos sus sets, con partidas de
+30 000 cuadros: Birdiy, Eyes, Jump Shot, Lizard Wizard, Mr. TNT, Naughty Mouse, Pac-Man Plus y Woodpecker. Lo que se aprende:
+
+- **Un acierto bajo no dice que la placa esté mal.** En esos seis, el juego recompilado ya hacía lo mismo que MAME; fallaban las pruebas.
+- **Lo que un juego no usa no se ve al mirarlo.** Qué hace cada salida del latch y para dónde se mueven los sprites se miden con programas inventados
+  que corren en lugar del juego (`programa_del_latch` y `programa_de_los_sprites`, en `medir_juego.py`).
+- **Ocho juegos por unas 1250 líneas,** sin contar las pruebas. A mano, cada uno pedía sobre todo la ficha, los cables cruzados y los mandos, que es lo que
+  la herramienta mide en un par de minutos.
+
+De los demás candidatos con el mismo Z80 y el mismo sonido, no caben en la placa, según su mapa y sus lecturas en MAME:
+
+| Juego | Qué le falta a la placa |
+|---|---|
+| Ms. Pac-Man (`mspacman`) | Cambia todo el programa al leer unas direcciones, de 3 a 7 veces en 6000 cuadros: bancos en el bus y en el recompilador |
+| Crush Roller (`crush`) | En ocho de sus doce sets, el padre incluido, los interruptores contestan otra cosa según una protección |
+| `bwcasino`, `superabc` | Bancos de programa: el primero cambia de banco cientos de veces por segundo |
+| `mspactwin` | Las instrucciones van cifradas aparte de los datos |
+| `alibaba`, `clubpacm`, `jrpacman`, `numcrash` | Otro mapa de memoria |
+| `bigbucks`, `rocktrv2` | ROM de preguntas o una protección |
+| `shootbul` | Se juega con trackball |
