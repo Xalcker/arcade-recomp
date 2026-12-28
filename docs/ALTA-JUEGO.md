@@ -30,7 +30,10 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 9. **No se copia lo común.** Un chip o una CPU es un solo núcleo en `nucleos/`, y lo que es de toda placa está en `placas/comun/`. Lo
    que falte se agrega ahí, y se comprueba con un juego de cada placa que lo usa que las salidas no cambian («Qué se prueba»).
 
-## Qué necesita el flujo de ti
+## Qué necesita el flujo de quien da de alta el juego
+
+En este documento, en las fichas y en los `ESTADO.md` es «el usuario»: quien pide el alta, pone las ROM y revisa el resultado. En los juegos que ya
+están es el autor del repo.
 
 - El nombre del set padre en MAME (por ejemplo `ssriders`) y qué clones se quieren soportar.
 - Las ROMs en una carpeta fuera del repo (el flujo comprueba CRC y SHA-1 contra `mame -listxml`).
@@ -52,7 +55,7 @@ CPU principal y del driver de MAME:
 | **A. Placa existente** | Otros juegos del mismo driver ya comparten una de `placas/` | La tabla de sets (sale de la ficha) y lo que el juego tenga distinto | `juegos/ffight` en CPS1; `juegos/tmnt2` en `konami-tmnt2`; `juegos/ddragon` en `technos-ddragon`; `juegos/puckman` en `namco-pacman` |
 | **B. Placa propia** | Un 68000 o un Z80 de un driver que el repo no tiene | La placa: su mapa, sus chips, su vídeo y su mezcla. Lo demás es el chasis | Con un 68000, `juegos/snowbros`; `juegos/xmen` si trae chips de Konami. Con un Z80, `juegos/pengo` |
 | **C. La placa está en otro juego** | Un juego la tiene en su propia carpeta | Nada todavía: antes se lleva a `placas/`, en su propio PR ([`MUDAR-JUEGO.md`](MUDAR-JUEGO.md)), y luego es el camino A | `placas/konami-tmnt2`, que se juntó así |
-| **D. Sin esqueleto** | La CPU principal es otra | Con una CPU Konami o un 6809, la placa entera sobre el chasis, que ya los admite. Con cualquier otra, antes de escribir se decide contigo cómo se corre | `juegos/simpsons`, con una CPU Konami; `juegos/ddragon`, con un 6809 |
+| **D. Sin esqueleto** | La CPU principal es otra | Con una CPU Konami o un 6809, la placa entera sobre el chasis, que ya los admite. Con cualquier otra, antes de escribir se decide con el usuario cómo se corre | `juegos/simpsons`, con una CPU Konami; `juegos/ddragon`, con un 6809 |
 
 Si el informe se equivoca (dos placas distintas que comparten archivo en MAME), el camino se elige con `--placa`.
 
@@ -166,9 +169,9 @@ python -m unittest discover -s juegos/mijuego/tests -k las_partidas_son -v
 ### Cómo se trabaja cada una
 
 Cada compuerta corre todas sus pruebas y las de lo que cambió antes de cerrarse. (Con Pengo se probó correrlas una sola vez, después de G7, y el
-26 de diciembre de 2026 decidiste volver a esto. El 27 decidiste que la batería entera, con todos los juegos, corra solo cuando la pidas.)
+26 de diciembre de 2026 se volvió a esto. Desde el 27, la batería entera, con todos los juegos, corre solo cuando se pide.)
 
-**Las pruebas, solo al final, si lo pides al dar el alta** (como con Double Dragon II). Entonces G1 a G7 se escriben seguidas en una rama, con la
+**Las pruebas, solo al final, si se pide al dar el alta** (como con Double Dragon II). Entonces G1 a G7 se escriben seguidas en una rama, con la
 medida corta de cada una: el set padre contra MAME. Las pruebas completas, la partida larga, el validador y las de lo que cambió corren una sola
 vez, con todo escrito, y nada entra a `main` hasta que pasan. Conviene cuando la placa ya está y el juego cambia poco: con una placa nueva, un error de G2
 se arrastra hasta G7.
@@ -215,7 +218,7 @@ anota en `CON_TRAZA`, en su prueba, y se valida con otra semilla.
 
 ### De corrido: cuándo se fusiona y cuándo se para
 
-Las compuertas se corren una tras otra sin pedir confirmación (lo decidiste el 22 de diciembre de 2026). Cada una lleva su rama y su PR;
+Las compuertas se corren una tras otra sin pedir confirmación (decidido el 22 de diciembre de 2026). Cada una lleva su rama y su PR;
 se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
 
 - cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
@@ -232,7 +235,7 @@ que eso pide. Los demás no corren, y al final dice cuáles quedan pendientes. E
 | Lo que comparten varios: un núcleo, una placa, `placas/comun`, una herramienta o prueba común, cómo se compila o la ventana | Un juego de cada placa que lo usa: uno que ya esté elegido o, si no hay, el que lleva menos sets |
 | Un documento, una plantilla o el propio `tools/pruebas.py` | Nada más |
 
-Un cambio en CPS1 prueba un juego y no los 23; uno en el 68000, 4 y no 27; uno en `placas/comun/src`, 8 y no los 41 (lo decidiste el 27 de diciembre
+Un cambio en CPS1 prueba un juego y no los 23; uno en el 68000, 4 y no 27; uno en `placas/comun/src`, 8 y no los 41 (decidido el 27 de diciembre
 de 2026). **Lo que se deja de ver:** si lo compartido rompió un juego que no se eligió, no se sabe hasta que se compare ese. Si el cambio es para
 unos juegos en concreto, corre también las pruebas de esos.
 
@@ -271,7 +274,7 @@ archivo que recibe ([`mame_guardado.py`](../placas/comun/tests/mame_guardado.py)
 con lo guardado cierra una compuerta igual que otra. Cada carpeta de pruebas dice al final cuántas corridas de MAME tomó de ahí y cuántas fueron nuevas.
 Para que MAME corra otra vez, se quita la variable o se borra la carpeta del set. Lleva datos del juego: no va en el repo.
 
-**Solo se para a preguntarte si:**
+**Solo se para a preguntarle al usuario si:**
 
 - una diferencia toca el estado del juego, la imagen o el audio fuera de tolerancia (en audio, las cifras de G5);
 - hay que descargar algo;
@@ -279,9 +282,9 @@ Para que MAME corra otra vez, se quita la variable o se borra la carpeta del set
 - entraría código GPL u otra licencia restrictiva.
 
 Antes de acotar una diferencia se prueban los arreglos ya conocidos, que están en [`LECCIONES.md`](LECCIONES.md). Lo que quede acotado sin
-preguntarte, como una diferencia que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`.
+preguntar, como una diferencia que solo está en la pila, lleva «por aceptar» en la última columna de `ESTADO.md`.
 
-Al final hay una sola revisión tuya: juegas (sonido y mando) y aceptas o rechazas juntas las que estén por aceptar.
+Al final hay una sola revisión del usuario: juega (sonido y mando) y acepta o rechaza juntas las que estén por aceptar.
 
 ## La ficha
 
@@ -343,5 +346,5 @@ Un archivo por juego, `juegos/<id>/ESTADO.md`. Una fila por compuerta.
 | G1 CPU y ROM | en curso | | | | |
 ```
 
-Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada por ti o «por aceptar» hasta la
+Estados: `pendiente`, `en curso`, `hecha`, `acotada` (no se cumple, pero está explicada; aceptada por el usuario o «por aceptar» hasta la
 revisión final). La evidencia se escribe al cerrar la compuerta, no antes: así dos ramas seguidas no chocan en este archivo.

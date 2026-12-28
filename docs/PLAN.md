@@ -1,6 +1,7 @@
 # Plan: núcleos compartidos y multi-launcher de arcades
 
-Fases y riesgos del autor. Las mediciones y referencias son del 13 de diciembre de 2026; el estado de las fases está al 20 de diciembre de 2026 (ver «Estado»).
+Fases y riesgos del autor. Las mediciones y referencias son del 13 de diciembre de 2026; el estado de las fases está al 20 de diciembre de 2026 (ver «Estado»). Los enlaces a `simpsons-arcade-recomp` y
+`sunsetriders-arcade-recomp`, los repos de donde vinieron esos dos juegos, solo le abren al autor: son privados.
 
 ## Estado de partida
 
@@ -59,10 +60,10 @@ Fijadas el 20 de diciembre de 2026 con `main` de Sunset en `72e6216`, las ROM de
 
 Tomadas el 13 de diciembre de 2026:
 
-1. **Repo:** un monorepo privado (`Xalcker/arcade-recomp`, ya en GitHub como repo privado). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3. *El 21 de diciembre de 2026 Sunset entró al monorepo con su historial (`git subtree`), y Simpsons el 22.*
+1. **Repo:** un monorepo (`Xalcker/arcade-recomp`, que nació privado). Núcleos, launcher y juegos son carpetas del mismo repo. Simpsons y Sunset siguen en sus repos hasta la fase 3. *El 21 de diciembre de 2026 Sunset entró al monorepo con su historial (`git subtree`), y Simpsons el 22.*
 2. **Nombre:** `arcade-recomp`.
 3. **Licencia:** MIT. Nada de lo medido necesita código de SF2Recomp, así que no hace falta GPL. El código de terceros conserva su aviso (ymfm BSD-3-Clause, el port del K053260 de MAME BSD-3-Clause, Musashi MIT).
-4. **MAME:** dependencia de desarrollo, versión 0.289 fija, con los scripts en el repo y MAME fuera del repo. No se copia su código.
+4. **MAME:** dependencia de desarrollo, versión 0.289 fija, con los scripts en el repo y MAME fuera del repo. No se copia su código. *Después entraron ports de archivos suyos con licencia BSD-3-Clause, con su aviso: [cuáles](../README.md#licencia-y-código-de-terceros).*
 
 5. **Versión del K053260** que entra en el núcleo: la de Sunset. Decidida el 20 de diciembre de 2026 leyendo `k053260.cpp` de MAME 0.289 (ver [`INVENTARIO.md`](INVENTARIO.md)): coincide en todo lo comparado, y la de Simpsons se aparta en el pan, la posición inicial del ADPCM, apagar la tecla y el reinicio. Falta parametrizar el tamaño de la ROM.
 
@@ -81,7 +82,7 @@ El 68000 es de Sunset, no de Simpsons: la CPU principal de Simpsons es el Konami
 
 | Fase | Qué hace | Terminado cuando |
 |---|---|---|
-| 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por ti |
+| 0. Decisiones | Nombre, repo, licencia y si MAME es dependencia de desarrollo | Decididas por el autor |
 | 1. Oráculo | Cerrar o acotar [#1](https://github.com/Xalcker/simpsons-arcade-recomp/issues/1)–[#3](https://github.com/Xalcker/simpsons-arcade-recomp/issues/3) y unificar el formato de volcado en Simpsons y Sunset | Mismo formato en ambos; divergencia de Simpsons explicada. **Hecha** (13 de diciembre de 2026): formato en [`ORACULO.md`](ORACULO.md), comparador en `tools/oraculo/`, explicación en [`SIMPSONS-DIVERGENCIA.md`](SIMPSONS-DIVERGENCIA.md). Fusionada el 13 de diciembre de 2026 en `arcade-recomp`, Simpsons y Sunset. De los issues #1–#3 de Simpsons, el #2 está cerrado (Simpsons #11) y el #1 y el #3 están explicados y siguen abiertos en GitHub |
 | 2. Inventario | Comparar las copias de Z80, 68000, YM2151 y K053260 | Tabla de diferencias y licencias. **Hecha** (14 de diciembre de 2026; SingleStepTests del Z80 y del 68000 y comparación con `retrorecomp/shared` el 19 de diciembre; K053260 decidido el 20 de diciembre): [`INVENTARIO.md`](INVENTARIO.md) y los arneses de `tools/inventario/` |
 | 3. Núcleos | Z80 primero, luego 68000 y luego chips | Ambos juegos compilan con el núcleo compartido y pasan sus pruebas. **Empezada** (20 de diciembre de 2026): el K053260 común ya está en [`nucleos/k053260/`](../nucleos/k053260/PROCEDENCIA.md), idéntico a las copias de los dos juegos en las pruebas de equivalencia. **Sunset ya lo usa** ([Sunset #7](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/7): copia sin cambios en su repo, con el volcado y el audio idénticos a los de antes) y **Simpsons también** ([Simpsons #14](https://github.com/Xalcker/simpsons-arcade-recomp/pull/14): un adaptador sobre el núcleo que conserva su API; el volcado por cuadro, el vídeo y el audio salen idénticos, y el estado guardado cambia). Con eso, para el K053260 se cumple el criterio de la fase: los dos juegos compilan con el núcleo compartido y pasan sus pruebas. **El Z80 común** ya está en [`nucleos/z80/`](../nucleos/z80/PROCEDENCIA.md) (copia sin cambios de `retrorecomp/shared`, la misma que usa Sunset; 1 601 000 de las 1 604 000 SingleStepTests, y solo falla el orden de las escrituras de `EX (SP),HL`). **Los dos juegos ya lo usan** (20 de diciembre de 2026): Sunset movió su copia idéntica a `src/nucleos/z80/` ([Sunset #8](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/8)), y Simpsons lo adoptó quitando su Z80 propio y el recompilador de Z80, así que el Z80 corre interpretado en los dos ([Simpsons #15](https://github.com/Xalcker/simpsons-arcade-recomp/pull/15); sin coste medible en velocidad). Con eso, para el K053260 y el Z80 se cumple el criterio de la fase: los dos juegos compilan con el núcleo compartido y pasan sus pruebas. **El 68000 común** ya está en [`nucleos/m68k/`](../nucleos/m68k/PROCEDENCIA.md) (20 de diciembre de 2026): los siete archivos del 68000 de Sunset (idénticos a `retrorecomp/shared`, salvo el guardia de `M68K_INL` de `m68k_ops.h`, anotado como parche) y el arnés de las SingleStepTests; 1 000 058 de 1 000 058 en el intérprete y en el camino del código generado, y 103 comprobaciones propias sin ROM. **Sunset ya lo usa** ([Sunset #9](https://github.com/Xalcker/sunsetriders-arcade-recomp/pull/9)): movió su copia, idéntica, de `src/cpu/m68k/` a `src/nucleos/m68k/`, con `ctest` en 12 de 12 y el volcado por cuadro y el audio de `ssrun` idénticos byte a byte a los de antes; Simpsons no usa el 68000. Faltan los demás chips |
@@ -132,13 +133,13 @@ El `docs/PLAN-ORDEN.md` de retrorecomp midió lo que costó compartir `shared/` 
 - 26 cambios lógicos tocaron 2 o más repos, con 4,4 PR de media cada uno.
 - 36 PR (38 %) necesitaron un commit extra para volver a fijar el submódulo.
 
-Por eso pasaron a monorepo. Tu riesgo de «versiones fijadas» es real. La decisión de la fase 0 es monorepo o repos separados con tag fijo, y la segunda opción choca con la convención `<juego>-<plataforma>-recomp`. Matiz: en retrorecomp `shared/` cambiaba mucho; unos núcleos estables (Z80, 68000, ymfm) cambiarían menos.
+Por eso pasaron a monorepo. El riesgo de «versiones fijadas» es real. La decisión de la fase 0 es monorepo o repos separados con tag fijo, y la segunda opción choca con la convención `<juego>-<plataforma>-recomp`. Matiz: en retrorecomp `shared/` cambiaba mucho; unos núcleos estables (Z80, 68000, ymfm) cambiarían menos.
 
 ### 2. El launcher actual no sirve de base tal cual (fase 5)
 
 - `src/app/launcher_win32.c` (1051 líneas) es una ventana Win32 de un solo juego. Su `Config` lleva las acciones, los mods y el `game_set` de Simpsons. La ventana solo se construye en Windows: el único backend de plataforma es `platform_win32.c`.
 - Sunset no tiene launcher.
-- Alternas entre Windows y macOS, así que el launcher único debe correr en ambos.
+- El autor alterna entre Windows y macOS, así que el launcher único debe correr en ambos.
 - Retrorecomp ya tiene uno: `retrorecomp_gui.py` (GUI web local, solo biblioteca estándar de Python) con `shared/sistemas.json` como registro. Detecta el sistema por la cabecera de la ROM, y los arcades no la tienen. Habría que detectar por nombre y CRC del set de MAME, como ya hace `romsets.def` en Simpsons.
 - Un descriptor por juego necesitaría: id, sets de MAME con nombre y CRC (padre y clones), CPU y chips, receta de compilación, y opciones (jugadores, mods).
 - Para quien solo quiere jugar: LLVM-MinGW ocupa unos 943 MB descomprimido. Debe instalarse una sola vez y compartirse entre juegos.
@@ -169,7 +170,7 @@ La fase solo nombra Z80, 68000, YM2151 y K053260. Hay que agregar lo que ambos j
 - Cargador y verificador de sets (CRC32 en Simpsons; Sunset trae `sha1.c` en `src/common`).
 - Guardado de estado y rebobinado. *Corrección del 14 de diciembre: el guardado también existe en Sunset (`ss_estado.c`); el rebobinado es solo de Simpsons.*
 
-En Simpsons cada chip de vídeo tiene su archivo; en Sunset no hay archivos por chip de vídeo. Tus propios riesgos dicen que el trabajo grande fue vídeo y protecciones, así que esta parte pesa más que las CPU.
+En Simpsons cada chip de vídeo tiene su archivo; en Sunset no hay archivos por chip de vídeo. Los riesgos anotados dicen que el trabajo grande fue vídeo y protecciones, así que esta parte pesa más que las CPU.
 
 ### 5. TMNT como tercer juego es una prueba débil (fase 6)
 

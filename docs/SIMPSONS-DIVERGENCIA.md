@@ -5,7 +5,7 @@
 > explica la versión anterior y se queda como historia.
 
 Cierre de la fase 1 para los [issues 1 a 4](https://github.com/Xalcker/simpsons-arcade-recomp/issues) de
-`simpsons-arcade-recomp`. Mediciones del 13 de diciembre de 2026, con MAME 0.289 y los emisores v1 de
+`simpsons-arcade-recomp`, que es privado (sus enlaces solo le abren al autor). Mediciones del 13 de diciembre de 2026, con MAME 0.289 y los emisores v1 de
 [`ORACULO.md`](ORACULO.md) (3600 cuadros, mismo recorrido sin entradas). El issue 2 se corrigió y se midió de nuevo el
 14 de diciembre de 2026 (ver su sección): el desfase tenía dos causas, no una.
 

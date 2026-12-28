@@ -18,8 +18,8 @@ concurrency:        # otro push al mismo PR cancela la corrida anterior; en main
 
 jobs:
   pruebas:
-    # Mientras el repo sea privado gasta minutos de la cuenta: corre solo si alguien lo lanza a mano (`gh workflow run ci.yml --ref RAMA`).
-    # Si el repo pasa a público, corre en cada PR y en main sin tocar nada.
+    # En un repo público corre en cada PR y en main. En uno privado gasta minutos de la cuenta, así que ahí corre solo si alguien lo lanza a
+    # mano (`gh workflow run ci.yml --ref RAMA`)
     if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     strategy:
       fail-fast: false
