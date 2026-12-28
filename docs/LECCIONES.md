@@ -488,6 +488,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   «Solo si». Para probarlos todos no hace falta una partida por valor: `placas/comun/tests/interruptores.py` los mezcla y bastan tantas como
   valores tenga el que más tiene; los que dejan el juego quieto (congelar la imagen, el modo de prueba) van solos. Un interruptor que deja
   de valer se lee como 0 en MAME, aunque en la placa siga puesto donde estaba: para comparar, se pone en 0 en los dos lados.
+- *CPS1 con QSound.* **MAME solo nombra los bancos que tienen interruptores.** Estos juegos listan uno, del `DSWC`, y al quedar solo en la tabla
+  la placa lo tomaba por el `DSWA`: «Freeze» movía otro byte, también en el menú. Con los valores de fábrica no se ve, y en los juegos que
+  no leen los interruptores (`wof`) la prueba pasa igual. La tabla lleva todos los bancos desde el `DSWA`.
 - *Willow.* **Un interruptor inocente puede encender trucos.** Con «Game Mode» en prueba, los bits de las vidas y la vitalidad pasan a ser el
   turbo y la cámara lenta, y con los valores de fábrica se encienden los dos. Donde MAME lista ayudas que solo valen en ese modo, el modo no
   sale en el menú.
