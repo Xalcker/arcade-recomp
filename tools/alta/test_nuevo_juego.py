@@ -123,6 +123,7 @@ class Informe(unittest.TestCase):
         self.assertEqual([(d, n) for d, n, _ in i.chips], [("er5911_8", "er5911"), ("k053246", "k053247"), ("kaneko_pandora", None),
                                                            ("m68000", "m68k"), ("ym9999", None)])
         self.assertEqual(i.nuevos, ["er5911_8", "k053246", "ym9999"])
+        self.assertEqual([nuevo_juego.nucleo_de(d) for d in ("93c46_8", "qsound_hle", "93c46_16")], ["er5911", "qsound", None])
         self.assertRegex(i.texto(), r"kaneko_pandora +no está en nucleos/; lo tiene la placa de snowbros\n")
         self.assertRegex(i.texto(), r"ym9999 +FALTA: ")
 
@@ -214,7 +215,8 @@ class Escribir(unittest.TestCase):
             with open(os.path.join(d, "ffight_juego.c"), "w", encoding="utf-8") as f:
                 f.write(juego)
             incluir = [os.path.join(RAIZ, "placas", "cps1", "src")] + compuertas.chasis.INCLUIR
-            incluir += [os.path.join(RAIZ, "nucleos", n) for n in ("bus", "m68k", "m68k_irq", "m68k_placa", "okim6295", "remuestreo", "ym2151", "z80")]
+            incluir += [os.path.join(RAIZ, "nucleos", n) for n in ("bus", "kabuki", "m68k", "m68k_irq", "m68k_placa", "okim6295", "remuestreo",
+                                                                   "ym2151", "z80")]
             r = subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-fsyntax-only"] + [x for i in incluir for x in ("-I", i)] +
                                [os.path.join(d, "ffight_juego.c")], capture_output=True, encoding="utf-8", errors="replace")
             self.assertEqual((r.returncode, r.stderr), (0, ""))

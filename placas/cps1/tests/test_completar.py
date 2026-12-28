@@ -60,6 +60,10 @@ class Completar(unittest.TestCase):
         texto = completar.cambiar(ficha, self.nuevos(ficha, ("demo demob", "0x32", "0x0401", "0xFC"), ("democ", "CPS1_SIN", "0", "0xFE")))
         self.assertIn("contesta 0x0401 en su registro 0x32 en `demo`, `demob`; no contesta ninguna identificación en `democ`", texto)
         self.assertIn("A 0xFF, B 0xFC y C 0x9F en `demo`, `demob`; A 0xFF, B 0xFE y C 0x9F en `democ`", texto)
+        # y si contestan lo mismo, aunque sus perfiles difieran en otra cosa, una sola vez
+        texto = completar.cambiar(ficha, self.nuevos(ficha, ("demo", "0x32", "0x0401", "0xFC"), ("demob", "0x32", "0x0401", "0xFC")))
+        self.assertIn("contesta 0x0401 en su registro 0x32 (medido", texto)
+        self.assertIn("A 0xFF, B 0xFC y C 0x9F.\n", texto)
 
     def test_el_mapa_dice_donde_van_los_jugadores_3_y_4(self):
         self.assertEqual(completar.mapa_con_extras(PERFIL), completar.MAPA_68000)
@@ -68,6 +72,31 @@ class Completar(unittest.TestCase):
         self.assertIn("| 0x800178 | Entradas de P4: joystick, botones 1 y 2, moneda y Start |\n  | 0x800180-0x80018F |", cuatro)
         cierre = completar.mapa_con_extras(".extra = { 0x176, 0x178 }, .extra_cierre = 0x174,")
         self.assertIn("| 0x800174 | Bloqueo de monedas de P3 y P4 |\n  | 0x800176 |", cierre)
+
+    def test_la_placa_qsound(self):
+        roms = [inventado.rom("p", b"p" * 64, "maincpu", 0)]
+        chips = (inventado.M68K, inventado.Z80, ("audio", "qsound", "QSound (HLE)", "60000000"))
+        maquinas = comun.leer_xml(inventado.xml(inventado.maquina("demo", roms, chips=chips, dispositivos=("m68000", "z80", "93c46_8", "qsound_hle"),
+                                                                 driver="capcom/cps1.cpp")))[1]
+        ficha = nuevo_juego.ficha_desde_mame.generar_ficha("0.289", maquinas, "demo")
+        juego = (PERFIL % ("demo", "0x32", "0x0401", "0xFC")).replace(
+            ".es = {", ".kabuki = &cps1_kabuki_4, .z80_abierto = 1,\n .es = { .extra = { 0x71C000, 0x71C002 }, .extra_b3 = 1, .extra_cierre = 0x71C004,")
+        medido = completar.lo_que_se_midio(DESCRIBE, PILAS, CABECERA + "# region comun_1 audio c000 1000\n# region comun_2 audio f000 1000\n")
+        texto = completar.cambiar(ficha, completar.renglones("demo", ficha, medido, completar.perfiles(juego), juego))
+        campos = comun.parsear_ficha(texto)[1]
+        self.assertEqual([c for c, _ in comun.CAMPOS if comun.PENDIENTE in campos.get(c, "")], [])
+        mapa = [x.split("|")[1].strip() for x in campos["CPU principal"].splitlines() if x.startswith("  | 0x")]
+        self.assertEqual(mapa, sorted(mapa))
+        self.assertEqual(mapa[-9:], ["0x900000-0x92FFFF", "0xF00000-0xF0FFFF", "0xF18000-0xF19FFF", "0xF1C000", "0xF1C002", "0xF1C004", "0xF1C006",
+                                     "0xF1E000-0xF1FFFF", "0xFF0000-0xFFFFFF"])
+        self.assertIn("| La ROM del Z80 como viene, cifrada", texto)
+        self.assertIn("moneda y Start; el botón 3, en 0x800000 |", texto)
+        self.assertNotIn("Latches de sonido", texto)
+        self.assertIn("cps1_qsound.h`", campos["CPU de sonido y chips"])
+        self.assertIn("EEPROM (128 bytes) sale borrada", campos["Almacenamiento"])
+        self.assertIn("`comun_1` y `comun_2`", campos["Regiones del oráculo"])
+        self.assertIn("La ROM del Z80, que este juego no deja leer", completar.mapa_con_extras(juego.replace(".z80_abierto = 1,", "")))
+        self.assertIn("La placa tiene una EEPROM", "".join(completar.del_readme(3, 2, True).values()))
 
     def test_la_pila_arriba_del_todo_y_fuera_de_la_ram(self):
         for cabecera, dice in (("# irq main 10\n# region ram_baja_sin_pila main ff0000 ff00\n", "nace en 0x1000000 y no bajó"),

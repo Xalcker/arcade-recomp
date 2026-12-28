@@ -2,12 +2,19 @@
  * El volcado del oráculo en CPS1. Ver cps1_oraculo.h y docs/ORACULO.md.
  */
 #include "cps1_oraculo.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 
 static const OraculoObserva OBSERVA[] = {
     { 'W', "main",  0x800000, 0x8001FF, 0 },
     { 'R', "main",  0x800000, 0x8001FF, 256 },      /* «primeras 256» lecturas de la E/S: el estado inicial */
     { 'W', "audio", 0xF000,   0xF00F,   0 },        /* solo con sonido */
+};
+static const OraculoObserva OBSERVA_QSOUND[] = {
+    { 'W', "main",  0x800000, 0x8001FF, 0 },
+    { 'R', "main",  0x800000, 0x8001FF, 256 },
+    { 'W', "main",  CPS1_QS_MONEDAS, CPS1_QS_EEPROM + 1u, 0 },
+    { 'W', "audio", 0xD000,   0xD003,   0 },        /* el QSound y el banco */
 };
 
 static struct { u16 a; u8 dato; } luego[2];     /* escrituras del Z80 del cuadro que va a empezar (una instrucción) */
@@ -48,11 +55,15 @@ int cps1_oraculo_abrir(Cps1 *g, const char *ruta, const char *juego, const char 
     OraculoForma f = {
         .juego = juego, .set = set, .nivel = 2, .vector = rom32(g, 4u * (VEC_AUTO1 + 1)),
         .entrada = "moneda 1 en los fotogramas 100-102 de cada 500, Start 1 en los 130-132 y P1 con la regla de la ficha",
-        .observa = OBSERVA, .n_observa = g->son ? 3 : 2,
+        .observa = g->qs ? OBSERVA_QSOUND : OBSERVA, .n_observa = g->qs ? 4 : g->son ? 3 : 2,
     };
     oraculo_region(&f, "ram", "main", CPS1_RAM_BASE, CPS1_RAM_TAM, g->ram, 1);
     oraculo_region(&f, "video", "main", CPS1_VRAM_BASE, CPS1_VRAM_TAM, g->vram, 1);
     if (g->son) oraculo_region(&f, "zram", "audio", 0xD000, CPS1_ZRAM_TAM, g->son->zram_foto, 1);
+    if (g->qs) {        /* las que comparten las dos CPU: entre la foto y la muestra no las toca nadie */
+        oraculo_region(&f, "comun_1", "audio", 0xC000, CPS1_QS_RAM_TAM, g->qs->ram[0], 1);
+        oraculo_region(&f, "comun_2", "audio", 0xF000, CPS1_QS_RAM_TAM, g->qs->ram[1], 1);
+    }
     tramos_sin_pila(&f, g);
     n_luego = 0;
     return oraculo_abrir(ruta, &f, g, max_cuadros);

@@ -39,6 +39,7 @@ ni el tamaño de la estructura, para que la placa que mida la escritura interna 
 - **TMNT2** (`juegos/tmnt2/`, G2): desde el 20 de diciembre de 2026.
 - **Sunset Riders** (`juegos/ssriders/`): desde el 21 de diciembre de 2026, cuando entró al repo; compila esta carpeta y su copia se borró.
 - **X-Men** (`juegos/xmen/`) y, desde el 26 de diciembre de 2026, **Simpsons** (`juegos/simpsons/`), que hasta entonces usaba otra, la de su repo.
+- **Las placas CPS1 con QSound** (`placas/cps1/`): la 93C46, desde el 28 de diciembre de 2026.
 
 ## Pruebas
 

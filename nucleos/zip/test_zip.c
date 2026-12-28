@@ -5,7 +5,7 @@
  *   test_zip maltratar ARCHIVO TEMPORAL CAMBIO
  *                                          lo corta en cada sitio (CAMBIO «cortar») o le cambia cada byte (XOR con CAMBIO, en
  *                                          hexadecimal): tiene que rechazarlo o leerlo bien, sin salirse
- *   test_zip buscar CARPETA TAM CRC SET... busca en CARPETA/SET.zip, en ese orden
+ *   test_zip buscar CARPETA TAM CRC SET... busca en CARPETA/SET.zip, en ese orden. Con «chip/archivo», en los del dispositivo
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,7 +70,7 @@ static int buscar(const char *carpeta, uint32_t tam, uint32_t crc, char **set, i
     Zips z;
     zips_empezar(&z, carpeta);
     for (int i = 0; i < n; i++)
-        if (zips_agregar(&z, set[i])) return 1;
+        if (zips_agregar_dispositivo(&z, set[i]) || (!strchr(set[i], '/') && zips_agregar(&z, set[i]))) return 1;
     uint8_t *d = malloc(tam ? tam : 1);
     if (!d) return 1;
     const int esta = zips_leer(&z, tam, crc, NULL), leido = zips_leer(&z, tam, crc, d);

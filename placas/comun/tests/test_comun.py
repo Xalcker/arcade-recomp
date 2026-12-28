@@ -101,7 +101,8 @@ class Tablas(unittest.TestCase):
                     self.assertLessEqual(pide, set(tiene))
                     for r in s["roms"]:
                         otros = {n for n, tam, crc in todos if (tam, crc) == (r["tam"], r["crc"])} - {r["nombre"]}
-                        self.assertEqual(r.get("tambien", []), sorted(otros))
+                        de_chip = sets_desde_ficha.comun.otros_nombres_de_dispositivo(r["nombre"])
+                        self.assertEqual(r.get("tambien", []), sorted(otros) + de_chip)
                         self.assertLessEqual({tiene[r["nombre"], r["tam"], r["crc"]].merge} - {None, "", r["nombre"]}, otros)
                     for r in (tiene[k] for k in set(tiene) - pide):
                         self.assertTrue(r.estado == "nodump" or r.region not in placa.REGIONES, "%s: falta %s" % (s["set"], r.nombre))

@@ -348,6 +348,7 @@ void CPU_AL_ATENDER(Placa *g, int nivel)
     p->proximo = 0;
     p->atendidas[nivel & 7]++;
     if (p->fijo.al_atender) p->fijo.al_atender(g, nivel);
+    if (plan_placa.atendida) plan_placa.atendida(g, fin_iack);
     if (!oraculo_activo) return;
     if (plan_placa.volcado_iack) plan_placa.volcado_iack(g, fin_iack);
     oraculo_irq(g, nivel);

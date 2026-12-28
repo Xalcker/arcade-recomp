@@ -308,15 +308,26 @@ int zips_agregar(Zips *z, const char *nombre)
 {
     for (int i = 0; i < z->n; i++)
         if (!strcmp(z->nombre[i], nombre)) return 0;
-    const size_t n = (size_t)z->n + 1;
-    const char **nombres = realloc(z->nombre, n * sizeof *nombres);
+    const size_t n = (size_t)z->n + 1, largo = strlen(nombre) + 1;
+    char **nombres = realloc(z->nombre, n * sizeof *nombres);
     if (nombres) z->nombre = nombres;
     Zip *zip = realloc(z->zip, n * sizeof *zip);
     if (zip) z->zip = zip;
-    if (!nombres || !zip) return 1;
+    char *suyo = nombres && zip ? malloc(largo) : NULL;
+    if (!suyo) return 1;
+    memcpy(suyo, nombre, largo);
     memset(&z->zip[z->n], 0, sizeof *zip);
-    z->nombre[z->n++] = nombre;
+    z->nombre[z->n++] = suyo;
     return 0;
+}
+
+int zips_agregar_dispositivo(Zips *z, const char *archivo)
+{
+    char nombre[80];
+    const char *fin = strchr(archivo, '/');
+    if (!fin) return 0;
+    snprintf(nombre, sizeof nombre, "../%.*s", (int)(fin - archivo), archivo);
+    return zips_agregar(z, nombre + 3) || zips_agregar(z, nombre);
 }
 
 static void anotar(Zips *z, int i, const char *mal)
@@ -347,7 +358,10 @@ int zips_leer(Zips *z, uint32_t tam, uint32_t crc, uint8_t *datos)
 
 void zips_libre(Zips *z)
 {
-    for (int i = 0; i < z->n; i++) zip_cerrar(&z->zip[i]);
+    for (int i = 0; i < z->n; i++) {
+        zip_cerrar(&z->zip[i]);
+        free(z->nombre[i]);
+    }
     free(z->nombre);
     free(z->zip);
     memset(z, 0, sizeof *z);

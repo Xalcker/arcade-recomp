@@ -103,7 +103,25 @@ int main(int argc, char **argv)
         OK(arcade_juego.servicio(m) == 0);
     }
     OK(!arcade_juego.error(m));
-    OK(arcade_juego.nv(m, otra, n2) == 0);      /* estos juegos no tienen memoria no volátil */
+
+    /* la EEPROM, en los que la tienen: el juego la ha llenado, reiniciar no la toca y vuelve al encender; sin nada guardado, borrada */
+    static uint8_t nv[256], nv2[sizeof nv], borrada[sizeof nv];
+    memset(borrada, 0xFF, sizeof borrada);
+    const size_t nn = arcade_juego.nv(m, nv, sizeof nv);
+    if (nn) {
+        OK(memcmp(nv, borrada, nn));
+        OK(arcade_juego.nv(m, nv2, nn - 1) == 0);
+        arcade_juego.reiniciar(m);
+        OK(arcade_juego.nv(m, nv2, sizeof nv2) == nn && !memcmp(nv, nv2, nn));
+        nv[nn / 2] ^= 0x5A;
+        arcade_juego.encender(m, nv, nn);
+        OK(arcade_juego.nv(m, nv2, sizeof nv2) == nn && !memcmp(nv, nv2, nn));
+        arcade_juego.encender(m, nv, nn - 1);
+        OK(arcade_juego.nv(m, nv2, sizeof nv2) == nn && !memcmp(borrada, nv2, nn));
+    }
+    arcade_juego.encender(m, NULL, 0);
+    correr(m, 0, 100);
+    OK(imagen_crc(m) == portada);
     arcade_juego.reiniciar(m);
     correr(m, 0, 100);
     OK(imagen_crc(m) == portada);

@@ -12,6 +12,7 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 #include "cps1_video.h"
 #include "crc32.h"
@@ -840,6 +841,206 @@ static void estado(void)
     cps1_sonido_destruir(&g);
 }
 
+/* --- La placa QSound (cps1_qsound.h): programas inventados para su Z80, sin cifrar --- */
+
+static void con_qsound(const u8 *programa, size_t n)
+{
+    placa_de("ffight");
+    g.maquina = &cps1_qsound;
+    OK(cps1_qsound_crear(&g, 0x30000) == 0 && g.qs->voces_tam == 0x40000 && g.qs->rom.mascara == 0x3FFFF);
+    memcpy(g.zrom, programa, n);
+    cps1_qsound_descifrar(&g, NULL);
+}
+
+static u16 leer_en(u64 ciclo, u32 a) { g.cyc = ciclo; return m68k_rd16(&g, a); }
+static void escribir_en(u64 ciclo, u32 a, u16 v) { g.cyc = ciclo; m68k_wr16(&g, a, v); }
+
+/* Los cortes que no dependen de nadie, a 12 MHz: la IRQ del Z80, cada 48000 ciclos, y en cada cuadro de 201216, la línea 0 en el 16896 y el fin del
+ * vblank en el 29184. Lo que una CPU escribe en la RAM común no llega a la otra hasta el siguiente */
+static void qsound_ram_comun(void)
+{
+    /* DI ; LD SP,$D000 ; bucle: LD A,($C000) ; LD ($F000),A ; JR bucle */
+    static const u8 P[] = { 0xF3, 0x31, 0x00, 0xD0, 0x3A, 0x00, 0xC0, 0x32, 0x00, 0xF0, 0x18, 0xF8 };
+    enum { MIA = 0xF18000, SUYA = 0xF1E000 };
+    con_qsound(P, sizeof P);
+    escribir_en(100000, MIA, 0xAB42);
+    OK(g.qs->ram[0][0] == 0x42 && leer_en(100100, MIA) == 0xFF42);
+    OK(leer_en(143999, SUYA) == 0xFF00 && leer_en(144000, SUYA) == 0xFF42);
+    escribir_en(150000, MIA, 0x0043);
+    OK(leer_en(191999, SUYA) == 0xFF42 && leer_en(192000, SUYA) == 0xFF43);
+    escribir_en(201300, MIA, 0x0044);                                   /* el cuadro siguiente: 201216 + 16896 y 201216 + 29184 */
+    OK(leer_en(218111, SUYA) == 0xFF43 && leer_en(218112, SUYA) == 0xFF44);
+    escribir_en(218200, MIA, 0x0045);
+    OK(leer_en(230399, SUYA) == 0xFF44 && leer_en(230400, SUYA) == 0xFF45);
+    /* y donde el 68000 acaba de reconocer su IRQ */
+    escribir_en(250000, MIA, 0x0046);
+    cps1_qsound_atender(&g, 260000);
+    OK(leer_en(259999, SUYA) == 0xFF45 && leer_en(260100, SUYA) == 0xFF46);
+
+    /* cada byte va en la mitad baja de una palabra; la otra no se guarda */
+    escribir_en(260200, 0xF19FFE, 0x1277);
+    OK(g.qs->ram[0][0xFFF] == 0x77);
+    g.cyc = 260300;
+    m68k_wr8(&g, 0xF18002, 0x99);
+    m68k_wr8(&g, 0xF18005, 0x98);
+    OK(g.qs->ram[0][1] == 0 && g.qs->ram[0][2] == 0x98 && m68k_rd8(&g, 0xF18005) == 0x98 && m68k_rd8(&g, 0xF18004) == 0xFF);
+    OK(g.unmapped == 0);
+    OK(leer_en(260400, 0xF1A000) == 0 && g.unmapped == 1);
+    cps1_sonido_destruir(&g);
+    OK(g.qs == NULL && m68k_rd16(&g, MIA) == 0 && g.unmapped == 2);     /* sin ella, ahí no hay nada */
+}
+
+/* La IRQ del Z80, que se suelta sola; el banco, y si el chip está listo */
+static void qsound_z80(void)
+{
+    /* IM 1 ; LD SP,$D000 ; EI ; bucle: LD A,($8000) ; LD ($C001),A ; LD A,($D007) ; LD ($C002),A ; JR bucle
+     * $38: LD HL,$C000 ; INC (HL) ; LD A,(HL) ; LD ($D003),A ; EI ; RET */
+    static const u8 P[] = { 0xED, 0x56, 0x31, 0x00, 0xD0, 0xFB, 0x3A, 0x00, 0x80, 0x32, 0x01, 0xC0, 0x3A, 0x07, 0xD0, 0x32, 0x02, 0xC0, 0x18, 0xF2 };
+    static const u8 IRQ[] = { 0x21, 0x00, 0xC0, 0x34, 0x7E, 0x32, 0x03, 0xD0, 0xFB, 0xC9 };
+    con_qsound(P, sizeof P);
+    memcpy(g.zrom + 0x38, IRQ, sizeof IRQ);
+    cps1_qsound_descifrar(&g, NULL);
+    for (int b = 0; b < 6; b++) g.zrom[0x10000 + 0x4000 * b] = (u8)(0xB0 + b);
+    /* cada una se pide en un corte y se atiende en el tramo que sigue: con la cuarta recién pedida, van tres */
+    cps1_sonido_hasta(&g, 4 * 48000);
+    OK(g.qs->est_irq == 3 && g.qs->ram[0][0] == 3 && g.qs->banco == 3 && g.qs->ram[0][1] == 0xB3);
+    cps1_sonido_hasta(&g, 6 * 48000);
+    OK(g.qs->ram[0][0] == 5 && g.qs->ram[0][1] == 0xB5);
+    cps1_sonido_hasta(&g, 7 * 48000);                                   /* no hay sexto banco: MAME se queda en el primero */
+    OK(g.qs->ram[0][0] == 6 && g.qs->banco == 0 && g.qs->ram[0][1] == 0xB0);
+    OK(g.qs->muestras > 6 * 96 && g.qs->est_chip > 0);                  /* 24038 por segundo */
+    /* las mezclas son 50 por segundo: tras 25 ms ya se oyó una, de 961 muestras */
+    OK(cps1_sonido_audio(&g, muestras, 16384) == 961 && cps1_sonido_audio(&g, muestras, 16384) == 0);
+    cps1_sonido_destruir(&g);
+
+    /* con clave, el Z80 lee sus instrucciones de una forma y sus datos de otra; el 68000, la ROM como viene, si el set lo deja */
+    con_qsound(P, sizeof P);
+    cps1_qsound_descifrar(&g, &cps1_kabuki_1);
+    OK(!memcmp(g.qs->crudo, P, sizeof P) && memcmp(g.qs->codigo, P, sizeof P) && memcmp(g.zrom, P, sizeof P));
+    OK(memcmp(g.qs->codigo, g.zrom, CPS1_QS_FIJA));
+    OK(m68k_rd16(&g, 0xF00000) == 0);
+    g.qs->abierta = 1;
+    OK(m68k_rd16(&g, 0xF00000) == 0xFFED && m68k_rd16(&g, 0xF00002) == 0xFF56);
+    cps1_sonido_destruir(&g);
+}
+
+/* Las tres líneas de la EEPROM: manda `n` bits, el primero el más alto, y devuelve los que contesta mientras tanto */
+static u32 eeprom(u32 bits, int n)
+{
+    u32 r = 0;
+    while (n--) {
+        const u16 di = bits >> n & 1;
+        m68k_wr16(&g, CPS1_QS_EEPROM, (u16)(0x80 | di));
+        m68k_wr16(&g, CPS1_QS_EEPROM, (u16)(0xC0 | di));
+        r = r << 1 | (m68k_rd16(&g, CPS1_QS_EEPROM) & 1);
+    }
+    return r;
+}
+
+static void soltar_eeprom(void)
+{
+    m68k_wr16(&g, CPS1_QS_EEPROM, 0);
+    g.cyc += 100000;                                    /* más que los 1750 us de una escritura */
+}
+
+static void qsound_eeprom_y_jugadores(void)
+{
+    static const u8 P[] = { 0x18, 0xFE };               /* JR $ */
+    con_qsound(P, sizeof P);
+    u8 *ee = cps1_qsound_eeprom(&g);
+    OK(ee && ee[5] == 0xFF);
+    if (!ee) return;
+    eeprom(0x260, 10);                                  /* EWEN: 1 00 11xxxxx */
+    soltar_eeprom();
+    eeprom(1u << 17 | 1u << 15 | 5u << 8 | 0xA6, 18);   /* WRITE: 1 01 0000101 10100110 */
+    soltar_eeprom();
+    OK(ee[5] == 0xA6);
+    eeprom(1u << 9 | 2u << 7 | 5, 10);                  /* READ: 1 10 0000101 */
+    OK(eeprom(0, 8) == 0xA6);
+    soltar_eeprom();
+
+    Cps1Placa cuatro = *g.placa;
+    OK(m68k_rd16(&g, CPS1_QS_J3) == 0x00FF && m68k_rd16(&g, CPS1_QS_J4) == 0x00FF);     /* sin ellos */
+    cuatro.extra[0] = CPS1_QS_J3 - CPS1_ES_BASE;
+    cuatro.extra[1] = CPS1_QS_J4 - CPS1_ES_BASE;
+    cuatro.extra_cierre = CPS1_QS_MONEDAS - CPS1_ES_BASE;
+    cuatro.extra_abre[0] = 0x02;
+    cuatro.extra_abre[1] = 0x08;
+    g.placa = &cuatro;
+    cps1_pulsar(&g, 2, CPS1_DER | CPS1_B3, 1);
+    cps1_pulsar(&g, 3, CPS1_ARR | CPS1_B3, 1);
+    OK(m68k_rd16(&g, CPS1_QS_J3) == 0x00FE && m68k_rd16(&g, CPS1_QS_J4) == 0x00F7 && es(0x00) == 0xFFFF);
+    cuatro.extra_b3 = 1;                                /* el botón 3, en los bits que sobran de IN1 */
+    OK(es(0x00) == 0x7F7F && m68k_rd16(&g, CPS1_QS_J3) == 0x00FE);
+    cps1_pulsar_monedas(&g, 4 | 8, 1);
+    m68k_wr16(&g, CPS1_QS_MONEDAS, 0x0008);
+    cps1_es_vblank(&g);
+    OK(m68k_rd16(&g, CPS1_QS_J3) == 0x00FE && m68k_rd16(&g, CPS1_QS_J4) == 0x00B7);
+    m68k_wr16(&g, CPS1_QS_MONEDAS, 0x0002);
+    cps1_es_vblank(&g);
+    OK(m68k_rd16(&g, CPS1_QS_J3) == 0x00BE && m68k_rd16(&g, CPS1_QS_J4) == 0x00F7);
+    OK(g.unmapped == 0);
+    cps1_sonido_destruir(&g);
+}
+
+/* El estado: la EEPROM, las RAM comunes y dónde iba el Z80. Seguir tras cargarlo es como haber seguido */
+static void qsound_estado(void)
+{
+    /* DI ; LD HL,$C000 ; bucle: LD A,(HL) ; LD ($D001),A ; LD ($D002),A ; INC (HL) ; JR bucle */
+    static const u8 P[] = { 0xF3, 0x21, 0x00, 0xC0, 0x7E, 0x32, 0x01, 0xD0, 0x32, 0x02, 0xD0, 0x34, 0x18, 0xF6 };
+    char err[200];
+    con_qsound(P, sizeof P);
+    cps1_qsound_eeprom(&g)[9] = 0x5A;
+    cps1_sonido_hasta(&g, 700000);
+    const u32 programa = cps1_estado_programa(&g);
+    size_t n0, n1, n2;
+    u8 *antes = foto_estado(programa, &n0);
+    cps1_sonido_hasta(&g, 1500000);
+    u8 *despues = foto_estado(programa, &n1);
+    cps1_qsound_eeprom(&g)[9] = 0;
+    Cps1QSound *qs = g.qs;
+    const u8 *voces = g.qs->voces;
+    OK(leer_estado(programa, antes, n0, err, sizeof err) == 0);
+    OK(g.qs == qs && g.qs->voces == voces && g.qs->codigo[0] == P[0] && cps1_qsound_eeprom(&g)[9] == 0x5A);
+    cps1_sonido_hasta(&g, 1500000);
+    u8 *otra = foto_estado(programa, &n2);
+    OK(n2 == n1 && !memcmp(otra, despues, n1) && g.qs->aud_n > 961);
+    free(antes);
+    free(despues);
+    free(otra);
+    cps1_sonido_destruir(&g);
+}
+
+/* Un set con ROM de voces lleva esta placa en vez de la otra. La de su DSP está con las del set, a secas */
+static void qsound_cargador(const char *dir)
+{
+    const u32 a = crc32_calcular(bytes_a, TAM), b = crc32_calcular(bytes_b, TAM);
+    const RomTrozo todas[] = {
+        { "p.bin", 0, TAM, a, sha_a, CPS1_REG_PROG, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "g.bin", 0, TAM, b, sha_b, CPS1_REG_GFX, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "p.bin", 0, TAM, a, sha_a, CPS1_REG_Z80, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "g.bin", 0, TAM, b, sha_b, CPS1_REG_VOCES, ROM_LINEAL, 0, 0, TAM, 32 },
+        { "chip/d.bin", 0, TAM, a, sha_a, CPS1_REG_DSP, ROM_LINEAL, 0, 0, TAM, 0 },
+    };
+    const ArcadeSet sets[] = { GAME_SIN_ROMS("1992", juego, NULL, cps1_qsound, 3, 2, 0, "Nadie", "Un juego") };
+    const ArcadeSets roms = { "juego", sets, ROM_N(sets), todas, ROM_N(todas), NULL, 0, NULL, 0 };
+    const Cps1Perfil perfil = { .sets = "juego", .es = { CPS1_ES_3_BOTONES(0x20, 4) }, .kabuki = &cps1_kabuki_2, .z80_abierto = 1,
+                                .video = { .cpsb = &cps1_b04, .mapa = &cps1_stf29 } };
+    const Cps1Juego juego = { &roms, 64, &perfil, 1 };
+    char ruta[1024], err[1200];
+    memset(&g, 0, sizeof g);
+    OK(cps1_cargar_set(&g, &juego, dir, "juego", err, sizeof err) == 1 && strstr(err, "d.bin") && !g.qs && !g.son);
+    snprintf(ruta, sizeof ruta, "%s/d.bin", dir);
+    escribir(ruta, bytes_a, TAM);
+    OK(cps1_cargar_set(&g, &juego, dir, "juego", err, sizeof err) == 0);
+    OK(g.qs && !g.son && g.maquina == &cps1_qsound);
+    if (!g.qs) return;
+    OK(g.qs->voces_tam == 64 && !g.qs->voces[31] && !memcmp(g.qs->voces + 32, bytes_b, TAM) && !memcmp(g.qs->dsp, bytes_a, TAM));
+    OK(g.qs->abierta && !memcmp(g.qs->crudo, bytes_a, TAM) && memcmp(g.zrom, bytes_a, TAM) && memcmp(g.qs->codigo, g.zrom, TAM));
+    cps1_liberar(&g);
+    OK(!g.qs);
+}
+
 /* --- Vídeo (cps1_video.h): gráficos y RAM de vídeo inventados --- */
 
 #define GFX_TAM 0x600000u           /* como los de sf2 */
@@ -1200,6 +1401,11 @@ int main(int argc, char **argv)
     cuadros_y_volcado(argv[1]);
     sonido(argv[1]);
     estado();
+    qsound_ram_comun();
+    qsound_z80();
+    qsound_eeprom_y_jugadores();
+    qsound_estado();
+    qsound_cargador(argv[1]);
     botones();
     tres_y_cuatro_jugadores();
     video(argv[1]);

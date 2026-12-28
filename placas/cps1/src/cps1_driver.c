@@ -8,6 +8,7 @@
 #include "cps1_estado.h"
 #include "cps1_load.h"
 #include "cps1_placa.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 #include "cps1_video.h"
 #ifdef CPS1_CON_RECOMP
@@ -55,28 +56,33 @@ mal:
 
 int cps1_drv_recompilado(const void *p) { return ((const Maquina *)p)->usar_recomp; }
 
-/* CPS1 (sin EEPROM en estos juegos) no tiene memoria no volátil: los récords se pierden al apagar, como en la placa */
+/* Solo la placa QSound tiene memoria que se conserva, su EEPROM. En las demás los récords se pierden al apagar, como en la original. Sin nada
+ * guardado está borrada, y el juego la llena al arrancar */
 void cps1_drv_encender(void *p, const uint8_t *nv, size_t n)
 {
-    (void)nv;
-    (void)n;
+    u8 *ee = cps1_qsound_eeprom(&((Maquina *)p)->g);
+    if (ee && nv && n == CPS1_QS_NV_TAM) memcpy(ee, nv, n);
+    else if (ee) memset(ee, 0xFF, CPS1_QS_NV_TAM);
     cps1_drv_reiniciar(p);
 }
 
 size_t cps1_drv_nv(const void *p, uint8_t *dst, size_t max)
 {
-    (void)p;
-    (void)dst;
-    (void)max;
-    return 0;
+    const u8 *ee = cps1_qsound_eeprom(&((Maquina *)p)->g);
+    if (!ee || max < CPS1_QS_NV_TAM) return 0;
+    memcpy(dst, ee, CPS1_QS_NV_TAM);
+    return CPS1_QS_NV_TAM;
 }
 
-/* El interruptor de prueba es del gabinete: ni reiniciar la placa ni cargar un estado lo mueven */
+/* El interruptor de prueba es del gabinete: ni reiniciar la placa ni cargar un estado lo mueven. La EEPROM guarda lo suyo */
 void cps1_drv_reiniciar(void *p)
 {
     Maquina *m = p;
     const int prueba = m->g.prueba;
+    u8 guardado[CPS1_QS_NV_TAM];
+    const size_t n = cps1_drv_nv(m, guardado, sizeof guardado);
     cps1_encender(&m->g);
+    if (n) memcpy(cps1_qsound_eeprom(&m->g), guardado, n);
     m->g.prueba = prueba;
 }
 
@@ -147,6 +153,7 @@ int cps1_drv_estado_cargar(void *p, const uint8_t *src, size_t n, char *err, siz
     if (estado_placa_leer(&e, src, n, err, errn)) return 1;
     m->g.prueba = prueba;
     if (m->g.son) m->g.son->aud_leidas = m->g.son->aud_n;       /* sin el sonido que quedaba por sacar */
+    if (m->g.qs) m->g.qs->aud_leidas = m->g.qs->aud_n;
     return 0;
 }
 

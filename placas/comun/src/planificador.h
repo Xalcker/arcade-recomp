@@ -80,6 +80,7 @@ typedef struct {
     int (*irq_abierta)(const struct PLACA *g, int nivel);
     void (*fin)(struct PLACA *g);               /* al terminar el cuadro: lo que la placa lleva con retraso */
     void (*alarma)(struct PLACA *g);            /* cuando llega el ciclo que se pidió con plan_alarma */
+    void (*atendida)(struct PLACA *g, uint64_t fin_iack);       /* al reconocer una IRQ, con el ciclo en que termina */
     /* 1: la CPU cuenta cada acceso en su ciclo y el bus usa PLAN_AL_DIA. Lo de la primera línea de un cuadro se hace al terminar el
      * anterior, antes de `fin`: la instrucción que cruza de uno a otro ya lo ve hecho */
     int exacta;

@@ -10,6 +10,8 @@
  * Dos piratas (sf2m10 y sf2ceupl) tienen además RAM en 0xE00000-0xEFFFFF y en 0xFEFF00-0xFEFFFF, sin espejos (medido
  * en MAME).
  *
+ * Los últimos juegos llevan otra placa de sonido, que ocupa 0xF00000-0xF1FFFF (cps1_qsound.h).
+ *
  * La única interrupción es la de vblank, de nivel 2 (cps1_placa.h). El dibujo del CPS-A y el CPS-B está en cps1_video.h, y
  * el sonido (Z80, YM2151 y OKI), en cps1_sonido.h.
  */
@@ -62,6 +64,7 @@ enum {
 struct Cps1Placa;               /* cps1_es.h */
 struct Cps1VideoCfg;            /* cps1_video.h */
 struct Cps1Sonido;              /* cps1_sonido.h */
+struct Cps1QSound;              /* cps1_qsound.h */
 
 typedef struct Cps1 {
     M68k cpu;                   /* registros del 68000 */
@@ -103,7 +106,9 @@ typedef struct Cps1 {
     u16  paleta[CPS1_PALETA_TAM];       /* la del CPS-B: se copia de la RAM de vídeo al escribir su base */
     u16  obj[CPS1_OBJ_PALABRAS];        /* la tabla de sprites copiada en el último vblank */
 
-    struct Cps1Sonido *son;     /* cps1_sonido.h; lo reserva el cargador. NULL: sin sonido */
+    /* El sonido, que reserva el cargador: uno de los dos, o los dos a NULL si no lo hay */
+    struct Cps1Sonido *son;     /* con el YM2151 y el OKI (cps1_sonido.h) */
+    struct Cps1QSound *qs;      /* con el QSound, y lo que viene en su placa (cps1_qsound.h) */
 
     /* Tiempo (cps1_placa.h) */
     Planificador plan;          /* el cuadro y la IRQ (placas/comun) */

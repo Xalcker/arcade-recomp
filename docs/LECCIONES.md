@@ -57,6 +57,10 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *Mr. TNT.* **La entrada de prueba no toca nada en el fotograma 0.** Un guion de MAME pulsa a partir del primer fin de cuadro, y `<id>run` ya
   pulsaba desde el encendido. Mr. TNT y Lizard Wizard leen los mandos antes de ese primer cuadro, así que todas sus comparaciones diferían en
   un evento, y nada más.
+- *Warriors of Fate.* **Dos corridas de MAME en la misma carpeta no encienden igual.** MAME deja la EEPROM en `nvram/<set>/` de la carpeta desde la
+  que corre, y la segunda la encuentra llena: el arranque es otro y todo lo que sigue también. Parecía un error de la placa (capturas distintas
+  desde el arranque) y era de la prueba. Cada corrida va en una carpeta nueva o borra antes `nvram`. El segundo encendido, con la EEPROM que dejó el
+  primero, se compara a propósito en su propia prueba.
 - *Mr. TNT.* **Comparar volcados no puede cargarlos enteros.** Toca el perro guardián unas 300 veces por cuadro: su partida larga tiene millones
   de eventos, `oraculo.py` los guardaba como objetos y llegó a 8 GB, con el equipo sin memoria. Ahora empareja cada flujo al leerlo.
 
@@ -182,6 +186,14 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   bajas, y el mismo botón en otro lado. Con `P1 Up` o `Coin 1`, un solo guion de MAME sirve para todos.
 - *Birdiy.* **Un registro con espejos se vigila en todos ellos.** El juego borra 64 bytes desde 0x50C0, que son 64 toques al perro guardián, y el
   guion de MAME solo contaba el primero: parecía que sobraban 63 toques en el recompilado.
+- *Warriors of Fate.* **Con RAM común entre dos CPU, importa dónde corta MAME cada tramo.** MAME corre una CPU hasta el fin del tramo y luego la
+  otra; lo que una escribe, la otra lo ve en el tramo siguiente. Si los cortes son los mismos, el volcado sale idéntico sin correr las dos ciclo a
+  ciclo. En las placas QSound de CPS1 son cuatro: cada IRQ del Z80 (250 por segundo), la línea 0, el fin del vblank y el fin del reconocimiento de
+  la IRQ del 68000. Una IRQ del Z80 se pide en un corte y se atiende en el tramo siguiente. Los de cada placa se encuentran anotando en MAME, en
+  cada acceso a la RAM común, el ciclo de las dos CPU.
+- *Warriors of Fate.* **La ROM de un dispositivo no está en el set.** La del QSound (`dl-1425.bin`) va en `qsound.zip`. En la ficha y en la tabla
+  se llama `qsound/dl-1425.bin`, y el cargador y `arcade` buscan también en `qsound.zip` o en la carpeta `qsound/`, con las demás o junto a la del
+  juego.
 
 ## Recompilación (G3)
 
@@ -441,8 +453,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   cosa, y ahí le tocó a los 46 s: `plan_mandos` (`placas/comun/src/planificador.h`) sirve a cualquier placa.
 - *TMNT2.* **Los récords:** se comprueba si el juego escribe en la EEPROM, contando sus operaciones y comparando la que deja MAME al
   salir (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
-- *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
-  puntajes se pierde al apagar, como en la placa. No hay nada que persistir.
+- *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 sin QSound declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
+  puntajes se pierde al apagar, como en la placa. No hay nada que persistir. Los de QSound sí llevan una EEPROM (93C46), que se guarda, y para
+  darla por buena no basta comparar lo que deja: se enciende otra vez con ella, en MAME y en el recompilado, y se comparan los dos volcados.
 - *Pac-Man.* **Una partida grabada, sin escribir una IA a los dos lados:** si el juego es determinista, basta un archivo con lo que hace
   la palanca (`tests/partida.txt`, una letra cada 8 fotogramas). Lo lee el chasis de los dos lados: `RunPlaca.letras` y `run_letra` en
   `<id>run --partida`, y `E.partida` en el Lua de MAME; el juego solo dice qué pulsa cada letra. La encontró un

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "cps1_load.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 
 const Cps1Perfil *cps1_perfil(const Cps1Juego *j, const char *set)
@@ -26,6 +27,8 @@ static void regiones(Cps1 *g, RomRegion r[CPS1_REGIONES])
     r[CPS1_REG_GFX]  = (RomRegion){ g->gfx, g->gfx_tam };
     r[CPS1_REG_Z80]  = (RomRegion){ g->zrom, sizeof g->zrom };
     r[CPS1_REG_OKI]  = (RomRegion){ g->oki, sizeof g->oki };
+    r[CPS1_REG_VOCES] = g->qs ? (RomRegion){ g->qs->voces, g->qs->voces_tam } : (RomRegion){ NULL, 0 };
+    r[CPS1_REG_DSP]   = g->qs ? (RomRegion){ g->qs->dsp, sizeof g->qs->dsp } : (RomRegion){ NULL, 0 };
 }
 
 int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char *set, char *err, size_t errn)
@@ -45,7 +48,8 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     g->maquina = s->maquina;
     g->gfx = malloc(j->gfx_tam);
     if (p->ram_extra) g->ext = calloc(CPS1_EXT_TAM + CPS1_EXT2_TAM, 1);
-    if (!g->gfx || (p->ram_extra && !g->ext) || cps1_sonido_crear(g)) {
+    const u32 voces = roms_fin(j->roms, s, CPS1_REG_VOCES);
+    if (!g->gfx || (p->ram_extra && !g->ext) || (voces ? cps1_qsound_crear(g, voces) : cps1_sonido_crear(g))) {
         snprintf(err, errn, "sin memoria");
         cps1_liberar(g);
         return 1;
@@ -57,6 +61,10 @@ int cps1_cargar_set(Cps1 *g, const Cps1Juego *j, const char *carpeta, const char
     if (roms_cargar(j->roms, carpeta, set, r, CPS1_REGIONES, err, errn)) {
         cps1_liberar(g);
         return 1;
+    }
+    if (voces) {
+        g->qs->abierta = p->z80_abierto;
+        cps1_qsound_descifrar(g, p->kabuki);
     }
     /* sin ROM de voces, MAME deja la región en FF */
     if (!roms_fin(j->roms, s, CPS1_REG_OKI)) memset(g->oki, 0xFF, sizeof g->oki);

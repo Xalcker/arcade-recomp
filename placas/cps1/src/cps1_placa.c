@@ -6,6 +6,7 @@
 #include "cps1_es.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 #include "cps1_video.h"
 
@@ -35,4 +36,6 @@ static void vblank(Cps1 *g)
     cps1_es_vblank(g);
 }
 
-const PlanPlaca plan_placa = { .vblank = vblank, .volcado = cps1_oraculo_despues, .volcado_iack = cps1_sonido_foto };
+const PlanPlaca plan_placa = {
+    .vblank = vblank, .atendida = cps1_qsound_atender, .volcado = cps1_oraculo_despues, .volcado_iack = cps1_sonido_foto,
+};

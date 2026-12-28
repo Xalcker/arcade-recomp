@@ -14,6 +14,9 @@
  *
  * Lo que no esté suelto se busca, por su tamaño y su CRC-32, en carpeta/<set>.zip: el del set, el del padre y los de los demás. Así valen
  * los sets «merged», «split» y «non-merged» de MAME (nucleos/zip/zip.h).
+ *
+ * Un archivo que se llama «qsound/dl-1425.bin» es de un dispositivo de MAME, no del set: se busca igual y, además, en qsound/ y en qsound.zip,
+ * tanto dentro de la carpeta como junto a ella.
  */
 #ifndef ROMS_H
 #define ROMS_H

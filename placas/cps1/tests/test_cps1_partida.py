@@ -16,6 +16,7 @@ que aquí se comprueba que cada set aguanta la partida, que P1 gana combates y q
 """
 import concurrent.futures
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -216,6 +217,8 @@ class Comparador(Base):
             sonido = audio_distinto(suyo + ".wav", nuestro + ".wav")
             fallas += [sonido] if sonido else []
             if capturas:
+                # Esta también enciende con la EEPROM borrada, no con la que dejó la otra
+                shutil.rmtree(os.path.join(d, "nvram"), ignore_errors=True)
                 m = self.mame_con(juego, s, d, "captura.lua",
                                   dict(entrada, MAME_CADA=str(CADA), MAME_CUADROS=str(fotogramas)),
                                   "-snapshot_directory", sus_fotos, *sin_girar(juego))

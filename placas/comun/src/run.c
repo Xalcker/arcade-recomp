@@ -667,7 +667,10 @@ int main(int argc, char **argv)
     oraculo_cerrar(g.cuadros);
     if (f_irq) fclose(f_irq);
     if (f_wd) fclose(f_wd);
-    if (nvram_sale) fallos |= guardar(nvram_sale, run_placa.nvram(&g), run_placa.nvram_tam);
+    if (nvram_sale) {
+        const uint8_t *nv = run_placa.nvram(&g);
+        fallos |= nv ? guardar(nvram_sale, nv, run_placa.nvram_tam) : falla("el set %s no tiene EEPROM", op.set);
+    }
     if (ram_final) fallos |= guardar(ram_final, g.ram, sizeof g.ram);
     if (t) fallos |= guardar_traza(t);
     if (fallos) return 1;

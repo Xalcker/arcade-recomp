@@ -133,7 +133,7 @@ gh workflow run ci.yml --ref MI-RAMA
 
 Un commit con `[skip ci]` en el mensaje lo apaga: no lo pongas.
 
-[`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
+[`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio), y la 93C46 de 8 bits, que habla el mismo protocolo con otros comandos. Pruebas: 66 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio, y en la 93C46, ERASE, WRAL y lo que tarda en grabar).
 
 ```powershell
 python -m unittest discover -s nucleos/er5911 -p "test_*.py"
@@ -229,7 +229,7 @@ El vídeo (CPS-A y CPS-B) está en `placas/cps1/src/cps1_video.c`, port de `cps1
 build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --png CARPETA --cada 100
 ```
 
-El sonido (Z80, YM2151 y OKI MSM6295) está en `placas/cps1/src/cps1_sonido.c`. Con `--wav` se guarda el audio a 48 000 Hz, que sale igual, muestra a muestra, al que graba MAME con `-wavwrite`:
+El sonido (Z80, YM2151 y OKI MSM6295) está en `placas/cps1/src/cps1_sonido.c`, y el de las placas con QSound (Z80 cifrado, QSound y las dos RAM que comparte con el 68000), en `cps1_qsound.c`: la placa usa uno u otro según las ROM que traiga el set. Con `--wav` se guarda el audio a 48 000 Hz, que sale igual, muestra a muestra, al que graba MAME con `-wavwrite`:
 
 ```powershell
 build/sf2/sf2run RUTA/roms/sf2 --frames 3000 --wav audio.wav
@@ -243,6 +243,10 @@ build/sf2/sf2run RUTA/roms/sf2 --pelear --seed 12 --frames 18000 --png CARPETA -
 ```
 
 [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md): el OKI MSM6295 (cuatro voces ADPCM), port a C de MAME (BSD-3-Clause).
+
+[`nucleos/qsound/`](nucleos/qsound/PROCEDENCIA.md): el QSound de Capcom (DL-1425: 16 voces PCM y 3 ADPCM en estéreo, con eco), port a C de MAME (BSD-3-Clause). Necesita la ROM del chip, `dl-1425.bin`, que en MAME va aparte, en `qsound.zip`.
+
+[`nucleos/kabuki/`](nucleos/kabuki/PROCEDENCIA.md): el descifrado del Z80 con programa cifrado de Capcom, port a C de MAME (BSD-3-Clause).
 
 [`nucleos/msm5205/`](nucleos/msm5205/PROCEDENCIA.md): el OKI MSM5205 (una voz ADPCM a la que la placa le pone cada nibble), escrito aquí. La cuenta del ADPCM, que comparte con el MSM6295, está en [`nucleos/oki_adpcm/`](nucleos/oki_adpcm/PROCEDENCIA.md), port a C de MAME (BSD-3-Clause).
 
@@ -369,6 +373,8 @@ El código de este repo es [MIT](LICENSE). Estas partes son ports a C de otros p
 | [`nucleos/k054539/`](nucleos/k054539/PROCEDENCIA.md) y [`nucleos/k054321/`](nucleos/k054321/PROCEDENCIA.md) | MAME, `k054539.cpp` y `k054321.cpp` | Olivier Galibert |
 | [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md) | MAME, `okim6295.cpp` | Mirko Buffoni, Aaron Giles |
 | [`nucleos/oki_adpcm/`](nucleos/oki_adpcm/PROCEDENCIA.md) | MAME, `okiadpcm.cpp` | Andrew Gardner, Aaron Giles |
+| [`nucleos/qsound/`](nucleos/qsound/PROCEDENCIA.md) | MAME, `qsoundhle.cpp` | superctr, Valley Bell |
+| [`nucleos/kabuki/`](nucleos/kabuki/PROCEDENCIA.md) | MAME, `kabuki.cpp` | Nicola Salmoria |
 | [`nucleos/remuestreo/`](nucleos/remuestreo/PROCEDENCIA.md) | MAME, `resampler.cpp` | Olivier Galibert |
 | [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md) (los datos) | MAME, el microcódigo del 68000 | Olivier Galibert |
 | `placas/cps1/src/cps1_video.c` y `juegos/<id>/src/<id>_juego.c` de `ffight`, `sf2`, `sf2ce`, `sf2hf` y `sfzch` | MAME, `cps1_v.cpp` | Paul Leaman |

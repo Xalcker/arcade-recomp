@@ -63,6 +63,7 @@ static u16 in1(const Cps1 *g)
     const int botones = g->placa->botones;
     unsigned visibles = g->placa->changer ? 0xFFu : botones ? (0x10u << botones) - 1 : 0x7Fu;
     unsigned v = (g->pulsado[0] & visibles) | (g->pulsado[1] & visibles) << 8;
+    if (g->placa->extra_b3) v |= (g->pulsado[2] & CPS1_B3) << 1 | (g->pulsado[3] & CPS1_B3) << 9;
     return (u16)~v;
 }
 
@@ -103,7 +104,7 @@ static u16 cpsb_leer(const Cps1 *g, int reg)
     const Cps1Placa *p = g->placa;
     if (p->in2_forma != CPS1_IN2_NADA && p->cpsb + reg == p->in2) return in2(g);
     for (int k = 0; k < 2; k++)
-        if (p->extra[k] && p->cpsb + reg == p->extra[k]) return extra(g, 2 + k);
+        if (p->extra[k] && p->cpsb + (u32)reg == p->extra[k]) return extra(g, 2 + k);
     if (reg == p->id_reg) return p->id;
     if (reg == p->mul[2] || reg == p->mul[3]) {
         u32 producto = (u32)g->cps_b[p->mul[0] / 2] * g->cps_b[p->mul[1] / 2];
@@ -122,7 +123,10 @@ u16 cps1_es_leer(const Cps1 *g, u32 desp)
     int reg = en_cpsb(p, desp);
     if (reg >= 0) return cpsb_leer(g, reg);
     if (p->in2_forma != CPS1_IN2_NADA && desp == p->in2) return in2(g);      /* IN2 fuera del CPS-B */
-    return 0;
+    if (desp >= CPS1_ES_TAM)
+        for (int k = 0; k < 2; k++)
+            if (p->extra[k] == desp) return extra(g, 2 + k);
+    return desp < CPS1_ES_TAM ? 0 : 0xFF;       /* en la placa QSound, el sitio de un jugador que no hay */
 }
 
 static void combinar(u16 *reg, u16 dato, u16 mascara) { *reg = (u16)((*reg & ~mascara) | (dato & mascara)); }
@@ -150,7 +154,7 @@ void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
     const Cps1VideoCfg *v = g->video;
     if (reg >= 0) {
         combinar(&g->cps_b[reg / 2], dato, mascara);
-        if (p->extra_cierre && p->cpsb + reg == p->extra_cierre && (mascara & 0x00FF)) g->ctl_extra = (u8)dato;
+        if (p->extra_cierre && p->cpsb + (u32)reg == p->extra_cierre && (mascara & 0x00FF)) g->ctl_extra = (u8)dato;
     }
     else if (desp >= 0x30 && desp < 0x38) { if (mascara & 0xFF00) g->ctl_monedas = (u8)(dato >> 8); }
     else if (desp >= 0x100 && desp < 0x140) cps_a_escribir(g, (desp - 0x100) / 2, dato, mascara);
@@ -159,4 +163,5 @@ void cps1_es_escribir(Cps1 *g, u32 desp, u16 dato, u16 mascara)
     else if (v && desp >= v->cpsa2 && desp < (u32)v->cpsa2 + v->cpsa2_tam)
         cps_a_escribir(g, (desp - v->cpsa2) / 2, dato, mascara);
     else if (v && v->capas2 && desp == v->capas2) combinar(&g->cps_b[0x14 / 2], dato, mascara);
+    else if (p->extra_cierre && desp == p->extra_cierre && (mascara & 0x00FF)) g->ctl_extra = (u8)dato;     /* en la placa QSound */
 }

@@ -17,6 +17,8 @@
  *
  * Audio: el altavoz de la placa es mono, a 48000 Hz, mezclado como MAME (YM2151 izquierdo y derecho a 0,35 y OKI a 0,30, con su
  * remuestreador, nucleos/remuestreo, 50 veces por segundo).
+ *
+ * Los últimos juegos llevan otra placa de sonido (cps1_qsound.h). La placa CPS1 no lo distingue: las funciones de aquí sirven para la que haya.
  */
 #ifndef CPS1_SONIDO_H
 #define CPS1_SONIDO_H

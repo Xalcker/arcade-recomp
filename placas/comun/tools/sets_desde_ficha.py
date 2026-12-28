@@ -14,8 +14,8 @@ tamaños, CRC-32, SHA-1 y desplazamientos de sus archivos. Lo que no trae lo dic
 
   CABECERA     el .h de la placa con sus regiones y sus máquinas
   NOMBRE       el ArcadeSets de C que se define
-  MAQUINA      la ArcadeMaquina de C de todos los sets, o maquina(hz, giro): la de un juego cuya CPU principal va a ese reloj y cuya pantalla
-               va girada esos grados
+  MAQUINA      la ArcadeMaquina de C de todos los sets, o maquina(hz, giro, chips): la de un juego cuya CPU principal va a ese reloj, cuya
+               pantalla va girada esos grados y que lleva además esos chips, por su etiqueta en MAME
   REGIONES     {región de la ficha: (constante de C, modo de carga)}; lo que no está aquí no se pide
   ARCHIVO      (opcional) el .c, con %s para el id; si no, %s_sets.c
   COMUNES      (opcional) True: los trozos que llevan todos los sets van una sola vez
@@ -105,15 +105,16 @@ def ruta_de(juego, placa):
     return os.path.join(RAIZ, "juegos", juego, "src", getattr(placa, "ARCHIVO", "%s_sets.c").replace("%s", juego))
 
 
-def maquina_de(juego, placa, cpu, video):
-    """El nombre en C de la máquina del juego. `cpu` y `video` son los campos «CPU principal» y «Vídeo» de su ficha."""
+def maquina_de(juego, placa, cpu, video, chips):
+    """El nombre en C de la máquina del juego. `cpu`, `video` y `chips` son los campos «CPU principal», «Vídeo» y «CPU de sonido y chips» de su
+    ficha."""
     if not hasattr(placa, "maquina"):
         return placa.MAQUINA
     reloj = re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz", cpu, re.MULTILINE)
     giro = re.search(r"^- Pantalla .* rotación (\d+),", video, re.MULTILINE)
     if not reloj or not giro:
         raise SystemExit("%s: la ficha no dice el reloj de la CPU principal o la rotación de la pantalla" % juego)
-    return placa.maquina(int(reloj.group(1)), int(giro.group(1)))
+    return placa.maquina(int(reloj.group(1)), int(giro.group(1)), re.findall(r"^- .* \(`(\w+)`, \w+\): ", chips, re.MULTILINE))
 
 
 def tabla_en_c(filas):
@@ -152,8 +153,10 @@ def sin_volcado(placa, roms):
 
 
 def otros_nombres(r, sets):
-    """Con qué otros nombres busca el cargador ese archivo: los que lleva en los demás sets."""
-    return sorted({o.nombre for _, roms in sets.values() for o in roms if (o.tam, o.crc) == (r.tam, r.crc)} - {r.nombre})
+    """Con qué otros nombres busca el cargador ese archivo: los que lleva en los demás sets. El de un dispositivo, además, a secas y junto a la
+    carpeta (placas/comun/src/roms.c)."""
+    suyos = {o.nombre for _, roms in sets.values() for o in roms if (o.tam, o.crc) == (r.tam, r.crc)} - {r.nombre}
+    return sorted(suyos) + comun.otros_nombres_de_dispositivo(r.nombre)
 
 
 def generar_json(juego, placa):
@@ -246,7 +249,7 @@ def generar(juego, placa):
         out += ["/* Los que llevan todos los sets */", "static const RomTrozo comunes[] = {"] + comunes + ["};", ""]
     for s in nombres:
         out += ["static const RomTrozo t_%s[] = {" % s] + [f for f in filas[s] if f not in comunes] + ["};", ""]
-    maquina = maquina_de(juego, placa, campos["CPU principal"], campos["Vídeo"])
+    maquina = maquina_de(juego, placa, campos["CPU principal"], campos["Vídeo"], campos["CPU de sonido y chips"])
     game = []
     for s in nombres:
         t = tabla[s]

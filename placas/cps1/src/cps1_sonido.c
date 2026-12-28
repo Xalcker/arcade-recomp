@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "cps1_oraculo.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 #include "z80_ops.h"
 
@@ -26,11 +27,13 @@ void cps1_sonido_destruir(Cps1 *g)
 {
     free(g->son);
     g->son = NULL;
+    cps1_qsound_destruir(g);
 }
 
 void cps1_sonido_encender(Cps1 *g)
 {
     Cps1Sonido *s = g->son;
+    cps1_qsound_encender(g);
     if (!s) return;
     memset(s, 0, sizeof *s);
     z80_reset(&s->z80);
@@ -102,6 +105,7 @@ static void mezclar(Cps1 *g, u64 k)
 size_t cps1_sonido_audio(Cps1 *g, int16_t *dst, size_t max)
 {
     Cps1Sonido *s = g->son;
+    if (g->qs) return cps1_qsound_audio(g, dst, max);
     if (!s) return 0;
     if (s->aud_n - s->aud_leidas > CPS1_AUD_ANILLO) s->aud_leidas = s->aud_n - CPS1_AUD_ANILLO;    /* se pierde lo viejo */
     size_t n = 0;
@@ -216,6 +220,7 @@ static u8 memoria(const Cps1 *g, u16 a)
 
 uint8_t z80_read(Cps1 *g, uint16_t a)
 {
+    if (g->qs) return cps1_qsound_z80_leer(g, a);
     if (a >= 0xF000u && a < 0xF010u) return chips_leer(g, a);
     if (!(a < 0xC000u || (a >= 0xD000u && a < 0xD800u))) g->son->est_sin_dispositivo++;
     return memoria(g, a);
@@ -223,7 +228,8 @@ uint8_t z80_read(Cps1 *g, uint16_t a)
 
 void z80_write(Cps1 *g, uint16_t a, uint8_t v)
 {
-    if (a >= 0xD000u && a < 0xD800u) {
+    if (g->qs) cps1_qsound_z80_escribir(g, a, v);
+    else if (a >= 0xD000u && a < 0xD800u) {
         Cps1Sonido *s = g->son;
         if (s->ram_escritas < 2) {
             s->ram_escrita[s->ram_escritas].dir = (u16)(a - 0xD000u);
@@ -235,9 +241,11 @@ void z80_write(Cps1 *g, uint16_t a, uint8_t v)
     else if (a >= 0xC000u) g->son->est_sin_dispositivo++;      /* escribir en la ROM no hace nada */
 }
 
-uint8_t z80_in(Cps1 *g, uint16_t puerto) { (void)puerto; g->son->est_sin_dispositivo++; return 0; }
+static void sin_puertos(Cps1 *g) { ++*(g->qs ? &g->qs->est_sin_dispositivo : &g->son->est_sin_dispositivo); }
 
-void z80_out(Cps1 *g, uint16_t puerto, uint8_t v) { (void)puerto; (void)v; g->son->est_sin_dispositivo++; }
+uint8_t z80_in(Cps1 *g, uint16_t puerto) { (void)puerto; sin_puertos(g); return 0; }
+
+void z80_out(Cps1 *g, uint16_t puerto, uint8_t v) { (void)puerto; (void)v; sin_puertos(g); }
 
 /* --- Ejecución --- */
 
@@ -291,12 +299,14 @@ static void correr(Cps1 *g, u64 limite)
 
 void cps1_sonido_hasta(Cps1 *g, u64 ciclo)
 {
+    cps1_qsound_al_dia(g, ciclo);
     if (g->son) correr(g, ciclo_z80(g->son, ciclo));
 }
 
 void cps1_sonido_vblank(Cps1 *g)
 {
     Cps1Sonido *s = g->son;
+    cps1_qsound_al_dia(g, g->plan.inicio);
     if (!s) return;
     /* Sin llegar al vblank: la instrucción que cruce el instante de la foto tiene que ejecutarse dentro de ella */
     if (g->plan.inicio > MARGEN_VBLANK) cps1_sonido_hasta(g, g->plan.inicio - MARGEN_VBLANK);
@@ -315,9 +325,12 @@ static u64 corte_de_mame(const Cps1Sonido *s, u64 ciclo68)
     return entero && (double)resto < atraso ? entero - 1 : entero;
 }
 
+#define HASTA_EL_VECTOR 18u     /* ciclos del 68000 que pasan hasta que lo lee */
+
 void cps1_sonido_foto(Cps1 *g, u64 ciclo)
 {
     Cps1Sonido *s = g->son;
+    cps1_qsound_al_dia(g, ciclo + HASTA_EL_VECTOR);     /* si entre tanto hay otro corte, vale ese */
     if (!s) return;
     /* MAME para al Z80 ahí aunque esté a media instrucción: en la foto no van las escrituras que empiezan después, y en el
      * volcado las de los chips son ya del cuadro siguiente. Las de la RAM son ciclos M de 3 ciclos, seguidos */
@@ -326,7 +339,7 @@ void cps1_sonido_foto(Cps1 *g, u64 ciclo)
      * lleva el Z80 hasta él antes de la muestra. Medido en partidas de catorce juegos: a 17,998 ciclos lo parte (willow) y a 21,36 ya
      * no (dynwar); 18 es el menor que lo cumple */
     u64 vence = opm_temp_siguiente(&s->temp);
-    if (vence > s->corte && vence <= corte_de_mame(s, ciclo + 18u)) s->corte = vence;
+    if (vence > s->corte && vence <= corte_de_mame(s, ciclo + HASTA_EL_VECTOR)) s->corte = vence;
     correr(g, s->corte);
     memcpy(s->zram_foto, s->zram, sizeof s->zram_foto);
     for (int i = s->ram_escritas - 1; i >= 0; i--)

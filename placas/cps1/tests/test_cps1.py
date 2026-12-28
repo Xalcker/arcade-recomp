@@ -46,6 +46,8 @@ NUCLEOS = os.path.join(RAIZ, "nucleos")
 SOLO = os.environ.get("CPS1_JUEGOS", "").split()
 JUEGOS = [j for j in chasis.juegos_de("cps1") if not SOLO or j in SOLO]
 LUA = os.path.join(PLACA, "mame", "volcar_regiones.lua")
+# Las que deja, con cada placa de sonido
+REGIONES_DE_MAME = (["audiocpu", "gfx", "maincpu", "oki"], ["audiocpu", "codigo", "dsp", "gfx", "maincpu", "qsound"])
 # Direcciones sin dispositivo ni efectos, fuera de la E/S
 LECTURAS = "400000,7ffffe,800200,8ffffe,930000,a00000,f00000,fefffe"
 # Lo que el 68000 lee en la ventana de ROM y no es la ROM: chips de protección de cuatro hackeos (medido en MAME 0.289;
@@ -70,20 +72,20 @@ def sin_volcado(juego, s):
         _, _, sets, _ = comun.parsear_ficha(f.read())
     res = {}
     for r in sets[s][1]:
-        if r.estado == "nodump" and r.region in ("maincpu", "gfx", "audiocpu", "oki"):
+        if r.estado == "nodump" and r.region in ("maincpu", "gfx", "audiocpu", "oki", "qsound"):
             paso = 2 if r.region == "maincpu" else 1
             desde = int(r.offset or "0", 16)
             res.setdefault(r.region, []).append((desde, desde + paso * r.tam, paso))
     return res
 
 FUENTES = [os.path.join(PLACA, "src", n + ".c")
-           for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_maquina", "cps1_oraculo", "cps1_placa",
+           for n in ("cps1_bus", "cps1_es", "cps1_estado", "cps1_load", "cps1_maquina", "cps1_oraculo", "cps1_placa", "cps1_qsound",
                      "cps1_sonido", "cps1_video")]
 FUENTES += [os.path.join(NUCLEOS, *n.split("/")) for n in (
-    "bus/bus.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c", "okim6295/okim6295.c", "remuestreo/lofi.c",
-    "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES
+    "bus/bus.c", "er5911/eeprom_er5911.c", "kabuki/kabuki.c", "m68k/m68k.c", "m68k/m68k_dis.c", "m68k_irq/m68k_irq.c", "okim6295/okim6295.c",
+    "qsound/qsound.c", "remuestreo/lofi.c", "ym2151/opm.c", "ym2151/opm_temporizadores.c", "z80/z80.c")] + chasis.FUENTES
 INCLUIR = [os.path.join(PLACA, "src")] + chasis.INCLUIR + [os.path.join(NUCLEOS, n) for n in (
-    "bus", "m68k", "m68k_irq", "m68k_placa", "okim6295", "remuestreo", "ym2151", "z80")]
+    "bus", "er5911", "kabuki", "m68k", "m68k_irq", "m68k_placa", "okim6295", "qsound", "remuestreo", "ym2151", "z80", "z80_placa")]
 # Los programas de un juego, sin lo que pone el juego (del_juego) ni lo de FUENTES
 CPS1CHECK = [os.path.join(PLACA, "tools", "cps1check.c")]
 CPS1RUN = [os.path.join(PLACA, "tools", "cps1run.c"), chasis.RUN]
@@ -94,6 +96,12 @@ def sin_girar(juego):
     with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
         giro = re.search(r"^- Pantalla .* rotación (\d+),", f.read(), re.MULTILINE)
     return ("-norotate",) if giro and giro.group(1) != "0" else ()
+
+
+def con_eeprom(juego):
+    """¿Lleva la EEPROM de la placa QSound?"""
+    with open(os.path.join(RAIZ, "juegos", juego, "ficha.md"), encoding="utf-8") as f:
+        return "`93c46_8`" in comun.parsear_ficha(f.read())[1].get("Almacenamiento", "")
 
 
 def juegos_en(n):
@@ -147,17 +155,21 @@ def ejecutar(cmd, **kw):
 
 
 def audio_distinto(suyo, nuestro):
-    """'' si el WAV de MAME (mono) y el nuestro (ese mono en los dos canales) son iguales muestra a muestra."""
+    """'' si el WAV de MAME y el nuestro son iguales muestra a muestra. El de MAME es mono, salvo en la placa QSound; el nuestro, siempre
+    estéreo, con ese mono en los dos canales."""
     def leer(ruta):
         with wave.open(ruta, "rb") as w:
-            return array.array("h", w.readframes(w.getnframes()))[::w.getnchannels()]
-    a, b = leer(suyo), leer(nuestro)
-    n = min(len(a), len(b))
-    if abs(len(a) - len(b)) > 960:       # una mezcla: depende de en qué instante sale cada uno
-        return "audio: MAME %d muestras, nosotros %d" % (len(a), len(b))
-    if a[:n] != b[:n]:
-        i = next(i for i in range(n) if a[i] != b[i])
-        return "audio distinto desde la muestra %d (%.3f s): MAME %d, nosotros %d" % (i, i / 48000, a[i], b[i])
+            todo, n = array.array("h", w.readframes(w.getnframes())), w.getnchannels()
+            return [todo[c::n] for c in range(n)]
+    canales, nuestros = leer(suyo), leer(nuestro)
+    for c, b in enumerate(nuestros):
+        a = canales[c % len(canales)]
+        n = min(len(a), len(b))
+        if abs(len(a) - len(b)) > 960:       # una mezcla: depende de en qué instante sale cada uno
+            return "audio: MAME %d muestras, nosotros %d" % (len(a), len(b))
+        if a[:n] != b[:n]:
+            i = next(i for i in range(n) if a[i] != b[i])
+            return "audio distinto desde la muestra %d (%.3f s) del canal %d: MAME %d, nosotros %d" % (i, i / 48000, c, a[i], b[i])
     return ""
 
 
@@ -274,10 +286,15 @@ class ConRom(unittest.TestCase):
                                              d, env, {s, juego}, 300)
                     self.assertEqual(m.returncode, 0, m.stdout + m.stderr)
                     huecos = sin_volcado(juego, s)
-                    for region in ("maincpu", "gfx", "audiocpu", "oki"):
+                    regiones = [n[:-4] for n in sorted(os.listdir(suyo)) if n.endswith(".bin") and n != "bus.bin"]
+                    self.assertEqual(sorted(os.listdir(nuestro)), [n + ".bin" for n in regiones])
+                    self.assertIn(regiones, REGIONES_DE_MAME)
+                    for region in regiones:
                         nombre = region + ".bin"
                         with open(os.path.join(nuestro, nombre), "rb") as a, open(os.path.join(suyo, nombre), "rb") as b:
                             uno, otro = a.read(), bytearray(b.read())
+                        if region == "dsp":             # solo se lee el principio
+                            del otro[len(uno):]
                         if region == "audiocpu":        # la nuestra tiene siempre sitio para la ROM de 128 KiB
                             self.assertEqual(uno[len(otro):], bytes(len(uno) - len(otro)), "lo que sobra de la región va en ceros")
                             uno = uno[:len(otro)]
@@ -389,6 +406,38 @@ class Arranque(unittest.TestCase):
         sets = [(j, s) for j, s in self.sets if s not in NO_ARRANCA and s not in RELLENO_DE_MAME]
         self.assertGreater(len(sets), 0 if SOLO else 70)
         for s, falla in self.por_set(uno, sets).items():
+            with self.subTest(set=s):
+                if falla:
+                    self.fail(falla)
+
+    def test_volver_a_encender_con_la_eeprom_guardada_es_como_en_mame(self):
+        """En los que la tienen: lo que queda guardado al apagar es lo de MAME, y el arranque siguiente, que ya la encuentra llena, también."""
+        def uno(juego, s):
+            with tempfile.TemporaryDirectory() as d:
+                nuestra, suya = os.path.join(d, "eeprom"), os.path.join(d, "nvram", s, "eeprom")
+                for vez in ("primera", "segunda"):
+                    nuestro, suyo = os.path.join(d, vez + ".txt"), os.path.join(d, "mame_" + vez + ".txt")
+                    r = ejecutar([self.correr[juego], os.path.join(self.roms, juego), "--set", s, "--dump-frames", nuestro, "--dump-samples",
+                                  str(self.cuadros), "--nvram-salida", nuestra] + (["--nvram", nuestra] if vez == "segunda" else []), timeout=600)
+                    if r.returncode:
+                        return r.stdout + r.stderr
+                    m = self.mame_con(juego, s, d, "volcado_cuadros.lua",
+                                      {"MAME_SALIDA": d.replace("\\", "/"), "MAME_VOLCADO": suyo.replace("\\", "/"), "MAME_JUEGO": juego,
+                                       "MAME_IRQS": str(self.cuadros), "MAME_HASTA": str(3 * self.cuadros + 600)})
+                    if not os.path.exists(suyo) or not os.path.exists(suya):
+                        return "MAME no dejó el volcado o la EEPROM: " + m.stdout + m.stderr
+                    with open(nuestra, "rb") as a, open(suya, "rb") as b:
+                        una, otra = a.read(), b.read()
+                    if una != otra or una == b"\xff" * len(una):
+                        return "%s vez: la EEPROM no es la de MAME, o está borrada" % vez
+                    c = ejecutar([sys.executable, os.path.join(RAIZ, "tools", "oraculo", "oraculo.py"), "comparar", suyo, nuestro],
+                                 env=dict(os.environ, PYTHONUTF8="1"))
+                    if c.returncode:
+                        return "%s vez: %s" % (vez, c.stdout)
+                with open(os.path.join(d, "primera.txt"), "rb") as a, open(os.path.join(d, "segunda.txt"), "rb") as b:
+                    return "encontrarla llena no cambia nada" if a.read() == b.read() else ""
+
+        for s, falla in self.por_set(uno, [(j, s) for j, s in self.sets if con_eeprom(j)]).items():
             with self.subTest(set=s):
                 if falla:
                     self.fail(falla)

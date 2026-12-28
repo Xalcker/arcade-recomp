@@ -8,11 +8,14 @@ import hashlib
 import os
 import random
 import sys
+import tempfile
 import unittest
 
 PLACA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(PLACA, "tools"))
+sys.path.insert(0, os.path.join(PLACA, "tests"))
 import medir_juego as medir  # noqa: E402
+import test_cps1 as placa  # noqa: E402
 from comun import ErrorHerramienta  # noqa: E402
 
 UNIDADES = 0x2000               # 512 KB de gráficos
@@ -156,7 +159,7 @@ class Estrellas(unittest.TestCase):
         gfx = graficos()
         lista, imagenes = escenas(gfx)
         self.assertEqual(medir.mapa_de((("estrellas", self.VALORES),) + lista, bytes(self.imagen) + imagenes, gfx), medir.mapa_de(lista, imagenes, gfx))
-        medidas = {"a": ((), (1, (2, 3, 4, 5), 6, (7, 8, 9)), (0x8000, ((("obj",), 0, 0x7FFF, 0),)), 0x30)}
+        medidas = {"a": ((), (1, (2, 3, 4, 5), 6, (7, 8, 9)), (0x8000, ((("obj",), 0, 0x7FFF, 0),)), 0x30, ())}
         self.assertIn(".mapa = &MAPA, .estrellas = 0x30 } }", medir.archivo("Mi juego", medidas, 0x200000))
 
 
@@ -226,6 +229,18 @@ class ES(unittest.TestCase):
             with self.assertRaisesRegex(ErrorHerramienta, "no se cierran como la placa sabe"):
                 cerrar("cierra p3.moneda 800174:0002", "cierra p4.moneda " + otra)
 
+        # el botón 3, con los de P1 y P2
+        b3 = ["boton p3.b3 0c00 800000:ffff>ff7f", "boton p4.b3 0c00 800000:ffff>7fff"]
+        self.assertNotIn("extra_b3", cuatro)
+        self.assertEqual(cerrar(*b3)["extra_b3"], "1")
+        with self.assertRaisesRegex(ErrorHerramienta, "solo uno de los jugadores 3 y 4"):
+            cerrar(b3[0])
+        with self.assertRaisesRegex(ErrorHerramienta, "el jugador 4 no va como la placa sabe"):
+            cerrar(b3[0], b3[1].replace("7fff", "ff7f"))
+        # y en la placa QSound, fuera del CPS-B
+        qs = medir.es_de(perfil({0x00: (9, 0x1209)}, jugador(3, 0xF1C000) + ["cierra p3.moneda f1c004:0002"]))
+        self.assertEqual((qs["extra"], qs["extra_cierre"], qs["extra_abre"]), ("{ 0x71C000, 0x0 }", "0x71C004", "{ 0x02, 0x00 }"))
+
     def test_sin_interruptor_de_prueba(self):
         texto = perfil({0x00: (9, 0x1209)})
         self.assertNotIn("sin_prueba", medir.es_de(texto))
@@ -237,6 +252,46 @@ class ES(unittest.TestCase):
         self.assertEqual(medir.es_de(perfil({0x00: (9, 0x1209)}, [uno, dos]))["botones"], "2")
         with self.assertRaisesRegex(ErrorHerramienta, "primeros de tres: p1.b1, p1.b3"):
             medir.es_de(perfil({0x00: (9, 0x1209)}, [uno, tres]))
+
+
+DESCIFRA = r"""
+#include <stdio.h>
+#include "cps1_juego.h"
+int main(int argc, char **argv)
+{
+    static u8 crudo[0x8000], dos[2][0x8000];
+    for (u32 i = 0; i < sizeof crudo; i++) crudo[i] = (u8)(i * 73u + (i >> 8) * 11u);
+    kabuki_descifrar(&cps1_kabuki_3, crudo, dos[0], dos[1], 0, sizeof crudo);
+    FILE *f = argc > 1 ? fopen(argv[1], "wb") : NULL;
+    return !f || fwrite(dos, 1, sizeof dos, f) != sizeof dos || fclose(f);
+}
+"""
+
+
+class Qsound(unittest.TestCase):
+    PERFIL = perfil({0x00: (9, 0x1209)})
+
+    def test_la_clave_y_si_el_68000_lee_la_rom_del_z80(self):
+        cc = placa.compilador()
+        if not cc:
+            self.skipTest("sin compilador de C")
+        with tempfile.TemporaryDirectory() as d:
+            fuente, exe, salida = (os.path.join(d, n) for n in ("descifra.c", "descifra.exe", "salida.bin"))
+            with open(fuente, "w", encoding="utf-8") as f:
+                f.write(DESCIFRA)
+            placa.compilar(cc, exe, [fuente])
+            self.assertEqual(placa.ejecutar([exe, salida]).returncode, 0)
+            with open(salida, "rb") as f:
+                codigo, datos = f.read(0x8000), f.read() + bytes(0x20000)
+        con = lambda zrom: self.PERFIL.replace("fin\n", "esqs 00ff 00ff\nzrom %s\nfin\n" % zrom)
+        cerrada, abierta = con(" ".join(["0000"] * 8)), con(" ".join(["ff12"] * 8))
+        self.assertEqual(medir.qsound_de(cerrada, lambda: (codigo, datos)), (("kabuki", "&cps1_kabuki_3"),))
+        self.assertEqual(medir.qsound_de(abierta, lambda: (codigo, datos)), (("kabuki", "&cps1_kabuki_3"), ("z80_abierto", "1")))
+        with self.assertRaisesRegex(ErrorHerramienta, "no es de las que la placa conoce"):
+            medir.qsound_de(cerrada, lambda: (codigo[:99] + bytes([codigo[99] ^ 1]) + codigo[100:], datos))
+
+    def test_un_set_sin_ella(self):
+        self.assertEqual(medir.qsound_de(self.PERFIL, None), ())
 
 
 class OrdenDeBytes(unittest.TestCase):
@@ -259,8 +314,11 @@ class Archivo(unittest.TestCase):
     def test_los_sets_iguales_comparten_fila(self):
         es, mapa = (("cpsb", "0x140"),), (0x8000, ((("obj", "s1"), 0, 0x7FFF, 0),))
         b04, raro = (0x2E, (0x26, 0x30, 0x28, 0x32), 0x2A, (2, 4, 8)), (0x02, (0x04, 0x06, 0x08, 0x0A), 0x0E, (1, 2, 4))
-        texto = medir.archivo("Mi juego", {"a": (es, b04, mapa, 0), "b": (es, raro, mapa, 0), "c": (es, b04, mapa, 0)}, 0x200000)
-        self.assertIn('.sets = "a c"', texto)
+        qs = (("kabuki", "&cps1_kabuki_4"), ("z80_abierto", "1"))
+        texto = medir.archivo("Mi juego", {"a": (es, b04, mapa, 0, ()), "b": (es, raro, mapa, 0, ()), "c": (es, b04, mapa, 0, ()),
+                                           "d": (es, b04, mapa, 0, qs)}, 0x200000)
+        self.assertIn('.sets = "a c",\n      .es = {', texto)
+        self.assertIn('.sets = "d",\n      .kabuki = &cps1_kabuki_4, .z80_abierto = 1,\n      .es = {', texto)
         self.assertIn(".cpsb = &cps1_b04, .mapa = &MAPA", texto)
         self.assertIn("static const Cps1CpsB CPSB = { 0x02, { 0x04, 0x06, 0x08, 0x0A }, 0x0E, { 0x01, 0x02, 0x04 } };", texto)
         self.assertEqual(texto.count("static const Cps1Mapa"), 1)

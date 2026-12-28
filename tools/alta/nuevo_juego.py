@@ -39,7 +39,8 @@ import sets_desde_ficha  # noqa: E402
 SIN_NUCLEO = re.compile(r"^(screen|palette|speaker|gfxdecode|watchdog|timer|nvram|generic_latch_\d+|buffered_spriteram\d+|"
                         r"input_merger_\w+|ls\d+|ticket_dispenser)$")
 # Los que en nucleos/ se llaman de otra forma
-NUCLEO = {"m68000": "m68k", "k053246": "k053247", "mc6809": "m6809", "mc6809e": "m6809", "hd6309e": "m6809", "hd63701y0": "hd6301"}
+NUCLEO = {"m68000": "m68k", "k053246": "k053247", "mc6809": "m6809", "mc6809e": "m6809", "hd6309e": "m6809", "hd63701y0": "hd6301",
+          "93c46_8": "er5911"}
 CPU_68000, CPU_Z80 = "Motorola MC68000", "Zilog Z80"
 # Las que el chasis corre pero no tienen esqueleto: cómo se llaman, y el juego que sirve de modelo. El 6309, solo si no sale del modo emulación
 SIN_ESQUELETO = {"KONAMI CPU": ("una CPU Konami", "simpsons"), "Motorola MC6809": ("un 6809", "ddragon"),

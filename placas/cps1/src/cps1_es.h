@@ -36,10 +36,11 @@ typedef struct Cps1Placa {
     u8  doble;              /* IN0 y los interruptores repiten el byte en las dos mitades (si no, la baja se lee FF) */
     u8  botones;            /* cuántos tiene cada jugador, si son menos de tres (los que faltan se leen sueltos); 0: los demás */
     u8  changer;            /* CPS Changer: Select en vez de monedas, B5 y B6 en IN0 y B4 en IN1 */
-    u16 extra[2];           /* dónde van los jugadores 3 y 4, desde 0x800000, o 0: en el byte bajo, el mando, los botones 1 y 2, la moneda
+    u32 extra[2];           /* dónde van los jugadores 3 y 4, desde 0x800000, o 0: en el byte bajo, el mando, los botones 1 y 2, la moneda
                              * y Start; el alto se lee 00 */
-    u16 extra_cierre;       /* sus monedas no las cierra 0x800030, sino el byte bajo de este registro, desde 0x800000, */
+    u32 extra_cierre;       /* sus monedas no las cierra 0x800030, sino el byte bajo de este registro, desde 0x800000, */
     u8  extra_abre[2];      /* y las abren estos bits. Hasta que el juego lo escribe están abiertas */
+    u8  extra_b3;           /* 1: el botón 3 de los jugadores 3 y 4 va con los mandos del 1 y del 2, en el bit 7 de cada uno */
     u8  sin_prueba;         /* 1: MAME no le pone interruptor de prueba, y su bit se lee suelto */
     u8  dip[3];             /* interruptores A, B y C de fábrica */
     u16 latch;              /* dónde está el latch de sonido 1, desde 0x800000 (el 2, 8 más allá) */
@@ -50,7 +51,8 @@ typedef struct Cps1Placa {
 /* Escribe en la ventana de ROM las lecturas fijas del chip de protección, si la placa lo tiene */
 void cps1_es_proteger(Cps1 *g);
 
-/* La palabra en 0x800000 + desp (desp par y menor que CPS1_ES_TAM). Sin perfil, 0 */
+/* La palabra en 0x800000 + desp (desp par). Sin perfil, 0. Con la placa QSound también llegan aquí sus jugadores 3 y 4, que van fuera de
+ * CPS1_ES_TAM */
 u16 cps1_es_leer(const Cps1 *g, u32 desp);
 
 /* Escribe en 0x800000 + desp los bytes de dato que diga la máscara (0xFF00 el par, 0x00FF el impar) */

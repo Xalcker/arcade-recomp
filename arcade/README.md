@@ -71,6 +71,9 @@ En `.zip` valen las tres formas de MAME, y se pueden mezclar:
 
 Los archivos se reconocen por su tamaño y su CRC-32, así que da igual cómo se llamen dentro del `.zip`. Los `.7z` no se leen.
 
+Algún juego pide además la ROM de un chip, que en MAME va en su propio `.zip` porque la comparten varios: los de CPS1 con QSound necesitan
+`qsound.zip`. Va con los demás en `roms/`, o en la carpeta del juego, y también vale descomprimida (`roms/qsound/dl-1425.bin`).
+
 Descomprimidas valen dos formas de ordenarlas: los clones dentro de su padre (`roms/sf2/sf2ua/`) o cada set en su carpeta
 (`roms/sf2ua/` junto a `roms/sf2/`). Lo que no esté en la carpeta de un set se busca en la de su padre y en las de sus demás clones, y
 después en los `.zip`.

@@ -19,11 +19,16 @@ CABECERA = "cps1_load.h"
 NOMBRE = "cps1_roms"
 # El modo de cada archivo lo decide modo(), no esta tabla
 REGIONES = {"maincpu": ("CPS1_REG_PROG", None), "gfx": ("CPS1_REG_GFX", None), "audiocpu": ("CPS1_REG_Z80", None),
-            "oki": ("CPS1_REG_OKI", None)}
+            "oki": ("CPS1_REG_OKI", None), "qsound": ("CPS1_REG_VOCES", None), "qsound:dsp": ("CPS1_REG_DSP", None)}
+DSP = 0x2000            # lo que se usa de la ROM del DSP (QSOUND_DSP_BYTES, nucleos/qsound/qsound.h)
 
 
-def maquina(hz, giro):
-    """Las placas de CPS1 solo se distinguen por el reloj del 68000 y por cómo va el monitor (placas/cps1/src/cps1_maquina.c)."""
+def maquina(hz, giro, chips):
+    """Las placas de CPS1 se distinguen por la de sonido, por el reloj del 68000 y por cómo va el monitor (placas/cps1/src/cps1_maquina.c)."""
+    if "qsound" in chips:
+        if (hz, giro) != (12000000, 0):
+            raise SystemExit("la placa QSound solo está con el 68000 a 12 MHz y el monitor acostado")
+        return "cps1_qsound"
     return "cps1_%dmhz%s" % (hz // 1000000, "_%d" % giro if giro else "")
 
 
@@ -44,6 +49,8 @@ def trozos(rom, raro):
     """[(desde, largo, desp)] de un archivo en su región."""
     desp = int(rom.offset or "0", 16)
     mitad = rom.tam // 2
+    if rom.region == "qsound:dsp":
+        return [(0, DSP, desp)]
     if rom.region == "audiocpu":
         # los primeros 32 KiB en su sitio y el resto 64 KiB más allá (ROM_CONTINUE)
         return [(0, 0x8000, desp), (0x8000, rom.tam - 0x8000, desp + 0x10000)]

@@ -89,8 +89,8 @@ static int esta(const char *carpeta, const Sitios *t, Zips *zips, const CatRom *
     return 0;
 }
 
-/* Lo que falta si al juego se le da esa carpeta. Devuelve 1 si, aunque falte todo, ahí hay algo de este set: un archivo que se llama como
- * uno de los que faltan y es otro, o su .zip o el de su padre */
+/* Lo que falta si al juego se le da esa carpeta. Devuelve 1 si ahí hay algo de este set: un archivo suyo, uno que se llama como uno de los que
+ * faltan y es otro, o su .zip o el de su padre. La ROM de un dispositivo (qsound/dl-1425.bin) no cuenta: la comparten otros juegos */
 static int probar_carpeta(const CatJuego *j, const CatSet *s, const char *carpeta, int a_fondo, Comprobacion *r)
 {
     Sitios t;
@@ -100,12 +100,17 @@ static int probar_carpeta(const CatJuego *j, const CatSet *s, const char *carpet
     zips_empezar(&zips, carpeta);                /* en el orden del cargador: el del set, el del padre y los demás */
     int mal = zips_agregar(&zips, s->set);
     for (int i = 0; i < j->n && !mal; i++) mal = zips_agregar(&zips, j->sets[i].set);
+    for (int i = 0; i < s->n_roms && !mal; i++) mal = zips_agregar_dispositivo(&zips, s->roms[i].nombre);
     snprintf(r->carpeta, sizeof r->carpeta, "%s", carpeta);
     r->motivo[0] = 0;
     r->faltan = 0;
     r->total = s->n_roms;
+    int hay = 0;
     for (int i = 0; i < s->n_roms; i++) {
-        if (esta(carpeta, &t, &zips, &s->roms[i], a_fondo, otro, sizeof otro)) continue;
+        if (esta(carpeta, &t, &zips, &s->roms[i], a_fondo, otro, sizeof otro)) {
+            hay |= !strchr(s->roms[i].nombre, '/');
+            continue;
+        }
         if (!distinto[0]) snprintf(distinto, sizeof distinto, "%s", otro);
         size_t n = strlen(nombres);
         if (++r->faltan <= 4) snprintf(nombres + n, sizeof nombres - n, "%s%s", n ? ", " : "", s->roms[i].nombre);
@@ -116,7 +121,7 @@ static int probar_carpeta(const CatJuego *j, const CatSet *s, const char *carpet
         snprintf(r->motivo, sizeof r->motivo, "faltan %d de %d archivos en %s: %s%s", r->faltan, r->total, carpeta, nombres,
                  r->faltan > 4 ? "..." : "");
     const int suyos = s->padre ? 2 : 1;
-    int hay = distinto[0] != 0;
+    hay |= distinto[0] != 0;
     for (int i = 0; i < suyos && i < zips.n; i++) hay |= zips.zip[i].f != NULL;
     zips_libre(&zips);
     return hay;
@@ -139,7 +144,7 @@ int comprobar_set(const CatJuego *j, const CatSet *s, const char *roms, int a_fo
             if (strlen(ruta) >= RUTA_MAX || (!k && !hay_carpeta(ruta))) continue;
             int hay = probar_carpeta(j, s, ruta, a_fondo, &esta_vez);
             if (!esta_vez.faltan) { *r = esta_vez; return 0; }
-            if (esta_vez.faltan < r->faltan || (!algo && hay)) { *r = esta_vez; algo = 1; }
+            if (hay && (esta_vez.faltan < r->faltan || !algo)) { *r = esta_vez; algo = 1; }
         }
         const char *suyos[2] = { s->set, padre };
         for (int k = 0; k < 2 && !en_7z[0]; k++) {

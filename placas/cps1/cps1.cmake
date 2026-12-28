@@ -33,13 +33,14 @@ function(cps1_juego id)
     "${CPS1_DIR}/src/cps1_maquina.c"
     "${CPS1_DIR}/src/cps1_oraculo.c"
     "${CPS1_DIR}/src/cps1_placa.c"
+    "${CPS1_DIR}/src/cps1_qsound.c"
     "${CPS1_DIR}/src/cps1_sonido.c"
     "${CPS1_DIR}/src/cps1_video.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_juego.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/${id}_sets.c")
   target_include_directories(${id}_core PUBLIC "${CPS1_DIR}/src")
   arcade_chasis(${id}_core)
-  arcade_nucleos(${id}_core bus m68k m68k_irq m68k_placa okim6295 remuestreo ym2151 z80)
+  arcade_nucleos(${id}_core bus er5911 kabuki m68k m68k_irq m68k_placa okim6295 qsound remuestreo ym2151 z80 z80_placa)
 
   add_executable(${id}check "${CPS1_DIR}/tools/cps1check.c")
   target_link_libraries(${id}check PRIVATE ${id}_core)

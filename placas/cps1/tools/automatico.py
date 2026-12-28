@@ -19,8 +19,10 @@ Compuerta = collections.namedtuple("Compuerta", "nombre pruebas contra_mame")
 COMPUERTAS = [
     Compuerta("G1 CPU y ROM", ["test_cps1.ConRom"], ["test_regiones_iguales_a_las_de_mame"]),
     Compuerta("G2 Arranque", ["test_cps1.Arranque.test_la_es_contesta_como_la_de_mame",
-                              "test_cps1.Arranque.test_el_arranque_es_igual_al_de_mame"],
-              ["test_la_es_contesta_como_la_de_mame", "test_el_arranque_es_igual_al_de_mame"]),
+                              "test_cps1.Arranque.test_el_arranque_es_igual_al_de_mame",
+                              "test_cps1.Arranque.test_volver_a_encender_con_la_eeprom_guardada_es_como_en_mame"],
+              ["test_la_es_contesta_como_la_de_mame", "test_el_arranque_es_igual_al_de_mame",
+               "test_volver_a_encender_con_la_eeprom_guardada_es_como_en_mame"]),
     Compuerta("G3 Recompilación", ["test_cps1_recomp.ConRom.test_con_otras_semillas_no_queda_nada_al_interprete_y_nada_difiere",
                                    "test_cps1_recomp.ConRom.test_los_volcados_son_identicos_y_los_de_mame",
                                    "test_cps1_automaticos.Recompilado"],

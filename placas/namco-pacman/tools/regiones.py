@@ -20,7 +20,7 @@ TAMANOS = {"gfx1": 0x2000, "proms": 0x120, "namco": 0x200}
 BLOQUES = ((0x0000, 0x4000), (0x8000, 0xC000))
 
 
-def maquina(hz, giro):
+def maquina(hz, giro, chips):
     """Todas son la misma placa; solo cambia cómo va el monitor (src/pac_maquina.c)."""
     return "pac_maquina" + ("" if giro == 90 else "_%d" % giro)
 

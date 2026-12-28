@@ -24,8 +24,8 @@ static int hechas, fallos;
 static char anotado[512];       /* C, V y F: empieza el cuadro, el vblank y el fin; R, reinicio; un número: la IRQ atendida; v, el
                                  * vblank con su IRQ ya pedida, que no debe pasar */
 static unsigned cerradas;       /* bit n: el nivel n no se pide */
-static u64 reinicio_ciclo, fin_iack_ultimo;
-static unsigned toques, volcados;
+static u64 reinicio_ciclo, fin_iack_ultimo, atendida_fin;
+static unsigned toques, volcados, atendidas;
 
 static void anotar(char c)
 {
@@ -38,6 +38,7 @@ static void vblank(Prueba *p) { anotar(p->plan.irq_pend >> 2 & 1u ? 'v' : 'V'); 
 static void fin(Prueba *p) { (void)p; anotar('F'); }
 static void volcado(Prueba *p) { (void)p; volcados++; }
 static void volcado_iack(Prueba *p, u64 fin_iack) { (void)p; fin_iack_ultimo = fin_iack; }
+static void atendida(Prueba *p, u64 fin_iack) { (void)p; atendidas++; atendida_fin = fin_iack; }
 static int irq_abierta(const Prueba *p, int nivel) { (void)p; return !(cerradas >> nivel & 1u); }
 static void al_atender(Prueba *p, int nivel) { (void)p; anotar((char)('0' + nivel)); }
 static void al_tocar(Prueba *p) { (void)p; toques++; }
@@ -51,7 +52,7 @@ static void reiniciar(Prueba *p)
 
 const PlanPlaca plan_placa = {
     .reiniciar = reiniciar, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin, .volcado = volcado,
-    .volcado_iack = volcado_iack,
+    .volcado_iack = volcado_iack, .atendida = atendida,
 };
 
 /* Escribir en 0x400000 + 2n suelta la IRQ de nivel n */
@@ -394,9 +395,14 @@ static void con_un_volcado(const char *carpeta)
     char ruta[1024];
     snprintf(ruta, sizeof ruta, "%s/volcado.txt", carpeta);
     preparar_variado(&DESDE_LA_0);
+    atendidas = 0;
     correr(10);
     memcpy(&h, &g, sizeof h);
     OK(volcados == 0);
+    unsigned todas = 0;
+    for (int n = 0; n < 8; n++) todas += g.plan.atendidas[n];
+    OK(todas > 9 && atendidas == todas);        /* la placa sabe de cada una, haya volcado o no */
+    const u64 fin_sin_volcado = atendida_fin;
 
     preparar_variado(&DESDE_LA_0);
     OraculoForma f = { .juego = "prueba", .set = "prueba", .nivel = 2, .vector = 0x240 };
@@ -412,6 +418,7 @@ static void con_un_volcado(const char *carpeta)
     oraculo_cerrar(g.cuadros);
     OK(!memcmp(&g, &h, sizeof h));              /* y no cambia nada */
     OK(fin_iack_ultimo > g.plan.irq_ciclo[3] && fin_iack_ultimo < g.cyc && fin_iack_ultimo % 10 == 0);
+    OK(atendida_fin == fin_iack_ultimo && atendida_fin == fin_sin_volcado);
 }
 
 /* --- El código recompilado --- */

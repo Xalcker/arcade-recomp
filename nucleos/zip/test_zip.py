@@ -159,6 +159,11 @@ class Zip(unittest.TestCase):
         self.assertEqual(buscar(a, "uno", "uno", "dos"), "1 1 de 2, vistos 1, abiertos 1:")
         self.assertEqual(buscar(b, "nada", "uno", "dos"), "1 1 de 3, vistos 3, abiertos 2:")
         self.assertEqual(buscar(b"c", "nada", "uno", "dos"), "0 0 de 3, vistos 3, abiertos 2:")
+        # La ROM de un dispositivo está en el suyo: el que va con los demás y, si no, el de junto a la carpeta
+        self.escribir("chip.zip", armar_zip([(b"d", b, deflate(b), 8, 0)]))
+        self.assertEqual(buscar(b, "uno", "chip/d", "chip/otro"), "1 1 de 3, vistos 3, abiertos 2:")
+        dejar("chip", b)
+        self.assertEqual(buscar(b, "uno", "chip/d"), "1 1 de 3, vistos 2, abiertos 2:")
         self.escribir(os.path.join("varios", "roto.zip"), b"PK")
         self.assertEqual(buscar(a, "roto", "uno"), "1 1 de 2, vistos 2, abiertos 1: C/roto.zip no es un zip")
         # El índice lo tiene, pero sus datos no valen: vale el del otro
