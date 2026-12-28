@@ -92,6 +92,8 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
   del sonido porque en su placa está siempre encendido, y de verlo correr no se sabe. El programa deja puestos un tono y una imagen, prueba las
   ocho salidas una por una y compara lo que MAME da en cada paso (`programa_del_latch`, en `placas/namco-pacman/tools/medir_juego.py`). Con otro
   igual se ve para dónde se mueven los sprites: los de esa placa van girados 180 grados.
+- *Crush Roller.* **Una protección se busca en los espejos de los puertos.** Se leen todas las direcciones de cada puerto al encender: en casi todos
+  los juegos dan lo mismo, y aquí los interruptores contestaban 0x1F en vez de 0. Sin eso, la medición salía bien y el fallo aparecía en G1.
 
 ## Arranque y tiempos (G2)
 
@@ -467,6 +469,11 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   golpes, ritmos y subidas y bajadas, y se quedó con la que llega antes al segundo nivel. Lo que se versiona es solo la regla, igual en los dos lados.
 - *Double Dragon II.* **Medir hasta dónde llega la cámara** ahorra ver capturas: el programa del barrido escribe el scroll cada 250 fotogramas, y el
   cambio de nivel se ve en que vuelve a cero con otra altura. Una hoja con las capturas dice por qué se atora: aquí, contra un helicóptero.
+- *Ponpoko.* **Pasar un nivel de plataformas se busca con un haz de estados,** no con una regla. Un programa de un solo uso guarda la máquina cada 8
+  cuadros, prueba las 8 entradas posibles y sigue desde los estados distintos. Dos cosas lo atoraban: repartir el cupo según cuántos premios quedan y
+  no según **cuáles** quedan, con lo que se perdían los caminos que empiezan por los difíciles; y escoger al azar entre lo alcanzado, en vez de los
+  lugares menos visitados. Con eso pasó de media hora sin resultado a 7 minutos. Y antes de buscar, mira el tablero: una de las nueve zanahorias que
+  contaba era un dibujo del marcador.
 
 ## Cierre (G7)
 
