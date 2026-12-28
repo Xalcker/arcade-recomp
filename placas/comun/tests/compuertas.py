@@ -340,7 +340,8 @@ class Compilador:
         self.placa = self.objetos(juego.fuentes)
 
     def objetos(self, fuentes, opciones=(), incluir=(), generado=False):
-        orden = [self.cc, "-std=c99", "-D_CRT_SECURE_NO_WARNINGS"] + self.juego.definir
+        # C11 y no C99: hay núcleos que repiten el typedef de u8 de su placa, igual. En Linux clang lo avisa con C99, y aquí un aviso es un fallo
+        orden = [self.cc, "-std=c11", "-D_CRT_SECURE_NO_WARNINGS"] + self.juego.definir
         # El código generado trae etiquetas y variables sin usar: es lo esperable
         orden += ["-O1", "-w"] if generado else ["-O2", "-Wall", "-Wextra"]
         for d in list(incluir) + self.juego.incluir:

@@ -269,7 +269,7 @@ class PlacaPropia(unittest.TestCase):
         self.assertIn("CAMINO: placa propia, un " + self.CPU, self.salida)
         self.assertIn("juego.json: 2 sets", self.salida.replace("\\", "/"))
         for raiz, _, nombres in os.walk(self.juego):
-            for n in nombres:
+            for n in nombres if os.path.basename(raiz) != "__pycache__" else ():
                 with open(os.path.join(raiz, n), encoding="utf-8", newline="") as f:
                     texto = f.read()
                 self.assertNotRegex(texto, r"@[A-Z_]+@|(?i:mijuego)|\r", n)

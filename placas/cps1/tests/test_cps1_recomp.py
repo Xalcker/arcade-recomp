@@ -44,7 +44,7 @@ EXT = ".exe" if os.name == "nt" else ""
 
 def construir_recomp(cc, carpeta, juego):
     exe = os.path.join(carpeta, juego + "recomp" + EXT)
-    cmd = [cc, "-std=c99", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]
+    cmd = [cc, "-std=c11", "-Wall", "-Wextra", "-O2", "-D_CRT_SECURE_NO_WARNINGS"]     # C11, como en placas/comun/tests/compuertas.py
     for d in INCLUIR + [GEN]:
         cmd += ["-I", d]
     cmd += ["-o", exe, os.path.join(PLACA, "tools", "cps1recomp.c"), os.path.join(GEN, "m68k_gen.c")]
