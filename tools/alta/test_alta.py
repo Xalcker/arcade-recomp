@@ -290,6 +290,9 @@ class PruebasDips(unittest.TestCase):
         self.assertEqual(filas[1].valores, ((0, "2 mon = 1 créd"), (15, "1 mon = 1 créd")))
         self.assertEqual(dips_menu.avisos(self.dips), ["sin traducir: Turbo Lasers"])
         self.assertEqual(dips_menu.bancos(self.dips), ["DSW1", "DSW2"])
+        solo_c = [self.dips[0]._replace(banco="DSWC")]          # el lugar en la lista es el del byte en la placa, también si MAME no nombra los otros
+        self.assertEqual(dips_menu.bancos(solo_c), ["DSWA", "DSWB", "DSWC"])
+        self.assertEqual(dips_menu.bancos([]), [])
         self.assertNotIn("vidas", [f.clave for f in dips_menu.filas(self.dips, (("DSW1", 3),))])      # lo que ya mueve F2
 
     def test_el_modo_de_prueba_no_sale_si_enciende_ayudas(self):
