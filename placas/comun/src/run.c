@@ -299,7 +299,34 @@ static int leer_nvram(uint8_t *nvram)
     return sobra ? falla("%s tiene más de %u bytes", nvram_entra, (unsigned)run_placa.nvram_tam) : 0;
 }
 
-/* La traza del intérprete: una línea «BB:DDDDDD» por instrucción de la ROM que corrió (BB, la ventana de 512 KB) */
+#ifdef CPU_TRAZA_RAM
+/* Las rutinas que el programa arma en la RAM de trabajo y ejecuta ahí: por dónde se entra (el PC entero, de 32 bits) y los bytes que corrieron,
+ * como estaban entonces */
+#define RUTINAS_RAM 32
+#define RUTINA_CERCA 64         /* bytes hasta los que un salto hacia delante sigue en la misma rutina */
+
+static struct { uint32_t ini, largo; uint8_t bytes[4096]; } rutina[RUTINAS_RAM];
+static int n_rutinas;
+
+static void anotar_ram(struct PLACA *p, uint32_t pc)
+{
+    const uint32_t en_ram = (pc & 0xFFFFFFu) - run_placa.ram_base;
+    if (en_ram >= sizeof p->ram - 1) return;
+    const uint32_t fin = pc + cpu_largo((unsigned)p->ram[en_ram] << 8 | p->ram[en_ram + 1]);
+    int i = 0;
+    while (i < n_rutinas && pc - rutina[i].ini >= rutina[i].largo + RUTINA_CERCA) i++;
+    if (i == RUTINAS_RAM) return;
+    if (i == n_rutinas) {
+        rutina[i].ini = pc;
+        n_rutinas++;
+    }
+    for (uint32_t *largo = &rutina[i].largo; rutina[i].ini + *largo < fin && *largo < sizeof rutina[i].bytes; ++*largo)
+        rutina[i].bytes[*largo] = p->ram[(rutina[i].ini + *largo - run_placa.ram_base) % sizeof p->ram];
+}
+#endif
+
+/* La traza del intérprete: una línea «BB:DDDDDD» por instrucción de la ROM que corrió (BB, la ventana de 512 KB) y una «RAM DDDDDDDD
+ * bytes» por rutina de la RAM */
 static int guardar_traza(const u32 *t)
 {
     FILE *f = fopen(traza, "wb");
@@ -311,6 +338,13 @@ static int guardar_traza(const u32 *t)
             fprintf(f, "%02X:%06X\n", (unsigned)(pc >> 19), (unsigned)pc);
             n++;
         }
+#ifdef CPU_TRAZA_RAM
+    for (int i = 0; i < n_rutinas; i++) {
+        fprintf(f, "RAM %08X ", (unsigned)rutina[i].ini);
+        for (uint32_t k = 0; k < rutina[i].largo; k++) fprintf(f, "%02X", rutina[i].bytes[k]);
+        fputc('\n', f);
+    }
+#endif
     if (fclose(f)) return falla("no se pudo escribir %s", traza);
     printf("traza: %zu instrucciones de la ROM en %s\n", n, traza);
     return 0;
@@ -613,6 +647,9 @@ int main(int argc, char **argv)
         t = calloc(sizeof g.rom / CPU_INS_MIN, sizeof *t);
         if (!t) return falla("sin memoria");
         g.trace = t;
+#ifdef CPU_TRAZA_RAM
+        CPU_TRAZA_RAM = anotar_ram;
+#endif
     }
     if (run_modo != RUN_INTERP) metrica_reiniciar(run_modo == RUN_VALIDATE ? &g2 : &g);
 

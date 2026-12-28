@@ -226,6 +226,14 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
 - *Cadillacs and Dinosaurs.* **Unos ceros en medio de una rutina no siempre son datos.** En `dinoj`, una versión tapó dos instrucciones con ceros,
   que son `ORI.B #0,D0` y no hacen nada. El generador los tomaba por datos y cortaba ahí la tabla de saltos: 18 instrucciones de 194 millones, solo
   en ese set y con una semilla. Ahora acepta hasta dos si van detrás de una llamada a código conocido.
+- *Slam Masters.* **La traza de la prueba tapa lo que el análisis no ve.** G3 decía que faltaban unas pocas rutinas, pero la prueba recompila con la
+  traza de varias partidas. Comparando lo que corre el intérprete con lo que se genera **sin** traza faltaban 1 200 instrucciones de 25 000, y quien
+  recompila en su equipo no tiene ninguna traza. Eran cinco formas de saltar por una tabla, y arreglarlas en el análisis le dio rutinas a 101 de los
+  176 sets de CPS1.
+- *Slam Masters.* **El código que se arma en un objeto no tiene dirección fija.** Cada luchador lleva en su RAM una suma de comprobación que el
+  programa descifra y llama ahí, y hay tres maneras de descifrarla. En vez de reconocer cada truco, la traza anota las rutinas que corren desde la RAM.
+  Las llama con la dirección extendida con signo (`$FFFF92BE`): el bus es de 24 bits, pero el PC es de 32 y se apila entero, así que el código
+  generado tiene que llevarlo completo. Sin eso el despachador no las encontraba.
 - *TMNT2.* **Lo que el recompilado no había visto aparece jugando:** la cobertura de G3 (una traza corta) dejaba miles de
   instrucciones al intérprete en el jefe y el nivel 2. La mayoría colgaban de un despachador que recibe la tabla de punteros en un
   registro (`LEA tabla,a6` + `JMP`, más de 300 sitios): el generador aprendió a reconocer el patrón, sin direcciones fijas. El resto

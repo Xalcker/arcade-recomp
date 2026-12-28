@@ -38,6 +38,7 @@ GEN = os.path.join(NUCLEOS, "m68k_gen")
 CUADROS = 3600          # los mismos que la comparación con MAME de G2
 PARTIDA = 12000         # fotogramas de la partida de cada set recompilado (G6)
 SEMILLAS = (2, 3)       # la traza es la de la semilla 1
+ARMAN_EN_OBJETOS = ("slammast",)        # descifran rutinas en la RAM de cada luchador: solo las da la traza, y hay que verlos pelear
 OK_G3 = "criterio de G3 (0 instrucciones interpretadas fuera del código generado): OK (0 interpretadas,"
 EXT = ".exe" if os.name == "nt" else ""
 
@@ -98,10 +99,10 @@ class SinRom(unittest.TestCase):
     def tearDownClass(cls):
         cls.dir.cleanup()
 
-    def construir(self, nombre, modifica=False, *extra):
+    def construir(self, nombre, modifica=False, *extra, arma=False):
         imagen = os.path.join(self.dir.name, nombre + ".bin")
         with open(imagen, "wb") as f:
-            f.write(programa.programa(modifica))
+            f.write(programa.programa(modifica, arma))
         gen = os.path.join(self.dir.name, "gen-" + nombre)
         r = ejecutar([self.recomp, "--imagen", imagen, "-o", gen] + list(extra))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -130,6 +131,23 @@ class SinRom(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)      # el criterio, no una diferencia
         self.assertRegex(r.stdout, r"Intérprete por motivo: \d+ RAM\n")
         self.assertIn("PENDIENTE", r.stdout)
+
+    def test_la_rutina_que_se_arma_en_un_objeto_la_da_la_traza(self):
+        salida, imagen, exe = self.construir("armada", arma=True)
+        self.assertNotIn("$%06X" % (programa.ARMADA & 0xFFFFFF), salida)
+        r = self.validar(exe, imagen)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)          # la hace el intérprete
+        self.assertNotIn("código que falta", r.stdout)
+        traza = os.path.join(self.dir.name, "armada.trace")
+        r = ejecutar([exe, "--imagen", imagen, "--mode", "interp", "--frames", "60", "--trace", traza])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(traza, encoding="ascii") as f:
+            self.assertIn("RAM %08X " % programa.ARMADA + "".join("%08X" % x for x in programa.CODIGO_ARMADA), f.read().splitlines())
+        salida, imagen, exe = self.construir("armada2", False, "--trace", traza, arma=True)
+        self.assertIn("código que el programa arma en RAM: $%06X (16 bytes)" % (programa.ARMADA & 0xFFFFFF), salida)
+        r = self.validar(exe, imagen)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(OK_G3, r.stdout)
 
     def test_sin_las_heuristicas_el_criterio_falla_pero_nada_difiere(self):
         _, imagen, exe = self.construir("minimo", False, "--no-tables", "--no-spec")
@@ -161,8 +179,11 @@ class ConRom(unittest.TestCase):
             traza = os.path.join(carpeta, "semilla1.trace")
             r = ejecutar([cls.interprete[juego], roms, "--frames", str(CUADROS), "--trace", traza])
             assert r.returncode == 0, r.stdout + r.stderr
+            trazas = ["--trace", traza]
+            if juego in ARMAN_EN_OBJETOS:
+                trazas += ["--trace", cls.rutinas_de_la_ram(juego, roms, carpeta)]
             gen = os.path.join(carpeta, "gen")
-            r = ejecutar([cls.generador[juego], roms, "-o", gen, "--trace", traza])
+            r = ejecutar([cls.generador[juego], roms, "-o", gen] + trazas)
             assert r.returncode == 0, r.stdout + r.stderr
             cls.salida[juego] = r.stdout
             cls.recompilado[juego] = construir_run(cc, gen, juego, os.path.join(carpeta, juego + "recompilado" + EXT))
@@ -170,6 +191,19 @@ class ConRom(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.dir.cleanup()
+
+    @classmethod
+    def rutinas_de_la_ram(cls, juego, roms, carpeta):
+        """La traza de una partida larga, solo con sus rutinas de la RAM: lo que el análisis no vea en la ROM tiene que seguir saliendo."""
+        traza = os.path.join(carpeta, "ram.trace")
+        r = ejecutar([cls.interprete[juego], roms, "--frames", str(PARTIDA), "--trace", traza], timeout=600)
+        assert r.returncode == 0, r.stdout + r.stderr
+        with open(traza, encoding="ascii") as f:
+            lineas = [x for x in f if x.startswith("RAM ")]
+        assert lineas, "%s no corrió nada desde la RAM" % juego
+        with open(traza, "w", encoding="ascii", newline="\n") as f:
+            f.writelines(lineas)
+        return traza
 
     def test_con_otras_semillas_no_queda_nada_al_interprete_y_nada_difiere(self):
         for juego in self.recompilado:

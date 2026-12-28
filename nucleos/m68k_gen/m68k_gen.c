@@ -122,16 +122,20 @@ static int plausible(u32 off, u32 addr, int strict)
 {
     if ((off & 1) || (addr & 1) || addr < placa->codigo_desde) return 0;
     int evidence = 0, nstart = 0, nfwd = 0, n, max = strict ? PLAUSIBLE_LONG : PLAUSIBLE_SHORT, ended = 0, llama = 0, tapadas = 0;
+    int tras_llamada = 0, sin_vuelta = 0;
     u32 starts[PLAUSIBLE_LONG], fwd[PLAUSIBLE_LONG];
     for (n = 0; n < max && !ended; n++) {
         if (off + 2 > rom_size) return 0;
         if (is_ins[off >> 1]) { ended = 1; break; }    /* se une a código ya descubierto */
-        starts[nstart++] = addr;
         u16 op = romw(off);
         int kind = m68k_decode(op), len = ins_len(off);
-        if (kind == K_ILLEGAL || kind == K_LINEA || kind == K_LINEF) return 0;
-        if (op == 0x0000 && romw(off + 2) == 0x0000 && (strict || !llama || ++tapadas > TAPADAS)) return 0;
-        if (off + (u32)len > rom_size || !sane_operands(off, op, kind)) return 0;
+        int datos = kind == K_ILLEGAL || kind == K_LINEA || kind == K_LINEF || off + (u32)len > rom_size || !sane_operands(off, op, kind) ||
+                    (op == 0x0000 && romw(off + 2) == 0x0000 && (strict || !llama || ++tapadas > TAPADAS));
+        /* Datos justo detrás de una llamada a código conocido: esa rutina no vuelve (la que termina una tarea), y ahí acaba esta */
+        if (datos && !tras_llamada) return 0;
+        if (datos) { ended = sin_vuelta = 1; break; }
+        tras_llamada = 0;
+        starts[nstart++] = addr;
         switch (kind) {
         case K_BCC: case K_DBCC: {
             u32 d8 = op & 0xFF;
@@ -147,7 +151,7 @@ static int plausible(u32 off, u32 addr, int strict)
             if (kind == K_JMP) { ended = 1; break; }
             if (t >= 0) {                                /* llamada a una rutina ya descubierta */
                 long to = target_offset(off, addr, (u32)t);
-                if (to >= 0 && is_ins[to >> 1]) { evidence += 3; llama = 1; }
+                if (to >= 0 && is_ins[to >> 1]) { evidence += 3; llama = tras_llamada = 1; }
             }
             break; }
         case K_RTS: case K_RTE: case K_RTR: ended = 1; break;
@@ -157,7 +161,7 @@ static int plausible(u32 off, u32 addr, int strict)
         addr += (u32)len;
         if ((off ^ (off - (u32)len)) & ~(BANK_SIZE - 1)) return 0;     /* cruzó de banco */
     }
-    if (n <= PLAUSIBLE_SHORT && (ended || !strict)) return 1;
+    if (n <= PLAUSIBLE_SHORT && !sin_vuelta && (ended || !strict)) return 1;
     for (int j = 0; j < nfwd; j++)
         for (int k = 0; k < nstart; k++) if (starts[k] == fwd[j]) { evidence += 3; break; }
     return ended ? evidence >= 4 : evidence >= 8;
@@ -189,11 +193,12 @@ static int abs_evidence(size_t off, u16 op, int kind)
 }
 
 /* Tabla de desplazamientos de 16 bits relativos a la base (move.w tbl(pc,d0.w),d1 / jmp tbl(pc,d1.w)). `paso` es lo que mide
- * cada registro: 2 bytes, o 4 si cada desplazamiento va con un dato */
-static void scan_offset_table(u32 src_off, u32 src_addr, u32 base, int paso)
+ * cada registro: 2 bytes, o 4 si cada desplazamiento va con un dato. La tabla casi siempre está en la base, pero no tiene por qué: con la
+ * base dos bytes antes, la misma tabla da la otra entrada de cada rutina (mbombrd, $06B730). Devuelve cuántas entradas tomó */
+static int scan_offset_table(u32 src_off, u32 src_addr, u32 tabla, u32 base, int paso)
 {
-    long tb = target_offset(src_off, src_addr, base);
-    if (tb < 0) return;
+    long tb = target_offset(src_off, src_addr, tabla);
+    if (tb < 0) return 0;
     int saved = cur_how;
     cur_how = HOW_TABLE;
     long end = (long)rom_size;
@@ -206,14 +211,18 @@ static void scan_offset_table(u32 src_off, u32 src_addr, u32 base, int paso)
         if (p + 2 > end || (i && is_ins[p >> 1] && origin[p >> 1] != ORG_SPEC && how_at[p >> 1] != HOW_TABLE)) break;
         u32 t = (base + sx16(romw((size_t)p))) & 0xFFFFFF;
         long to = target_offset(src_off, src_addr, t);
-        if (to < 0 || !(is_ins[to >> 1] || plausible((u32)to, t, 0))) break;
+        if (to < 0 || !(is_ins[to >> 1] || plausible((u32)to, t, 0))) {
+            if (!i) continue;                           /* el índice 0 puede no usarse: ahí está el final de lo de antes (slammast, $071ADC) */
+            break;
+        }
         if (to > tb && to < end) end = to;              /* la tabla termina antes de la primera rutina */
         push_work((u32)to, t);
         good++;
     }
-    if (gen_op.detalles) printf("  $%06X: tabla de desplazamientos en $%06X, %d entradas\n", src_addr, base, good);
+    if (gen_op.detalles) printf("  $%06X: tabla de desplazamientos en $%06X, %d entradas\n", src_addr, tabla, good);
     if (good) { stat_tables++; stat_table_entries += (unsigned)good; }
     cur_how = saved;
+    return good;
 }
 
 /* Tabla de saltos hecha de instrucciones (bra.w / bra.s / jmp, todas del mismo largo) */
@@ -247,8 +256,9 @@ static int scan_branch_table(u32 src_off, u32 src_addr, u32 base)
 }
 
 /* Tabla de punteros de 32 bits (movea.l tbl(pc,d0.w),a0 / jmp (a0)). Las dos primeras pueden no ser punteros: hay despachadores
- * cuyo índice empieza en 4 u 8 (la tarea 0 no existe) y en ese hueco está el final de la rutina de antes (sf2hf, $0B91A4) */
-static void scan_ptr_table(u32 src_off, u32 src_addr, u32 base)
+ * cuyo índice empieza en 4 u 8 (la tarea 0 no existe) y en ese hueco está el final de la rutina de antes (sf2hf, $0B91A4). `mas` es el
+ * desplazamiento del salto: jmp -2(a0) entra dos bytes antes de lo que dice la tabla (slammast, $1E1090) */
+static void scan_ptr_table(u32 src_off, u32 src_addr, u32 base, u32 mas)
 {
     long tb = target_offset(src_off, src_addr, base);
     if (tb < 0) return;
@@ -258,7 +268,7 @@ static void scan_ptr_table(u32 src_off, u32 src_addr, u32 base)
     for (int i = 0; i < 256; i++) {
         long p = tb + 4 * i;
         if (p + 4 > (long)rom_size || (i && is_ins[p >> 1] && origin[p >> 1] != ORG_SPEC)) break;
-        u32 t = roml((size_t)p);
+        u32 t = roml((size_t)p) + mas;
         long to = t >> 24 || t >= ROM_LINEAR ? -1 : gen_code_offset(t);
         if (to < 0 || !(is_ins[to >> 1] || plausible((u32)to, t, 0))) {
             if (!good && i < 2) continue;
@@ -336,6 +346,20 @@ static int tabla_de_pares(int h, u32 base)
     return 0;
 }
 
+/* ¿hist[h] deja en An una base más un desplazamiento de 16 bits sacado de una tabla? Con el desplazamiento ya en un registro, lea d8(base,Dm.w),An o
+ * adda.w Dm,An (An es la base); o sumado desde la tabla, adda.w tabla(An,Dn.w),An (slammast, $01B194) */
+static int elige_de_tabla(int h, int an, u32 *tabla, u32 *base)
+{
+    u32 o = hist[h], x_addr = ins_addr[o >> 1] + 2;
+    u16 op = romw(o), x = romw(o + 2);
+    int mode = op >> 3 & 7, reg = op & 7, indexado = mode == 6 || (mode == 7 && reg == 3);
+    if ((op & 0xFFC0) == (0x41C0 | an << 9))
+        return indexado && !(x & 0x0800) && indexed_base(h, mode, reg, x, x_addr, base) &&
+               loaded_from_table(h, (x & 0x8000) != 0, x >> 12 & 7, tabla) == 1;
+    if ((op & 0xFFC0) != (0xD0C0 | an << 9) || !known_areg(h, an, base)) return 0;
+    return mode == 0 ? loaded_from_table(h, 0, reg, tabla) == 1 : indexado && indexed_base(h, mode, reg, x, x_addr, tabla);
+}
+
 static void analyze_indirect(u32 off, u32 addr, u16 op)
 {
     int mode = op >> 3 & 7, reg = op & 7, h = nhist - 1;      /* hist[h] es este JMP/JSR */
@@ -350,13 +374,14 @@ static void analyze_indirect(u32 off, u32 addr, u16 op)
                 if (t >> 24 || (t & 1) || target_offset(off, addr, t) < 0) break;
                 int dup = 0;
                 for (int j = 0; j < i && !dup; j++) dup = roml((size_t)pt + 4 * (size_t)j) == t;
-                if (!dup) scan_offset_table(off, addr, t, 2);
+                if (!dup) scan_offset_table(off, addr, t, t, 2);
             }
             return;
         }
         if (!indexed_base(h, mode, reg, x, addr + 2, &base)) return;
         int sz = loaded_from_table(h, (x & 0x8000) != 0, x >> 12 & 7, &tbase);
-        if (sz == 1 && tbase == base) scan_offset_table(off, addr, base, tabla_de_pares(h, base) ? 4 : 2);
+        if (sz == 1 && tbase == base) scan_offset_table(off, addr, base, base, tabla_de_pares(h, base) ? 4 : 2);
+        else if (sz == 1 && scan_offset_table(off, addr, tbase, base, 2)) return;
         else if (!scan_branch_table(off, addr, base)) {
             /* jmp blk(pc,d4.w) sin tabla: se entra a la mitad de un bloque desenrollado; el bloque es código */
             long tb = target_offset(off, addr, base);
@@ -372,22 +397,14 @@ static void analyze_indirect(u32 off, u32 addr, u16 op)
     if (mode == 2 || mode == 5) {
         u32 d = mode == 5 ? sx16(x) : 0, base, k;
         int sz = loaded_from_table(h, 1, reg, &base);
-        if (sz == 2) { scan_ptr_table(off, addr, base); return; }
+        if (sz == 2) { scan_ptr_table(off, addr, base, d); return; }
         if (mode == 2 && despachador_de_objetos(h, reg)) return;
-        /* lea tbl,a0 / move.w 0(a0,d0.w),d0 / lea 0(a0,d0.w),a0 / jsr (a0): desplazamientos desde tbl */
         for (int i = h - 1; !sz && i >= 0 && i >= h - 10; i--) {
-            u32 o = hist[i];
-            if (!writes_areg(o, reg)) continue;
-            u16 lop = romw(o);
-            int lm = lop >> 3 & 7, lr = lop & 7;
-            if (m68k_decode(lop) == K_LEA && (lm == 6 || (lm == 7 && lr == 3))) {
-                u16 lx = romw(o + 2);
-                u32 b, tb;
-                if (indexed_base(i, lm, lr, lx, ins_addr[o >> 1] + 2, &b) &&
-                    loaded_from_table(i, (lx & 0x8000) != 0, lx >> 12 & 7, &tb) == 1 && tb == b) {
-                    scan_offset_table(off, addr, b, 2);
-                    return;
-                }
+            u32 b, tabla;
+            if (!writes_areg(hist[i], reg)) continue;
+            if (elige_de_tabla(i, reg, &tabla, &b)) {
+                scan_offset_table(off, addr, tabla, b + d, 2);
+                return;
             }
             break;
         }
@@ -416,6 +433,111 @@ static int dispatcher_areg(u32 off)
     return -1;
 }
 
+/* Una rutina elegida en una tabla que no se llama ahí: queda en un campo de un objeto y otro sitio salta a ella (mbombrd, $021C88: lea tbl,a0 /
+ * move.w 0(a0,d0.w),d0 / adda.w d0,a0 / bsr crear, donde crear hace move.l a0,$2(a1), y cada cuadro movea.l $2(a6),a0 / jmp (a0)). La misma
+ * cuenta sirve para elegir datos, así que solo vale si el puntero acaba en un campo desde el que el programa salta */
+static u8 campo_de_salto[0x10000];      /* por desplazamiento: hay un movea.l d16(Am),An / jmp o jsr (An) */
+static struct Guardada { u32 off, tabla, base; int an, vista; } *guardadas;
+static size_t nguardadas, cguardadas;
+
+static void buscar_campos_de_salto(void)
+{
+    for (size_t o = placa->codigo_desde; o + 6 <= prog_size; o += 2) {
+        int an = romw(o) >> 9 & 7;
+        if ((romw(o) & 0xF1F8) == 0x2068 && (romw(o + 4) == (0x4ED0 | an) || romw(o + 4) == (0x4E90 | an))) campo_de_salto[romw(o + 2)] = 1;
+    }
+}
+
+/* La instrucción que se acaba de recorrer elige un puntero de una tabla: se anota para cuando se conozca más código */
+static void anotar_guardada(u32 off, u16 op)
+{
+    int an = op >> 9 & 7;
+    u32 base, tabla;
+    if (!elige_de_tabla(nhist - 1, an, &tabla, &base)) return;
+    if (nguardadas == cguardadas) {
+        cguardadas = cguardadas ? cguardadas * 2 : 256;
+        guardadas = realloc(guardadas, cguardadas * sizeof *guardadas);
+        if (!guardadas) gen_morir("sin memoria");
+    }
+    guardadas[nguardadas++] = (struct Guardada){ off, tabla, base, an, 0 };
+}
+
+/* ¿Desde `off`, siguiendo ramas y llamadas mientras An no cambie, An se guarda en un campo de esos? */
+#define GUARDA_PASOS 96
+
+static int se_guarda_para_saltar(u32 off, int an)
+{
+    u32 pila[GUARDA_PASOS], vistas[GUARDA_PASOS];
+    int n = 1, nv = 0;
+    pila[0] = off;
+    while (n) {
+        for (off = pila[--n];;) {
+            int ya = off + 8 > prog_size;
+            for (int i = 0; i < nv && !ya; i++) ya = vistas[i] == off;
+            if (ya) break;
+            if (nv == GUARDA_PASOS) return 0;
+            vistas[nv++] = off;
+            u16 op = romw(off);
+            int kind = m68k_decode(op);
+            if ((op & 0xF1FF) == (0x2148 | an) && campo_de_salto[romw(off + 2)]) return 1;         /* move.l An,d16(Am) */
+            if (kind == K_RTS || kind == K_RTE || kind == K_RTR || kind == K_ILLEGAL || kind == K_LINEA || kind == K_LINEF) break;
+            long t = -1;
+            if (kind == K_BCC) t = (long)((off + 2 + (op & 0xFF ? sx8(op & 0xFF) : sx16(romw(off + 2)))) & 0xFFFFFF);
+            else if (kind == K_DBCC) t = (long)((off + 2 + sx16(romw(off + 2))) & 0xFFFFFF);
+            else if (kind == K_JMP || kind == K_JSR) t = jump_target(off, off, op);
+            else if (writes_areg(off, an)) break;
+            if (t >= 0 && !(t & 1) && (size_t)t < prog_size && n < GUARDA_PASOS) pila[n++] = (u32)t;
+            if (kind == K_JMP || (kind == K_BCC && (op >> 8 & 15) == 0)) break;
+            off += (u32)ins_len(off);
+        }
+    }
+    return 0;
+}
+
+static void scan_guardadas(void)
+{
+    for (size_t i = 0; i < nguardadas; i++) {
+        struct Guardada *g = &guardadas[i];
+        if (g->vista) continue;
+        g->vista = 1;
+        if (g->off >= prog_size || !se_guarda_para_saltar(g->off + (u32)ins_len(g->off), g->an)) continue;
+        cur_from = g->off;
+        scan_offset_table(g->off, ins_addr[g->off >> 1], g->tabla, g->base, 2);
+    }
+    cur_from = NO_PARENT;
+}
+
+/* Los punteros inmediatos que no parecían código: se vuelven a mirar cuando se conoce más, porque la pinta depende de a qué rutinas llaman */
+static struct Rechazado { u32 t, from; int strict; } *rechazados;
+static size_t nrechazados, crechazados;
+
+static void rechazar(u32 t, u32 from, int strict)
+{
+    if (nrechazados == crechazados) {
+        crechazados = crechazados ? crechazados * 2 : 1024;
+        rechazados = realloc(rechazados, crechazados * sizeof *rechazados);
+        if (!rechazados) gen_morir("sin memoria");
+    }
+    rechazados[nrechazados++] = (struct Rechazado){ t, from, strict };
+}
+
+static void scan_rechazados(void)
+{
+    size_t quedan = 0;
+    cur_how = HOW_IMM;
+    for (size_t i = 0; i < nrechazados; i++) {
+        struct Rechazado r = rechazados[i];
+        long to = gen_code_offset(r.t);
+        if (is_ins[to >> 1]) continue;
+        if (!plausible((u32)to, r.t, r.strict)) { rechazados[quedan++] = r; continue; }
+        cur_from = r.from;
+        push_work((u32)to, r.t);
+        stat_imm++;
+    }
+    nrechazados = quedan;
+    cur_from = NO_PARENT;
+}
+
 /* MOVE.L #rutina,... / MOVEA.L #rutina,An / PEA rutina / LEA rutina,An: un puntero a código que se guarda */
 static void immediate_pointer(u32 off, u32 addr, u16 op)
 {
@@ -431,7 +553,8 @@ static void immediate_pointer(u32 off, u32 addr, u16 op)
     u32 len = (u32)ins_len(off);
     int next_state = (op >> 12) == 2 && off + len + 2 <= rom_size && romw(off + len) == 0x4E75 &&
                      t >= addr + len + 2 && t <= addr + len + 2 + 16;
-    if (to < 0 || is_ins[to >> 1] || !plausible((u32)to, t, !next_state)) return;
+    if (to < 0 || is_ins[to >> 1]) return;
+    if (!plausible((u32)to, t, !next_state)) { rechazar(t, off, !next_state); return; }
     int saved = cur_how;
     cur_how = HOW_IMM;
     push_work((u32)to, t);
@@ -577,7 +700,7 @@ static void walk(Work wk)
                 /* LEA tabla,An / JMP despachador: la tabla la usa el destino, así que se siembra desde el sitio que la pasa */
                 long to = !gen_op.sin_tablas && nhist > 1 ? target_offset(off, addr, (u32)t) : -1;
                 int an = to >= 0 ? dispatcher_areg((u32)to) : -1;
-                if (an >= 0 && romw(hist[nhist - 2]) == (u16)(0x41F9 | an << 9)) scan_ptr_table(off, addr, roml(hist[nhist - 2] + 2));
+                if (an >= 0 && romw(hist[nhist - 2]) == (u16)(0x41F9 | an << 9)) scan_ptr_table(off, addr, roml(hist[nhist - 2] + 2), 0);
             }
             else if (!gen_op.sin_tablas) analyze_indirect(off, addr, op);
             if (kind == K_JMP) { after_end(off, addr, len); return; }
@@ -587,8 +710,9 @@ static void walk(Work wk)
             return;
         case K_ILLEGAL: case K_LINEA: case K_LINEF:
             return;
-        case K_MOVE: case K_MOVEA: case K_PEA: case K_LEA:
-            if (!gen_op.sin_sueltos) immediate_pointer(off, addr, op);
+        case K_MOVE: case K_MOVEA: case K_PEA: case K_LEA: case K_ALUA:
+            if (!gen_op.sin_tablas) anotar_guardada(off, op);
+            if (!gen_op.sin_sueltos && kind != K_ALUA) immediate_pointer(off, addr, op);
             break;
         default:
             break;
@@ -618,6 +742,9 @@ static void discover(void)
         if (!gen_op.sin_sueltos && !gen_op.sin_tablas && !runs_done) { runs_done = 1; scan_pointer_runs(); }
         if (!gen_op.sin_sueltos && !anchors_done) { anchors_done = 1; scan_state_anchors(); }
         scan_objetos();
+        scan_guardadas();
+        drain();
+        scan_rechazados();
         drain();
         if (stat_insns == before) break;
     }
@@ -719,9 +846,17 @@ static long in_func(u32 off, u32 target)
     return t;
 }
 
+/* El PC que tiene la CPU en esa dirección: el bus es de 24 bits, pero el PC es de 32 y se apila entero */
+static u32 pc_de(u32 a)
+{
+    for (int i = 0; i < ncopias; i++)
+        if (a - copia[i].destino < copia[i].largo) return a | (u32)copia[i].alto << 24;
+    return a;
+}
+
 static void emit_ins(FILE *f, u32 off)
 {
-    u32 addr = ins_addr[off >> 1];
+    u32 addr = ins_addr[off >> 1], pc = pc_de(addr);
     u16 op = romw(off);
     int kind = m68k_decode(op), n = m68k_ext_words(op);
     u32 next = (addr + 2 + 2 * (u32)n) & 0xFFFFFF;
@@ -732,9 +867,9 @@ static void emit_ins(FILE *f, u32 off)
     if (n) {
         fprintf(f, "    { static const u16 e[%d] = {", n);
         for (int i = 0; i < n; i++) fprintf(f, "%s0x%04X", i ? ", " : " ", romw(off + 2 + 2 * (u32)i));
-        fprintf(f, " };\n      npc = o_%04X(g, e, 0x%06X); }\n", op, addr);
+        fprintf(f, " };\n      npc = o_%04X(g, e, 0x%06X); }\n", op, pc);
     } else {
-        fprintf(f, "    npc = o_%04X(g, noext, 0x%06X);\n", op, addr);
+        fprintf(f, "    npc = o_%04X(g, noext, 0x%06X);\n", op, pc);
     }
     fprintf(f, "    AFTER(npc);\n");
 
@@ -762,7 +897,7 @@ static void emit_ins(FILE *f, u32 off)
     if (fall) succ[ns++] = next;
     for (int i = 0; i < ns; i++) {
         long t = in_func(off, (u32)succ[i]);
-        if (t >= 0) fprintf(f, "    if (npc == 0x%06X) goto L_%06X;\n", (u32)succ[i] & 0xFFFFFF, (u32)t);
+        if (t >= 0) fprintf(f, "    if (npc == 0x%06X) goto L_%06X;\n", pc_de((u32)succ[i] & 0xFFFFFF), (u32)t);
     }
     fprintf(f, "    LEAVE(npc);\n");
 }
@@ -775,7 +910,7 @@ static void emit_function(FILE *f, size_t idx)
             placa->tipo);
     for (u32 o = fn->lo; o <= fn->hi; o += 2)
         if (is_ins[o >> 1] && fn_of[o >> 1] == idx + 1)
-            fprintf(f, "    case 0x%06X: goto L_%06X;\n", ins_addr[o >> 1], o);
+            fprintf(f, "    case 0x%06X: goto L_%06X;\n", pc_de(ins_addr[o >> 1]), o);
     fprintf(f, "    default: return 0;\n    }\n");
     for (u32 o = fn->lo; o <= fn->hi; o += 2)
         if (is_ins[o >> 1] && fn_of[o >> 1] == idx + 1) emit_ins(f, o);
@@ -885,10 +1020,14 @@ static void emit_dispatch(void)
     fprintf(f, "RecompFn recomp_lookup(%s *g, u32 pc)\n{\n"
                "    if (pc & 1) return ram_lookup(g, pc);\n", placa->tipo);
     fprintf(f, "    if (pc >= 0x%zXu", prog_size);
-    for (int i = 0; i < ncopias; i++) fprintf(f, " && pc - 0x%Xu >= 0x%Xu", copia[i].destino, copia[i].largo);
-    fprintf(f, ") return ram_lookup(g, pc);\n"
+    int altos = 0;
+    for (int i = 0; i < ncopias; i++) {
+        fprintf(f, " && pc - 0x%Xu >= 0x%Xu", pc_de(copia[i].destino), copia[i].largo);
+        altos |= copia[i].alto;
+    }
+    fprintf(f, ") return ram_lookup(g, pc);\n%s"
                "    u32 i = page_first[pc >> 10];\n"
-               "    while (i < NFUNCS && f_hi[i] < pc) i++;\n");
+               "    while (i < NFUNCS && f_hi[i] < pc) i++;\n", altos ? "    pc &= 0xFFFFFFu;\n" : "");
     if (ncopias)
         fprintf(f, "    if (pc >= 0x%zXu && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
                    "        return ram_lookup(g, pc);\n", prog_size);
@@ -900,10 +1039,36 @@ static void emit_dispatch(void)
 /* Programa principal                                                  */
 /* ------------------------------------------------------------------ */
 
+/* Las rutinas de la RAM que vio el intérprete: las líneas «RAM DDDDDDDD bytes» de la traza (placas/comun/src/run.c). Son para las que la placa no
+ * reconoce en el programa: las que se arman en un objeto, cada vez en una dirección, o cifradas de otra forma (slammast) */
+static void copias_de_la_traza(const char *ruta)
+{
+    static char linea[2 * sizeof copia->bytes + 32];
+    static M68kGenCopia c;
+    FILE *f = fopen(ruta, "r");
+    if (!f) gen_morir("no se pudo abrir la traza %s", ruta);
+    while (fgets(linea, sizeof linea, f)) {
+        unsigned dir, b;
+        int n = 0, i = 0;
+        if (sscanf(linea, "RAM %8x %n", &dir, &n) != 1 || !n) continue;
+        c.destino = dir & 0xFFFFFF;
+        c.alto = (u8)(dir >> 24);
+        c.largo = 0;
+        for (const char *p = linea + n; c.largo < sizeof c.bytes && sscanf(p, "%2x", &b) == 1; p += 2) c.bytes[c.largo++] = (uint8_t)b;
+        while (i < ncopias && copia[i].destino != c.destino) i++;       /* la que ya vio otra traza: queda la más larga */
+        if (i < ncopias && copia[i].largo >= c.largo) continue;
+        if (i == M68K_GEN_COPIAS) break;
+        copia[i] = c;
+        if (i == ncopias) ncopias++;
+    }
+    fclose(f);
+}
+
 /* La imagen que se analiza: el programa y, cada una en su dirección de RAM, las rutinas que el programa arma allí */
 static void poner_copias(void)
 {
-    ncopias = placa->copias(rom, prog_size, copia);
+    if (placa->copias) ncopias = placa->copias(rom, prog_size, copia);
+    for (int i = 0; i < gen_op.n_trazas; i++) copias_de_la_traza(gen_op.trazas[i]);
     size_t fin = prog_size;
     int n = 0;
     for (int i = 0; i < ncopias; i++) {
@@ -941,7 +1106,7 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
     }
     rom_size &= ~(size_t)1;
     prog_size = rom_size;
-    if (placa->copias) poner_copias();
+    poner_copias();
     size_t words = rom_size / 2 + 1;
     is_ins = calloc(words, 1);
     ins_addr = calloc(words, sizeof *ins_addr);
@@ -954,8 +1119,9 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
            gen_op.imagen ? "imagen sin verificar (--imagen)" : "carga verificada con CRC-32 y SHA-1");
 
     /* Primero sin traza, y después con las trazas que se le pasen */
+    buscar_campos_de_salto();
     seed_vectors();
-    for (int i = 0; i < ncopias; i++) {                 /* el programa llega a ellas con un salto calculado */
+    for (int i = 0; i < ncopias; i++) {                /* el programa llega a ellas con un salto calculado */
         seed(copia[i].destino, copia[i].destino, HOW_TABLE);
         printf("código que el programa arma en RAM: $%06X (%u bytes)\n", copia[i].destino, copia[i].largo);
     }
