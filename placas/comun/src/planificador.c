@@ -147,9 +147,12 @@ void plan_irq_pedir(Placa *g, int nivel, uint64_t ciclo)
 {
     Planificador *p = &g->plan;
     if (plan_placa.irq_abierta && !plan_placa.irq_abierta(g, nivel)) return;
+    p->pedidas[nivel]++;
+    /* La que llega mientras la CPU reconoce la anterior no es otra: la línea todavía estaba puesta y se suelta con ella (medido en The
+     * Punisher, que abre las IRQ con una esperando justo al empezar el vblank) */
+    if (ciclo <= p->irq_suelta[nivel]) return;
     if (!(p->irq_pend >> nivel & 1u)) p->irq_ciclo[nivel] = ciclo;
     p->irq_pend |= (uint8_t)(1u << nivel);
-    p->pedidas[nivel]++;
     p->proximo = 0;
 }
 
@@ -343,7 +346,10 @@ void CPU_AL_ATENDER(Placa *g, int nivel)
 {
     Planificador *p = &g->plan;
     const uint64_t fin_iack = cpu_reconocer(g);
-    p->irq_pend &= (uint8_t)~(p->fijo.sueltas & 1u << nivel);
+    if (p->fijo.sueltas >> nivel & 1u) {
+        p->irq_pend &= (uint8_t)~(1u << nivel);
+        p->irq_suelta[nivel] = fin_iack;
+    }
     p->entrada = 1;
     p->proximo = 0;
     p->atendidas[nivel & 7]++;
@@ -360,7 +366,9 @@ const char *plan_comparar(const Placa *a, const Placa *b)
     if (cpu_tiempo_distinto(a, b)) return "tiempo o punto de la IRQ";
     if (x->inicio != y->inicio || x->fin != y->fin || x->evento != y->evento || x->cruzado != y->cruzado || x->alarma != y->alarma)
         return "cuadro";
-    if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo)) return "IRQ pedidas";
+    if (x->irq_pend != y->irq_pend || memcmp(x->irq_ciclo, y->irq_ciclo, sizeof x->irq_ciclo) ||
+        memcmp(x->irq_suelta, y->irq_suelta, sizeof x->irq_suelta))
+        return "IRQ pedidas";
     if (memcmp(x->pedidas, y->pedidas, sizeof x->pedidas) || memcmp(x->atendidas, y->atendidas, sizeof x->atendidas))
         return "cuenta de IRQ pedidas o atendidas";
     if (x->perro_armado != y->perro_armado || x->perro_ciclo != y->perro_ciclo || x->perro_vblanks != y->perro_vblanks ||

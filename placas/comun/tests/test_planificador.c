@@ -224,6 +224,27 @@ static int cuantas, tope;
 static int hasta_el_tope(Prueba *p) { plan_despues(p); return ++cuantas >= tope; }
 static void pasos(int n) { cuantas = 0; tope = n; m68k_run(&g, hasta_el_tope); }
 
+/* La que llega antes de que la CPU acabe de reconocer la anterior se va con ella; un ciclo después ya es otra. La de ASSERT_LINE no: esa la
+ * suelta el juego */
+static void la_que_llega_al_reconocer(void)
+{
+    for (u64 tarde = 0; tarde < 2; tarde++) {
+        cargar();
+        W(0x200 + 0x20 * 5 + 6, 0x4E71, 0x4E71, 0x4E71);        /* el manejador de la 5 no escribe para soltarla */
+        encender(&DESDE_LA_0);
+        plan_cuadro_inicio(&g);
+        while (!g.plan.atendidas[5]) pasos(1);
+        OK(!(g.plan.irq_pend >> 5 & 1) && atendida_fin > g.plan.irq_ciclo[5]);
+        plan_irq_pedir(&g, 5, atendida_fin + tarde);
+        OK((g.plan.irq_pend >> 5 & 1) == tarde && g.plan.pedidas[5] == 2);
+        while (!g.plan.atendidas[3]) pasos(1);
+        OK(g.plan.atendidas[5] == 1 + tarde);
+        plan_irq_soltar(&g, 3);
+        plan_irq_pedir(&g, 3, atendida_fin);
+        OK(g.plan.irq_pend >> 3 & 1);
+    }
+}
+
 /* El PC que apila la IRQ si llega en ese ciclo, en una ristra de NOP */
 static u32 pc_apilado(u64 ciclo)
 {
@@ -509,6 +530,7 @@ int main(int argc, char **argv)
     las_lineas();
     el_cuadro();
     quien_la_suelta();
+    la_que_llega_al_reconocer();
     la_entrada();
     cuando_la_ve();
     el_perro();

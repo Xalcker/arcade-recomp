@@ -91,7 +91,7 @@ class DelRepo:
         self.driver = driver.group(1) if driver else ""
         chips = campos.get("CPU principal", "") + campos.get("CPU de sonido y chips", "")
         lista = re.search(r"^- Dispositivos según MAME: (.+)$", chips, re.MULTILINE)
-        self.dispositivos = set(re.findall(r"`([a-z]\w+)`", lista.group(1))) if lista else set()
+        self.dispositivos = set(re.findall(r"`(\w+)`", lista.group(1))) if lista else set()
         modelo = re.search(r"^- Modelo según MAME: (.+) \(`", chips, re.MULTILINE)
         self.cpu = modelo.group(1) if modelo else ""
 

@@ -127,6 +127,13 @@ class Informe(unittest.TestCase):
         self.assertRegex(i.texto(), r"kaneko_pandora +no está en nucleos/; lo tiene la placa de snowbros\n")
         self.assertRegex(i.texto(), r"ym9999 +FALTA: ")
 
+    def test_los_chips_de_un_juego_del_repo_salen_de_su_ficha(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(nuevo_juego, "RAIZ", d):
+            os.makedirs(os.path.join(d, "juegos", "demo"))
+            with open(os.path.join(d, "juegos", "demo", "ficha.md"), "w", encoding="utf-8") as f:
+                f.write("# Ficha: demo\n\n## CPU de sonido y chips\n\n- Dispositivos según MAME: `z80`, `93c46_8`, `qsound_hle`.\n")
+            self.assertEqual(nuevo_juego.DelRepo("demo", None).dispositivos, {"z80", "93c46_8", "qsound_hle"})
+
     def test_lo_que_no_cabe_se_dice(self):
         self.assertEqual(self.informe(maquina("demo", ROMS)).avisos, [])
         self.assertEqual(self.informe(maquina("demo", ROMS, rotar=90)).avisos, [], "la ventana gira la imagen")

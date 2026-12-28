@@ -191,6 +191,13 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   ciclo. En las placas QSound de CPS1 son cuatro: cada IRQ del Z80 (250 por segundo), la línea 0, el fin del vblank y el fin del reconocimiento de
   la IRQ del 68000. Una IRQ del Z80 se pide en un corte y se atiende en el tramo siguiente. Los de cada placa se encuentran anotando en MAME, en
   cada acceso a la RAM común, el ciclo de las dos CPU.
+- *The Punisher.* **Dos IRQ pueden ser una.** El juego tiene cerradas las interrupciones mientras lee su EEPROM y las abre, con la del cuadro
+  anterior esperando, unos ciclos antes del vblank. En MAME la línea sigue puesta hasta que el 68000 termina de reconocerla, así que la nueva cae
+  sobre la que ya estaba y se van las dos juntas. Aquí se atendían dos, y desde ahí todo iba un manejador más tarde (3314 ciclos). Se vio
+  anotando en los dos lados cada acceso con su ciclo: un salto así, sin ninguna lectura distinta antes, es una interrupción de más o de menos. Lo
+  hace el planificador para todas las placas (`irq_suelta`).
+- *Cadillacs and Dinosaurs.* **Un CPS-B puede encender las tres capas con los mismos bits.** Lo que mida una capa sola no puede contar con apagar
+  las otras: `medir_video.lua` pone SCROLL1 atrás de la que mide y apaga SCROLL3 en el CPS-A.
 - *Warriors of Fate.* **La ROM de un dispositivo no está en el set.** La del QSound (`dl-1425.bin`) va en `qsound.zip`. En la ficha y en la tabla
   se llama `qsound/dl-1425.bin`, y el cargador y `arcade` buscan también en `qsound.zip` o en la carpeta `qsound/`, con las demás o junto a la del
   juego.

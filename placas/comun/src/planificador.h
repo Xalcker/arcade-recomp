@@ -57,6 +57,7 @@ typedef struct Planificador {
     uint64_t vblank_ciclo;          /* el del último vblank */
     uint64_t siguiente;             /* el primero de los dos, o el fin del cuadro (ver PLAN_AL_DIA) */
     uint64_t irq_ciclo[8];          /* en qué ciclo se pidió cada nivel */
+    uint64_t irq_suelta[8];         /* y en cuál la soltó la CPU al atenderla: hasta ahí sigue puesta */
     uint8_t irq_pend;               /* bit n = la línea de nivel n está pedida */
     uint8_t entrada;                /* 1 si el paso que acaba de terminar fue la entrada a una IRQ */
     uint8_t reinicio;               /* 1 si el último plan_despues reinició la placa: el código recompilado salta al PC nuevo */

@@ -253,8 +253,9 @@ local function medir()
   prog:write_u16(OBJ + 8 * 255 + 6, 0xFF00)
   local s2 = CAPAS[2]
   for i = 0, s2.nc * s2.nf - 1 do loseta(s2, i % s2.nc, i // s2.nc, lleno.s2, (i // s2.nc % 4) << 7) end
-  cpsa(0x22, 0x0006)                    -- sin SCROLL3: hay CPS-B que la encienden con los mismos bits que SCROLL2
-  cpsb(capas, (2 | 0 << 2 | 1 << 4 | 3 << 6) << 6 | enciende[2] & ~enciende[1] & 0x3F)
+  -- Hay CPS-B que encienden las tres capas con los mismos bits: SCROLL3 se apaga en el CPS-A y SCROLL1 queda atrás de SCROLL2, que la tapa
+  cpsa(0x22, 0x0006)
+  cpsb(capas, (1 | 2 << 2 | 0 << 4 | 3 << 6) << 6 | enciende[2])
   for r = 0, 0x3E, 2 do
     if r ~= paleta and r ~= capas then
       cpsb(r, 0xFFFF)
