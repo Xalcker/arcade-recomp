@@ -174,12 +174,12 @@ static const char *const v0[] = { "No", "Sí" };
 static const uint8_t b0[] = { 0x08, 0x00 };
 
 static const ArcadeDip dips0[] = {
-    { "congelar_la_imagen", "Congelar la imagen", 0, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
+    { "congelar_la_imagen", "Congelar la imagen", 2, 0x08, 0x08, 0, 0x00, 0x00, ROM_N(b0), v0, b0 },
 };
 
 static const ArcadeDips dips[] = {
     { "dino dinoa dinoj dinou", dips0, ROM_N(dips0) },
 };
-static const char *const bancos[] = { "DSWC" };
+static const char *const bancos[] = { "DSWA", "DSWB", "DSWC" };
 
 const ArcadeSets cps1_roms = { "dino", sets, 4, NULL, 0, bancos, ROM_N(bancos), dips, ROM_N(dips) };
