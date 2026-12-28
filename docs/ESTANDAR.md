@@ -117,6 +117,9 @@ También en `<roms>/<set>.zip`, en las tres formas de MAME: **merged** (el del p
 **non-merged** (cada uno lo trae todo). Lo que no esté suelto se busca en ellos por su tamaño y su CRC-32, sin mirar el nombre
 ([`nucleos/zip`](../nucleos/zip/PROCEDENCIA.md)). Los `.7z` no se leen.
 
+La ROM de un dispositivo que en MAME es un set aparte se nombra con él delante, `qsound/dl-1425.bin`, en la ficha y en la tabla. Se busca en la
+carpeta o el `.zip` del dispositivo, junto a los de los juegos o dentro de la del juego.
+
 ## Orden de trabajo
 
 Cada paso en su PR. El criterio es el de la mudanza de Sunset: con las mismas ROMs, volcados, audio y capturas idénticos antes y

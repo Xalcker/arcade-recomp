@@ -126,6 +126,21 @@ class PruebasFicha(Base):
         self.assertEqual(maquinas[0].chips[0].reloj, "8000000")
         self.assertEqual(maquinas[0].roms[0].crc, "%08x" % (zlib.crc32(b"A" * 64) & 0xFFFFFFFF))
 
+    def test_las_rom_de_un_dispositivo_van_con_las_del_set(self):
+        """MAME las lista aparte y las busca en el .zip del dispositivo: la del DSP del QSound, en qsound.zip."""
+        chip = '\t<machine name="qsound_hle" isdevice="yes" runnable="no" romof="qsound">\n%s\t</machine>\n' % _rom_xml(
+            "dl.bin", b"D" * 8, "dsp", "0", merge="dl.bin")
+        xml = xml_demo().replace("</mame>", chip + "</mame>")
+        antes = [m.roms for m in comun.leer_xml(xml)[1]]
+        self.assertEqual(antes, [m.roms for m in comun.leer_xml(xml_demo())[1]], "un dispositivo que ningún set lleva")
+        xml = xml.replace('<device_ref tag=":eeprom"', '<device_ref tag=":sonido" name="qsound_hle"/>\n\t\t<device_ref tag=":eeprom"')
+        for m, roms in zip(comun.leer_xml(xml)[1], antes):
+            self.assertEqual(m.roms[:-1], roms)
+            self.assertEqual((m.roms[-1].nombre, m.roms[-1].region, m.roms[-1].merge, m.roms[-1].tam), ("qsound/dl.bin", "sonido:dsp", "", 8))
+        self.assertEqual(comun.zips_de_dispositivo("qsound/dl.bin"), ["qsound", "../qsound"])
+        self.assertEqual(comun.otros_nombres_de_dispositivo("qsound/dl.bin"), ["dl.bin", "../qsound/dl.bin"])
+        self.assertEqual(comun.zips_de_dispositivo("a.bin") + comun.otros_nombres_de_dispositivo("a.bin"), [])
+
     def test_un_control_sin_botones_tiene_cero(self):
         xml = xml_demo()
         for cambio, botones in ((' buttons="2"', "2"), ("", "0")):
@@ -275,6 +290,9 @@ class PruebasDips(unittest.TestCase):
         self.assertEqual(filas[1].valores, ((0, "2 mon = 1 créd"), (15, "1 mon = 1 créd")))
         self.assertEqual(dips_menu.avisos(self.dips), ["sin traducir: Turbo Lasers"])
         self.assertEqual(dips_menu.bancos(self.dips), ["DSW1", "DSW2"])
+        solo_c = [self.dips[0]._replace(banco="DSWC")]          # el lugar en la lista es el del byte en la placa, también si MAME no nombra los otros
+        self.assertEqual(dips_menu.bancos(solo_c), ["DSWA", "DSWB", "DSWC"])
+        self.assertEqual(dips_menu.bancos([]), [])
         self.assertNotIn("vidas", [f.clave for f in dips_menu.filas(self.dips, (("DSW1", 3),))])      # lo que ya mueve F2
 
     def test_el_modo_de_prueba_no_sale_si_enciende_ayudas(self):

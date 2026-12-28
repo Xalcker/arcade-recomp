@@ -5,6 +5,12 @@ escribe. Cada rutina es un caso que el análisis tiene que ver:
   punteros    tabla de punteros cuya primera entrada no se usa
   X e Y/Z     la tabla de X se lee una entrada de más (la primera instrucción de Y) y marca una ranura de la tabla de Z
   OBJETO      un objeto guarda la base de sus rutinas y el desplazamiento de la que le toca, y otra rutina los suma y salta
+  TAPADA      una entrada de la tabla lleva a una rutina con dos instrucciones tapadas con ceros
+  BASE        la tabla se lee en una dirección y el salto es relativo a otra, dos bytes después; su primera entrada no se usa
+  GUARDA      una rutina elegida en una tabla se guarda en un campo de un objeto, y el salto está en otro sitio
+  SUMADA      el desplazamiento se suma a la base directamente desde la tabla (adda.w tabla(a2,d0.w),a2 / jmp (a2))
+  MENOS       tabla de punteros con un salto dos bytes antes de lo que dice cada uno (jmp -2(a0))
+  TAREA       una tarea que acaba llamando a una rutina que no vuelve; detrás hay datos
   CORTA       código en 0x0000C0, donde Motorola reserva vectores
   RAM_1/RAM_2 dos rutinas ofuscadas que el programa copia a la RAM de vídeo (por bytes y por palabras) y llama ahí
   BLOQUE      una rutina que el programa copia a la RAM de trabajo en un bloque que lleva además una variable que cambia
@@ -29,6 +35,15 @@ TB = TA + 0x102C                # la primera palabra de Y (0x102E) da, desde TA,
 Z = TB - 18
 TABLA_PARES, TABLA_PUNTEROS = PARES + 0x1E, PUNTEROS + 0x16
 OBJETO, BASE_OBJETO = 0xB00, 0xB40      # sus dos rutinas, a 0x20 y 0x30 de la base
+TAPADA = 0xC00
+TABLA_TAPADA = TAPADA + 0x12
+BASE, GUARDA, SUMADA, MENOS, TAREA = 0xC40, 0xCA0, 0xD10, 0xD60, 0xDB0
+TABLA_BASE, TABLA_GUARDA, TABLA_SUMADA, TABLA_MENOS = BASE + 0x16, GUARDA + 0x3A, SUMADA + 0x16, MENOS + 0x16
+CUERPO = TAREA + 0x20
+# Solo con `arma`: una rutina que el programa descifra en un objeto de la RAM y llama ahí, con la dirección extendida con signo.
+# nop / pea *(pc) / addq.l #4,a7 / addq.w #1,$FF0030 / rts: el PEA deja en la pila el PC entero
+ARMADA = 0xFFFF8210
+CODIGO_ARMADA = (0x4E71487A, 0xFFFE588F, 0x527900FF, 0x00304E75)
 
 # Lo que el análisis tiene que encontrar además del flujo directo: {nombre: dirección}
 DESTINOS = {
@@ -36,6 +51,12 @@ DESTINOS = {
     "punteros 1": TABLA_PUNTEROS + 12, "punteros 2": TABLA_PUNTEROS + 24,
     "tabla de X": X1, "tabla de Z, entrada 0": TB + 0x10, "tabla de Z, entrada 1": TB + 0x18,
     "objeto, la base antes": BASE_OBJETO + 0x20, "objeto, la base después": BASE_OBJETO + 0x30,
+    "tapada, la entrada de antes": TABLA_TAPADA + 4, "tapada con ceros": TABLA_TAPADA + 0x10,
+    "tabla y base distintas, 1": TABLA_BASE + 6, "tabla y base distintas, 2": TABLA_BASE + 0x12,
+    "guardada en un objeto, 0": TABLA_GUARDA + 4, "guardada en un objeto, 1": TABLA_GUARDA + 0x10,
+    "sumada desde la tabla, 0": TABLA_SUMADA + 4, "sumada desde la tabla, 1": TABLA_SUMADA + 0x10,
+    "dos bytes antes del puntero, 0": TABLA_MENOS + 8, "dos bytes antes del puntero, 1": TABLA_MENOS + 0x14,
+    "tarea que no vuelve": CUERPO,
     "código en 0xC0": CORTA, "rutina en RAM por bytes": RAM_1, "rutina en RAM por palabras": RAM_2,
 }
 
@@ -74,9 +95,24 @@ def contar(im, direccion):
     im.w(0x4E75)
 
 
-def programa(modifica=False):
+def escoger(im, *indice):
+    """move.w $FF0002,d0 / andi.w #1,d0 / y lo que convierte ese 0 o 1 en el índice de la tabla"""
+    im.w(0x3039)
+    im.largo(0xFF0002)
+    im.w(0x0240, 1, *indice)
+
+
+def dos_rutinas(im, primera, segunda):
+    """Las dos a las que lleva una tabla, con algo en medio para que la segunda no se descubra por ir detrás"""
+    contar(im, primera)
+    im.w(0xFFFF, 0xFFFF)
+    contar(im, segunda)
+
+
+def programa(modifica=False, arma=False):
     """La imagen. Con `modifica`, el programa cambia la primera rutina de RAM después de armarla: el código traducido ya no
-    vale y la tiene que hacer el intérprete."""
+    vale y la tiene que hacer el intérprete. Con `arma`, descifra además una rutina (ARMADA) de una forma que nadie reconoce en el
+    programa: solo se traduce si la traza la trae."""
     im = Imagen()
     im.en(0)
     im.largo(PRINCIPAL_PILA)
@@ -95,7 +131,7 @@ def programa(modifica=False):
     im.w(0x46FC, 0x2000, 0x4FF9)                                    # move #$2000,sr / lea $FFF000,a7
     im.largo(PRINCIPAL_PILA)
     im.w(0x7400, 0x7600)                                            # moveq #0,d2 / moveq #0,d3
-    for d in range(0xFF0002, 0xFF001A, 2):
+    for d in range(0xFF0002, 0xFF0032, 2):
         im.w(0x33C2)                                                # move.w d2,d
         im.largo(d)
 
@@ -121,7 +157,7 @@ def programa(modifica=False):
     principal = im.pc
     im.w(0x5279)                                                    # addq.w #1,$FF0002
     im.largo(0xFF0002)
-    for destino in (PARES, PUNTEROS, Y, X, OBJETO):                 # Y antes que X: ver TB
+    for destino in (PARES, PUNTEROS, Y, X, OBJETO, TAPADA, BASE, GUARDA, SUMADA, MENOS, TAREA):     # Y antes que X: ver TB
         im.rama(0x6100, destino)
     im.w(0x4EB8, CORTA)                                             # jsr $C0.w
     if modifica:
@@ -137,7 +173,15 @@ def programa(modifica=False):
     im.w(0xE788, 0x2040, 0x4E90)
     im.w(0x4EB9)                                                    # jsr BLOQUE
     im.largo(BLOQUE)
+    if arma:
+        im.w(0x3C7C, ARMADA - 0x10)                                 # movea.w #ARMADA-$10,a6
+        for i, codigo in enumerate(CODIGO_ARMADA):
+            im.w(0x203C)                                            # move.l #~codigo,d0 / not.l d0 / move.l d0,desp(a6)
+            im.largo(~codigo & 0xFFFFFFFF)
+            im.w(0x4680, 0x2D40, 0x10 + 4 * i)
+        im.w(0x4EAE, 0x10)                                          # jsr $10(a6)
     im.rama(0x6000, principal)
+    assert im.pc <= IRQ
 
     im.en(PARES)
     tabla = TABLA_PARES
@@ -198,6 +242,71 @@ def programa(modifica=False):
     contar(im, 0xFF0014)
     im.en(BASE_OBJETO + 0x30)
     contar(im, 0xFF0016)
+
+    im.en(TAPADA)
+    im.w(0x3039)
+    im.largo(0xFF0002)
+    im.w(0x0240, 2)                                                 # entrada 0 o 1
+    im.indexado(0x323B, 0, TABLA_TAPADA)
+    im.indexado(0x4EFB, 1, TABLA_TAPADA)
+    assert im.pc == TABLA_TAPADA
+    im.w(4, 0x10)
+    contar(im, 0xFF001A)
+    im.w(0xFFFF, 0xFFFF)
+    im.w(0x4EB8, CORTA, 0, 0, 0, 0)                                 # jsr $C0.w / ori.b #0,d0 dos veces
+    contar(im, 0xFF001C)
+
+    im.en(BASE)
+    escoger(im, 0x5240, 0xD040)                                     # índice 2 o 4
+    im.indexado(0x303B, 0, TABLA_BASE)                              # move.w tabla(pc,d0.w),d0
+    im.indexado(0x4EFB, 0, TABLA_BASE + 2)                          # jmp tabla+2(pc,d0.w)
+    assert im.pc == TABLA_BASE
+    im.w(0x4E75, 4, 0x10)
+    dos_rutinas(im, 0xFF001E, 0xFF0020)
+
+    im.en(GUARDA)
+    escoger(im, 0xD040)
+    im.w(0x41FA, TABLA_GUARDA - (im.pc + 2))                        # lea tabla(pc),a0
+    im.w(0x3030, 0x0000, 0xD0C0)                                    # move.w 0(a0,d0.w),d0 / adda.w d0,a0
+    im.w(0x6106, 0x2069, 0x0042, 0x4ED0)                            # bsr.s guardar / movea.l $42(a1),a0 / jmp (a0)
+    im.w(0x43F9)                                                    # guardar: lea $FF0140,a1
+    im.largo(0xFF0140)
+    im.w(0x4A40, 0x6702, 0x4E71, 0x2348, 0x0042, 0x4E75)            # tst.w d0 / beq.s / nop / move.l a0,$42(a1) / rts
+    im.w(*[0xFFFF] * ((TABLA_GUARDA - im.pc) // 2))
+    im.w(4, 0x10)
+    dos_rutinas(im, 0xFF0022, 0xFF0024)
+
+    im.en(SUMADA)
+    escoger(im, 0xD040)
+    im.w(0x45FA, TABLA_SUMADA - (im.pc + 2))                        # lea tabla(pc),a2
+    im.w(0xD4F2, 0x0000, 0x4ED2)                                    # adda.w 0(a2,d0.w),a2 / jmp (a2)
+    assert im.pc == TABLA_SUMADA
+    im.w(4, 0x10)
+    dos_rutinas(im, 0xFF0026, 0xFF0028)
+
+    im.en(MENOS)
+    escoger(im, 0xD040, 0xD040)
+    im.indexado(0x207B, 0, TABLA_MENOS)                             # movea.l tabla(pc,d0.w),a0
+    im.w(0x4EE8, 0xFFFE)                                            # jmp -2(a0)
+    assert im.pc == TABLA_MENOS
+    im.largo(TABLA_MENOS + 8 + 2)
+    im.largo(TABLA_MENOS + 0x14 + 2)
+    dos_rutinas(im, 0xFF002A, 0xFF002C)
+
+    im.en(TAREA)
+    im.w(0x207C)                                                    # movea.l #CUERPO,a0
+    im.largo(CUERPO)
+    im.w(0x6104, 0x6104, 0x4E75, 0x4ED0)                            # bsr.s lanzar / bsr.s otra / rts / lanzar: jmp (a0)
+    im.w(0x4EB9)                                                    # otra: jsr terminar
+    terminar = im.pc + 6
+    im.largo(terminar)
+    im.w(0x4E75, 0x588F, 0x4E75)                                    # rts / terminar: addq.l #4,a7 / rts, a quien llamó a la tarea
+    im.w(*[0xFFFF] * ((CUERPO - im.pc) // 2))
+    im.w(0x5279)                                                    # addq.w #1,$FF002E
+    im.largo(0xFF002E)
+    im.w(0x7201, 0x4E71, 0x51C9, 0xFFFC, 0x4EB9)                    # moveq #1,d1 / nop / dbra d1 / jsr terminar
+    im.largo(terminar)
+    im.w(0, 0, 0, 0, 0xFFFF)
 
     im.en(Z)
     im.w(0x3039)

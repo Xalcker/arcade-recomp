@@ -1,7 +1,8 @@
 -- CPS1 (G1): vuelca las regiones de ROM de un set tal como las deja MAME al arrancar, para compararlas con las del cargador
 -- (placas/cps1/tools/cps1check.c) byte a byte.
 --
---   CPS1_SALIDA     carpeta (ya creada) donde se escriben maincpu.bin, gfx.bin, audiocpu.bin y oki.bin
+--   CPS1_SALIDA     carpeta (ya creada) donde se escriben maincpu.bin, gfx.bin, audiocpu.bin y oki.bin; con la placa QSound, en vez de este,
+--                   qsound.bin, dsp.bin y codigo.bin
 --   CPS1_LECTURAS   opcional: direcciones hexadecimales separadas por comas, sin efectos (fuera de la E/S), que se leen por
 --                   el bus del 68000; salen en lecturas.txt como las de `cps1check --leer`
 --   CPS1_RAM        opcional: si está, sondea qué direcciones se comportan como RAM y lo escribe en ram.txt como
@@ -33,8 +34,17 @@ if lecturas then
   txt:close()
 end
 
-for _, nombre in ipairs({ "maincpu", "gfx", "audiocpu", "oki" }) do
-  local region = maquina.memory.regions[":" .. nombre]
+-- Lo que el Z80 de la placa QSound lee como código de instrucción
+local codigo = maquina.devices[":audiocpu"].spaces["opcodes"]
+if codigo then
+  local f = assert(io.open(salida .. "/codigo.bin", "wb"))
+  f:write(codigo:read_range(0x0000, 0x7FFF, 8))
+  f:close()
+end
+
+for _, x in ipairs({ { "maincpu" }, { "gfx" }, { "audiocpu" }, { "oki" }, { "qsound" }, { "dsp", "qsound:dsp" } }) do
+  local nombre = x[1]
+  local region = maquina.memory.regions[":" .. (x[2] or nombre)]
   if region then
     local f = assert(io.open(salida .. "/" .. nombre .. ".bin", "wb"))
     local trozo = {}

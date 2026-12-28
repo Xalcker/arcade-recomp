@@ -24,8 +24,8 @@ static int hechas, fallos;
 static char anotado[512];       /* C, V y F: empieza el cuadro, el vblank y el fin; R, reinicio; un número: la IRQ atendida; v, el
                                  * vblank con su IRQ ya pedida, que no debe pasar */
 static unsigned cerradas;       /* bit n: el nivel n no se pide */
-static u64 reinicio_ciclo, fin_iack_ultimo;
-static unsigned toques, volcados;
+static u64 reinicio_ciclo, fin_iack_ultimo, atendida_fin;
+static unsigned toques, volcados, atendidas;
 
 static void anotar(char c)
 {
@@ -38,6 +38,7 @@ static void vblank(Prueba *p) { anotar(p->plan.irq_pend >> 2 & 1u ? 'v' : 'V'); 
 static void fin(Prueba *p) { (void)p; anotar('F'); }
 static void volcado(Prueba *p) { (void)p; volcados++; }
 static void volcado_iack(Prueba *p, u64 fin_iack) { (void)p; fin_iack_ultimo = fin_iack; }
+static void atendida(Prueba *p, u64 fin_iack) { (void)p; atendidas++; atendida_fin = fin_iack; }
 static int irq_abierta(const Prueba *p, int nivel) { (void)p; return !(cerradas >> nivel & 1u); }
 static void al_atender(Prueba *p, int nivel) { (void)p; anotar((char)('0' + nivel)); }
 static void al_tocar(Prueba *p) { (void)p; toques++; }
@@ -51,7 +52,7 @@ static void reiniciar(Prueba *p)
 
 const PlanPlaca plan_placa = {
     .reiniciar = reiniciar, .cuadro = cuadro, .vblank = vblank, .irq_abierta = irq_abierta, .fin = fin, .volcado = volcado,
-    .volcado_iack = volcado_iack,
+    .volcado_iack = volcado_iack, .atendida = atendida,
 };
 
 /* Escribir en 0x400000 + 2n suelta la IRQ de nivel n */
@@ -222,6 +223,27 @@ static void quien_la_suelta(void)
 static int cuantas, tope;
 static int hasta_el_tope(Prueba *p) { plan_despues(p); return ++cuantas >= tope; }
 static void pasos(int n) { cuantas = 0; tope = n; m68k_run(&g, hasta_el_tope); }
+
+/* La que llega antes de que la CPU acabe de reconocer la anterior se va con ella; un ciclo después ya es otra. La de ASSERT_LINE no: esa la
+ * suelta el juego */
+static void la_que_llega_al_reconocer(void)
+{
+    for (u64 tarde = 0; tarde < 2; tarde++) {
+        cargar();
+        W(0x200 + 0x20 * 5 + 6, 0x4E71, 0x4E71, 0x4E71);        /* el manejador de la 5 no escribe para soltarla */
+        encender(&DESDE_LA_0);
+        plan_cuadro_inicio(&g);
+        while (!g.plan.atendidas[5]) pasos(1);
+        OK(!(g.plan.irq_pend >> 5 & 1) && atendida_fin > g.plan.irq_ciclo[5]);
+        plan_irq_pedir(&g, 5, atendida_fin + tarde);
+        OK((g.plan.irq_pend >> 5 & 1) == tarde && g.plan.pedidas[5] == 2);
+        while (!g.plan.atendidas[3]) pasos(1);
+        OK(g.plan.atendidas[5] == 1 + tarde);
+        plan_irq_soltar(&g, 3);
+        plan_irq_pedir(&g, 3, atendida_fin);
+        OK(g.plan.irq_pend >> 3 & 1);
+    }
+}
 
 /* El PC que apila la IRQ si llega en ese ciclo, en una ristra de NOP */
 static u32 pc_apilado(u64 ciclo)
@@ -394,9 +416,14 @@ static void con_un_volcado(const char *carpeta)
     char ruta[1024];
     snprintf(ruta, sizeof ruta, "%s/volcado.txt", carpeta);
     preparar_variado(&DESDE_LA_0);
+    atendidas = 0;
     correr(10);
     memcpy(&h, &g, sizeof h);
     OK(volcados == 0);
+    unsigned todas = 0;
+    for (int n = 0; n < 8; n++) todas += g.plan.atendidas[n];
+    OK(todas > 9 && atendidas == todas);        /* la placa sabe de cada una, haya volcado o no */
+    const u64 fin_sin_volcado = atendida_fin;
 
     preparar_variado(&DESDE_LA_0);
     OraculoForma f = { .juego = "prueba", .set = "prueba", .nivel = 2, .vector = 0x240 };
@@ -412,6 +439,7 @@ static void con_un_volcado(const char *carpeta)
     oraculo_cerrar(g.cuadros);
     OK(!memcmp(&g, &h, sizeof h));              /* y no cambia nada */
     OK(fin_iack_ultimo > g.plan.irq_ciclo[3] && fin_iack_ultimo < g.cyc && fin_iack_ultimo % 10 == 0);
+    OK(atendida_fin == fin_iack_ultimo && atendida_fin == fin_sin_volcado);
 }
 
 /* --- El código recompilado --- */
@@ -502,6 +530,7 @@ int main(int argc, char **argv)
     las_lineas();
     el_cuadro();
     quien_la_suelta();
+    la_que_llega_al_reconocer();
     la_entrada();
     cuando_la_ve();
     el_perro();

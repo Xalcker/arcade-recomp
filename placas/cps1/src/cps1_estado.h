@@ -1,5 +1,5 @@
 /*
- * El estado guardado de CPS1 (placas/comun/src/estado_placa.h): todo lo que cambia vive en Cps1, en su Cps1Sonido y, en
+ * El estado guardado de CPS1 (placas/comun/src/estado_placa.h): todo lo que cambia vive en Cps1, en su sonido y, en
  * algunos piratas, en la RAM extra.
  */
 #ifndef CPS1_ESTADO_H

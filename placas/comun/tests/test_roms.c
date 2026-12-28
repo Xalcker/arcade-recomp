@@ -382,6 +382,37 @@ static void comprimidos(const char *raiz)
     CARPETA("otro_sha");
     ZIP(dir, "sha.zip", bytes_c);
     OK(roms_cargar(&juego2, dir, "sha", r, REGIONES, err, sizeof err) == 1 && strstr(err, "p.bin: SHA-1 ") == err);
+
+    /* La ROM de un dispositivo no va en el set: está en su .zip o en su carpeta, con los sets o junto a la carpeta del juego */
+    const RomTrozo t_chip[] = {
+        { "p.bin", 0, TAM, crc_a, sha_a, PROG, ROM_LINEAL, 0, 0, TAM, 0 },
+        { "chip/d.bin", 0, TAM, crc_b, sha_b, GFX, ROM_LINEAL, 0, 0, TAM, 0 },
+    };
+    const ArcadeSet con_chip[] = { GAME("1990", chip, NULL, maquina, 1, 1, 0, "Nadie", "Con un chip con ROM", 0) };
+    const ArcadeSets juego3 = { "chip", con_chip, 1, NULL, 0, NULL, 0, NULL, 0 };
+#define CHIP_BIEN (llenar(0x55), roms_cargar(&juego3, dir, "chip", r, REGIONES, err, sizeof err) == 0 && !memcmp(gfx, bytes_b, TAM))
+    char sets_de_mame[900];
+    CARPETA("con_dispositivo");
+    snprintf(sets_de_mame, sizeof sets_de_mame, "%s", dir);
+    CARPETA("con_dispositivo/juego");
+    escribir(dir, "p.bin", bytes_a, TAM);
+    OK(!CHIP_BIEN);
+    escribir(dir, "d.bin", bytes_b, TAM);               /* a secas, con las del set */
+    OK(CHIP_BIEN);
+    escribir(dir, "d.bin", bytes_c, TAM);
+    OK(!CHIP_BIEN);
+    ZIP(sets_de_mame, "chip.zip", bytes_b);             /* junto a la carpeta */
+    OK(CHIP_BIEN);
+    escribir(sets_de_mame, "chip.zip", bytes_a, TAM);
+    OK(!CHIP_BIEN);
+    ZIP(dir, "chip.zip", bytes_b);                      /* con los sets */
+    OK(CHIP_BIEN);
+    ZIP(dir, "chip.zip", bytes_c);
+    OK(!CHIP_BIEN);
+    CARPETA("con_dispositivo/chip");                    /* suelta, junto a la carpeta */
+    escribir(dir, "d.bin", bytes_b, TAM);
+    snprintf(dir, sizeof dir, "%s/juego", sets_de_mame);
+    OK(CHIP_BIEN);
 }
 
 int main(int argc, char **argv)

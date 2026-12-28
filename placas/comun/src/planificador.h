@@ -57,6 +57,7 @@ typedef struct Planificador {
     uint64_t vblank_ciclo;          /* el del último vblank */
     uint64_t siguiente;             /* el primero de los dos, o el fin del cuadro (ver PLAN_AL_DIA) */
     uint64_t irq_ciclo[8];          /* en qué ciclo se pidió cada nivel */
+    uint64_t irq_suelta[8];         /* y en cuál la soltó la CPU al atenderla: hasta ahí sigue puesta */
     uint8_t irq_pend;               /* bit n = la línea de nivel n está pedida */
     uint8_t entrada;                /* 1 si el paso que acaba de terminar fue la entrada a una IRQ */
     uint8_t reinicio;               /* 1 si el último plan_despues reinició la placa: el código recompilado salta al PC nuevo */
@@ -80,6 +81,7 @@ typedef struct {
     int (*irq_abierta)(const struct PLACA *g, int nivel);
     void (*fin)(struct PLACA *g);               /* al terminar el cuadro: lo que la placa lleva con retraso */
     void (*alarma)(struct PLACA *g);            /* cuando llega el ciclo que se pidió con plan_alarma */
+    void (*atendida)(struct PLACA *g, uint64_t fin_iack);       /* al reconocer una IRQ, con el ciclo en que termina */
     /* 1: la CPU cuenta cada acceso en su ciclo y el bus usa PLAN_AL_DIA. Lo de la primera línea de un cuadro se hace al terminar el
      * anterior, antes de `fin`: la instrucción que cruza de uno a otro ya lo ve hecho */
     int exacta;

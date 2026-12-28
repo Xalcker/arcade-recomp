@@ -256,6 +256,28 @@ class Programa(unittest.TestCase):
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
         self.assertEqual(self.abiertos(), [["mentiraj", self.roms.replace(os.sep, "/"), "--set", "mentiraj"]])
 
+    def test_la_rom_de_un_dispositivo(self):
+        """No va en el set, sino en el .zip del dispositivo o en su carpeta, con los sets o junto a la carpeta del juego."""
+        self.juego("chip", [("chip", "Con chip", [rom("c.bin", A), rom("qs/d.bin", B, "d.bin", "../qs/d.bin")])])
+        carpeta = self.roms.replace(os.sep, "/")
+        self.comprimir("qs", ("d.bin", B))
+        r = self.arcade("--verificar", "chip")
+        self.assertIn("no se encontraron las ROM", r.stdout)        # la comparten otros juegos: no dice nada de este
+        self.comprimir("chip", ("c.bin", A))
+        self.assertIn("chip: completo (%s)" % carpeta, self.arcade("--verificar", "chip").stdout)
+        os.remove(os.path.join(self.roms, "qs.zip"))
+        r = self.arcade("--verificar", "chip")
+        self.assertEqual(r.returncode, 1)
+        self.assertRegex(r.stdout, r"faltan 1 de 2 archivos en .*/roms: qs/d\.bin")
+        escribir(os.path.join(self.roms, "qs", "d.bin"), B)
+        self.assertIn("chip: completo (%s)" % carpeta, self.arcade("--verificar", "chip").stdout)
+        os.remove(os.path.join(self.roms, "chip.zip"))
+        escribir(os.path.join(self.roms, "chip", "c.bin"), A)
+        self.assertIn("chip: completo (%s/chip)" % carpeta, self.arcade("--verificar", "chip").stdout)
+        shutil.rmtree(os.path.join(self.roms, "qs"))
+        self.comprimir("qs", ("d.bin", B))
+        self.assertIn("chip: completo (%s/chip)" % carpeta, self.arcade("--verificar", "chip").stdout)
+
     def test_lo_que_se_dice_de_un_zip_que_no_vale(self):
         def dice(set_="mentira"):
             r = self.arcade("--verificar", set_)

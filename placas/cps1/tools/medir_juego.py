@@ -6,7 +6,8 @@
 Los sets salen de su ficha.md. Lo demás se mide, con el juego quieto y sin leer el código de MAME:
 
   mame/perfil_es.lua     qué contesta cada palabra de la E/S y dónde aparece cada botón
-  mame/volcar_regiones.lua  qué ROM del programa entran sin intercambiar sus bytes, que `mame -listxml` no lo dice (va a tools/rarezas.py)
+  mame/volcar_regiones.lua  qué ROM del programa entran sin intercambiar sus bytes, que `mame -listxml` no lo dice (va a tools/rarezas.py), y, con la
+                         placa QSound, qué lee el Z80 como código y como dato: con eso kabuki_clave.c dice cuál de las claves conocidas lleva
   mame/medir_video.lua   qué registros del CPS-B mandan en la paleta, en las capas y en la prioridad, y qué loseta sale con cada código
 
 Los sets que miden igual van en la misma fila. Lo que la placa no sabe hacer (más de cuatro jugadores, un botón que no conoce, un CPS-B que no
@@ -117,16 +118,20 @@ def multiplicador(a, b):
     return None
 
 
-def jugador_extra(botones, j):
-    """Dónde va el jugador 3 o el 4, desde 0x800000, o None si el set no lo tiene. Su forma tiene que ser la que conoce la placa."""
+def jugador_extra(botones, j, in1):
+    """(dónde va el jugador 3 o el 4, desde 0x800000, y si tiene botón 3), o None si el set no lo tiene. Su forma tiene que ser la que conoce la
+    placa: el botón 3 va con los de P1 y P2, en `in1` (su dirección y las de sus espejos)."""
     suyos = {n[3:]: v for n, v in botones.items() if n.startswith("p%d." % j)}
     if not suyos:
         return None
     bits = {"der": 0x01, "izq": 0x02, "aba": 0x04, "arr": 0x08, "b1": 0x10, "b2": 0x20, "moneda": 0x40, "start": 0x80}
     sitio = suyos["der"][0][0] if suyos.get("der") else None
-    if set(suyos) != set(bits) or any(suyos[n] != [(sitio, 0xFF, 0xFF ^ bit)] for n, bit in bits.items()):
+    esperados = {n: [(sitio, 0xFF, 0xFF ^ bit)] for n, bit in bits.items()}
+    if "b3" in suyos:
+        esperados["b3"] = [(donde, 0xFFFF, 0xFFFF ^ (0x80 << 8 * (j - 3))) for donde in in1]
+    if suyos != esperados:
         raise ErrorHerramienta("el jugador %d no va como la placa sabe: %s" % (j, "; ".join("%s %s" % x for x in sorted(suyos.items()))))
-    return sitio
+    return sitio, "b3" in suyos
 
 
 def es_de(texto):
@@ -171,8 +176,14 @@ def es_de(texto):
         usados.add(dir_ - 0x140)
     else:
         campos["in2_forma"] = "CPS1_IN2_NADA"
-    extra = [jugador_extra(botones, j) for j in (3, 4)]
+    extra = [jugador_extra(botones, j, [x[0] for x in botones["p1.der"]]) for j in (3, 4)]
     if any(extra):
+        con_b3 = {x[1] for x in extra if x}
+        if len(con_b3) > 1:
+            raise ErrorHerramienta("solo uno de los jugadores 3 y 4 tiene botón 3")
+        if con_b3 == {True}:
+            campos["extra_b3"] = "1"
+        extra = [x and x[0] for x in extra]
         campos["extra"] = "{ %s }" % ", ".join("0x%X" % (x or 0) for x in extra)
         usados |= {x - 0x140 for x in extra if x}
         cierra = [palabras.get("cierra", {}).get("p%d.moneda" % j, []) for j in (3, 4)]
@@ -199,6 +210,40 @@ def es_de(texto):
     campos["dip"] = "{ %s }" % ", ".join("0x%02X" % (palabras["es0"][in0 // 2 + k] >> 8) for k in (1, 2, 3))
     campos["latch"] = "0x180"
     return campos
+
+
+# -- La placa QSound -----------------------------------------------------------------------------------------------------------
+@functools.lru_cache(maxsize=None)
+def clave_de(codigo, datos):
+    """El nombre en C del Kabuki que da esos dos descifrados (kabuki_clave.c), o None si la placa no lo conoce."""
+    sys.path.insert(0, os.path.join(PLACA, "tests"))
+    import test_cps1 as t
+    cc = t.compilador()
+    if not cc:
+        raise ErrorHerramienta("sin compilador de C")
+    with tempfile.TemporaryDirectory() as d:
+        exe, rutas = os.path.join(d, "kabuki_clave" + (".exe" if os.name == "nt" else "")), [os.path.join(d, n) for n in ("codigo", "datos")]
+        for ruta, contenido in zip(rutas, (codigo, datos)):
+            with open(ruta, "wb") as f:
+                f.write(contenido)
+        t.compilar(cc, exe, [os.path.join(PLACA, "tools", "kabuki_clave.c")])
+        r = t.ejecutar([exe] + rutas)
+    if r.returncode:
+        raise ErrorHerramienta("kabuki_clave: " + r.stderr.strip())
+    nombres = r.stdout.split()
+    return nombres[0] if len(nombres) == 1 else None
+
+
+def qsound_de(texto, regiones):
+    """Los campos de Cps1Perfil de un set con la placa QSound, en C: () si no la lleva. `regiones()` da codigo.bin y audiocpu.bin."""
+    palabras, _ = leer_perfil(texto)
+    if "esqs" not in palabras:
+        return ()
+    codigo, datos = regiones()
+    clave = clave_de(codigo, datos[:len(codigo)])
+    if not clave:
+        raise ErrorHerramienta("la clave de su Kabuki no es de las que la placa conoce")
+    return (("kabuki", "&" + clave),) + ((("z80_abierto", "1"),) if any(palabras["zrom"]) else ())
 
 
 # -- El dibujo -----------------------------------------------------------------------------------------------------------------
@@ -381,23 +426,30 @@ def catalogo():
 
 # -- El archivo ----------------------------------------------------------------------------------------------------------------
 UNO_A_LA_VEZ = threading.Lock()         # para que los sets iguales esperen al primero en vez de repetir la cuenta
-ORDEN = ("cpsb", "cpsb_espejo", "mul", "id_reg", "id", "in2", "in2_forma", "in0", "in1", "doble", "botones", "changer", "extra",
+ORDEN = ("cpsb", "cpsb_espejo", "mul", "id_reg", "id", "in2", "in2_forma", "in0", "in1", "doble", "botones", "changer", "extra", "extra_b3",
          "extra_cierre", "extra_abre", "sin_prueba", "dip", "latch")
 
 
 def medir_set(mame, rompath, set_, padre):
-    """((E/S en C, CPS-B, mapeador, bits que encienden las estrellas), tamaño de la región de gráficos) de un set."""
+    """((E/S en C, CPS-B, mapeador, bits que encienden las estrellas, placa QSound en C), tamaño de la región de gráficos) de un set."""
+    def regiones():
+        r = medir_en_mame(mame, rompath, set_, padre, "volcar_regiones.lua", 1, ["codigo.bin", "audiocpu.bin"])
+        return r["codigo.bin"], r["audiocpu.bin"]
+
     try:
-        es = es_de(medir_en_mame(mame, rompath, set_, padre, "perfil_es.lua", 20, ["perfil.txt"])["perfil.txt"].decode())
+        perfil = medir_en_mame(mame, rompath, set_, padre, "perfil_es.lua", 20, ["perfil.txt"])["perfil.txt"].decode()
+        es = es_de(perfil)
         v = medir_en_mame(mame, rompath, set_, padre, "medir_video.lua", 200, ["video.txt", "escenas.bin", "gfx.bin"])
         reg, escenas = leer_video(v["video.txt"].decode())
         comprobar_estrellas(escenas, v["escenas.bin"], v["gfx.bin"])
         with UNO_A_LA_VEZ:
+            sonido = qsound_de(perfil, regiones)
             tam, rangos = mapa_de(tuple((t, tuple(c)) for t, c in escenas), v["escenas.bin"], v["gfx.bin"])
         bancos, caben = capacidad()
         if len(rangos) > caben or max(r[3] for r in rangos) >= bancos:
             raise ErrorHerramienta("el mapeador no cabe en Cps1Mapa: %d rangos y %d bancos" % (len(rangos), max(r[3] for r in rangos) + 1))
-        return (tuple((k, es[k]) for k in ORDEN if k in es), cpsb_de(reg), (tam, tuple(rangos)), reg.get("estrellas", [0])[0]), len(v["gfx.bin"])
+        return (tuple((k, es[k]) for k in ORDEN if k in es), cpsb_de(reg), (tam, tuple(rangos)), reg.get("estrellas", [0])[0],
+                sonido), len(v["gfx.bin"])
     except ErrorHerramienta as e:
         raise ErrorHerramienta("%s: %s" % (set_, str(e).replace(set_ + ": ", "")))
 
@@ -436,8 +488,8 @@ def en_lineas(sets, ancho=100):
 def archivo(titulo, medidas, gfx_tam):
     """El texto de <id>_juego.c. `medidas` es {set: lo que da medir_set}, con el padre primero."""
     conocidos, cpsb, mapas, filas = catalogo(), {}, {}, {}
-    for s, (es, chip, mapa, estrellas) in medidas.items():
-        filas.setdefault((es, chip, mapa, estrellas), []).append(s)
+    for s, (es, chip, mapa, estrellas, sonido) in medidas.items():
+        filas.setdefault((es, chip, mapa, estrellas, sonido), []).append(s)
         if chip not in conocidos and chip not in cpsb:
             cpsb[chip] = "CPSB" + ("_%d" % (len(cpsb) + 1) if cpsb else "")
         if mapa not in mapas:
@@ -449,7 +501,7 @@ def archivo(titulo, medidas, gfx_tam):
         partes.append("/* El CPS-B, si no es de los que la placa ya conoce */\n" + "\n".join(cpsb_en_c(n, c) for c, n in cpsb.items()))
     partes.append("/* En qué banco de los gráficos cae cada código de cada plano */\n" + "\n".join(mapa_en_c(n, m) for m, n in mapas.items()))
     perfiles = []
-    for (es, chip, mapa, estrellas), sets in filas.items():
+    for (es, chip, mapa, estrellas, sonido), sets in filas.items():
         lineas, linea = [], ""
         for k, v in es:
             campo = ".%s = %s" % (k, v)
@@ -458,8 +510,9 @@ def archivo(titulo, medidas, gfx_tam):
                 linea = ""
             linea += campo + ", "
         lineas.append(linea.rstrip(", "))
-        perfiles.append("    { .sets = %s,\n      .es = { %s },\n      .video = { .cpsb = &%s, .mapa = &%s%s } }," % (
-            en_lineas(sets), "\n              ".join(x.rstrip() for x in lineas), conocidos.get(chip) or cpsb[chip], mapas[mapa],
+        perfiles.append("    { .sets = %s,\n%s      .es = { %s },\n      .video = { .cpsb = &%s, .mapa = &%s%s } }," % (
+            en_lineas(sets), "      %s,\n" % ", ".join(".%s = %s" % x for x in sonido) if sonido else "",
+            "\n              ".join(x.rstrip() for x in lineas), conocidos.get(chip) or cpsb[chip], mapas[mapa],
             ", .estrellas = 0x%02X" % estrellas if estrellas else ""))
     partes.append("static const Cps1Perfil PERFILES[] = {\n%s\n};" % "\n".join(perfiles))
     partes.append("const Cps1Juego cps1_juego = { &cps1_roms, 0x%X, PERFILES, ROM_N(PERFILES) };" % gfx_tam)

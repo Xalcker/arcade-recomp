@@ -57,6 +57,10 @@ Vale para todas las compuertas. El formato del volcado está en [`ORACULO.md`](O
 - *Mr. TNT.* **La entrada de prueba no toca nada en el fotograma 0.** Un guion de MAME pulsa a partir del primer fin de cuadro, y `<id>run` ya
   pulsaba desde el encendido. Mr. TNT y Lizard Wizard leen los mandos antes de ese primer cuadro, así que todas sus comparaciones diferían en
   un evento, y nada más.
+- *Warriors of Fate.* **Dos corridas de MAME en la misma carpeta no encienden igual.** MAME deja la EEPROM en `nvram/<set>/` de la carpeta desde la
+  que corre, y la segunda la encuentra llena: el arranque es otro y todo lo que sigue también. Parecía un error de la placa (capturas distintas
+  desde el arranque) y era de la prueba. Cada corrida va en una carpeta nueva o borra antes `nvram`. El segundo encendido, con la EEPROM que dejó el
+  primero, se compara a propósito en su propia prueba.
 - *Mr. TNT.* **Comparar volcados no puede cargarlos enteros.** Toca el perro guardián unas 300 veces por cuadro: su partida larga tiene millones
   de eventos, `oraculo.py` los guardaba como objetos y llegó a 8 GB, con el equipo sin memoria. Ahora empareja cada flujo al leerlo.
 
@@ -182,6 +186,21 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   bajas, y el mismo botón en otro lado. Con `P1 Up` o `Coin 1`, un solo guion de MAME sirve para todos.
 - *Birdiy.* **Un registro con espejos se vigila en todos ellos.** El juego borra 64 bytes desde 0x50C0, que son 64 toques al perro guardián, y el
   guion de MAME solo contaba el primero: parecía que sobraban 63 toques en el recompilado.
+- *Warriors of Fate.* **Con RAM común entre dos CPU, importa dónde corta MAME cada tramo.** MAME corre una CPU hasta el fin del tramo y luego la
+  otra; lo que una escribe, la otra lo ve en el tramo siguiente. Si los cortes son los mismos, el volcado sale idéntico sin correr las dos ciclo a
+  ciclo. En las placas QSound de CPS1 son cuatro: cada IRQ del Z80 (250 por segundo), la línea 0, el fin del vblank y el fin del reconocimiento de
+  la IRQ del 68000. Una IRQ del Z80 se pide en un corte y se atiende en el tramo siguiente. Los de cada placa se encuentran anotando en MAME, en
+  cada acceso a la RAM común, el ciclo de las dos CPU.
+- *The Punisher.* **Dos IRQ pueden ser una.** El juego tiene cerradas las interrupciones mientras lee su EEPROM y las abre, con la del cuadro
+  anterior esperando, unos ciclos antes del vblank. En MAME la línea sigue puesta hasta que el 68000 termina de reconocerla, así que la nueva cae
+  sobre la que ya estaba y se van las dos juntas. Aquí se atendían dos, y desde ahí todo iba un manejador más tarde (3314 ciclos). Se vio
+  anotando en los dos lados cada acceso con su ciclo: un salto así, sin ninguna lectura distinta antes, es una interrupción de más o de menos. Lo
+  hace el planificador para todas las placas (`irq_suelta`).
+- *Cadillacs and Dinosaurs.* **Un CPS-B puede encender las tres capas con los mismos bits.** Lo que mida una capa sola no puede contar con apagar
+  las otras: `medir_video.lua` pone SCROLL1 atrás de la que mide y apaga SCROLL3 en el CPS-A.
+- *Warriors of Fate.* **La ROM de un dispositivo no está en el set.** La del QSound (`dl-1425.bin`) va en `qsound.zip`. En la ficha y en la tabla
+  se llama `qsound/dl-1425.bin`, y el cargador y `arcade` buscan también en `qsound.zip` o en la carpeta `qsound/`, con las demás o junto a la del
+  juego.
 
 ## Recompilación (G3)
 
@@ -204,6 +223,17 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   trabajo con un bucle de copia y saltan allí. El recompilador reconoce el bucle (solo si además el programa llama a lo copiado) y
   comprueba contra la memoria **cada función por separado**, porque dentro del bloque hay variables que cambian. Sin eso quedaban 12
   385 instrucciones al intérprete en cada uno, que solo se ven recompilando **todos** los sets (`CPS1_CLONES=1`).
+- *Cadillacs and Dinosaurs.* **Unos ceros en medio de una rutina no siempre son datos.** En `dinoj`, una versión tapó dos instrucciones con ceros,
+  que son `ORI.B #0,D0` y no hacen nada. El generador los tomaba por datos y cortaba ahí la tabla de saltos: 18 instrucciones de 194 millones, solo
+  en ese set y con una semilla. Ahora acepta hasta dos si van detrás de una llamada a código conocido.
+- *Slam Masters.* **La traza de la prueba tapa lo que el análisis no ve.** G3 decía que faltaban unas pocas rutinas, pero la prueba recompila con la
+  traza de varias partidas. Comparando lo que corre el intérprete con lo que se genera **sin** traza faltaban 1 200 instrucciones de 25 000, y quien
+  recompila en su equipo no tiene ninguna traza. Eran cinco formas de saltar por una tabla, y arreglarlas en el análisis le dio rutinas a 101 de los
+  176 sets de CPS1.
+- *Slam Masters.* **El código que se arma en un objeto no tiene dirección fija.** Cada luchador lleva en su RAM una suma de comprobación que el
+  programa descifra y llama ahí, y hay tres maneras de descifrarla. En vez de reconocer cada truco, la traza anota las rutinas que corren desde la RAM.
+  Las llama con la dirección extendida con signo (`$FFFF92BE`): el bus es de 24 bits, pero el PC es de 32 y se apila entero, así que el código
+  generado tiene que llevarlo completo. Sin eso el despachador no las encontraba.
 - *TMNT2.* **Lo que el recompilado no había visto aparece jugando:** la cobertura de G3 (una traza corta) dejaba miles de
   instrucciones al intérprete en el jefe y el nivel 2. La mayoría colgaban de un despachador que recibe la tabla de punteros en un
   registro (`LEA tabla,a6` + `JMP`, más de 300 sitios): el generador aprendió a reconocer el patrón, sin direcciones fijas. El resto
@@ -441,8 +471,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   cosa, y ahí le tocó a los 46 s: `plan_mandos` (`placas/comun/src/planificador.h`) sirve a cualquier placa.
 - *TMNT2.* **Los récords:** se comprueba si el juego escribe en la EEPROM, contando sus operaciones y comparando la que deja MAME al
   salir (`nvram/<set>/eeprom`) con la propia (`--nvram-salida`). TMNT2 solo la lee: no hay tabla que persistir.
-- *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
-  puntajes se pierde al apagar, como en la placa. No hay nada que persistir.
+- *CPS1.* **No hay watchdog ni récords:** ningún set de CPS1 sin QSound declara watchdog, EEPROM ni NVRAM en `mame -listxml`; la tabla de
+  puntajes se pierde al apagar, como en la placa. No hay nada que persistir. Los de QSound sí llevan una EEPROM (93C46), que se guarda, y para
+  darla por buena no basta comparar lo que deja: se enciende otra vez con ella, en MAME y en el recompilado, y se comparan los dos volcados.
 - *Pac-Man.* **Una partida grabada, sin escribir una IA a los dos lados:** si el juego es determinista, basta un archivo con lo que hace
   la palanca (`tests/partida.txt`, una letra cada 8 fotogramas). Lo lee el chasis de los dos lados: `RunPlaca.letras` y `run_letra` en
   `<id>run --partida`, y `E.partida` en el Lua de MAME; el juego solo dice qué pulsa cada letra. La encontró un
@@ -457,6 +488,9 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   «Solo si». Para probarlos todos no hace falta una partida por valor: `placas/comun/tests/interruptores.py` los mezcla y bastan tantas como
   valores tenga el que más tiene; los que dejan el juego quieto (congelar la imagen, el modo de prueba) van solos. Un interruptor que deja
   de valer se lee como 0 en MAME, aunque en la placa siga puesto donde estaba: para comparar, se pone en 0 en los dos lados.
+- *CPS1 con QSound.* **MAME solo nombra los bancos que tienen interruptores.** Estos juegos listan uno, del `DSWC`, y al quedar solo en la tabla
+  la placa lo tomaba por el `DSWA`: «Freeze» movía otro byte, también en el menú. Con los valores de fábrica no se ve, y en los juegos que
+  no leen los interruptores (`wof`) la prueba pasa igual. La tabla lleva todos los bancos desde el `DSWA`.
 - *Willow.* **Un interruptor inocente puede encender trucos.** Con «Game Mode» en prueba, los bits de las vidas y la vitalidad pasan a ser el
   turbo y la cámara lenta, y con los valores de fábrica se encienden los dos. Donde MAME lista ayudas que solo valen en ese modo, el modo no
   sale en el menú.

@@ -13,7 +13,8 @@
 #include "cps1_juego.h"
 #include "roms.h"
 
-enum { CPS1_REG_PROG, CPS1_REG_GFX, CPS1_REG_Z80, CPS1_REG_OKI, CPS1_REGIONES };
+/* Un set lleva las voces del OKI o las del QSound; con estas, también la ROM de su DSP. De ahí sale qué placa de sonido tiene */
+enum { CPS1_REG_PROG, CPS1_REG_GFX, CPS1_REG_Z80, CPS1_REG_OKI, CPS1_REG_VOCES, CPS1_REG_DSP, CPS1_REGIONES };
 
 /* Carga un set en la placa (programa, Z80, muestras y gráficos). La memoria de gráficos y la RAM extra del set se
  * reservan aquí y las suelta cps1_liberar. Deja puestos el perfil y la máquina del set. 0 si va bien; si no, 1 y un mensaje en

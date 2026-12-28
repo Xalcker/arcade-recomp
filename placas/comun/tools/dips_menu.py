@@ -219,8 +219,12 @@ def clave_de(nombre):
 
 
 def bancos(dips):
-    """Los bancos de esos interruptores, en el orden en que los cuenta la placa."""
-    return sorted({d.banco for d in dips if d.banco.startswith("DSW")})
+    """Los bancos de esos interruptores, en el orden en que los cuenta la placa. Los que van con letra salen todos desde el DSWA: la placa los tiene
+    aunque MAME solo nombre interruptores del DSWC (los de CPS1 con QSound), y el lugar en la lista es el del byte."""
+    usados = sorted({d.banco for d in dips if d.banco.startswith("DSW")})
+    if usados and re.fullmatch("DSW[A-Z]", usados[-1]):
+        return ["DSW" + chr(c) for c in range(ord("A"), ord(usados[-1][-1]) + 1)]
+    return usados
 
 
 def elegidos(dips, de_f2=()):

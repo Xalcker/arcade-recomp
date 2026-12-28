@@ -125,31 +125,48 @@ def mame_del_driver(mame, driver):
     return [x[0] for x in fuentes if len(x) == 2 and x[1] == driver and x[0] not in clones]
 
 
+def _roms_de(m):
+    return [
+        Rom(
+            r.get("name", ""),
+            int(r.get("size") or 0),
+            (r.get("crc") or "").lower(),
+            (r.get("sha1") or "").lower(),
+            r.get("region") or "",
+            r.get("offset") or "",
+            r.get("status") or "good",
+            r.get("merge") or "",
+        )
+        for r in m.findall("rom")
+    ]
+
+
+def _roms_de_dispositivos(m, dispositivos):
+    """Las ROM que no son del set sino de un chip suyo, como la del DSP del QSound. Se llaman «qsound/dl-1425.bin», porque MAME las busca en
+    qsound.zip, y su región lleva delante la etiqueta del chip."""
+    res = []
+    for d in m.findall("device_ref"):
+        de = dispositivos.get(d.get("name", ""))
+        if de is not None:
+            zip_ = de.get("romof") or de.get("name", "")
+            etiqueta = d.get("tag", "").lstrip(":")
+            res += [r._replace(nombre="%s/%s" % (zip_, r.nombre), region="%s:%s" % (etiqueta, r.region), merge="") for r in _roms_de(de)]
+    return res
+
+
 def leer_xml(texto):
-    """(versión de MAME, [Maquina]) de un `-listxml`; los dispositivos (isdevice) se omiten."""
+    """(versión de MAME, [Maquina]) de un `-listxml`; de los dispositivos (isdevice) solo se toman sus ROM, si las tienen."""
     try:
         raiz = ET.fromstring(texto)
     except ET.ParseError as e:
         raise ErrorHerramienta("el XML de MAME no se puede leer: %s" % e)
     version = raiz.get("build") or "desconocida"
     maquinas = []
+    dispositivos = {m.get("name"): m for m in raiz.findall("machine") if m.get("isdevice") == "yes" and m.find("rom") is not None}
     for m in raiz.findall("machine"):
         if m.get("isdevice") == "yes":
             continue
-        roms = []
-        for r in m.findall("rom"):
-            roms.append(
-                Rom(
-                    r.get("name", ""),
-                    int(r.get("size") or 0),
-                    (r.get("crc") or "").lower(),
-                    (r.get("sha1") or "").lower(),
-                    r.get("region") or "",
-                    r.get("offset") or "",
-                    r.get("status") or "good",
-                    r.get("merge") or "",
-                )
-            )
+        roms = _roms_de(m) + _roms_de_dispositivos(m, dispositivos)
         chips = [Chip(c.get("type", ""), c.get("tag", ""), c.get("name", ""), c.get("clock") or "") for c in m.findall("chip")]
         displays = []
         for d in m.findall("display"):
@@ -362,6 +379,18 @@ def parsear_estado(texto):
 
 
 # -- ROMs ----------------------------------------------------------------------------------------------------------
+def zips_de_dispositivo(nombre):
+    """Los .zip (sin «.zip») donde puede estar una ROM que se llama «dispositivo/archivo» (_roms_de_dispositivos), desde la carpeta de los sets: el
+    que está con ellos y el que está junto a su carpeta. Vacío si es una ROM del set."""
+    de = nombre.rpartition("/")[0]
+    return [de, "../" + de] if de else []
+
+
+def otros_nombres_de_dispositivo(nombre):
+    """Con qué otros nombres se busca suelta: a secas y junto a la carpeta."""
+    return [nombre.rpartition("/")[2], "../" + nombre] if "/" in nombre else []
+
+
 def buscar_rom(carpeta, set_, padre, nombre):
     """Ruta del archivo de ROM (o None).
 

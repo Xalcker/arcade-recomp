@@ -141,13 +141,19 @@ static int carpeta_candidata(const ArcadeSets *j, const char *carpeta, const cha
 }
 
 /* Con qué nombres puede estar un archivo: el suyo, el que tiene en el padre y los que lleva en los demás sets, que a veces es el mismo
- * con otro. Devuelve cuántos son */
+ * con otro. El de un dispositivo, además, a secas y junto a la carpeta (se arma en `junto`). Devuelve cuántos son */
 #define NOMBRES 32
-static int nombres_de(const ArcadeSets *j, const RomTrozo *a, const char *nombre[NOMBRES])
+static int nombres_de(const ArcadeSets *j, const RomTrozo *a, const char *nombre[NOMBRES], char *junto, size_t junton)
 {
+    const char *de_dispositivo = strchr(a->nombre, '/');
     int n = 0;
     nombre[n++] = a->nombre;
     if (a->merge) nombre[n++] = a->merge;
+    if (de_dispositivo) {
+        snprintf(junto, junton, "../%s", a->nombre);
+        nombre[n++] = de_dispositivo + 1;
+        nombre[n++] = junto;
+    }
     for (int s = 0; s < j->n; s++)
         for (int i = 0; i < j->sets[s].n && n < NOMBRES; i++) {
             const RomTrozo *t = &j->sets[s].trozos[i];
@@ -159,12 +165,13 @@ static int nombres_de(const ArcadeSets *j, const RomTrozo *a, const char *nombre
     return n;
 }
 
-/* Los .zip donde puede estar un archivo del set: el suyo, el del padre y los de los demás sets. 0 si va bien */
-static int zips_de(Zips *z, const ArcadeSets *j, const char *carpeta, const char *set)
+/* Los .zip donde puede estar un archivo del set: el suyo, el del padre, los de los demás sets y los de sus dispositivos. 0 si va bien */
+static int zips_de(Zips *z, const ArcadeSets *j, const char *carpeta, const ArcadeSet *s)
 {
     zips_empezar(z, carpeta);
-    int mal = zips_agregar(z, set);
+    int mal = zips_agregar(z, s->set);
     for (int i = 0; i < j->n; i++) mal |= zips_agregar(z, j->sets[i].set);
+    for (int i = 0; i < j->n_comunes + s->n; i++) mal |= zips_agregar_dispositivo(z, trozo(j, s, i)->nombre);
     return mal;
 }
 
@@ -176,9 +183,9 @@ static uint8_t *leer_verificado(const ArcadeSets *j, const char *carpeta, const 
     uint8_t *d = malloc(a->tam);
     if (!d) { snprintf(err, errn, "sin memoria"); return NULL; }
 
-    char dir[1024], ruta[1200], motivo[1500] = "";
+    char dir[1024], ruta[1200], motivo[1500] = "", junto[200];
     const char *nombre[NOMBRES];
-    const int nombres = nombres_de(j, a, nombre);
+    const int nombres = nombres_de(j, a, nombre, junto, sizeof junto);
     for (int i = 0; carpeta_candidata(j, carpeta, set, i, dir, sizeof dir); i++) {
         for (int k = 0; k < nombres; k++) {
             snprintf(ruta, sizeof ruta, "%s/%s", dir, nombre[k]);
@@ -211,7 +218,7 @@ int roms_cargar(const ArcadeSets *j, const char *carpeta, const char *set, const
     /* Los bytes del archivo de cada trozo; los de un archivo que ya se leyó son los mismos, y los suelta quien los leyó */
     struct { uint8_t *datos; int leido; } *archivo = calloc((size_t)n, sizeof *archivo);
     Zips zips;
-    if (zips_de(&zips, j, carpeta, set) || !archivo) { snprintf(err, errn, "sin memoria"); malo = 1; }
+    if (zips_de(&zips, j, carpeta, s) || !archivo) { snprintf(err, errn, "sin memoria"); malo = 1; }
 
     for (int i = 0; i < n && !malo; i++) {
         const RomTrozo *t = trozo(j, s, i);

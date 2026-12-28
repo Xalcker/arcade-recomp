@@ -40,17 +40,20 @@ void zip_cerrar(Zip *z);
 /* Los .zip de una carpeta donde puede estar un set. Se abren en orden y solo cuando lo que se busca no está en los anteriores */
 typedef struct {
     const char *carpeta;
-    const char **nombre;        /* sin «.zip» */
+    char **nombre;              /* sin «.zip» */
     Zip *zip;
     int n, vistos;
     int abiertos;               /* cuántos de los vistos existen y se pueden leer */
     char motivo[1300];          /* del primero que existe y falló, con su ruta; vacío si ninguno */
 } Zips;
 
-/* `carpeta` y los nombres tienen que durar lo que `z` */
+/* `carpeta` tiene que durar lo que `z` */
 void zips_empezar(Zips *z, const char *carpeta);
 /* Uno más, al final; si ya estaba, no hace nada. 0 si va bien */
 int zips_agregar(Zips *z, const char *nombre);
+/* La ROM de un dispositivo de MAME no va en los sets de los juegos, sino en el .zip del dispositivo. Aquí se llama «dispositivo/archivo»
+ * (qsound/dl-1425.bin): agrega ese .zip, el que esté con los demás y el que esté junto a la carpeta. Con otro nombre no hace nada */
+int zips_agregar_dispositivo(Zips *z, const char *archivo);
 /* 1 si alguno tiene un archivo con ese tamaño y ese CRC-32. Con `datos`, además lo descomprime y lo comprueba, y si el de un zip está
  * dañado, sigue con los demás */
 int zips_leer(Zips *z, uint32_t tam, uint32_t crc, uint8_t *datos);

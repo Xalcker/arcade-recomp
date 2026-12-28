@@ -94,7 +94,7 @@ typedef struct {
     void (*terminar)(struct PLACA *g);                  /* completa lo que la placa lleva con retraso, si no se guarda el estado */
     /* Engancha run_vector en su bus, para medir la IRQ al leer el vector, como el script de MAME. NULL: al atenderla */
     void (*medir_irq)(struct PLACA *g);
-    uint8_t *(*nvram)(struct PLACA *g);                 /* la memoria que se conserva al apagar */
+    uint8_t *(*nvram)(struct PLACA *g);                 /* la memoria que se conserva al apagar, o NULL si ese set no la tiene */
     uint32_t nvram_tam;
     uint8_t *(*interruptor)(struct PLACA *g, int banco);        /* el byte de ese banco de interruptores (ArcadeSets.bancos) */
     const char *letras;         /* con qué letras se escribe una partida grabada (--partida): "abid" si solo hay palanca */

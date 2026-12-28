@@ -158,4 +158,9 @@ static inline uint32_t cpu_pc_interrumpido(const struct PLACA *g) { return cpu_p
 /* Lo menos que mide una instrucción en bytes: la traza lleva una entrada por cada uno de esos tramos de la ROM */
 #define CPU_INS_MIN 2
 
+/* Con la traza activa, el núcleo llama aquí con cada instrucción que corre desde la RAM (si el M68K_TRACE de la placa lo pide). Así la
+ * traza lleva también lo que el programa arma ahí. Las demás CPU no lo tienen */
+#define CPU_TRAZA_RAM m68k_ram_trace
+static inline uint32_t cpu_largo(unsigned op) { return 2u + 2u * (uint32_t)m68k_ext_words((uint16_t)op); }
+
 #endif

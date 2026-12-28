@@ -1,6 +1,6 @@
 -- Caracteriza en MAME la E/S de un set CPS1 como la ve el 68000, sin leer su código: qué contesta cada palabra de
--- 0x800000-0x8001FF y en qué palabra y bit aparece cada botón. `<juego>check CARPETA --set S --perfil ARCHIVO` escribe lo mismo
--- desde nuestra placa, y la prueba compara los dos archivos (placas/cps1/tests/test_cps1.py).
+-- 0x800000-0x8001FF (y, en la placa QSound, sus dos entradas) y en qué palabra y bit aparece cada botón. `<juego>check CARPETA --set S
+-- --perfil ARCHIVO` escribe lo mismo desde nuestra placa, y la prueba compara los dos archivos (placas/cps1/tests/test_cps1.py).
 --
 -- Variables de entorno:
 --   CPS1_SALIDA   carpeta de salida (debe existir); ahí queda perfil.txt
@@ -47,6 +47,22 @@ cpsb("c")
 f:write("es0 " .. leer(0x800000, 160) .. "\n")
 f:write("es180 " .. leer(0x800180, 32) .. "\n")
 
+-- La placa QSound tiene dos entradas más, y las monedas 3 y 4 las cierra un registro suyo en vez de uno del CPS-B
+local QS_ENTRADAS, QS_MONEDAS = 0xF1C000, 0xF1C004
+local qsound = manager.machine.devices[":qsound"] ~= nil
+if qsound then
+  f:write("esqs " .. leer(QS_ENTRADAS, 2) .. "\n")
+  f:write("zrom " .. leer(0xF00000, 8) .. "\n")         -- la ROM del Z80, si el set deja leerla
+end
+local direcciones, cierres = {}, {}
+for i = 0, 255 do direcciones[#direcciones + 1] = 0x800000 + 2 * i end
+for r = 0, 31 do cierres[#cierres + 1] = 0x800140 + 2 * r end
+if qsound then
+  direcciones[#direcciones + 1] = QS_ENTRADAS
+  direcciones[#direcciones + 1] = QS_ENTRADAS + 2
+  cierres[#cierres + 1] = QS_MONEDAS
+end
+
 -- Direcciones de la ventana de ROM donde algunos piratas tienen un chip de protección
 local prot = {}
 for _, a in ipairs({ 0x180000, 0x180001, 0x1F7040, 0x1F7041, 0x201201, 0x281201 }) do
@@ -89,17 +105,17 @@ end
 
 local function foto()
   local t = {}
-  for i = 0, 255 do t[i] = palabra(0x800000 + 2 * i) end
+  for i, a in ipairs(direcciones) do t[i] = palabra(a) end
   return t
 end
 
--- Las monedas 3 y 4 las cierra un registro del CPS-B. Cuál se ve poniendo cada uno en cero con los demás en FFFF; qué bit, con ese
+-- Las monedas 3 y 4 las cierra un registro. Cuál se ve poniendo cada uno en cero con los demás en FFFF; qué bit, con ese
 -- registro en FFFF menos uno. El 68000 se queda en un salto a sí mismo, sin interrupciones, para que el juego no escriba encima
 local extras, pruebas = {}, {}
 for _, x in ipairs(campos) do
   if x.nombre:match("^p[34]%.moneda$") then extras[#extras + 1] = { x = x, cierra = {} } end
 end
-for r = 0, 31 do pruebas[#pruebas + 1] = { r = r, valor = 0 } end
+for _, r in ipairs(cierres) do pruebas[#pruebas + 1] = { r = r, valor = 0 } end
 local kp, espera, por_bits = 1, 0, false
 
 -- Un fotograma de esas pruebas. Al terminar escribe «cierra <moneda> <registro>:<bits>...» y devuelve true
@@ -110,7 +126,7 @@ local function sondear()
   estado["PC"].value = 0x400
   if not pruebas[kp] and not por_bits then
     por_bits = true
-    for r = 0, 31 do
+    for _, r in ipairs(cierres) do
       for _, e in ipairs(extras) do
         if e.cierra[r] then
           for b = 0, 15 do pruebas[#pruebas + 1] = { r = r, valor = 0xFFFF ~ (1 << b), bit = 1 << b } end
@@ -123,15 +139,15 @@ local function sondear()
   if not p then
     for _, e in ipairs(extras) do
       local t = {}
-      for r = 0, 31 do
-        if e.cierra[r] then t[#t + 1] = string.format("%06x:%04x", 0x800140 + 2 * r, e.cierra[r]) end
+      for _, r in ipairs(cierres) do
+        if e.cierra[r] then t[#t + 1] = string.format("%06x:%04x", r, e.cierra[r]) end
       end
       f:write("cierra " .. e.x.nombre .. " " .. table.concat(t, " ") .. "\n")
     end
     return true
   end
   if espera == 0 then
-    for r = 0, 31 do prog:write_u16(0x800140 + 2 * r, r == p.r and p.valor or 0xFFFF) end
+    for _, r in ipairs(cierres) do prog:write_u16(r, r == p.r and p.valor or 0xFFFF) end
     for _, e in ipairs(extras) do e.x.c:set_value(0) end
   elseif espera == 3 then
     for _, e in ipairs(extras) do e.x.c:set_value(1) end
@@ -160,6 +176,7 @@ emu.register_frame_done(function()
       return
     end
     prog:write_u16(0x800030, paso.bloqueo)
+    if qsound then prog:write_u16(QS_MONEDAS, 0xFFFF) end        -- el juego las cierra mientras arranca
     local fase = n % 6
     if fase == 2 then
       reposo = foto()
@@ -167,9 +184,9 @@ emu.register_frame_done(function()
     elseif fase == 5 then
       local ahora = foto()
       local cambios = {}
-      for i = 0, 255 do
+      for i, a in ipairs(direcciones) do
         if ahora[i] ~= reposo[i] then
-          cambios[#cambios + 1] = string.format("%06x:%04x>%04x", 0x800000 + 2 * i, reposo[i], ahora[i])
+          cambios[#cambios + 1] = string.format("%06x:%04x>%04x", a, reposo[i], ahora[i])
         end
       end
       if not paso.mudo then

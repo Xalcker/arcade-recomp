@@ -13,13 +13,14 @@
  *   const Cps1Juego cps1_juego = { &cps1_roms, 0x200000, PERFILES, ROM_N(PERFILES) };
  *
  * La E/S de un set se mide en MAME con placas/cps1/mame/perfil_es.lua. La tabla de sets (cps1_roms) se genera desde la ficha y
- * dice con qué máquina corre cada uno: con el 68000 a 10 o a 12 MHz (cps1_maquina.c).
+ * dice con qué máquina corre cada uno: con el 68000 a 10 o a 12 MHz, o con la placa de sonido QSound (cps1_maquina.c).
  */
 #ifndef CPS1_JUEGO_H
 #define CPS1_JUEGO_H
 
 #include "cps1_es.h"
 #include "cps1_video.h"
+#include "kabuki.h"
 #include "roms.h"
 
 typedef struct {
@@ -27,6 +28,9 @@ typedef struct {
     Cps1Placa es;               /* la E/S */
     Cps1VideoCfg video;         /* el dibujo */
     int ram_extra;              /* 1: la placa tiene además la RAM de 0xE00000 y 0xFEFF00 */
+    /* Solo con la placa QSound (cps1_qsound.h) */
+    const KabukiClave *kabuki;  /* la clave de su Z80 (cps1_kabuki_1...), o NULL si no va cifrado */
+    int z80_abierto;            /* 1: el 68000 puede leer la ROM del Z80 */
 } Cps1Perfil;
 
 typedef struct {
@@ -36,9 +40,12 @@ typedef struct {
     int n_perfiles;
 } Cps1Juego;
 
-extern const ArcadeMaquina cps1_10mhz, cps1_12mhz, cps1_10mhz_270, cps1_12mhz_270;
+extern const ArcadeMaquina cps1_10mhz, cps1_12mhz, cps1_10mhz_270, cps1_12mhz_270, cps1_qsound;
 extern const ArcadeSets cps1_roms;      /* juegos/<id>/src/<id>_sets.c, generado */
 extern const Cps1Juego cps1_juego;      /* juegos/<id>/src/<id>_juego.c */
+
+/* Las claves de los Kabuki que llevaron las placas QSound (cps1_qsound.c) */
+extern const KabukiClave cps1_kabuki_1, cps1_kabuki_2, cps1_kabuki_3, cps1_kabuki_4;
 
 /* El perfil de un set, o NULL si el juego no lo tiene */
 const Cps1Perfil *cps1_perfil(const Cps1Juego *j, const char *set);

@@ -51,6 +51,22 @@ MAPA_Z80 = """
   | 0xF006 | Pin 7 del OKI |
   | 0xF008 | Latch 1 (comando del 68000) |
   | 0xF00A | Latch 2 |"""
+MAPA_Z80_QSOUND = """
+
+  | Direcciones del Z80 | Qué es |
+  |---|---|
+  | 0x0000-0x7FFF | ROM cifrada (Kabuki): los códigos de instrucción se descifran de una forma y los datos de otra |
+  | 0x8000-0xBFFF | Banco de ROM, seis bancos de 16 KiB sin cifrar |
+  | 0xC000-0xCFFF | RAM común con el 68000, la primera |
+  | 0xD000-0xD002 | QSound: el dato (alto y bajo) y su registro |
+  | 0xD003 | Selección de banco |
+  | 0xD007 | QSound: si está listo |
+  | 0xF000-0xFFFF | RAM común con el 68000, la segunda |"""
+
+
+def lleva_qsound(juego):
+    """¿Dice <id>_juego.c que la placa es la del QSound?"""
+    return ".kabuki = " in juego
 
 
 def correr(id_, roms):
@@ -104,15 +120,25 @@ def perfiles(texto):
 
 
 def mapa_con_extras(texto):
-    """MAPA_68000 con los registros de los jugadores 3 y 4, si <id>_juego.c dice que los hay."""
+    """MAPA_68000 con los registros de los jugadores 3 y 4 y los de la placa QSound, si <id>_juego.c dice que los hay."""
     extra = re.search(r"\.extra = \{ (\w+), (\w+) \}", texto)
     sitios = [int(x, 0) for x in extra.groups()] if extra else []
-    cierre = re.search(r"\.extra_cierre = (\w+)", texto)
-    filas = "  | 0x%06X | Bloqueo de monedas de P3%s |\n" % (0x800000 + int(cierre.group(1), 0), " y P4" if sitios[1] else "") if cierre else ""
-    filas += "".join("  | 0x%06X | Entradas de P%d: joystick, botones 1 y 2, moneda y Start |\n" % (0x800000 + x, 3 + k)
-                     for k, x in enumerate(sitios) if x)
-    ancla = "  | 0x800180-0x80018F |"
-    return MAPA_68000.replace(ancla, filas + ancla)
+    cierre, in1 = re.search(r"\.extra_cierre = (\w+)", texto), re.search(r"\.in1 = (\w+)", texto)
+    filas = []
+    if cierre:
+        filas.append("  | 0x%06X | Bloqueo de monedas de P3%s |" % (0x800000 + int(cierre.group(1), 0), " y P4" if sitios[1] else ""))
+    b3 = "; el botón 3, en 0x%06X" % (0x800000 + int(in1.group(1), 0)) if ".extra_b3 = 1" in texto else ""
+    filas += ["  | 0x%06X | Entradas de P%d: joystick, botones 1 y 2, moneda y Start%s |" % (0x800000 + x, 3 + k, b3) for k, x in enumerate(sitios) if x]
+    cabeza, *mapa = MAPA_68000.rstrip("\n").split("\n  | 0x")
+    mapa = ["  | 0x" + x for x in mapa]
+    if lleva_qsound(texto):
+        mapa = [x for x in mapa if "Latches de sonido" not in x]
+        filas += ["  | 0xF00000-0xF0FFFF | %s |" % ("La ROM del Z80 como viene, cifrada, un byte por palabra" if ".z80_abierto = 1" in texto else
+                                                    "La ROM del Z80, que este juego no deja leer: se lee 0"),
+                  "  | 0xF18000-0xF19FFF | RAM común con el Z80, la primera, un byte por palabra |",
+                  "  | 0xF1C006 | EEPROM 93C46: datos en el bit 0, reloj en el 6 y selección en el 7 |",
+                  "  | 0xF1E000-0xF1FFFF | RAM común con el Z80, la segunda |"]
+    return "\n".join([cabeza] + sorted(mapa + filas)) + "\n"
 
 
 def regiones_y_pila(m):
@@ -129,16 +155,27 @@ def regiones_y_pila(m):
             FOTOGRAMAS, sup_ini, sup_fin)
     if usr_ini:
         texto += " Las de usuario anduvieron entre 0x%s y 0x%s." % (usr_ini, usr_fin)
-    return "\n".join("- " + r for r in m["regiones"]) + "\n\n" + texto + (
-        "\n\nLa RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota además lo\n"
-        "que el Z80 escribe en 0xF000-0xF00F.")
+    if any(r.startswith("comun_1 ") for r in m["regiones"]):
+        audio = ("\n\nLas dos RAM que el Z80 comparte con el 68000 (`comun_1` y `comun_2`) se muestrean cuando este reconoce la IRQ, que es donde MAME\n"
+                 "junta las dos CPU. El volcado anota además lo que el Z80 escribe en 0xD000-0xD003 y el 68000 en 0xF1C004-0xF1C007.")
+    else:
+        audio = ("\n\nLa RAM del Z80 (`zram`) se muestrea cuando el 68000 reconoce la IRQ, que es donde MAME junta las dos CPU. El volcado anota además lo\n"
+                 "que el Z80 escribe en 0xF000-0xF00F.")
+    return "\n".join("- " + r for r in m["regiones"]) + "\n\n" + texto + audio
 
 
-def renglones(id_, texto, m, filas, mapa=MAPA_68000):
-    """{cómo empieza la línea pendiente: lo que va en su lugar} de ficha.md."""
+def renglones(id_, texto, m, filas, juego=""):
+    """{cómo empieza la línea pendiente: lo que va en su lugar} de ficha.md. `juego` es el texto de <id>_juego.c."""
+    mapa, qsound = mapa_con_extras(juego), lleva_qsound(juego)
     hz = int(re.search(r"^- Reloj del dispositivo en MAME: (\d+) Hz", texto, re.M).group(1))
-    por_set = lambda i: "; ".join("%s en %s" % (f[i], ", ".join("`%s`" % s for s in f[0])) if len(filas) > 1 else f[i] for f in filas)
-    dips = "; ".join("A %s, B %s y C %s%s" % (f[2] + (" en " + ", ".join("`%s`" % s for s in f[0]) if len(filas) > 1 else "",)) for f in filas)
+    def por_set(i, texto="%s"):
+        """Lo que dice el dato i de los perfiles: una vez, si es el mismo en todos; si no, con sus sets."""
+        valores = {}
+        for f in filas:
+            valores.setdefault(texto % f[i], []).extend(f[0])
+        return "; ".join(v + (" en " + ", ".join("`%s`" % s for s in sets) if len(valores) > 1 else "") for v, sets in valores.items())
+
+    dips = por_set(2, "A %s, B %s y C %s")
     prefijo = lambda t: "- %s: " % t
     res = {prefijo("Reloj efectivo del bus"): "%g MHz, el del 68000. Cada acceso al bus cuenta 4 ciclos, sin estados de espera. Un cuadro son %d ciclos "
                                               "(262 líneas de 512 píxeles a 8 MHz)." % (hz / 1e6, hz * PUNTOS_POR_CUADRO // RELOJ_DE_PIXEL),
@@ -148,10 +185,13 @@ def renglones(id_, texto, m, filas, mapa=MAPA_68000):
            prefijo("Vector y nivel de la IRQ de vídeo"): "**nivel 2**, autovector 26 (el vector está en 0x68). En la ROM del set padre apunta a 0x%06X. Se "
                                                          "pide al empezar el vblank (línea 240)." % m["irq"],
            prefijo("Mapa de memoria de la CPU de sonido y de los chips"):
-               "el de la placa común, `placas/cps1/src/cps1_sonido.h`." + MAPA_Z80,
+               "el de la placa común, `placas/cps1/src/%s." % ("cps1_qsound.h`" if qsound else "cps1_sonido.h`") + (MAPA_Z80_QSOUND if qsound else MAPA_Z80),
            prefijo("Línea en la que se pide la IRQ de vídeo"): "240, el inicio del vblank, como en los demás juegos de la placa. El volcado igual al "
                                                                "de MAME (G2) lo confirma en este.",
-           prefijo("Imagen de fábrica"): "no aplica (el set no trae EEPROM ni NVRAM).\n- Interruptores como los lee el 68000 por omisión (byte alto de "
+           prefijo("Imagen de fábrica"): ("ninguna: el set no la trae. La EEPROM (128 bytes) sale borrada, todo 0xFF, y el juego la llena la primera vez que "
+                                          "arranca; G2 compara con MAME lo que deja y el arranque siguiente." if qsound else
+                                          "no aplica (el set no trae EEPROM ni NVRAM).") +
+                                         "\n- Interruptores como los lee el 68000 por omisión (byte alto de "
                                          "0x80001A, 0x80001C y 0x80001E, medidos en MAME): %s." % dips,
            prefijo("Entrada de prueba del oráculo (moneda, start, botones y en qué cuadro)"):
                "va por fotograma de vídeo, no por cuadro. En cada 500: moneda 1 en los fotogramas 100-102 y Start 1 en los 130-132. En P1, cada 40 "
@@ -167,14 +207,17 @@ def renglones(id_, texto, m, filas, mapa=MAPA_68000):
     res["- " + PENDIENTE] = regiones_y_pila(m)
     for que, origen, licencia, version in (
             ("CPU principal (Motorola MC68000)", "`nucleos/m68k` (copia del de `Xalcker/retrorecomp`)", "MIT", "la de su `PROCEDENCIA.md`"),
-            ("Zilog Z80", "`nucleos/z80` (de `Xalcker/retrorecomp`), sin cambios", "MIT", "la de su `PROCEDENCIA.md`"),
+            ("Zilog Z80", "`nucleos/z80` (de `Xalcker/retrorecomp`), sin cambios" + (
+                "; lo descifra `nucleos/kabuki`, port a C de `kabuki.cpp` de MAME" if qsound else ""),
+             "MIT y BSD-3-Clause (la de MAME)" if qsound else "MIT", "la de su `PROCEDENCIA.md`"),
+            ("QSound (HLE)", "`nucleos/qsound`: port a C de `qsoundhle.cpp` de MAME", "BSD-3-Clause (la de MAME)", "la de su `PROCEDENCIA.md`"),
             ("YM2151 OPM", "`nucleos/ym2151` (port a C de ymfm, de Aaron Giles)", "BSD-3-Clause", "la de su `PROCEDENCIA.md`"),
             ("OKI MSM6295 ADPCM", "`nucleos/okim6295`: port a C de `okim6295.cpp` y `okiadpcm.cpp` de MAME", "BSD-3-Clause (la de MAME)",
              "la de su `PROCEDENCIA.md`"),
             ("Chips de vídeo y de E/S", "`placas/cps1/src/cps1_video.c`: port a C de `cps1_v.cpp` de MAME (Paul Leaman). La E/S, el CPS-B y el mapeador de "
              "este juego (`src/%s_juego.c`) se midieron en MAME, sin leer su código" % id_, "BSD-3-Clause (la de MAME) y MIT", "MAME 0.289"),
-            ("Cargador de sets y EEPROM", "El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`; sin EEPROM", "MIT",
-             "este repo")):
+            ("Cargador de sets y EEPROM", "El común ([`placas/comun`](../../placas/comun/README.md)) con `placas/cps1/src/cps1_load.c`; " + (
+                "la EEPROM 93C46, en `nucleos/er5911`" if qsound else "sin EEPROM"), "MIT", "este repo")):
         res["| %s | %s" % (que, PENDIENTE)] = "| %s | %s | %s | %s |" % (que, origen, licencia, version)
     return res
 
@@ -188,13 +231,19 @@ def cambiar(texto, nuevos):
     return "\n".join(lineas)
 
 
-def del_readme(jugadores, botones):
+def del_readme(jugadores, botones, qsound=False):
     cuantos = "%d jugadores" % jugadores if jugadores > 1 else "un jugador"
+    guarda = ("El sonido es de un QSound, y la ROM de ese chip no viene con las del juego: en MAME va aparte, en `qsound.zip` (`dl-1425.bin`). Déjala con\n"
+              "las del juego o en la carpeta que las contiene, en ese `.zip` o descomprimida en `qsound/`.\n\n"
+              "La placa tiene una EEPROM, donde el juego guarda los ajustes de su menú de servicio (en esta placa van ahí y no en interruptores). Se\n"
+              "conserva al cerrar, en la carpeta de datos. El estado guardado sirve para la misma versión del programa y el mismo set; si cambia\n"
+              "cualquiera de los dos, se rechaza." if qsound else
+              "La placa no tiene memoria no volátil: los récords se pierden al cerrar, como en el arcade al apagarlo. El estado guardado sirve\n"
+              "para la misma versión del programa y el mismo set; si cambia cualquiera de los dos, se rechaza.")
     return {PENDIENTE + " (G7): cuántos juegan":
             "Son %s y %d botones por jugador. Qué hace cada botón no está anotado: el juego se dio de alta solo (`tools/alta/auto.py`). F2 es el\n"
             "interruptor de prueba, que abre el menú de servicio del arcade si el juego lo tiene.\n\n"
-            "La placa no tiene memoria no volátil: los récords se pierden al cerrar, como en el arcade al apagarlo. El estado guardado sirve\n"
-            "para la misma versión del programa y el mismo set; si cambia cualquiera de los dos, se rechaza." % (cuantos, botones),
+            "%s" % (cuantos, botones, guarda),
             "[`ESTADO.md`](ESTADO.md). Lo que falta:":
             "[`ESTADO.md`](ESTADO.md). Lo que falta: que alguien lo juegue en la ventana. Las comprobaciones ven que los mandos cambian la\n"
             "partida y que es la de MAME, no si se puede terminar."}
@@ -216,8 +265,9 @@ def main(argv=None):
         ficha, readme, juego = textos
         _, campos, _, _ = comun.parsear_ficha(ficha)
         fila = comun.tabla_de_sets(campos.get("Sets", ""))[0][args.id]
-        nuevos = renglones(args.id, ficha, lo_que_se_midio(*correr(args.id, args.roms)), perfiles(juego), mapa_con_extras(juego))
-        for ruta, texto in ((rutas[0], cambiar(ficha, nuevos)), (rutas[1], cambiar(readme, del_readme(int(fila.jugadores), int(fila.botones))))):
+        nuevos = renglones(args.id, ficha, lo_que_se_midio(*correr(args.id, args.roms)), perfiles(juego), juego)
+        for ruta, texto in ((rutas[0], cambiar(ficha, nuevos)),
+                            (rutas[1], cambiar(readme, del_readme(int(fila.jugadores), int(fila.botones), lleva_qsound(juego))))):
             with open(ruta, "w", encoding="utf-8", newline="\n") as f:
                 f.write(texto)
             quedan = [x.strip()[:80] for x in texto.splitlines()[5:] if PENDIENTE in x]

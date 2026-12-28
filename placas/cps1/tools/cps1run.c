@@ -16,6 +16,7 @@
 #include "cps1_load.h"
 #include "cps1_oraculo.h"
 #include "cps1_placa.h"
+#include "cps1_qsound.h"
 #include "cps1_sonido.h"
 #include "cps1_video.h"
 #include "run.h"
@@ -111,13 +112,18 @@ static const char *revisar(const RunOpciones *o)
 
 static int cargar(Cps1 *g, const RunOpciones *o, const uint8_t *nvram, char *err, size_t errn)
 {
-    (void)nvram;
     if (o->imagen) {
         if (cps1_cargar_imagen(g, o->imagen, err, errn)) return 1;
         g->placa = &cps1_perfil(&cps1_juego, cps1_juego.roms->id)->es;       /* la E/S y el reloj del set padre */
         g->maquina = cps1_juego.roms->sets[0].maquina;
     } else if (cps1_cargar_set(g, &cps1_juego, o->carpeta, o->set, err, errn)) return 1;
     cps1_encender(g);
+    u8 *ee = cps1_qsound_eeprom(g);
+    if (nvram && !ee) {
+        snprintf(err, errn, "ese set no tiene EEPROM");
+        return 1;
+    }
+    if (nvram) memcpy(ee, nvram, CPS1_QS_NV_TAM);
     return 0;
 }
 
@@ -133,6 +139,14 @@ static const char *comparar(const Cps1 *a, const Cps1 *b)
         if (x->zreloj != y->zreloj || x->z80.pc != y->z80.pc || x->z80.sp != y->z80.sp || x->ym_n != y->ym_n ||
             x->oki_n != y->oki_n || x->aud_n != y->aud_n || memcmp(x->zram, y->zram, sizeof x->zram) ||
             memcmp(x->salida, y->salida, sizeof x->salida))
+            return "sonido";
+    }
+    if (a->qs && b->qs) {
+        const Cps1QSound *x = a->qs, *y = b->qs;
+        if (memcmp(x->ram, y->ram, sizeof x->ram)) return "RAM común con el Z80";
+        if (memcmp(x->ee.datos, y->ee.datos, sizeof x->ee.datos) || a->ctl_extra != b->ctl_extra) return "EEPROM o monedas 3 y 4";
+        if (x->z.hasta != y->z.hasta || x->z.cpu.pc != y->z.cpu.pc || x->z.cpu.sp != y->z.cpu.sp || x->muestras != y->muestras ||
+            x->aud_n != y->aud_n || memcmp(x->salida, y->salida, sizeof x->salida))
             return "sonido";
     }
     return NULL;
@@ -179,4 +193,5 @@ const RunPlaca run_placa = {
     .cargar = cargar, .comparar = comparar, .oraculo = volcar,
     .estado = cps1_estado, .audio = cps1_sonido_audio, .dibujar = dibujar, .resumen = resumen,
     .revisar = revisar, .video = video, .terminar = terminar, .interruptor = cps1_interruptor,
+    .nvram = cps1_qsound_eeprom, .nvram_tam = CPS1_QS_NV_TAM,
 };
