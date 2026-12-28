@@ -6,8 +6,13 @@ La EEPROM serie ER5911 de 8 bits (128 celdas) de arcade-recomp, traída el 20 de
 
 | Archivo | Origen | Blob de git |
 |---|---|---|
-| `eeprom_er5911.c` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.c`, más `er5911_escribiendo` | `2020a55bc5c35caecac0d527d9bb35523ffca575` |
-| `eeprom_er5911.h` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.h`, más `er5911_escribiendo` | `c40e845abcba543f20cbd97dcfae22c69971abfd` |
+| `eeprom_er5911.c` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.c`, más `er5911_escribiendo` y la 93C46 | `97c109bbcb438332dbfb3a43c99ad45b66b58082` |
+| `eeprom_er5911.h` | `sunsetriders-arcade-recomp`, `src/machine/eeprom_er5911.h`, más `er5911_escribiendo` y la 93C46 | `fe01d1d0dcca9cd55bca1a802eb05165d3be2682` |
+
+**Cambio del 28 de diciembre de 2026** (placas QSound de CPS1): se añadió la 93C46 de 8 bits (`er5911_init_93c46` y `er5911_do_93c46`), que es el mismo
+autómata con otros comandos y con el tiempo de grabación. La ER5911 se comporta igual que antes, pero la estructura creció, así que los estados
+guardados de los juegos que la llevan dejan de cargar. Los archivos anteriores eran `2020a55bc5c35caecac0d527d9bb35523ffca575` (`.c`) y
+`c40e845abcba543f20cbd97dcfae22c69971abfd` (`.h`).
 
 **Cambio del 23 de diciembre de 2026** (alta de X-Men): se añadió `er5911_escribiendo`, una consulta que no cambia el comportamiento
 ni el tamaño de la estructura, para que la placa que mida la escritura interna sepa cuándo empieza. Los originales de Sunset eran
@@ -26,6 +31,7 @@ ni el tamaño de la estructura, para que la placa que mida la escritura interna 
 
 - **Es:** el protocolo de las tres líneas que escribe el juego (CS, CLK y DI) y las dos que lee (DO y RDY): READ, WRITE, EWEN, EWDS y ERAL, con el bloqueo tras el reinicio. El estado inicial es la imagen de 128 bytes (el `.nv` de fábrica del set) o todo `0xFF`.
 - **No modela:** el tiempo de la escritura interna (RDY vale siempre 1; X-Men y Simpsons la miden en su placa con `er5911_escribiendo`, 1750 µs como MAME; TMNT2 y Sunset Riders siguen con la EEPROM siempre lista) ni lo que no existe en el ER5911 (la variante 01 de los dos bits altos de la dirección en la operación 00, que se cuenta como no válida). Las direcciones de 128 o más se enmascaran (MAME avisa; aquí solo se cuentan).
+- **También es la 93C46 de 8 bits,** como `eeprom_serial_93c46_8bit_device` de MAME: siete bits de dirección, ERASE de una celda, WRAL (graba todas sobre lo que hay) y lo que tarda cada cosa (1750 µs escribir, 1000 µs borrar una y 8000 µs todas). Mientras graba, DO vale 0 y no atiende. La de 16 bits no está.
 - **El juego pone el cableado:** a qué puerto van las líneas (en TMNT2, DI, CS y CLK en el byte bajo de 0x1C0200 y DO y RDY en los bits 0 y 1 de 0x1C0102) y el ciclo en que cambia cada una (el bit de inicio tiene que llegar en un ciclo posterior al de la subida de CS).
 
 ## Quién lo usa
@@ -40,5 +46,5 @@ ni el tamaño de la estructura, para que la placa que mida la escritura interna 
 python -m unittest discover -s nucleos/er5911 -p "test_*.py"
 ```
 
-- **`test_er5911.c`** (35 comprobaciones): READ de varias celdas, WRITE sin EWEN (no se graba) y con EWEN (se graba solo esa celda), EWDS, ERAL bloqueada y desbloqueada, el reinicio que bloquea de nuevo, el bit de inicio en el ciclo de la subida de CS, un CS que baja a mitad de comando y la imagen nula. Compila sin avisos con `-std=c99 -Wall -Wextra`.
+- **`test_er5911.c`** (66 comprobaciones): READ de varias celdas, WRITE sin EWEN (no se graba) y con EWEN (se graba solo esa celda), EWDS, ERAL bloqueada y desbloqueada, el reinicio que bloquea de nuevo, el bit de inicio en el ciclo de la subida de CS, un CS que baja a mitad de comando y la imagen nula. En la 93C46, además, ERASE, WRAL, cuánto tarda cada operación y que mientras tanto no atiende. Compila sin avisos con `-std=c99 -Wall -Wextra`.
 - **`test_er5911.py`:** los blobs de la tabla de arriba, los finales de línea LF, el commit y las licencias anotados y, con `SUNSET_ROOT`, que la copia de Sunset es idéntica.
