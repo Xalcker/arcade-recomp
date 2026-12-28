@@ -418,6 +418,9 @@ class Compuertas(chasis.TablaDeLaFicha):
         self.addCleanup(d.cleanup)
         return d.name
 
+    def vaciar(self, tmp):
+        shutil.rmtree(tmp, ignore_errors=True)
+
     def roms(self):
         variable = self.juego.macro + "_ROMS"
         carpeta = os.environ.get(variable)
@@ -479,7 +482,8 @@ class Compuertas(chasis.TablaDeLaFicha):
         copia = ruta + ".sin_ultimo"
         with open(ruta, encoding="utf-8") as f, open(copia, "w", encoding="utf-8", newline="\n") as g:
             g.writelines(x for x in f if not x.startswith("W %d audio " % cuadros))
-        return copia
+        os.replace(copia, ruta)         # los dos juntos, en una partida larga, son casi 1 GB
+        return ruta
 
     def volcados_iguales(self, ref, nuestro, cuadros):
         """Los dos volcados del oráculo, sin ninguna diferencia en las regiones ni en los sucesos."""
@@ -523,15 +527,18 @@ class Compuertas(chasis.TablaDeLaFicha):
     def como_mame(self, s, cuadros, opciones=(), entorno=None, exe=None, sonido=True, mudo=False):
         """El volcado del oráculo y, desde G5, el audio de una corrida son los de MAME. Sin `sonido`, solo el volcado."""
         tmp, roms = self.tmp(), self.roms()
-        ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
-        sonido = sonido and self.juego.estado.get(5) != "pendiente"
-        self.mame(s, "volcado_cuadros.lua", tmp, *(["-wavwrite", ref + ".wav"] if sonido else []),
-                  **dict(entorno or {}, MAME_VOLCADO=ref + ".txt", MAME_IRQS=cuadros))
-        self.correr(roms, "--set", s, "--frames", cuadros + self.ARRANQUE, "--dump-frames", nuestro + ".txt", "--dump-samples", cuadros,
-                    *(["--wav", nuestro + ".wav"] if sonido else []), *opciones, exe=exe)
-        self.volcados_iguales(ref + ".txt", nuestro + ".txt", cuadros)
-        if sonido:
-            self.audios_iguales(ref + ".wav", nuestro + ".wav", mudo)
+        try:
+            ref, nuestro = os.path.join(tmp, "mame"), os.path.join(tmp, "nuestro")
+            sonido = sonido and self.juego.estado.get(5) != "pendiente"
+            self.mame(s, "volcado_cuadros.lua", tmp, *(["-wavwrite", ref + ".wav"] if sonido else []),
+                      **dict(entorno or {}, MAME_VOLCADO=ref + ".txt", MAME_IRQS=cuadros))
+            self.correr(roms, "--set", s, "--frames", cuadros + self.ARRANQUE, "--dump-frames", nuestro + ".txt", "--dump-samples", cuadros,
+                        *(["--wav", nuestro + ".wav"] if sonido else []), *opciones, exe=exe)
+            self.volcados_iguales(ref + ".txt", nuestro + ".txt", cuadros)
+            if sonido:
+                self.audios_iguales(ref + ".wav", nuestro + ".wav", mudo)
+        finally:
+            self.vaciar(tmp)        # sin esperar a los demás sets de la prueba: así una partida larga no llena el disco
 
     def capturas_como_mame(self, s, frames, cada, opciones=(), entorno=None, guion="captura.lua", desde=0):
         """Las capturas de MAME y las de `<id>run --png`, píxel a píxel. Con `desde`, las de un guion que empieza después de ese fotograma."""
