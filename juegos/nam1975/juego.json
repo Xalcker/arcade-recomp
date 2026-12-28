@@ -1,0 +1,30 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "nam1975",
+  "sets": [
+    {
+      "set": "nam1975", "padre": null, "anio": "1990", "fabricante": "SNK",
+      "titulo": "NAM-1975 (NGM-001 ~ NGH-001)",
+      "jugadores": 2, "botones": 4, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "neogeo/sp-s2.sp1", "tambien": ["sp-s2.sp1", "../neogeo/sp-s2.sp1"], "tam": 131072, "crc": "9036d879"},
+        {"nombre": "001-p1.p1", "tam": 524288, "crc": "cc9fc951"},
+        {"nombre": "001-s1.s1", "tam": 131072, "crc": "7988ba51"},
+        {"nombre": "neogeo/sfix.sfix", "tambien": ["sfix.sfix", "../neogeo/sfix.sfix"], "tam": 131072, "crc": "c2ea0cfd"},
+        {"nombre": "neogeo/000-lo.lo", "tambien": ["000-lo.lo", "../neogeo/000-lo.lo"], "tam": 131072, "crc": "5a86cff2"},
+        {"nombre": "neogeo/sm1.sm1", "tambien": ["sm1.sm1", "../neogeo/sm1.sm1"], "tam": 131072, "crc": "94416d67"},
+        {"nombre": "001-m1.m1", "tam": 262144, "crc": "ba874463"},
+        {"nombre": "001-v11.v11", "tam": 524288, "crc": "a7c3d5e5"},
+        {"nombre": "001-v21.v21", "tam": 524288, "crc": "55e670b3"},
+        {"nombre": "001-v22.v22", "tam": 524288, "crc": "ab0d8368"},
+        {"nombre": "001-v23.v23", "tam": 524288, "crc": "df468e28"},
+        {"nombre": "001-c1.c1", "tam": 524288, "crc": "32ea98e1"},
+        {"nombre": "001-c2.c2", "tam": 524288, "crc": "cbc4064c"},
+        {"nombre": "001-c3.c3", "tam": 524288, "crc": "0151054c"},
+        {"nombre": "001-c4.c4", "tam": 524288, "crc": "0a32570d"},
+        {"nombre": "001-c5.c5", "tam": 524288, "crc": "90b74cc2"},
+        {"nombre": "001-c6.c6", "tam": 524288, "crc": "e62bed58"}
+      ]
+    }
+  ]
+}
