@@ -76,6 +76,32 @@ class Generador(unittest.TestCase):
         # cada función copiada se comprueba contra la memoria por separado
         self.assertIn("!en_copia(g, f_lo[i], f_fin[i])", despacho)
 
+    def test_otra_rom_con_codigo(self):
+        """Una segunda ROM lejos del programa (la BIOS de Neo Geo): se traducen las dos y los saltos se siguen de una a otra"""
+        imagen = os.path.join(self.dir.name, "con_bios.bin")
+        with open(imagen, "wb") as f:
+            f.write(programa.programa(bios=True))
+        destino = os.path.join(self.dir.name, "bios")
+        r = ejecutar(self.exe, "--imagen", imagen, "--set", "bios", "-o", destino)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        textos = {}
+        for n in os.listdir(destino):
+            with open(os.path.join(destino, n), encoding="utf-8") as f:
+                textos[n] = f.read()
+        etiquetas = {int(x, 16) for t in textos.values() for x in re.findall(r"^L_([0-9A-F]{6}):", t, re.MULTILINE)}
+        for nombre, direccion in (("arranque de la otra ROM", programa.BIOS_ARRANQUE), ("llamada por el programa", programa.BIOS_LLAMADA),
+                                  ("llamada solo por la otra ROM", programa.SOLO_BIOS)):
+            with self.subTest(caso=nombre):
+                self.assertIn(direccion, etiquetas, "$%06X" % direccion)
+        for nombre, direccion in programa.DESTINOS.items():
+            with self.subTest(caso=nombre):
+                self.assertIn(direccion, etiquetas, "$%06X" % direccion)
+        # el hueco entre las dos ROM no es código, y el despachador no manda ninguna de las dos al intérprete
+        self.assertFalse([e for e in etiquetas if programa.TAM <= e < programa.BIOS and e not in (programa.RAM_1, programa.RAM_2)
+                          and not programa.RAM_1 <= e < programa.RAM_1 + 16 and not programa.RAM_2 <= e < programa.RAM_2 + 16])
+        fuera = "pc - 0x%Xu >= 0x%Xu" % (programa.BIOS, programa.BIOS_TAM)
+        self.assertEqual(textos["dispatch.c"].count(fuera), 2)
+
     def test_es_determinista(self):
         self.assertEqual(self.generar("b")[1], self.generar("c")[1])
 

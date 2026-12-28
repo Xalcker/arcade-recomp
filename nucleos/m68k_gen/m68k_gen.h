@@ -31,6 +31,16 @@ typedef struct {
     uint8_t bytes[4096];
 } M68kGenCopia;
 
+#define M68K_GEN_TRAMOS 4
+
+/* Otra ROM con código, fuera del programa: la BIOS de Neo Geo en $C00000. Se traduce como el programa, sin comprobar nada al
+ * correr, y los saltos de una a otra se siguen */
+typedef struct {
+    uint32_t destino, largo;    /* dónde la ve la CPU (de 24 bits, detrás del programa) y cuánto mide; los dos pares */
+    const uint8_t *bytes;       /* en el orden del bus; valen hasta que el programa termina */
+    int vectores;               /* entradas de la tabla de vectores que trae al principio; 0 = ninguna */
+} M68kGenTramo;
+
 typedef struct {
     const char *programa;       /* nombre del ejecutable, para los mensajes ("sf2recomp") */
     const char *tipo;           /* la estructura de la placa ("Cps1") */
@@ -48,6 +58,9 @@ typedef struct {
     /* Las rutinas que el programa arma en RAM, reconocidas en él (hasta M68K_GEN_COPIAS; devuelve cuántas). NULL si la placa
      * no conoce ninguna. El código generado solo las usa mientras la memoria tenga esos bytes */
     int (*copias)(const uint8_t *rom, size_t tam, M68kGenCopia *c);
+    /* Las ROM con código fuera del programa (hasta M68K_GEN_TRAMOS, sin pisarse; devuelve cuántas). NULL si no hay. Se llama
+     * después de cargar */
+    int (*tramos)(M68kGenTramo *t);
 } M68kGenPlaca;
 
 /* El main del recompilador de una placa */

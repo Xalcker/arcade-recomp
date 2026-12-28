@@ -44,6 +44,10 @@ CUERPO = TAREA + 0x20
 # nop / pea *(pc) / addq.l #4,a7 / addq.w #1,$FF0030 / rts: el PEA deja en la pila el PC entero
 ARMADA = 0xFFFF8210
 CODIGO_ARMADA = (0x4E71487A, 0xFFFE588F, 0x527900FF, 0x00304E75)
+# Solo con `bios`: la otra ROM (placa_prueba.c). Su vector de arranque, la rutina a la que llama el programa y, en el programa, la que
+# solo llama ella
+BIOS, BIOS_TAM = 0xC00000, 0x100
+BIOS_ARRANQUE, BIOS_LLAMADA, SOLO_BIOS = BIOS + 0x40, BIOS + 0x60, 0x1200
 
 # Lo que el análisis tiene que encontrar además del flujo directo: {nombre: dirección}
 DESTINOS = {
@@ -109,10 +113,11 @@ def dos_rutinas(im, primera, segunda):
     contar(im, segunda)
 
 
-def programa(modifica=False, arma=False):
+def programa(modifica=False, arma=False, bios=False):
     """La imagen. Con `modifica`, el programa cambia la primera rutina de RAM después de armarla: el código traducido ya no
     vale y la tiene que hacer el intérprete. Con `arma`, descifra además una rutina (ARMADA) de una forma que nadie reconoce en el
-    programa: solo se traduce si la traza la trae."""
+    programa: solo se traduce si la traza la trae. Con `bios`, llama a la otra ROM de placa_prueba.c (BIOS_LLAMADA), que a su vez
+    llama a una rutina del programa a la que nadie más llega (SOLO_BIOS)."""
     im = Imagen()
     im.en(0)
     im.largo(PRINCIPAL_PILA)
@@ -160,6 +165,9 @@ def programa(modifica=False, arma=False):
     for destino in (PARES, PUNTEROS, Y, X, OBJETO, TAPADA, BASE, GUARDA, SUMADA, MENOS, TAREA):     # Y antes que X: ver TB
         im.rama(0x6100, destino)
     im.w(0x4EB8, CORTA)                                             # jsr $C0.w
+    if bios:
+        im.w(0x4EB9)                                                # jsr BIOS_LLAMADA
+        im.largo(BIOS_LLAMADA)
     if modifica:
         im.w(0x0C79, 5)                                             # cmpi.w #5,$FF0002
         im.largo(0xFF0002)
@@ -326,4 +334,7 @@ def programa(modifica=False, arma=False):
     im.m[ORIGEN_2:ORIGEN_2 + 16] = struct.pack(">8H", *((p - 0x18) & 0xFFFF for p in struct.unpack(">8H", rutina(0xFF0012))))
     im.en(ORIGEN_3)
     contar(im, VARIABLE)                                            # addq.w #1,VARIABLE / rts
+    if bios:
+        im.en(SOLO_BIOS)
+        contar(im, 0xFF0032)
     return bytes(im.m)

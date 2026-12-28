@@ -33,6 +33,8 @@ static size_t rom_size;
 static size_t prog_size;                /* lo que mide el programa; rom_size llega hasta la última copia en RAM */
 static M68kGenCopia copia[M68K_GEN_COPIAS];
 static int ncopias;
+static M68kGenTramo tramo[M68K_GEN_TRAMOS];
+static int ntramos;
 
 /* Por palabra de ROM (desplazamiento / 2). En el 68000 de la placa el desplazamiento es la dirección. */
 static u8  *is_ins;                 /* empieza una instrucción ahí */
@@ -61,12 +63,28 @@ static void disasm_at(size_t off, u32 addr, char *out, size_t size)
     m68k_dis(w, addr, out, size);
 }
 
-/* Desplazamiento en la ROM de una dirección de código: el programa empieza en 0, así que es ella misma (sin mapper ni bancos,
- * a diferencia de GENRecomp). -1 si no es código del programa. */
+/* ¿La dirección cae en el programa o en otra ROM? Las copias en RAM no cuentan */
+static int en_rom(u32 a)
+{
+    if (a < prog_size) return 1;
+    for (int i = 0; i < ntramos; i++)
+        if (a - tramo[i].destino < tramo[i].largo) return 1;
+    return 0;
+}
+
+/* La ROM número k (0 = el programa; después, los tramos), para lo que las recorre una por una */
+static void rom_numero(int k, size_t *desde, size_t *hasta)
+{
+    *desde = k ? tramo[k - 1].destino : placa->codigo_desde;
+    *hasta = k ? (size_t)tramo[k - 1].destino + tramo[k - 1].largo : prog_size;
+}
+
+/* Desplazamiento en la ROM de una dirección de código: la imagen que se analiza va por direcciones, así que es ella misma (sin
+ * mapper ni bancos, a diferencia de GENRecomp). -1 si no es código. */
 static long gen_code_offset(u32 a)
 {
     a &= 0xFFFFFF;
-    if (a < prog_size) return (long)a;
+    if (en_rom(a)) return (long)a;
     for (int i = 0; i < ncopias; i++)
         if (a - copia[i].destino < copia[i].largo) return (long)a;
     return -1;
@@ -313,20 +331,24 @@ static void scan_objetos(void)
         u32 base[8], de_base[8], de_desp[8];
         u16 desp[8];
         for (int an = 0; an < 8; an++) de_base[an] = de_desp[an] = NO_PARENT;
-        for (u32 o = 0; (size_t)o + 8 <= prog_size; o += 2) {
-            u16 op = romw(o);
-            int an = op >> 9 & 7;
-            if (!is_ins[o >> 1]) continue;
-            if ((op & 0xF1FF) == 0x217C && romw(o + 6) == objetos[i].base) { base[an] = roml(o + 2); de_base[an] = o; }
-            else if ((op & 0xF1FF) == 0x317C && romw(o + 4) == objetos[i].desp) { desp[an] = romw(o + 2); de_desp[an] = o; }
-            else continue;
-            if (de_base[an] == NO_PARENT || de_desp[an] == NO_PARENT || o - de_base[an] > OBJETO_CERCA || o - de_desp[an] > OBJETO_CERCA) continue;
-            u32 t = base[an] + sx16(desp[an]);
-            long to = t >> 24 || (t & 1) || t < placa->codigo_desde ? -1 : gen_code_offset(t);
-            if (to < 0 || is_ins[to >> 1] || !plausible((u32)to, t, 0)) continue;
-            if (gen_op.detalles) printf("  $%06X: un objeto que va a $%06X + $%04X\n", o, base[an], desp[an]);
-            push_work((u32)to, t);
-            stat_table_entries++;
+        for (int k = 0; k <= ntramos; k++) {
+            size_t desde, hasta;
+            rom_numero(k, &desde, &hasta);
+            for (u32 o = k ? (u32)desde : 0; (size_t)o + 8 <= hasta; o += 2) {
+                u16 op = romw(o);
+                int an = op >> 9 & 7;
+                if (!is_ins[o >> 1]) continue;
+                if ((op & 0xF1FF) == 0x217C && romw(o + 6) == objetos[i].base) { base[an] = roml(o + 2); de_base[an] = o; }
+                else if ((op & 0xF1FF) == 0x317C && romw(o + 4) == objetos[i].desp) { desp[an] = romw(o + 2); de_desp[an] = o; }
+                else continue;
+                if (de_base[an] == NO_PARENT || de_desp[an] == NO_PARENT || o - de_base[an] > OBJETO_CERCA || o - de_desp[an] > OBJETO_CERCA) continue;
+                u32 t = base[an] + sx16(desp[an]);
+                long to = t >> 24 || (t & 1) || t < placa->codigo_desde ? -1 : gen_code_offset(t);
+                if (to < 0 || is_ins[to >> 1] || !plausible((u32)to, t, 0)) continue;
+                if (gen_op.detalles) printf("  $%06X: un objeto que va a $%06X + $%04X\n", o, base[an], desp[an]);
+                push_work((u32)to, t);
+                stat_table_entries++;
+            }
         }
     }
 }
@@ -442,9 +464,13 @@ static size_t nguardadas, cguardadas;
 
 static void buscar_campos_de_salto(void)
 {
-    for (size_t o = placa->codigo_desde; o + 6 <= prog_size; o += 2) {
-        int an = romw(o) >> 9 & 7;
-        if ((romw(o) & 0xF1F8) == 0x2068 && (romw(o + 4) == (0x4ED0 | an) || romw(o + 4) == (0x4E90 | an))) campo_de_salto[romw(o + 2)] = 1;
+    for (int k = 0; k <= ntramos; k++) {
+        size_t desde, hasta;
+        rom_numero(k, &desde, &hasta);
+        for (size_t o = desde; o + 6 <= hasta; o += 2) {
+            int an = romw(o) >> 9 & 7;
+            if ((romw(o) & 0xF1F8) == 0x2068 && (romw(o + 4) == (0x4ED0 | an) || romw(o + 4) == (0x4E90 | an))) campo_de_salto[romw(o + 2)] = 1;
+        }
     }
 }
 
@@ -472,7 +498,7 @@ static int se_guarda_para_saltar(u32 off, int an)
     pila[0] = off;
     while (n) {
         for (off = pila[--n];;) {
-            int ya = off + 8 > prog_size;
+            int ya = !en_rom(off + 7);
             for (int i = 0; i < nv && !ya; i++) ya = vistas[i] == off;
             if (ya) break;
             if (nv == GUARDA_PASOS) return 0;
@@ -486,7 +512,7 @@ static int se_guarda_para_saltar(u32 off, int an)
             else if (kind == K_DBCC) t = (long)((off + 2 + sx16(romw(off + 2))) & 0xFFFFFF);
             else if (kind == K_JMP || kind == K_JSR) t = jump_target(off, off, op);
             else if (writes_areg(off, an)) break;
-            if (t >= 0 && !(t & 1) && (size_t)t < prog_size && n < GUARDA_PASOS) pila[n++] = (u32)t;
+            if (t >= 0 && !(t & 1) && en_rom((u32)t) && n < GUARDA_PASOS) pila[n++] = (u32)t;
             if (kind == K_JMP || (kind == K_BCC && (op >> 8 & 15) == 0)) break;
             off += (u32)ins_len(off);
         }
@@ -500,7 +526,7 @@ static void scan_guardadas(void)
         struct Guardada *g = &guardadas[i];
         if (g->vista) continue;
         g->vista = 1;
-        if (g->off >= prog_size || !se_guarda_para_saltar(g->off + (u32)ins_len(g->off), g->an)) continue;
+        if (!en_rom(g->off) || !se_guarda_para_saltar(g->off + (u32)ins_len(g->off), g->an)) continue;
         cur_from = g->off;
         scan_offset_table(g->off, ins_addr[g->off >> 1], g->tabla, g->base, 2);
     }
@@ -567,27 +593,30 @@ static void scan_pointer_runs(void)
 {
     cur_how = HOW_RUN;
     cur_from = NO_PARENT;
-    size_t lim = prog_size < ROM_LINEAR ? prog_size : ROM_LINEAR;
-    u8 *ok = calloc(lim / 2 + 1, 1);     /* 0 sin calcular, 1 sí, 2 no */
+    u8 *ok = calloc(rom_size / 2 + 1, 1);     /* 0 sin calcular, 1 sí, 2 no */
     if (!ok) gen_morir("sin memoria");
     for (int stride = 4; stride <= 8; stride += 2) {
-        for (size_t start = placa->codigo_desde; start < placa->codigo_desde + (size_t)stride && start + 4 <= lim; start += 2) {
-            int run = 0;
-            for (size_t o = start; o + 4 <= lim; o += (size_t)stride) {
-                if (!ok[o >> 1]) {
-                    u32 v = roml(o);
-                    long to = -1;
-                    if (!(v >> 24) && v >= placa->codigo_desde && v < lim && !(v & 1)) to = gen_code_offset(v);
-                    ok[o >> 1] = to >= 0 && (is_ins[to >> 1] || plausible((u32)to, v, 1)) ? 1 : 2;
-                }
-                if (ok[o >> 1] != 1) { run = 0; continue; }
-                run++;
-                if (run < 4) continue;
-                if (run == 4) stat_runs++;
-                for (int k = run == 4 ? 3 : 0; k >= 0; k--) {
-                    u32 kv = roml(o - (size_t)k * (size_t)stride);
-                    push_work((u32)gen_code_offset(kv), kv);
-                    stat_run_entries++;
+        for (int r = 0; r <= ntramos; r++) {
+            size_t desde, hasta;
+            rom_numero(r, &desde, &hasta);
+            for (size_t start = desde; start < desde + (size_t)stride && start + 4 <= hasta; start += 2) {
+                int run = 0;
+                for (size_t o = start; o + 4 <= hasta; o += (size_t)stride) {
+                    if (!ok[o >> 1]) {
+                        u32 v = roml(o);
+                        long to = -1;
+                        if (!(v >> 24) && v >= placa->codigo_desde && en_rom(v) && !(v & 1)) to = gen_code_offset(v);
+                        ok[o >> 1] = to >= 0 && (is_ins[to >> 1] || plausible((u32)to, v, 1)) ? 1 : 2;
+                    }
+                    if (ok[o >> 1] != 1) { run = 0; continue; }
+                    run++;
+                    if (run < 4) continue;
+                    if (run == 4) stat_runs++;
+                    for (int k = run == 4 ? 3 : 0; k >= 0; k--) {
+                        u32 kv = roml(o - (size_t)k * (size_t)stride);
+                        push_work((u32)gen_code_offset(kv), kv);
+                        stat_run_entries++;
+                    }
                 }
             }
         }
@@ -600,19 +629,22 @@ static void scan_state_anchors(void)
 {
     cur_how = HOW_IMM;
     cur_from = NO_PARENT;
-    size_t lim = prog_size < ROM_LINEAR ? prog_size : ROM_LINEAR;
-    for (size_t o = placa->codigo_desde; o + 8 <= lim; o += 2) {
-        u16 op = romw(o);
-        u32 len;
-        if ((op & 0xF1FF) == 0x20BC) len = 6;                           /* move.l #imm,(An) */
-        else if ((op & 0xF1FF) == 0x217C) len = 8;                      /* move.l #imm,d16(An) */
-        else continue;
-        u32 addr = (u32)o, t = roml(o + 2);
-        int ok = t == addr + len;
-        if (!ok && o + len + 2 <= lim && romw(o + len) == 0x4E75) ok = t >= addr + len + 2 && t <= addr + len + 2 + 16;
-        if (!ok || is_ins[o >> 1]) continue;
-        stat_imm++;
-        push_work((u32)o, addr);
+    for (int r = 0; r <= ntramos; r++) {
+        size_t desde, hasta;
+        rom_numero(r, &desde, &hasta);
+        for (size_t o = desde; o + 8 <= hasta; o += 2) {
+            u16 op = romw(o);
+            u32 len;
+            if ((op & 0xF1FF) == 0x20BC) len = 6;                           /* move.l #imm,(An) */
+            else if ((op & 0xF1FF) == 0x217C) len = 8;                      /* move.l #imm,d16(An) */
+            else continue;
+            u32 addr = (u32)o, t = roml(o + 2);
+            int ok = t == addr + len;
+            if (!ok && o + len + 2 <= hasta && romw(o + len) == 0x4E75) ok = t >= addr + len + 2 && t <= addr + len + 2 + 16;
+            if (!ok || is_ins[o >> 1]) continue;
+            stat_imm++;
+            push_work((u32)o, addr);
+        }
     }
 }
 
@@ -621,7 +653,7 @@ static void after_end(u32 off, u32 addr, int len)
 {
     if (gen_op.sin_sueltos) return;
     u32 n = off + (u32)len, a = addr + (u32)len;
-    if (n + 2 > rom_size || (n ^ off) & ~(BANK_SIZE - 1) || is_ins[n >> 1]) return;
+    if (n + 2 > rom_size || (n ^ off) & ~(BANK_SIZE - 1) || is_ins[n >> 1] || gen_code_offset(a) < 0) return;
     if (!plausible(n, a, 1)) return;
     int saved = cur_how;
     cur_how = HOW_AFTER;
@@ -759,11 +791,11 @@ static void seed(u32 off, u32 addr, int how)
     push_work(off, addr);
 }
 
-/* Las semillas son los vectores de excepción que apuntan al programa (los que valen 0 no se usan) */
-static void seed_vectors(void)
+/* Las semillas son los vectores de excepción que apuntan a código (los que valen 0 no se usan) */
+static void seed_tabla(size_t tabla, int vectores)
 {
-    for (int v = 1; v < placa->vectores && (size_t)v * 4 + 4 <= rom_size; v++) {
-        u32 a = roml((size_t)v * 4) & 0xFFFFFF;
+    for (int v = 1; v < vectores && tabla + (size_t)v * 4 + 4 <= rom_size; v++) {
+        u32 a = roml(tabla + (size_t)v * 4) & 0xFFFFFF;
         long off = (a & 1) || a < placa->codigo_desde ? -1 : gen_code_offset(a);
         if (off < 0) continue;
         if (gen_op.detalles) printf("vector %2d = $%06X\n", v, a);
@@ -771,10 +803,17 @@ static void seed_vectors(void)
     }
 }
 
+/* La tabla del programa y la que traiga cada tramo */
+static void seed_vectors(void)
+{
+    seed_tabla(0, placa->vectores);
+    for (int i = 0; i < ntramos; i++) seed_tabla(tramo[i].destino, tramo[i].vectores);
+}
+
 /* Una instrucción de la traza del intérprete */
 static void de_la_traza(u32 addr)
 {
-    if (addr >= rom_size || (addr & 1)) return;
+    if (addr >= rom_size || (addr & 1) || gen_code_offset(addr) < 0) return;
     if (!is_ins[addr >> 1]) stat_trace++;
     seed(addr, addr, HOW_TRACE);
 }
@@ -1020,6 +1059,7 @@ static void emit_dispatch(void)
     fprintf(f, "RecompFn recomp_lookup(%s *g, u32 pc)\n{\n"
                "    if (pc & 1) return ram_lookup(g, pc);\n", placa->tipo);
     fprintf(f, "    if (pc >= 0x%zXu", prog_size);
+    for (int i = 0; i < ntramos; i++) fprintf(f, " && pc - 0x%Xu >= 0x%Xu", tramo[i].destino, tramo[i].largo);
     int altos = 0;
     for (int i = 0; i < ncopias; i++) {
         fprintf(f, " && pc - 0x%Xu >= 0x%Xu", pc_de(copia[i].destino), copia[i].largo);
@@ -1028,9 +1068,12 @@ static void emit_dispatch(void)
     fprintf(f, ") return ram_lookup(g, pc);\n%s"
                "    u32 i = page_first[pc >> 10];\n"
                "    while (i < NFUNCS && f_hi[i] < pc) i++;\n", altos ? "    pc &= 0xFFFFFFu;\n" : "");
-    if (ncopias)
-        fprintf(f, "    if (pc >= 0x%zXu && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
-                   "        return ram_lookup(g, pc);\n", prog_size);
+    if (ncopias) {
+        fprintf(f, "    if (pc >= 0x%zXu", prog_size);
+        for (int i = 0; i < ntramos; i++) fprintf(f, " && pc - 0x%Xu >= 0x%Xu", tramo[i].destino, tramo[i].largo);
+        fprintf(f, " && i < NFUNCS && f_lo[i] <= pc && !en_copia(g, f_lo[i], f_fin[i]))\n"
+                   "        return ram_lookup(g, pc);\n");
+    }
     fprintf(f, "    return (i < NFUNCS && f_lo[i] <= pc) ? f_fn[i] : 0;\n}\n");
     gen_cerrar(&s);
 }
@@ -1064,12 +1107,20 @@ static void copias_de_la_traza(const char *ruta)
     fclose(f);
 }
 
-/* La imagen que se analiza: el programa y, cada una en su dirección de RAM, las rutinas que el programa arma allí */
-static void poner_copias(void)
+/* La imagen que se analiza: el programa y, cada una en su dirección, las otras ROM con código y las rutinas que el programa
+ * arma en RAM */
+static void armar_imagen(void)
 {
+    if (placa->tramos) ntramos = placa->tramos(tramo);
     if (placa->copias) ncopias = placa->copias(rom, prog_size, copia);
     for (int i = 0; i < gen_op.n_trazas; i++) copias_de_la_traza(gen_op.trazas[i]);
     size_t fin = prog_size;
+    for (int i = 0; i < ntramos; i++) {
+        const M68kGenTramo *t = &tramo[i];
+        if (((t->destino | t->largo) & 1) || t->destino < prog_size || t->destino + t->largo > 0x1000000u)
+            gen_morir("el tramo de $%06X no cabe detrás del programa", t->destino);
+        if (t->destino + t->largo > fin) fin = t->destino + t->largo;
+    }
     int n = 0;
     for (int i = 0; i < ncopias; i++) {
         M68kGenCopia c = copia[i];
@@ -1079,15 +1130,18 @@ static void poner_copias(void)
         int choca = 0;                  /* dos rutinas en el mismo sitio: se traduce la primera y la otra se interpreta */
         for (int j = 0; j < n && !choca; j++)
             choca = c.destino < copia[j].destino + copia[j].largo && copia[j].destino < c.destino + c.largo;
+        for (int j = 0; j < ntramos && !choca; j++)
+            choca = c.destino < tramo[j].destino + tramo[j].largo && tramo[j].destino < c.destino + c.largo;
         if (choca) continue;
         copia[n++] = c;
         if (c.destino + c.largo > fin) fin = c.destino + c.largo;
     }
     ncopias = n;
-    if (!n) return;
+    if (!n && !ntramos) return;
     uint8_t *imagen = calloc(fin, 1);
     if (!imagen) gen_morir("sin memoria");
     memcpy(imagen, rom, prog_size);
+    for (int i = 0; i < ntramos; i++) memcpy(imagen + tramo[i].destino, tramo[i].bytes, tramo[i].largo);
     for (int i = 0; i < n; i++) memcpy(imagen + copia[i].destino, copia[i].bytes, copia[i].largo);
     rom = imagen;
     rom_size = fin;
@@ -1106,7 +1160,7 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
     }
     rom_size &= ~(size_t)1;
     prog_size = rom_size;
-    poner_copias();
+    armar_imagen();
     size_t words = rom_size / 2 + 1;
     is_ins = calloc(words, 1);
     ins_addr = calloc(words, sizeof *ins_addr);
@@ -1129,8 +1183,10 @@ int m68k_gen(int argc, char **argv, const M68kGenPlaca *p)
     unsigned base_insns = stat_insns;
     for (int i = 0; i < gen_op.n_trazas; i++) gen_leer_traza(gen_op.trazas[i], de_la_traza);
     discover();
+    size_t medido = prog_size;
+    for (int i = 0; i < ntramos; i++) medido += tramo[i].largo;
     printf("código: %u instrucciones (%u bytes, %.2f%% del programa)", stat_insns, stat_bytes,
-           100.0 * stat_bytes / (double)prog_size);
+           100.0 * stat_bytes / (double)medido);
     if (gen_op.n_trazas)
         printf(", %u más al repetir el descubrimiento con las trazas (%u entradas de traza sin descubrir antes)",
                stat_insns - base_insns, stat_trace);
