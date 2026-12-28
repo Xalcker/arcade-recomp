@@ -58,7 +58,7 @@ Los archivos de MAME con más juegos cuyas CPU ya están:
 | `snk/neogeo.cpp` | 158 | 158 | 0 | - |
 | `galaxian/galaxian.cpp` | 49 | 47 | 22 | - |
 | `capcom/cps2.cpp` | 39 | 39 | 0 | - |
-| `capcom/cps1.cpp` | 33 | 33 | 0 | 23 |
+| `capcom/cps1.cpp` | 33 | 33 | 0 | 28 |
 | `seta/seta.cpp` | 28 | 28 | 0 | - |
 | `sega/segas16b.cpp` | 31 | 26 | 0 | - |
 | `sega/system1.cpp` | 27 | 24 | 24 | - |
@@ -81,7 +81,7 @@ falta a un juego concreto.
    - **Neo Geo** es la que más abre. Los demás chips (el YM2610 y el vídeo) ya están escritos en `neo/` de
      [retrorecomp](https://github.com/Xalcker/retrorecomp), que es MIT y del mismo titular. Falta traerlos y compararlos con MAME. Para que el audio
      salga idéntico quizá convenga portar el YM2610 de MAME (ymfm, BSD-3-Clause), como se hizo con el YM2151.
-   - **CPS2** se parece a CPS1 en el vídeo, pero su programa va cifrado y su sonido (QSound) no está en `nucleos/`.
+   - **CPS2** se parece a CPS1 en el vídeo y su sonido (QSound) ya está en `nucleos/`, pero su programa va cifrado.
    - **La familia de Pac-Man** ya entra sola ([lo que dio](#lo-que-dio-el-piloto-de-la-placa-de-pac-man)). A la que más le falta poco es Ms. Pac-Man: su
      placa cambia todo el programa al leer unas direcciones, y eso pide bancos en el bus del Z80 y en su recompilador.
 2. **Dos CPU iguales como principales.** No piden un núcleo nuevo y abren más juegos que cualquier CPU de la tabla. Lo que falta está medido y en orden en
@@ -172,8 +172,9 @@ Diciembre de 2026, contra MAME 0.289:
 | Cinco juegos elegidos antes de empezar | 1 de 5 (Nemo) | El orden de las escrituras del 68000, una región del Z80 más grande, nombres que empiezan con cifra, un chip que no tenemos |
 | Los ocho siguientes | 3 de 8 (Dynasty Wars, Magic Sword y Pnickies) | Entre otras cosas, un salto que el recompilador no seguía, el redondeo de una muestra de audio y cuándo parte MAME el turno del Z80 |
 | Otros seis, que ya se sabía que pedían ampliar la placa | No cuentan | Tres y cuatro jugadores, monitor de pie, capas de estrellas |
+| Los cinco del QSound, que también la pedían | No cuentan | Además de la placa de sonido: una IRQ que llega mientras se reconoce la anterior, la medida de las prioridades, los espejos del botón 3 y seis formas de llegar a una rutina que el recompilador no seguía |
 
-Con lo arreglado entraron 18 juegos, todos iguales a MAME en estado, imagen y audio con los interruptores de fábrica. Quedaron fuera `3wonders` y `ganbare`. Lo que se aprende:
+Con lo arreglado entraron 23 juegos, todos iguales a MAME en estado, imagen y audio con los interruptores de fábrica. Quedaron fuera `3wonders` y `ganbare`. Lo que se aprende:
 
 - **Los fallos casi nunca fueron del juego.** Eran de la placa, del núcleo o de la herramienta, así que cada arreglo sirve para los que siguen.
 - **La herramienta no quita el trabajo de investigar;** lo deja en lo que nadie había visto. Repetir un alta, recompilar y comparar no piden a nadie.

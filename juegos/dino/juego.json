@@ -1,0 +1,102 @@
+{
+  "generado": "por placas/comun/tools/sets_desde_ficha.py desde ficha.md: no lo edites",
+  "id": "dino",
+  "sets": [
+    {
+      "set": "dino", "padre": null, "anio": "1993", "fabricante": "Capcom",
+      "titulo": "Cadillacs and Dinosaurs (World 930201)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cde_23a.8f", "tam": 524288, "crc": "8f4e585e"},
+        {"nombre": "cde_22a.7f", "tam": 524288, "crc": "9278aa12"},
+        {"nombre": "cde_21a.6f", "tambien": ["cdj_21a.6f", "cdu_21a.6f"], "tam": 524288, "crc": "66d23de2"},
+        {"nombre": "cd-1m.3a", "tambien": ["cd_01.3a"], "tam": 524288, "crc": "8da4f917"},
+        {"nombre": "cd-3m.5a", "tambien": ["cd_02.4a"], "tam": 524288, "crc": "6c40f603"},
+        {"nombre": "cd-2m.4a", "tambien": ["cd_03.5a"], "tam": 524288, "crc": "09c8fc2d"},
+        {"nombre": "cd-4m.6a", "tambien": ["cd_04.6a"], "tam": 524288, "crc": "637ff38f"},
+        {"nombre": "cd-5m.7a", "tambien": ["cd_05.7a"], "tam": 524288, "crc": "470befee"},
+        {"nombre": "cd-7m.9a", "tambien": ["cd_06.8a"], "tam": 524288, "crc": "22bfb7a3"},
+        {"nombre": "cd-6m.8a", "tambien": ["cd_07.9a"], "tam": 524288, "crc": "e7599ac4"},
+        {"nombre": "cd-8m.10a", "tambien": ["cd_08.10a"], "tam": 524288, "crc": "211b4b15"},
+        {"nombre": "cd_q.5k", "tam": 131072, "crc": "605fdb0b"},
+        {"nombre": "cd-q1.1k", "tam": 524288, "crc": "60927775"},
+        {"nombre": "cd-q2.2k", "tam": 524288, "crc": "770f4c47"},
+        {"nombre": "cd-q3.3k", "tam": 524288, "crc": "2f273ffc"},
+        {"nombre": "cd-q4.4k", "tam": 524288, "crc": "2c67821d"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "dinoa", "padre": "dino", "anio": "1993", "fabricante": "Capcom",
+      "titulo": "Cadillacs and Dinosaurs (Asia TW 930223)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cdt_23.8f", "tam": 524288, "crc": "f477f7a0"},
+        {"nombre": "cdt_22.7f", "tam": 524288, "crc": "1e534ca5"},
+        {"nombre": "cdt_21.6f", "tam": 524288, "crc": "74b04329"},
+        {"nombre": "cd-1m.3a", "tambien": ["cd_01.3a"], "tam": 524288, "crc": "8da4f917"},
+        {"nombre": "cd-3m.5a", "tambien": ["cd_02.4a"], "tam": 524288, "crc": "6c40f603"},
+        {"nombre": "cd-2m.4a", "tambien": ["cd_03.5a"], "tam": 524288, "crc": "09c8fc2d"},
+        {"nombre": "cd-4m.6a", "tambien": ["cd_04.6a"], "tam": 524288, "crc": "637ff38f"},
+        {"nombre": "cd-5m.7a", "tambien": ["cd_05.7a"], "tam": 524288, "crc": "470befee"},
+        {"nombre": "cd-7m.9a", "tambien": ["cd_06.8a"], "tam": 524288, "crc": "22bfb7a3"},
+        {"nombre": "cd-6m.8a", "tambien": ["cd_07.9a"], "tam": 524288, "crc": "e7599ac4"},
+        {"nombre": "cd-8m.10a", "tambien": ["cd_08.10a"], "tam": 524288, "crc": "211b4b15"},
+        {"nombre": "cd_q.5k", "tam": 131072, "crc": "605fdb0b"},
+        {"nombre": "cd-q1.1k", "tam": 524288, "crc": "60927775"},
+        {"nombre": "cd-q2.2k", "tam": 524288, "crc": "770f4c47"},
+        {"nombre": "cd-q3.3k", "tam": 524288, "crc": "2f273ffc"},
+        {"nombre": "cd-q4.4k", "tam": 524288, "crc": "2c67821d"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "dinoj", "padre": "dino", "anio": "1993", "fabricante": "Capcom",
+      "titulo": "Cadillacs: Kyouryuu Shin Seiki (Japan 930201)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cdj_23a.8f", "tam": 524288, "crc": "5f3ece96"},
+        {"nombre": "cdj_22a.7f", "tam": 524288, "crc": "a0d8de29"},
+        {"nombre": "cdj_21a.6f", "tambien": ["cde_21a.6f", "cdu_21a.6f"], "tam": 524288, "crc": "66d23de2"},
+        {"nombre": "cd_01.3a", "tambien": ["cd-1m.3a"], "tam": 524288, "crc": "8da4f917"},
+        {"nombre": "cd_02.4a", "tambien": ["cd-3m.5a"], "tam": 524288, "crc": "6c40f603"},
+        {"nombre": "cd_03.5a", "tambien": ["cd-2m.4a"], "tam": 524288, "crc": "09c8fc2d"},
+        {"nombre": "cd_04.6a", "tambien": ["cd-4m.6a"], "tam": 524288, "crc": "637ff38f"},
+        {"nombre": "cd_05.7a", "tambien": ["cd-5m.7a"], "tam": 524288, "crc": "470befee"},
+        {"nombre": "cd_06.8a", "tambien": ["cd-7m.9a"], "tam": 524288, "crc": "22bfb7a3"},
+        {"nombre": "cd_07.9a", "tambien": ["cd-6m.8a"], "tam": 524288, "crc": "e7599ac4"},
+        {"nombre": "cd_08.10a", "tambien": ["cd-8m.10a"], "tam": 524288, "crc": "211b4b15"},
+        {"nombre": "cd_q.5k", "tam": 131072, "crc": "605fdb0b"},
+        {"nombre": "cd-q1.1k", "tam": 524288, "crc": "60927775"},
+        {"nombre": "cd-q2.2k", "tam": 524288, "crc": "770f4c47"},
+        {"nombre": "cd-q3.3k", "tam": 524288, "crc": "2f273ffc"},
+        {"nombre": "cd-q4.4k", "tam": 524288, "crc": "2c67821d"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    },
+    {
+      "set": "dinou", "padre": "dino", "anio": "1993", "fabricante": "Capcom",
+      "titulo": "Cadillacs and Dinosaurs (USA 930201)",
+      "jugadores": 3, "botones": 2, "sin_volcado": 0,
+      "roms": [
+        {"nombre": "cdu_23a.8f", "tam": 524288, "crc": "7c2543cd"},
+        {"nombre": "cdu_22a.7f", "tam": 524288, "crc": "d19f981e"},
+        {"nombre": "cdu_21a.6f", "tambien": ["cde_21a.6f", "cdj_21a.6f"], "tam": 524288, "crc": "66d23de2"},
+        {"nombre": "cd-1m.3a", "tambien": ["cd_01.3a"], "tam": 524288, "crc": "8da4f917"},
+        {"nombre": "cd-3m.5a", "tambien": ["cd_02.4a"], "tam": 524288, "crc": "6c40f603"},
+        {"nombre": "cd-2m.4a", "tambien": ["cd_03.5a"], "tam": 524288, "crc": "09c8fc2d"},
+        {"nombre": "cd-4m.6a", "tambien": ["cd_04.6a"], "tam": 524288, "crc": "637ff38f"},
+        {"nombre": "cd-5m.7a", "tambien": ["cd_05.7a"], "tam": 524288, "crc": "470befee"},
+        {"nombre": "cd-7m.9a", "tambien": ["cd_06.8a"], "tam": 524288, "crc": "22bfb7a3"},
+        {"nombre": "cd-6m.8a", "tambien": ["cd_07.9a"], "tam": 524288, "crc": "e7599ac4"},
+        {"nombre": "cd-8m.10a", "tambien": ["cd_08.10a"], "tam": 524288, "crc": "211b4b15"},
+        {"nombre": "cd_q.5k", "tam": 131072, "crc": "605fdb0b"},
+        {"nombre": "cd-q1.1k", "tam": 524288, "crc": "60927775"},
+        {"nombre": "cd-q2.2k", "tam": 524288, "crc": "770f4c47"},
+        {"nombre": "cd-q3.3k", "tam": 524288, "crc": "2f273ffc"},
+        {"nombre": "cd-q4.4k", "tam": 524288, "crc": "2c67821d"},
+        {"nombre": "qsound/dl-1425.bin", "tambien": ["dl-1425.bin", "../qsound/dl-1425.bin"], "tam": 24576, "crc": "d6cf5ef5"}
+      ]
+    }
+  ]
+}
