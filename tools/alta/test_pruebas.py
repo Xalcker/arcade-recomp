@@ -221,6 +221,16 @@ class Comparados(unittest.TestCase):
         pruebas.anotar("dos", "c", "d", None)
         self.assertEqual(pruebas.anotado("dos")["segundos"], 107, "si no se sabe, queda lo de la vez anterior")
 
+    def test_repetirlo_no_cambia_lo_anotado(self):
+        pruebas.anotar("dos", "a", "primero", None)
+        pruebas.anotar("dos", "a", "segundo", 90)
+        self.assertEqual((pruebas.anotado("dos")["commit"], pruebas.anotado("dos")["segundos"]), ("primero", 90), "solo lo que faltaba")
+        antes = pruebas.leer("juegos/dos/comparado.json")
+        pruebas.anotar("dos", "a", "tercero", 200)
+        self.assertEqual(pruebas.leer("juegos/dos/comparado.json"), antes)
+        pruebas.anotar("dos", "b", "cuarto", 200)
+        self.assertEqual((pruebas.anotado("dos")["commit"], pruebas.anotado("dos")["segundos"]), ("cuarto", 200))
+
     def test_los_pendientes_se_comparan_mientras_quepan(self):
         pruebas.anotar("dos", "vieja", "abc1234", 600)
         entorno = dict(os.environ, MAME_EXE="mame.exe", UNO_ROMS=self.d, DOS_ROMS=self.d)

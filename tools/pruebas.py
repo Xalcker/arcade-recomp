@@ -221,9 +221,13 @@ def anotado(juego):
 
 
 def anotar(juego, huella, commit, segundos):
-    """`segundos` es lo que tardó, o None si no se sabe: queda lo de la vez anterior."""
+    """`segundos` es lo que tardó, o None si no se sabe: queda lo de la vez anterior. Si ya estaba comparado así, el commit y la fecha siguen
+    siendo los de entonces: repetirlo no deja cambios en git."""
+    antes = anotado(juego)
     datos = {"huella": huella, "commit": commit, "fecha": datetime.date.today().isoformat()}
-    segundos = segundos or anotado(juego).get("segundos")
+    if antes.get("huella") == huella:
+        datos, segundos = {c: antes[c] for c in datos}, antes.get("segundos") or segundos
+    segundos = segundos or antes.get("segundos")
     if segundos:
         datos["segundos"] = round(segundos)
     with open(os.path.join(RAIZ, "juegos", juego, "comparado.json"), "w", encoding="utf-8", newline="\n") as f:
