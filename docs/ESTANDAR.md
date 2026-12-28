@@ -99,6 +99,7 @@ arcade/           el programa que lista, recompila y lanza
 juegos/<id>/
   ficha.md  ESTADO.md  README.md  CMakeLists.txt
   juego.json      lo que `arcade` necesita saber antes de compilar
+  comparado.json  con qué código se comparó con MAME la última vez (lo escribe `tools/pruebas.py`)
   driver.c        el contrato con `frontal`
   src/            la placa
   tools/          el recompilador y el programa sin ventana

@@ -1,7 +1,10 @@
-"""Pruebas de qué juegos elige `tools/pruebas.py`, con los del repo.
+"""Pruebas de qué juegos elige `tools/pruebas.py`, con los del repo, y de cuándo los anota como comparados con MAME. Sin ROM ni MAME.
 
-    python -m unittest discover -s tools/alta -p "test_pruebas.py"
+    uv run python -m unittest discover -s tools/alta -p "test_pruebas.py"
 """
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
@@ -129,6 +132,126 @@ class Afectados(unittest.TestCase):
         self.assertEqual([n for n, _ in pruebas.de_los_juegos(tareas, {"xmen"})],
                          [n for n, _ in tareas if "cps1" not in n and "sf2" not in n])
         self.assertEqual([n for n, _ in pruebas.de_los_juegos(tareas, {"sf2"})], [n for n, _ in tareas if "xmen" not in n])
+
+
+class Comparados(unittest.TestCase):
+    """Cuándo se anota un juego como comparado con MAME y cuándo vuelve a estar pendiente, con un repo de mentira de dos juegos."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.d = d.name
+        for ruta in ("nucleos/raro/raro.c", "placas/comun/src/a.c", "tools/oraculo/oraculo.py", "docs/PLAN.md"):
+            self.escribir(ruta, "antes")
+        for juego, sets in (("uno", ("uno", "unoa")), ("dos", ("dos",))):
+            self.escribir("juegos/%s/juego.json" % juego, json.dumps({"sets": [{"set": s} for s in sets]}))
+            self.escribir("juegos/%s/ESTADO.md" % juego, "antes")
+            self.escribir("juegos/%s/CMakeLists.txt" % juego, "")
+        quien = ("-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "commit.gpgsign=false")
+        for orden in (("init", "-q"), ("add", "-A"), (*quien, "commit", "-qm", "x")):
+            subprocess.run(["git", *orden], cwd=self.d, check=True, capture_output=True)
+        for parche in (unittest.mock.patch.object(pruebas, "RAIZ", self.d),
+                       unittest.mock.patch.object(pruebas, "usos", lambda: {"uno": (None, {"raro"}), "dos": (None, set())})):
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    def escribir(self, ruta, texto):
+        ruta = os.path.join(self.d, *ruta.split("/"))
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+            f.write(texto)
+
+    def tareas(self, juego, *sets, codigo=0):
+        """Las de un juego. Sus pruebas dicen que MAME corrió con esos sets, como hace mame_guardado.py, y salen con ese código."""
+        prueba = "import os, sys; open(os.environ['SETS_CON_MAME'], 'a').write(%r); sys.exit(%d)" % ("".join(s + "\n" for s in sets), codigo)
+        return [("pruebas de juegos/%s/tests" % juego, [[sys.executable, "-c", prueba]]), (pruebas.COMPILA % juego, [[sys.executable, "-c", ""]])]
+
+    def corre(self, tareas, *juegos, mame="mame.exe", hilos=2):
+        with contextlib.redirect_stdout(io.StringIO()) as salida:
+            fallos = pruebas.correr_tareas(tareas, set(juegos), dict(os.environ, MAME_EXE=mame), hilos)
+        return fallos, salida.getvalue()
+
+    def test_un_juego_comparado_deja_de_estar_pendiente_hasta_que_cambia(self):
+        self.assertEqual(pruebas.pendientes(), ["dos", "uno"])
+        self.assertEqual(self.corre(self.tareas("uno", "uno", "unoa") + self.tareas("dos", "dos"), "uno", "dos")[0], [])
+        self.assertEqual(pruebas.pendientes(), [])
+        self.assertRegex(pruebas.anotado("uno")["commit"], r"^[0-9a-f]{7,}$")
+        for ruta, faltan in (("docs/PLAN.md", []), ("juegos/uno/ESTADO.md", []), ("tools/oraculo/oraculo.py", []), ("nucleos/raro/raro.c", ["uno"]),
+                             ("juegos/dos/src/nuevo.c", ["dos", "uno"])):
+            with self.subTest(ruta=ruta):
+                self.escribir(ruta, "después")
+                self.assertEqual(pruebas.pendientes(), faltan)
+        self.escribir("nucleos/raro/raro.c", "antes")
+        self.assertEqual(pruebas.pendientes(), ["dos"], "si vuelve a ser como se comparó, no hace falta repetirlo")
+
+    def test_que_entra_en_la_huella(self):
+        """Lo que va dentro de los juegos, también el recompilador de la placa, y no las pruebas de una placa ni lo de placas/comun que no se compila."""
+        for ruta, entra in (("placas/cps1/src/cps1.c", True), ("placas/cps1/tools/cps1recomp.c", True), ("placas/cps1/tests/test_cps1.py", False),
+                            ("placas/comun/src/planificador.c", True), ("placas/comun/tests/compuertas.py", False), ("nucleos/m68k/m68k.c", True),
+                            ("placas/comun/tools/dips_menu.py", False), ("placas/comun/comun.cmake", False), ("frontal/src/ventana.c", False)):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(not pruebas.HERRAMIENTAS.search(ruta), entra)
+
+    def test_el_fin_de_linea_no_cuenta(self):
+        antes = pruebas.huellas()
+        self.escribir("nucleos/raro/raro.c", "a\nb\n")
+        con_lf = pruebas.huellas()
+        self.escribir("nucleos/raro/raro.c", "a\r\nb\r\n")
+        self.assertEqual(pruebas.huellas(), con_lf)
+        self.assertNotEqual(con_lf["uno"], antes["uno"])
+        self.assertEqual(con_lf["dos"], antes["dos"])
+
+    def test_no_se_anota_lo_que_no_se_comparo_entero(self):
+        todos = ("uno", "unoa")
+        for caso, tareas, mame in (("falló", self.tareas("uno", *todos, codigo=1), "mame.exe"), ("sin MAME", self.tareas("uno", *todos), ""),
+                                   ("sin ROM", self.tareas("uno"), "mame.exe"), ("faltó un set", self.tareas("uno", "uno"), "mame.exe"),
+                                   ("no se compiló", self.tareas("uno", *todos)[:1], "mame.exe")):
+            for hilos in (1, 2):
+                with self.subTest(caso=caso, hilos=hilos):
+                    fallos, salida = self.corre(tareas, "uno", mame=mame, hilos=hilos)
+                    self.assertEqual(pruebas.anotado("uno"), {})
+                    self.assertEqual(bool(fallos), caso == "falló")
+                    self.assertEqual("faltó correr en MAME unoa" in salida, caso == "faltó un set")
+
+    def test_no_se_anota_si_cambio_mientras_se_probaba(self):
+        tareas = self.tareas("dos", "dos")
+        tareas[1][1].append([sys.executable, "-c", "open('juegos/dos/otro.c', 'w').close()"])
+        self.assertIn("cambió mientras se probaba", self.corre(tareas, "dos")[1])
+        self.assertEqual(pruebas.anotado("dos"), {})
+
+    def test_lo_que_tardo_se_sabe_si_se_probo_solo(self):
+        with unittest.mock.patch.object(pruebas, "usos", lambda: {"uno": ("cps1", set()), "dos": ("cps1", set())}):
+            hechas = {"pruebas de placas/cps1/tests": (True, 100, {"uno", "unoa", "dos"}), pruebas.COMPILA % "uno": (True, 5, set()),
+                      pruebas.COMPILA % "dos": (True, 7, set())}
+            self.assertEqual(pruebas.comparados(hechas, {"uno", "dos"}), {"uno": (set(), None), "dos": (set(), None)})
+            self.assertEqual(pruebas.comparados(hechas, {"dos"}), {"dos": (set(), 107)})
+        pruebas.anotar("dos", "a", "b", 107)
+        pruebas.anotar("dos", "c", "d", None)
+        self.assertEqual(pruebas.anotado("dos")["segundos"], 107, "si no se sabe, queda lo de la vez anterior")
+
+    def test_repetirlo_no_cambia_lo_anotado(self):
+        pruebas.anotar("dos", "a", "primero", None)
+        pruebas.anotar("dos", "a", "segundo", 90)
+        self.assertEqual((pruebas.anotado("dos")["commit"], pruebas.anotado("dos")["segundos"]), ("primero", 90), "solo lo que faltaba")
+        antes = pruebas.leer("juegos/dos/comparado.json")
+        pruebas.anotar("dos", "a", "tercero", 200)
+        self.assertEqual(pruebas.leer("juegos/dos/comparado.json"), antes)
+        pruebas.anotar("dos", "b", "cuarto", 200)
+        self.assertEqual((pruebas.anotado("dos")["commit"], pruebas.anotado("dos")["segundos"]), ("cuarto", 200))
+
+    def test_los_pendientes_se_comparan_mientras_quepan(self):
+        pruebas.anotar("dos", "vieja", "abc1234", 600)
+        entorno = dict(os.environ, MAME_EXE="mame.exe", UNO_ROMS=self.d, DOS_ROMS=self.d)
+        tareas = self.tareas("uno", "uno", "unoa") + self.tareas("dos", "dos")
+        for minutos, faltan in ((0, ["uno", "dos"]), (5, ["dos"]), (11, [])):
+            with self.subTest(minutos=minutos), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pruebas.comparar_pendientes(tareas, entorno, 1, minutos), [])
+                self.assertEqual(pruebas.pendientes(), faltan)
+
+    def test_sin_sus_rom_se_queda_pendiente(self):
+        with contextlib.redirect_stdout(io.StringIO()) as salida:
+            self.assertEqual(pruebas.comparar_pendientes(self.tareas("dos", "dos"), {"MAME_EXE": "mame.exe"}, 1, 5), [])
+        self.assertIn("dos se queda pendiente: no se dieron sus ROM", salida.getvalue())
 
 
 if __name__ == "__main__":

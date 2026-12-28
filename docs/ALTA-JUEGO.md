@@ -203,7 +203,8 @@ se arrastra hasta G7.
 
 5. Las pruebas de lo que cambió, `uv run python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
    Qué juegos elige está en «Qué se prueba», abajo.
-6. La fila en `ESTADO.md`, el PR y la siguiente.
+6. La fila en `ESTADO.md`, el PR y la siguiente. En el mismo commit van los `juegos/<id>/comparado.json` que esa corrida haya escrito («Los
+   pendientes», abajo).
 
 **Se comparan todos los sets, no solo el padre.** Ahí han salido los puertos cambiados de los piratas, los sets sin botón Start y el
 código que solo ejecuta un clon.
@@ -223,7 +224,7 @@ se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
   un cambio común alteró otro juego).
 
 **Qué se prueba.** `tools/pruebas.py` mira qué archivos cambiaron desde que la rama salió de `origin/main` y corre las pruebas cortas y los juegos
-que eso pide. Los demás no corren, y al final dice cuáles fueron. En una rama apilada, `--cambios RAMA` cuenta desde la de abajo, si esa ya se probó:
+que eso pide. Los demás no corren, y al final dice cuáles quedan pendientes. En una rama apilada, `--cambios RAMA` cuenta desde la de abajo, si esa ya se probó:
 
 | Qué cambió | Qué corre, además de lo corto |
 |---|---|
@@ -234,6 +235,22 @@ que eso pide. Los demás no corren, y al final dice cuáles fueron. En una rama 
 Un cambio en CPS1 prueba un juego y no los 23; uno en el 68000, 4 y no 27; uno en `placas/comun/src`, 8 y no los 41 (lo decidiste el 27 de diciembre
 de 2026). **Lo que se deja de ver:** si lo compartido rompió un juego que no se eligió, no se sabe hasta que se compare ese. Si el cambio es para
 unos juegos en concreto, corre también las pruebas de esos.
+
+**Los pendientes.** Cuando un juego pasa sus pruebas y todos sus sets corrieron en MAME, `tools/pruebas.py` anota la huella de su código en
+`juegos/<id>/comparado.json`, con el commit, la fecha y lo que tardó. Entra en ella lo que el juego lleva dentro (su carpeta, su placa, sus núcleos y
+`placas/comun/src`), pero no los documentos, las herramientas, las pruebas comunes ni la ventana. Si algo de eso cambia, el juego queda pendiente hasta que se compare otra
+vez. Cuáles son, sin correr nada:
+
+```powershell
+uv run python tools/pruebas.py --pendientes
+```
+
+Con `--minutos` los compara de uno en uno, empezando por el que lleva más tiempo pendiente, y no empieza uno que ya no cabe por lo que tardó la última
+vez. Pide las mismas variables de ROM y MAME, no hace falta para cerrar una compuerta y corre cuando lo pides:
+
+```powershell
+uv run python tools/pruebas.py --pendientes --minutos 60
+```
 
 **La batería entera** es `uv run python tools/pruebas.py --todo`, y corre solo cuando la pides. Compara con MAME todos los sets de todos los juegos,
 tarda horas y no hace falta para cerrar una compuerta.

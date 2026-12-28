@@ -52,7 +52,7 @@ Lee `juegos/<id>/ESTADO.md` y sigue desde la primera compuerta que no esté «he
   G7 escrita y antes de la primera fusión («Las pruebas, solo al final» en `docs/ALTA-JUEGO.md`). Si no lo pide, cada compuerta corre las suyas.
 - **Solo se prueba lo que cambió.** `uv run python tools/pruebas.py` elige los juegos que cambiaste y, por lo que comparten varios, uno de cada
   placa («Qué se prueba» en `docs/ALTA-JUEGO.md`), y con eso se cierra la compuerta. La batería entera, `--todo`, tarda horas: córrela solo si el
-  usuario la pide.
+  usuario la pide, igual que `--pendientes --minutos N`. Los `juegos/<id>/comparado.json` que escriba van en el commit de la compuerta.
 - **G6 termina con la partida de 30 000 fotogramas** contra MAME en todos los sets (`CUADROS_PARTIDA=30000`).
 - **Cierra con** las pruebas del juego, `validar_juego.py` sin errores y `uv run python tools/pruebas.py`, todo con las ROM y MAME.
   Guarda en la fila el comando exacto y su resultado.

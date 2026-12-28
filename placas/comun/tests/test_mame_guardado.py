@@ -79,6 +79,17 @@ class MameGuardado(unittest.TestCase):
                 self.assertEqual(f.read(), "hola")
         self.assertEqual(os.listdir(self.guardado), ["clon"])
 
+    def test_dice_con_que_sets_corrio(self):
+        """La corrida nueva y la guardada, pero no la que falló; y decirlo no cambia la huella."""
+        self.assertTrue(self.corrio())
+        lista = os.path.join(self.d, "sets")
+        with mock.patch.dict(os.environ, SETS_CON_MAME=lista):
+            self.assertFalse(self.corrio())
+            self.assertTrue(self.corrio(MAME_DATO="otro"))
+            self.assertTrue(self.corrio(CODIGO="3", MAME_DATO="mal"))
+        with open(lista, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "clon\nclon\n")
+
     def test_lo_que_cambia_lo_que_deja_mame_lo_hace_correr(self):
         self.assertTrue(self.corrio())
         programa = {"programa.bin": "uno"}
