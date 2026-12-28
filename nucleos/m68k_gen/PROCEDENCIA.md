@@ -52,6 +52,11 @@ Son cosas que pidió CPS1, sin direcciones fijas:
 - Las rutinas que el programa arma en la RAM también pueden venir en la traza (líneas `RAM dirección bytes`), para las que la placa no
   reconoce: `slammast` descifra una suma de comprobación dentro de cada luchador, de tres formas distintas. Sin traza las hace el intérprete.
 
+El programa puede traer además otra ROM con código en otra dirección (`tramos`), como la BIOS de Neo Geo en 0xC00000: se analiza
+como el programa, con sus vectores como semillas, los saltos se siguen de una a otra y el despachador no la manda al intérprete.
+Sin tramos el código generado no cambia: comprobado en `sf2`, `slammast`, `snowbros`, `xmen` y `tmnt2`, byte a byte, contra el
+generador de antes.
+
 Y una que pidió el build: los archivos se escriben en binario (LF en todos los sistemas) y el que sale igual no se reescribe, así
 que conserva su fecha y no se recompila. El CMake común es `nucleos/nucleos.cmake`.
 

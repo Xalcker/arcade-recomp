@@ -116,7 +116,7 @@ static void tomar_la_maquina(Planificador *p, const ArcadeMaquina *m)
     p->fijo.as_ciclo = SEGUNDO / hz;
     p->fijo.as_linea = SEGUNDO / t->pixel_hz * t->pixeles;
     p->fijo.primera = (t->cuadro + t->lineas - t->vblank) % t->lineas;
-    p->fijo.perro = hz * m->perro_ms / 1000u;
+    p->fijo.perro = m->perro_ciclos ? m->perro_ciclos : hz * m->perro_ms / 1000u;
     p->fijo.eventos = 0;
     p->fijo.sueltas = 0;
     agregar(p, (t->vblank + t->lineas - t->cuadro) % t->lineas, 0);

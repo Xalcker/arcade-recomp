@@ -89,6 +89,7 @@ void arcade_describir(const ArcadeSets *t, FILE *f)
         else fprintf(f, " en la línea %d, hasta que %s\n", m->irq[i].linea, m->irq[i].modo == ARCADE_HOLD_LINE ? "la CPU la atiende" : "el juego la reconoce");
     }
     if (m->perro_ms) fprintf(f, "  perro guardián de %g s\n", m->perro_ms / 1000.0);
+    if (m->perro_ciclos) fprintf(f, "  perro guardián de %g s\n", (double)m->perro_ciclos / m->chip[0].hz);
     if (m->perro_cuadros) fprintf(f, "  perro guardián de %lu cuadros\n", (unsigned long)m->perro_cuadros);
     fprintf(f, "%d sets:\n", t->n);
     for (int i = 0; i < t->n; i++) {

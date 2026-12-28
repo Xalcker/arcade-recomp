@@ -36,6 +36,27 @@ void reparto_sin_reloj(Reparto *r, int n)
     buscar_primero(r);
 }
 
+/* La CPU que está corriendo no pasa del acceso en curso. A la principal se le acorta el límite; las demás lo ven con reparto_cortado */
+static void cortar(Reparto *r)
+{
+    if (r->corriendo == REPARTO_NADIE) return;
+    if (r->corriendo) r->corte = 1;
+    else if (r->acceso < r->limite) r->limite = r->acceso;
+}
+
+void reparto_reloj_cpu(Reparto *r, int n, uint64_t hora)
+{
+    reparto_reloj(r, n, hora);
+    if (r->primero == n) cortar(r);
+}
+
+void reparto_perfecto(Reparto *r, uint64_t plazo, uint64_t dura)
+{
+    r->corto = plazo;
+    r->corto_hasta = r->ahora + dura;
+    r->hay_corto = 1;
+}
+
 /* Lo que pide la CPU que está corriendo, o lo que se está atendiendo: para la hora de ahora */
 static void avisar(Reparto *r, int tipo, int cual, int32_t dato)
 {
@@ -45,9 +66,7 @@ static void avisar(Reparto *r, int tipo, int cual, int32_t dato)
     r->reloj[i].cual = (uint8_t)cual;
     r->reloj[i].dato = dato;
     reparto_reloj(r, i, r->ahora);
-    if (r->corriendo == REPARTO_NADIE) return;
-    if (r->corriendo) r->corte = 1;
-    else if (r->acceso < r->limite) r->limite = r->acceso;
+    cortar(r);
 }
 
 void reparto_avisar(Reparto *r, int que, int32_t dato) { avisar(r, AVISO_PLACA, que, dato); }
@@ -61,11 +80,14 @@ void reparto_linea(Reparto *r, int linea, int estado)
     if (!n) avisar(r, AVISO_LINEA, linea, 0);
 }
 
-/* Los que ya vencieron, y los que se pidan mientras tanto para esa misma hora */
+/* Los que ya vencieron, y los que se pidan mientras tanto para esa misma hora. Los tramos cortos (reparto_perfecto) entran y salen aquí,
+ * como en MAME, que solo lo mira después de atender temporizadores */
 static void vencer(Reparto *r, const RepartoPlaca *p, void *g)
 {
+    int alguno = 0;
     r->corriendo = REPARTO_NADIE;
     while (r->primero >= 0 && !reparto_antes(r->base, r->reloj[r->primero].hora)) {
+        alguno = 1;
         const int i = r->primero;
         const RepartoReloj x = r->reloj[i];
         reparto_sin_reloj(r, i);
@@ -78,6 +100,10 @@ static void vencer(Reparto *r, const RepartoPlaca *p, void *g)
         }
     }
     r->corriendo = 0;
+    if (alguno && r->hay_corto) {
+        r->en_corto = (uint8_t)reparto_antes(r->base, r->corto_hasta);
+        r->hay_corto = r->en_corto;
+    }
 }
 
 /* --- Los tramos --- */
@@ -100,7 +126,7 @@ static void llego(Reparto *r, RepartoCpu *c, uint64_t ciclos)
 
 void reparto_empezar(Reparto *r)
 {
-    r->objetivo = r->base + r->plazo;
+    r->objetivo = r->base + (r->en_corto ? r->corto : r->plazo);
     if (r->primero >= 0 && reparto_antes(r->reloj[r->primero].hora, r->objetivo)) r->objetivo = r->reloj[r->primero].hora;
     for (int i = 0; i < r->cpus; i++) r->cpu[i].parada = r->cpu[i].parada_sig;
     const uint32_t n = le_caben(r, &r->cpu[0]);

@@ -69,6 +69,8 @@ typedef struct {
     uint64_t acceso;            /* si es un acceso de la principal, el ciclo en que termina */
     RepartoReloj reloj[REPARTO_RELOJES + REPARTO_AVISOS];
     struct { uint8_t n, estado[REPARTO_COLA]; } cola[REPARTO_LINEAS];
+    uint64_t corto, corto_hasta;        /* reparto_perfecto: lo que duran los tramos, y hasta cuándo */
+    uint8_t  hay_corto, en_corto;
     int8_t   primero;           /* el reloj que vence antes, o -1. Los avisos van detrás de los relojes */
     uint8_t  corrio;            /* 1 si a la principal le toca algún ciclo en este tramo */
     uint8_t  corriendo;         /* la CPU de la que son los accesos; REPARTO_NADIE mientras se atiende un reloj */
@@ -102,6 +104,13 @@ static inline int reparto_cortado(const Reparto *r) { return r->corte; }
 /* Un reloj de la placa, de 0 a REPARTO_RELOJES - 1 */
 void reparto_reloj(Reparto *r, int n, uint64_t hora);
 void reparto_sin_reloj(Reparto *r, int n);
+
+/* El mismo reloj, puesto por la CPU que está corriendo (tras reparto_acceso): si queda antes que todos los demás, le corta el tramo, como en
+ * MAME */
+void reparto_reloj_cpu(Reparto *r, int n, uint64_t hora);
+
+/* Como perfect_quantum de MAME: durante `dura` desde ahora, los tramos no pasan de `plazo` (los dos en attosegundos) */
+void reparto_perfecto(Reparto *r, uint64_t plazo, uint64_t dura);
 
 /* Cambia una línea de cualquier CPU, a la hora de ahora. Si ya había cambios esperando en ella, sale con ellos, como en MAME */
 void reparto_linea(Reparto *r, int linea, int estado);

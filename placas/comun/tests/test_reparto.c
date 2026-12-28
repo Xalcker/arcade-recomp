@@ -136,6 +136,44 @@ static void los_cambios(void)
     OK(!strcmp(anotado, "c1:25 c2:10 a7:70 ") && r.base == 10u * 666666666666u && r.cpu[0].ciclos == 50 && r.limite == 70);
 }
 
+/* Un reloj que pone la CPU que corre le corta el tramo solo si queda antes que todos */
+static void el_reloj_de_la_cpu(void)
+{
+    encender();
+    reparto_empezar(&r);
+    reparto_acceso(&r, 11);
+    reparto_reloj_cpu(&r, 0, 20u * 333333333333u);
+    OK(r.limite == 11);
+    tramo();
+    OK(!strcmp(anotado, "c1:5 c2:5 ") && r.limite == 20);
+    reparto_acceso(&r, 12);
+    reparto_reloj_cpu(&r, 1, 30u * 333333333333u);      /* hay otro antes: no corta */
+    OK(r.limite == 20);
+    tramo();
+    OK(!strcmp(anotado, "c1:5 c2:5 r0:0 ") && r.limite == 30);
+}
+
+/* Los tramos cortos (el perfect_quantum de MAME) entran al atender algo y se van al atender algo pasado su plazo */
+static void los_tramos_cortos(void)
+{
+    encender();
+    reparto_empezar(&r);
+    reparto_acceso(&r, 11);
+    reparto_avisar(&r, 7, 70);
+    reparto_perfecto(&r, 666666666666u, 20u * 333333333333u);    /* tramos de 2 ciclos hasta el ciclo 31 */
+    tramo();
+    OK(r.limite == 11);                 /* todavía no se atendió nada */
+    tramo();
+    OK(!strcmp(anotado, "a7:70 ") && r.limite == 13);
+    reparto_reloj(&r, 0, 40u * 333333333333u);
+    int cortos = 0;
+    do {
+        tramo();
+        cortos++;
+    } while (!strstr(anotado, "r0:0") && cortos < 100);
+    OK(cortos > 10 && r.limite == 90);  /* de nuevo, el plazo de siempre */
+}
+
 /* Una parada deja pasar su tiempo y corre después de las otras; se nota desde el tramo que viene */
 static void las_paradas(void)
 {
@@ -174,6 +212,8 @@ int main(void)
     los_plazos();
     los_relojes();
     los_cambios();
+    el_reloj_de_la_cpu();
+    los_tramos_cortos();
     las_paradas();
     mucho_despues();
     printf("%d comprobaciones, %d fallos\n", hechas, fallos);

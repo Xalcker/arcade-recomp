@@ -89,7 +89,7 @@ static int grupo(int i, const RunOpcion **t)
     case 1: {
         const ArcadeMaquina *m = run_placa.sets->sets[0].maquina;
         *t = DE_WATCHDOG;
-        return m->perro_ms || m->perro_cuadros ? ROM_N(DE_WATCHDOG) : 0;
+        return m->perro_ms || m->perro_cuadros || m->perro_ciclos ? ROM_N(DE_WATCHDOG) : 0;
     }
     case 2: *t = DE_NVRAM; return run_placa.nvram ? ROM_N(DE_NVRAM) : 0;
     case 3: *t = DE_PARTIDA; return run_placa.letras ? ROM_N(DE_PARTIDA) : 0;

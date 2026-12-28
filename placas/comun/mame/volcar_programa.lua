@@ -8,8 +8,9 @@
 --                                                -- Con bancos no la ve entera: el nombre de su región ("maincpu") o, si
 --                                                -- aquí va en otro orden, sus tramos: { "maincpu", { 0x10000, 0x2FFFF },
 --                                                -- { 0x8000, 0xFFFF } }
---     regiones = { "soundcpu", "gfx1" },         -- las demás, con el nombre de la ficha: las de RunPlaca.regiones
---   }
+--     regiones = { "soundcpu", "gfx1" },         -- las demás, con el nombre de la ficha: las de RunPlaca.regiones. Si en MAME se llama
+--                                                -- de otra forma o mide distinto, { etiqueta, nombre, tamaño }: se recorta o se
+--   }                                            -- completa con ceros hasta ese tamaño
 --
 --   cpu   (opcional) la CPU principal, ":maincpu" si no se dice
 --
@@ -61,7 +62,16 @@ return function(t)
     escribir("rom", table.concat(rom))
   end
   if os.getenv("MAME_REGIONES") ~= "0" then
-    for _, etiqueta in ipairs(t.regiones or {}) do escribir(etiqueta, region(etiqueta)) end
+    for _, e in ipairs(t.regiones or {}) do
+      if type(e) == "string" then
+        escribir(e, region(e))
+      else
+        local etiqueta, nombre, tam = table.unpack(e)
+        local r = assert(maquina.memory.regions[":" .. etiqueta], "volcar_programa.lua: MAME no tiene la región " .. etiqueta)
+        local datos = region(etiqueta, 0, math.min(tam, r.size) - 1)
+        escribir(nombre, datos .. string.rep("\0", tam - #datos))
+      end
+    end
   end
   local lecturas = {}
   for dir in string.gmatch(os.getenv("MAME_LECTURAS") or "", "[^,]+") do

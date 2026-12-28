@@ -141,6 +141,28 @@ class PruebasFicha(Base):
         self.assertEqual(comun.otros_nombres_de_dispositivo("qsound/dl.bin"), ["dl.bin", "../qsound/dl.bin"])
         self.assertEqual(comun.zips_de_dispositivo("a.bin") + comun.otros_nombres_de_dispositivo("a.bin"), [])
 
+    def test_de_la_bios_solo_la_de_fabrica_y_con_su_zip(self):
+        """MAME repite en cada juego de Neo Geo las ROM de la BIOS, con todas sus variantes, y las busca en neogeo.zip."""
+        variantes = '\t\t<biosset name="euro"/>\n\t\t<biosset name="us"/>\n'
+        bios = variantes + "".join(
+            _rom_xml(nombre, datos, "bios", "0", merge=nombre).replace("/>", ' bios="%s"/>' % variante)
+            for nombre, datos, variante in (("euro.bin", b"E" * 8, "euro"), ("us.bin", b"U" * 8, "us")))
+        bios += _rom_xml("fija.bin", b"F" * 8, "fixed", "0", merge="fija.bin")
+        xml = xml_demo()
+        antes = [m.roms for m in comun.leer_xml(xml)[1]]
+        # el padre cuelga de la BIOS (romof sin cloneof); el clon, del padre, y repite las mismas
+        xml = xml.replace('<machine name="demo" ', '<machine name="demo" romof="placa" ', 1)
+        for nombre in ("demo", "demoa"):
+            fin = xml.index("</machine>", xml.index('<machine name="%s"' % nombre))
+            xml = xml[:fin] + bios + xml[fin:]
+        maquinas = comun.leer_xml(xml)[1]
+        for m, roms in zip(maquinas, antes):
+            self.assertEqual([r.nombre for r in m.roms], [r.nombre for r in roms] + ["placa/euro.bin", "placa/fija.bin"], m.nombre)
+            self.assertEqual([r.merge for r in m.roms[-2:]], ["", ""])
+        # con la marcada como `default`, esa y no la primera
+        maquinas = comun.leer_xml(xml.replace('<biosset name="us"/>', '<biosset name="us" default="yes"/>'))[1]
+        self.assertEqual([r.nombre for r in maquinas[0].roms[-2:]], ["placa/us.bin", "placa/fija.bin"])
+
     def test_un_control_sin_botones_tiene_cero(self):
         xml = xml_demo()
         for cambio, botones in ((' buttons="2"', "2"), ("", "0")):
