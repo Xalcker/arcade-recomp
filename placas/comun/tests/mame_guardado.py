@@ -14,6 +14,8 @@ MAME corre como si no hubiera carpeta cuando no se puede saber de qué depende: 
 salida fuera de la carpeta de trabajo. Y no se guarda una corrida que falló o que dijo ERROR.
 
 Para volver a correr MAME basta quitar la variable, o borrar la carpeta entera o la del set. Lo guardado lleva datos del juego: no se versiona.
+
+Con SETS_CON_MAME (un archivo) agrega ahí el set de cada corrida que salió bien, nueva o guardada: así sabe tools/pruebas.py cuáles corrieron.
 """
 import atexit
 import hashlib
@@ -24,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 import zlib
 
@@ -36,6 +39,7 @@ CARGA_CONOCIDA = re.compile(r'\bdofile\(aqui \.\. "([^"]+)"\)')
 CORRIDA = "corrida.json"
 
 _cuenta = []        # una palabra por corrida: append no necesita candado
+_candado = threading.Lock()
 
 
 class NoSeSabe(Exception):
@@ -45,12 +49,22 @@ class NoSeSabe(Exception):
 def correr(orden, carpeta, env, sets, timeout):
     """subprocess.run de MAME en `carpeta`, donde deja lo suyo, o lo que dejó una corrida igual. `orden` empieza por el ejecutable y el set, y
     lleva -rompath; `env` es el entorno entero, y `sets`, el set y su padre."""
-    orden, guardado, archivo = [str(a) for a in orden], os.environ.get("MAME_GUARDADO"), None
+    orden = [str(a) for a in orden]
+    cual, lista = next(a for a in orden if a in sets), os.environ.get("SETS_CON_MAME")
+    r = _correr(orden, cual, carpeta, env, sets, timeout)
+    if lista and r.returncode == 0:
+        with _candado, open(lista, "a", encoding="utf-8") as f:
+            f.write(cual + "\n")
+    return r
+
+
+def _correr(orden, cual, carpeta, env, sets, timeout):
+    guardado, archivo = os.environ.get("MAME_GUARDADO"), None
     if guardado:
         try:
             clave = describir(orden, carpeta, env, sets)
             huella = hashlib.sha256(json.dumps(clave, sort_keys=True).encode()).hexdigest()
-            archivo = os.path.join(guardado, next(a for a in orden if a in sets), huella + ".zip")
+            archivo = os.path.join(guardado, cual, huella + ".zip")
         except NoSeSabe as e:
             _avisar("esta corrida de MAME no se guarda: %s" % e)
         r = archivo and recuperar(archivo, orden, carpeta)
