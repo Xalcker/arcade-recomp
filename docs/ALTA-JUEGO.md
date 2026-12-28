@@ -28,7 +28,7 @@ es siempre el mismo tipo de cosa: una carpeta con la misma forma, una ficha y oc
 8. **Antes de escribir un núcleo o un recompilador, se busca si ya hay uno con licencia MIT** que podamos usar. La búsqueda se hace en
    G0, sin esperar a que se pida, y se anota qué se encontró y con qué licencia.
 9. **No se copia lo común.** Un chip o una CPU es un solo núcleo en `nucleos/`, y lo que es de toda placa está en `placas/comun/`. Lo
-   que falte se agrega ahí, y se comprueba que las salidas de los demás juegos no cambian.
+   que falte se agrega ahí, y se comprueba con un juego de cada placa que lo usa que las salidas no cambian («Qué se prueba»).
 
 ## Qué necesita el flujo de ti
 
@@ -201,7 +201,7 @@ se arrastra hasta G7.
    python tools/alta/validar_juego.py juegos/mijuego --roms C:\ruta\a\roms\mijuego --mame C:\ruta\a\mame.exe
    ```
 
-5. Las pruebas de lo que cambió, `python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
+5. Las pruebas de lo que cambió, `uv run python tools/pruebas.py`, con las variables de ROM y MAME: es la que dice si un cambio común alteró otro juego.
    Qué juegos elige está en «Qué se prueba», abajo.
 6. La fila en `ESTADO.md`, el PR y la siguiente.
 
@@ -219,22 +219,24 @@ se hace commit, push y fusión a `main`, y se sigue con la siguiente, cuando:
 
 - cumple su «Se acepta cuando», o queda «acotada» sin caer en ninguna de las paradas de abajo;
 - `validar_juego.py` no da errores;
-- `python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y no se ve si
+- `uv run python tools/pruebas.py` pasa, con las variables de ROM y MAME definidas (sin ellas se salta las pruebas que las piden y no se ve si
   un cambio común alteró otro juego).
 
 **Qué se prueba.** `tools/pruebas.py` mira qué archivos cambiaron desde que la rama salió de `origin/main` y corre las pruebas cortas y los juegos
-que tocan. Los demás no corren, y al final dice cuáles fueron. En una rama apilada, `--cambios RAMA` cuenta desde la de abajo, si esa ya se probó:
+que eso pide. Los demás no corren, y al final dice cuáles fueron. En una rama apilada, `--cambios RAMA` cuenta desde la de abajo, si esa ya se probó:
 
 | Qué cambió | Qué corre, además de lo corto |
 |---|---|
 | Un juego | Ese juego, con todos sus sets, y su compilación |
-| Un núcleo, una placa o `placas/comun/src` | Los juegos que lo usan |
-| Una herramienta o prueba común, cómo se compila o la ventana | Un juego por placa: el que ya esté elegido o, si no hay, el que lleva menos sets |
+| Lo que comparten varios: un núcleo, una placa, `placas/comun`, una herramienta o prueba común, cómo se compila o la ventana | Un juego de cada placa que lo usa: uno que ya esté elegido o, si no hay, el que lleva menos sets |
 | Un documento, una plantilla o el propio `tools/pruebas.py` | Nada más |
 
-**La batería entera** es `python tools/pruebas.py --todo`, y corre solo cuando la pides. Compara con MAME todos los sets de todos los juegos, tarda
-horas y no hace falta para cerrar una compuerta. Lo que se deja de ver: si una herramienta o prueba común rompió un juego que no se eligió, no se
-sabe hasta la siguiente entera.
+Un cambio en CPS1 prueba un juego y no los 23; uno en el 68000, 4 y no 27; uno en `placas/comun/src`, 8 y no los 41 (lo decidiste el 27 de diciembre
+de 2026). **Lo que se deja de ver:** si lo compartido rompió un juego que no se eligió, no se sabe hasta que se compare ese. Si el cambio es para
+unos juegos en concreto, corre también las pruebas de esos.
+
+**La batería entera** es `uv run python tools/pruebas.py --todo`, y corre solo cuando la pides. Compara con MAME todos los sets de todos los juegos,
+tarda horas y no hace falta para cerrar una compuerta.
 
 **Qué corrida sirve.** Una corrida vale para una compuerta si el árbol probado tiene su mismo código, es decir, si `git diff` entre los dos solo
 muestra `ESTADO.md` o la ficha sin cambios en la tabla de ROM; la fila dice sobre qué árbol fue. Así, una compuerta que solo escribe su evidencia no pide otra corrida.

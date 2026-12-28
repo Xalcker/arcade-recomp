@@ -511,13 +511,15 @@ extendido). El modelo de ciclos «aproximado» no se acepta sin esta medida.
   dicho qué archivos vas a cambiar; quien fusione después trae `main` a su rama y resuelve. Final Fight y los SF2 cambiaron a la vez
   `cps1run.c` y los scripts de MAME.
 - *Final Fight.* **Cada cambio común se comprueba en todos los sets de los otros juegos,** comparando sus salidas antes y después,
-  sin MAME: en CPS1, el WAV y el volcado de 3000 fotogramas de los 81 sets de los SF2 y `sfzch`.
+  sin MAME: en CPS1, el WAV y el volcado de 3000 fotogramas de los 81 sets de los SF2 y `sfzch`. (Desde el 27 de diciembre de 2026 basta un juego de
+  cada placa, contra MAME; esto queda para un cambio que no debería alterar nada y del que se duda.)
 - *Snow Bros.* **Compuertas apiladas.** Mientras corre `tools/pruebas.py` se puede seguir en la compuerta siguiente sobre una rama
   encima de la anterior. Se cierran en orden: traer `main` a la rama, escribir su fila en `ESTADO.md`, PR y fusión. La fila se
   escribe al cerrar, no antes, para no chocar en `ESTADO.md` con las filas de las compuertas anteriores.
 - *Double Dragon.* **En qué se va la batería** (26 de diciembre de 2026, 66 carpetas, 14 600 s de trabajo; con tres a la vez, hora y media): el
   95 % son las comparaciones con MAME de los 13 juegos, y el juego nuevo es el 7 %. En una de 6000 cuadros, MAME tarda 13 s, el nuestro 8 y
-  compararlos 6. Por eso `tools/pruebas.py` corre solo los juegos que toca lo que cambió, y la batería entera es `--todo`.
+  compararlos 6. Por eso `tools/pruebas.py` corre solo los juegos que cambiaron y, por lo que comparten varios, uno de cada placa; la batería entera
+  es `--todo`.
 - *Double Dragon II.* **Mira cuánto pesa el volcado antes de alargar la partida.** El juego espera soltando la NMI unas 900 veces por cuadro: 18
   millones de sucesos, 380 MB por lado y más de diez minutos para compararlos. Con las primeras 20 000 (`primeras`, en `DD_OBSERVA_CONTROL`), los 4
   sets se comparan en minuto y medio; que las interrupciones caen en su ciclo se mide aparte.
