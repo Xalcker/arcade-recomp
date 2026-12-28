@@ -1,7 +1,7 @@
 # Estándar de juegos
 
-> La forma (un ejecutable por juego y un programa `arcade` común) la decidiste el 21 de diciembre de 2026. Sale de tu pedido: «que
-> este repo sea como el MAME de los arcades, pero recompilados». Lo que ya está programado se ve en «Orden de trabajo».
+> La forma (un ejecutable por juego y un programa `arcade` común) se decidió el 21 de diciembre de 2026. Sale de lo que pidió el autor:
+> «que este repo sea como el MAME de los arcades, pero recompilados». Lo que ya está programado se ve en «Orden de trabajo».
 
 ## La meta
 
@@ -161,8 +161,8 @@ le dice dónde está con `SDL3_DIR`. Sin SDL3 se compila todo lo demás y las pr
 | Decisión | Estado |
 |---|---|
 | Un ejecutable por juego y un `arcade` común que recompila y lanza | Decidida el 2026-12-21 |
-| La ventana es común a todos y usa SDL | La pediste tú |
-| No se repiten núcleos: una CPU o un chip, un solo núcleo en `nucleos/` | La pediste tú (2026-12-22) |
+| La ventana es común a todos y usa SDL | Pedida por el autor |
+| No se repiten núcleos: una CPU o un chip, un solo núcleo en `nucleos/` | Pedida por el autor (2026-12-22) |
 | La placa que comparten varios juegos va en `placas/<placa>/` | Propuesta |
 | Lo que no es de ninguna placa (cargador, oráculo, estado y programa sin ventana) va en `placas/comun/` | Decidida el 2026-12-24 |
 | La versión es SDL3, no SDL2 | Propuesta |

@@ -30,8 +30,8 @@ Así salió `placas/konami-tmnt2`, de TMNT2 y Sunset Riders.
   tabla), una función que pone cada juego (su protección, sus formatos de archivo) o una diferencia de comportamiento, que se
   conserva con una opción y se anota como pendiente: juntar la placa no es el momento de cambiarla.
 - **Los formatos que alguien ya guardó no cambian:** la cabecera del volcado queda por juego, y los programas, las bibliotecas, las
-  opciones de CMake y las pruebas conservan su nombre. El estado guardado sí puede cambiar si el formato nuevo es mejor (lo decidió
-  el usuario el 25 de diciembre de 2026): se sube su versión, para que uno viejo se rechace y diga por qué.
+  opciones de CMake y las pruebas conservan su nombre. El estado guardado sí puede cambiar si el formato nuevo es mejor (decidido
+  el 25 de diciembre de 2026): se sube su versión, para que uno viejo se rechace y diga por qué.
 - **Mueve con `git mv` y edita las diferencias;** reescribir un archivo de memoria mete errores que las pruebas tardan en ver.
 
 ## Traer un juego que ya corre en su propio repo
@@ -62,4 +62,4 @@ Así entró Sunset Riders. Un juego que ya corre en su propio repo no se da de a
    cita como tal y no cuenta como evidencia. Si una no se puede cerrar, las que dependen de ella quedan abiertas aunque ya tengan
    medidas.
 9. **Al final, repite las salidas del punto 1 con el código movido y compáralas**, y corrige lo que decía que el juego vivía fuera
-   (`README.md`, `docs/PLAN.md` y los `PROCEDENCIA.md` de `nucleos/`). El repo viejo se queda como está; archivarlo lo decides tú.
+   (`README.md`, `docs/PLAN.md` y los `PROCEDENCIA.md` de `nucleos/`). El repo viejo se queda como está; archivarlo lo decide su dueño.

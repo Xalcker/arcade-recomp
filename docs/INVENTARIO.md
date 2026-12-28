@@ -3,7 +3,8 @@
 Mediciones del 14 de diciembre de 2026, sobre `main` de [`simpsons-arcade-recomp`](https://github.com/Xalcker/simpsons-arcade-recomp) (5937d0a) y de
 [`sunsetriders-arcade-recomp`](https://github.com/Xalcker/sunsetriders-arcade-recomp) (72e6216), con MAME 0.289. Compara, para cada pieza que
 los dos juegos comparten o podrían compartir, qué copias hay, en qué se diferencian y con qué licencia entra cada una. Los arneses que
-sacaron las cifras están en [`tools/inventario/`](../tools/inventario/) y se corren con las rutas de los dos repos (ver «Cómo reproducirlo»).
+sacaron las cifras están en [`tools/inventario/`](../tools/inventario/) y se corren con las rutas de los dos repos (ver «Cómo reproducirlo»). Esos dos
+repos son privados: sus enlaces solo le abren al autor.
 
 El 19 de diciembre de 2026 se añadieron las SingleStepTests del Z80 y del 68000 y la comparación con `retrorecomp/shared` (secciones «SingleStepTests del Z80», «Núcleo común (`retrorecomp/shared`)»
 y «68000 y CPU Konami»). Usan las pruebas que ya tenía el clon local de `retrorecomp` (`neo/testroms`, los commits que fija su `shared/testroms.py`) y su `origin/main` (5ba5ae2, 19 de octubre de 2026), sin descargar nada.

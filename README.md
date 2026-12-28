@@ -2,6 +2,8 @@
 
 Recompilaciones estáticas de arcades a partir de sets de MAME, con núcleos de CPU y chips compartidos y un solo launcher al que se agregan o quitan juegos.
 
+> **Aquí no viene ningún juego.** El repo no trae ROM, gráficos, sonido ni código de los juegos, y no dice dónde conseguirlos. Cada quien pone las ROM que tenga derecho a usar, y el código recompilado se genera en su propio equipo. El proyecto no tiene relación con los dueños de los juegos ni con MAME ([más abajo](#rom-marcas-y-dueños-de-los-juegos)).
+
 **Estado (27 de diciembre de 2026):** en este repo viven cuarenta y un juegos. [TMNT2](juegos/tmnt2/README.md), el primero que nació aquí, ya pasó sus compuertas. [Sunset Riders](juegos/ssriders/README.md) venía de su propio repo y entró con su historial; sus compuertas están en [`juegos/ssriders/ESTADO.md`](juegos/ssriders/ESTADO.md). [The Simpsons](juegos/simpsons/README.md) entró igual, el 22 de diciembre, y el 26 se rehízo sobre el chasis común, con su CPU Konami recompilada y los ciclos de MAME; sus compuertas, en [`juegos/simpsons/ESTADO.md`](juegos/simpsons/ESTADO.md). Todos compilan los núcleos de `nucleos/`, sin copias. Del plan: fases 0, 1 y 2 hechas, la fase 3 (núcleos) empezada y un borrador del flujo de alta de juegos (fase 6) con sus herramientas. El plan, el estado de cada fase y lo que falta están en [`docs/PLAN.md`](docs/PLAN.md). [Final Fight](juegos/ffight/README.md) es el primero dado de alta con ese flujo; sus compuertas, en [`juegos/ffight/ESTADO.md`](juegos/ffight/ESTADO.md). [Snow Bros](juegos/snowbros/README.md), de Toaplan sobre placa Kaneko, es el primero de otra familia de hardware dado de alta con el flujo; sus compuertas, en [`juegos/snowbros/ESTADO.md`](juegos/snowbros/ESTADO.md). [X-Men](juegos/xmen/README.md), de Konami (GX065, cuatro jugadores), usa los chips de vídeo de Konami del repo y sus núcleos del K054539 y el K054321; sus compuertas, en [`juegos/xmen/ESTADO.md`](juegos/xmen/ESTADO.md). [Pac-Man](juegos/puckman/README.md), de Namco, es el primero con un Z80 como CPU principal y con la pantalla de pie; sus compuertas, en [`juegos/puckman/ESTADO.md`](juegos/puckman/ESTADO.md). [Double Dragon](juegos/ddragon/README.md), de Technos, es el primero con un 6809 como CPU principal (un HD6309) y con tres CPU que se esperan una a otra; sus compuertas, en [`juegos/ddragon/ESTADO.md`](juegos/ddragon/ESTADO.md). [Double Dragon II](juegos/ddragon2/README.md) usa esa misma placa con dos Z80 y un MSM6295; sus compuertas, en [`juegos/ddragon2/ESTADO.md`](juegos/ddragon2/ESTADO.md). Sobre la misma placa CPS1 están [Street Fighter II](juegos/sf2/README.md), [Champion Edition](juegos/sf2ce/README.md), [Hyper Fighting](juegos/sf2hf/README.md) y [Street Fighter Alpha](juegos/sfzch/README.md) (ver [CPS1](#cps1-sf2-sf2ce-sf2hf-sfzch)), y [Mega Man: The Power Battle](juegos/megaman/README.md), [Mega Twins](juegos/mtwins/README.md), [Nemo](juegos/nemo/README.md) y [U.N. Squadron](juegos/unsquad/README.md), los primeros que [`tools/alta/auto.py`](docs/ALTA-JUEGO.md#un-juego-de-cps1-o-de-la-placa-de-pac-man-solo) dio de alta sin intervención, y otros catorce que entraron después con ese mismo comando ([la lista](#cps1-sf2-sf2ce-sf2hf-sfzch)). Sobre la placa de Pac-Man están [Ponpoko](juegos/ponpoko/README.md) y ocho más que entraron solos ([la lista](#la-placa-de-pac-man)).
 
 ## Jugar
@@ -113,7 +115,7 @@ Las pruebas de los dos son las comunes de las compuertas ([`placas/comun/tests/c
 
 ## Pruebas en local
 
-Mientras el repo sea privado, las pruebas se corren en tu máquina antes de fusionar un PR:
+Las pruebas se corren en tu máquina antes de fusionar un PR. Las que comparan con MAME solo pueden correr ahí, porque piden las ROM:
 
 ```powershell
 uv run python tools/pruebas.py
@@ -123,13 +125,13 @@ uv run python tools/pruebas.py
 
 Corre las pruebas cortas (`tools/`, `nucleos/`, `frontal/`, `arcade/` y `placas/comun`) y, de los juegos, solo los que pide lo que cambió desde `origin/main` (los que cambiaron y, por lo que comparten varios, uno de cada placa): sus pruebas, su compilación con CMake y clang en `build/pruebas/` y su `ctest`. Qué elige está en [«Qué se prueba»](docs/ALTA-JUEGO.md#de-corrido-cuándo-se-fusiona-y-cuándo-se-para). Los demás quedan pendientes de comparar con MAME: `--pendientes` dice cuáles son y `--pendientes --minutos 60` los compara mientras quepan en ese tiempo. Con `--todo` corre la batería entera, con todos los juegos, que tarda horas. Hacen falta Python 3, cmake, ninja y clang. Sin variables de entorno no usa ROMs; con `<ID>_ROMS` (`TMNT2_ROMS`, `SSRIDERS_ROMS`, `PUCKMAN_ROMS`...), `MAME_EXE` o `SST_M68K` activa además las pruebas que las usan. Con `CPS1_ROMS` activa las de los juegos de CPS1. Con `SDL3_DIR` (o SDL3 donde CMake lo encuentre) compila y prueba también la ventana común.
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre esa batería entera en GitHub, en Linux y Windows, sin ROM ni MAME: las pruebas que no las piden y la compilación de todos los juegos. No dice si un juego dejó de ser igual a MAME; eso se compara en local. Mientras el repo sea privado corre solo si se lanza a mano (gasta minutos de la cuenta):
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre esa batería entera en GitHub, en Linux y Windows, sin ROM ni MAME: las pruebas que no las piden y la compilación de todos los juegos. No dice si un juego dejó de ser igual a MAME; eso se compara en local. Corre en cada PR y en `main` si el repo es público; en uno privado gasta minutos de la cuenta, así que ahí solo corre si se lanza a mano:
 
 ```powershell
 gh workflow run ci.yml --ref MI-RAMA
 ```
 
-Si pasa a público, corre en cada PR y en `main`. Un commit con `[skip ci]` en el mensaje lo apaga: no lo pongas.
+Un commit con `[skip ci]` en el mensaje lo apaga: no lo pongas.
 
 [`nucleos/er5911/`](nucleos/er5911/PROCEDENCIA.md): la EEPROM ER5911 de 8 bits, copia **sin cambios** de la que escribió Sunset Riders para su placa (MIT, mismo titular; comportamiento según MAME, código propio). Pruebas: 35 comprobaciones del protocolo (READ, WRITE, EWEN, EWDS, ERAL y el bloqueo tras el reinicio).
 
@@ -337,9 +339,9 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 
 ## Decisiones
 
-- **Un monorepo privado:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons entró el 22 (`juegos/simpsons/`, con su historial); `simpsons-arcade-recomp` también queda como estaba.
-- **Licencia MIT.** El código de terceros conserva su aviso: ymfm (BSD-3-Clause), el port del K053260 de MAME (BSD-3-Clause, ya en `nucleos/k053260/`) y Musashi (MIT).
-- **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y solo sirve como referencia de datos y comportamiento; no se copia su código.
+- **Un monorepo:** núcleos, launcher y juegos son carpetas del mismo repo. Sunset Riders entró el 21 de diciembre de 2026 (`juegos/ssriders/`, con su historial); el repo `sunsetriders-arcade-recomp` queda como estaba. Simpsons entró el 22 (`juegos/simpsons/`, con su historial); `simpsons-arcade-recomp` también queda como estaba. Los dos son privados: los enlaces a sus PR e issues, aquí y en `docs/` y `nucleos/`, solo le abren al autor.
+- **Licencia MIT.** El código de terceros conserva la suya: ver [Licencia y código de terceros](#licencia-y-código-de-terceros).
+- **MAME 0.289 es dependencia de desarrollo.** Vive fuera del repo y sirve como referencia de datos y comportamiento. De su código solo entran ports de archivos BSD-3-Clause, con su aviso; nada con licencia GPL.
 - **K053260:** la copia de Sunset (port de `k053260.cpp` de MAME, BSD-3-Clause), decidido el 20 de diciembre de 2026 al compararla con el código de MAME 0.289. La de Simpsons se aparta en el pan, el ADPCM, apagar la tecla y el reinicio; está corregida en [Simpsons #12](https://github.com/Xalcker/simpsons-arcade-recomp/pull/12) y el audio contra MAME apenas cambia (ver `docs/INVENTARIO.md`).
 
 ## Reglas
@@ -347,3 +349,28 @@ python -m unittest discover -s placas/comun/tests -p "test_*.py"
 - Nunca se versionan archivos de los juegos, código generado a partir de ellos ni su arte (`.gitignore` los excluye).
 - Finales de línea LF, salvo `.bat`, `.cmd` y `.ps1` (CRLF).
 - Los commits usan el email noreply de la cuenta de GitHub.
+
+## ROM, marcas y dueños de los juegos
+
+- **Las ROM no vienen y aquí no se piden ni se comparten.** Usa solo las que tengas derecho a usar, por ejemplo las que saques de una placa tuya, según las leyes de tu país. No pongas ROM ni enlaces para bajarlas en los issues ni en los PR.
+- **Lo que sí hay sobre cada juego** son datos para reconocer sus archivos y describir su placa: nombres, tamaños, CRC-32 y SHA-1, relojes, mapas de memoria e interruptores.
+- **El código recompilado sale de tus ROM** y lleva dentro el programa del juego. Se queda en tu carpeta `build/`: no lo subas ni lo repartas, tampoco dentro de un ejecutable ya compilado.
+- **Los nombres de los juegos, de las empresas y de los chips** son marcas de sus dueños (Capcom, Konami, Namco, Sega, Taito, Technos, Toaplan y otros) y se usan solo para decir de qué placa se trata. Este proyecto no está hecho, avalado ni patrocinado por ellos.
+- **Tampoco es parte de MAME** ni lo avala su equipo. MAME es una marca registrada de Gregory Ember; aquí se nombra porque sus sets son la entrada y sus salidas, la referencia de las pruebas.
+
+## Licencia y código de terceros
+
+El código de este repo es [MIT](LICENSE). Estas partes son ports a C de otros proyectos, o datos sacados de ellos, y conservan su licencia **BSD-3-Clause**; el aviso completo está en cada archivo o en el `PROCEDENCIA.md` de su carpeta, y no se puede quitar:
+
+| Parte | De dónde sale | Titulares |
+|---|---|---|
+| [`nucleos/ym2151/`](nucleos/ym2151/PROCEDENCIA.md) y [`nucleos/ym3812/`](nucleos/ym3812/PROCEDENCIA.md) | [ymfm](https://github.com/aaronsgiles/ymfm) | Aaron Giles |
+| [`nucleos/k053260/`](nucleos/k053260/PROCEDENCIA.md) | MAME, `k053260.cpp` | Ernesto Corvi, Alex W. Jackson |
+| [`nucleos/k054539/`](nucleos/k054539/PROCEDENCIA.md) y [`nucleos/k054321/`](nucleos/k054321/PROCEDENCIA.md) | MAME, `k054539.cpp` y `k054321.cpp` | Olivier Galibert |
+| [`nucleos/okim6295/`](nucleos/okim6295/PROCEDENCIA.md) | MAME, `okim6295.cpp` | Mirko Buffoni, Aaron Giles |
+| [`nucleos/oki_adpcm/`](nucleos/oki_adpcm/PROCEDENCIA.md) | MAME, `okiadpcm.cpp` | Andrew Gardner, Aaron Giles |
+| [`nucleos/remuestreo/`](nucleos/remuestreo/PROCEDENCIA.md) | MAME, `resampler.cpp` | Olivier Galibert |
+| [`nucleos/m68k_irq/`](nucleos/m68k_irq/PROCEDENCIA.md) (los datos) | MAME, el microcódigo del 68000 | Olivier Galibert |
+| `placas/cps1/src/cps1_video.c` y `juegos/<id>/src/<id>_juego.c` de `ffight`, `sf2`, `sf2ce`, `sf2hf` y `sfzch` | MAME, `cps1_v.cpp` | Paul Leaman |
+
+La ventana usa [SDL 3](https://github.com/libsdl-org/SDL) (licencia zlib), que no viene en el repo.
