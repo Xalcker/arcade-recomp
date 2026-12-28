@@ -229,8 +229,8 @@ class ES(unittest.TestCase):
             with self.assertRaisesRegex(ErrorHerramienta, "no se cierran como la placa sabe"):
                 cerrar("cierra p3.moneda 800174:0002", "cierra p4.moneda " + otra)
 
-        # el botón 3, con los de P1 y P2
-        b3 = ["boton p3.b3 0c00 800000:ffff>ff7f", "boton p4.b3 0c00 800000:ffff>7fff"]
+        # el botón 3, con los de P1 y P2 y en sus mismos espejos
+        b3 = ["boton p3.b3 0c00 800000:ffff>ff7f 800002:ffff>ff7f", "boton p4.b3 0c00 800000:ffff>7fff 800002:ffff>7fff"]
         self.assertNotIn("extra_b3", cuatro)
         self.assertEqual(cerrar(*b3)["extra_b3"], "1")
         with self.assertRaisesRegex(ErrorHerramienta, "solo uno de los jugadores 3 y 4"):

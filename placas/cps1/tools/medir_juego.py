@@ -120,7 +120,7 @@ def multiplicador(a, b):
 
 def jugador_extra(botones, j, in1):
     """(dónde va el jugador 3 o el 4, desde 0x800000, y si tiene botón 3), o None si el set no lo tiene. Su forma tiene que ser la que conoce la
-    placa: el botón 3 va con los de P1 y P2, en `in1`."""
+    placa: el botón 3 va con los de P1 y P2, en `in1` (su dirección y las de sus espejos)."""
     suyos = {n[3:]: v for n, v in botones.items() if n.startswith("p%d." % j)}
     if not suyos:
         return None
@@ -128,7 +128,7 @@ def jugador_extra(botones, j, in1):
     sitio = suyos["der"][0][0] if suyos.get("der") else None
     esperados = {n: [(sitio, 0xFF, 0xFF ^ bit)] for n, bit in bits.items()}
     if "b3" in suyos:
-        esperados["b3"] = [(in1, 0xFFFF, 0xFFFF ^ (0x80 << 8 * (j - 3)))]
+        esperados["b3"] = [(donde, 0xFFFF, 0xFFFF ^ (0x80 << 8 * (j - 3))) for donde in in1]
     if suyos != esperados:
         raise ErrorHerramienta("el jugador %d no va como la placa sabe: %s" % (j, "; ".join("%s %s" % x for x in sorted(suyos.items()))))
     return sitio, "b3" in suyos
@@ -176,7 +176,7 @@ def es_de(texto):
         usados.add(dir_ - 0x140)
     else:
         campos["in2_forma"] = "CPS1_IN2_NADA"
-    extra = [jugador_extra(botones, j, botones["p1.der"][0][0]) for j in (3, 4)]
+    extra = [jugador_extra(botones, j, [x[0] for x in botones["p1.der"]]) for j in (3, 4)]
     if any(extra):
         con_b3 = {x[1] for x in extra if x}
         if len(con_b3) > 1:
