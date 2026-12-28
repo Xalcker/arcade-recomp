@@ -19,6 +19,8 @@ typedef struct Placa {
     uint64_t ult;
     uint8_t  puerto;            /* lo que se lee en todos los puertos */
     struct { uint64_t ciclo; unsigned que; uint16_t a; uint8_t v; } lista[8];   /* los últimos accesos */
+    int      es_en;             /* el ciclo de la E/S en curso dentro de su instrucción (Z80_IO_AT) */
+    int      con_es;            /* 1: los puertos van por tramos, como los de una placa que habla por ellos */
 } Placa;
 
 static Placa g, otra;
@@ -63,8 +65,29 @@ void z80_write(struct Placa *p, uint16_t a, uint8_t v)
     if (a == p->corta) z80_tramos_cortar(&p->t);
 }
 
-uint8_t z80_in(struct Placa *p, uint16_t a) { (void)a; return p->puerto; }
-void z80_out(struct Placa *p, uint16_t a, uint8_t v) { (void)p; (void)a; (void)v; }
+/* El ciclo de máquina de una E/S empieza dos antes del que dice el núcleo, que es el de las SingleStepTests */
+void prueba_es_en(struct Placa *p, int t) { p->es_en = t - 2; }
+
+uint8_t z80_in(struct Placa *p, uint16_t a)
+{
+    if (!p->con_es) return p->puerto;
+    int nuevo;
+    const int n = z80_tramos_turno_es(&p->t, p->es_en, &nuevo);
+    if (n < 0) return 0;
+    if (nuevo) {
+        p->t.paso.leido[n] = p->puerto++;
+        anotar(p, 3, a, p->t.paso.leido[n]);
+    }
+    return p->t.paso.leido[n];
+}
+
+void z80_out(struct Placa *p, uint16_t a, uint8_t v)
+{
+    if (!p->con_es) return;
+    int nuevo;
+    if (z80_tramos_turno_es(&p->t, p->es_en, &nuevo) < 0 || !nuevo) return;
+    anotar(p, 4, a, v);
+}
 
 static void programa(Placa *p, const char *hex)
 {
@@ -200,6 +223,35 @@ static void t_lineas(void)
     CHECK(!g.t.cpu.pc && !g.t.cpu.halted && g.t.cpu.a == 0x12 && g.t.cpu.sp == 0x8FFE && g.t.cyc == 500, "el reset deja los registros");
 }
 
+/* Con puertos: OUT (n),A; IN A,(n); OUT (C),r; IN r,(C); INI, OUTI, INIR y OTIR; y OUT con un prefijo DD delante */
+static const char CON_PUERTOS[] =
+    "310090 210080 3E55 D304 DB00 010708 ED51 ED58 EDA2 EDA3 0603 EDB2 0603 EDB3 DDD308 C30000";
+
+static void correr_es(Placa *p, uint32_t largo, unsigned semilla)
+{
+    programa(p, CON_PUERTOS);
+    p->con_es = 1;
+    srand(semilla);
+    correr(p, 0, 20000, largo);
+}
+
+static void t_puertos(void)
+{
+    correr_es(&g, 20000, 0);
+    CHECK(g.accesos > 1000, "corre con puertos: %u accesos", g.accesos);
+    for (int i = 0; i < 8; i++) {
+        correr_es(&otra, i < 4 ? (uint32_t)i + 1u : 0u, (unsigned)i);
+        CHECK(otra.suma == g.suma && otra.accesos == g.accesos && otra.puerto == g.puerto,
+              "en tramos, los mismos accesos a puertos y memoria en los mismos ciclos: %u y %u", otra.accesos, g.accesos);
+        CHECK(!memcmp(otra.mem, g.mem, sizeof g.mem) && !memcmp(&otra.t.cpu, &g.t.cpu, offsetof(Z80, irq)), "y todo queda igual");
+    }
+    /* OUT (n),A: 4, 3 y 4. El puerto, en el ciclo 7; si el tramo se acaba antes, no se escribe */
+    programa(&g, "D304 00");
+    g.con_es = 1;
+    CHECK(z80_tramos_correr(&g, &g.t, 0, 7) == 7 && g.accesos == 2, "a la mitad no escribe el puerto");
+    CHECK(z80_tramos_correr(&g, &g.t, 7, 1) >= 1 && g.accesos == 3 && g.ult == 7, "lo escribe en el 7: %llu", (unsigned long long)g.ult);
+}
+
 /* Cada línea: cuántos accesos y lo que dio cada uno. Escribe el ciclo de cada uno */
 /* Cada línea: los registros, el valor del puerto, los ciclos que dura y la memoria (cuántos bytes y, de cada uno, dirección y valor). La corre de una
  * vez, y otra en tramos de un ciclo */
@@ -241,6 +293,7 @@ int main(int argc, char **argv)
     t_media_lectura();
     t_corte();
     t_lineas();
+    t_puertos();
     printf("%d comprobaciones, %d fallos\n", total, fallos);
     return fallos ? 1 : 0;
 }

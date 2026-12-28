@@ -30,7 +30,7 @@ class Tramos(unittest.TestCase):
         carpeta = tempfile.TemporaryDirectory()
         cls.addClassCleanup(carpeta.cleanup)
         cls.exe = os.path.join(carpeta.name, "tramos" + (".exe" if os.name == "nt" else ""))
-        subprocess.run([cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-D_CRT_SECURE_NO_WARNINGS", "-I", os.path.join(Z80, "pruebas"), "-I", Z80,
+        subprocess.run([cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-D_CRT_SECURE_NO_WARNINGS", "-I", os.path.join(AQUI, "pruebas"), "-I", Z80,
                         "-I", AQUI, "-o", cls.exe, os.path.join(AQUI, "test_z80_tramos.c"), os.path.join(Z80, "z80.c")], check=True)
 
     def test_en_tramos_hace_lo_mismo_que_de_una_vez(self):

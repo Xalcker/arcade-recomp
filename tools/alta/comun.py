@@ -126,6 +126,10 @@ def mame_del_driver(mame, driver):
 
 
 def _roms_de(m):
+    """Las ROM de una máquina del XML. De las variantes de BIOS (biosset) solo entra la de fábrica: la marcada `default` o, si no la hay, la
+    primera."""
+    variantes = m.findall("biosset")
+    fabrica = next((b for b in variantes if b.get("default") == "yes"), variantes[0]).get("name") if variantes else None
     return [
         Rom(
             r.get("name", ""),
@@ -138,7 +142,24 @@ def _roms_de(m):
             r.get("merge") or "",
         )
         for r in m.findall("rom")
+        if r.get("bios") in (None, fabrica)
     ]
+
+
+def _de_la_bios(maquinas):
+    """{set: ({(tamaño, CRC)}, zip)} con lo que cada set toma de su BIOS. Es BIOS lo que un padre fusiona («merge») de su romof; sus clones
+    traen lo mismo."""
+    propias = {}
+    for m in maquinas:
+        if m.get("romof") and not m.get("cloneof"):
+            propias[m.get("name")] = ({(r.tam, r.crc) for r in _roms_de(m) if r.merge}, m.get("romof"))
+    return {m.get("name"): propias.get(m.get("cloneof") or m.get("name"), (set(), "")) for m in maquinas}
+
+
+def _roms_del_set(m, bios):
+    """Las ROM del set; las de su BIOS se llaman «neogeo/sp-s2.sp1», como las de un dispositivo: MAME las busca en neogeo.zip."""
+    suyas, zip_ = bios
+    return [r._replace(nombre="%s/%s" % (zip_, r.nombre), merge="") if (r.tam, r.crc) in suyas else r for r in _roms_de(m)]
 
 
 def _roms_de_dispositivos(m, dispositivos):
@@ -163,10 +184,10 @@ def leer_xml(texto):
     version = raiz.get("build") or "desconocida"
     maquinas = []
     dispositivos = {m.get("name"): m for m in raiz.findall("machine") if m.get("isdevice") == "yes" and m.find("rom") is not None}
-    for m in raiz.findall("machine"):
-        if m.get("isdevice") == "yes":
-            continue
-        roms = _roms_de(m) + _roms_de_dispositivos(m, dispositivos)
+    propios = [m for m in raiz.findall("machine") if m.get("isdevice") != "yes"]
+    bios = _de_la_bios(propios)
+    for m in propios:
+        roms = _roms_del_set(m, bios[m.get("name")]) + _roms_de_dispositivos(m, dispositivos)
         chips = [Chip(c.get("type", ""), c.get("tag", ""), c.get("name", ""), c.get("clock") or "") for c in m.findall("chip")]
         displays = []
         for d in m.findall("display"):

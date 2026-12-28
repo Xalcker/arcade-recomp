@@ -8,7 +8,8 @@
 --   rutina     la de la rutina, si es fija: 0x38 en un Z80 en IM 1
 --   cpus       las etiquetas de MAME ({ main = ":maincpu", audio = ":audiocpu" })
 --   regiones   { nombre, cpu, dirección, tamaño }; con al_vblank = true, como estaba al empezar el último vblank. La que cae dentro
---              de otra anterior (las *_sin_pila) se saca de ella y no va en los binarios
+--              de otra anterior (las *_sin_pila) se saca de ella y no va en los binarios. Con leer = función, sus bytes los da ella
+--              (una memoria que no está en el mapa de ninguna CPU, como la VRAM de Neo Geo) y la cpu es solo el nombre de la fuente
 --   observa    { "W" o "R", cpu, desde, hasta }; primeras = N, solo las N primeras; espacio = "io", los puertos de un Z80;
 --              carriles = 0x00FF, solo los accesos que tocan ese byte
 --   nota       el texto de la línea «# nota»
@@ -98,21 +99,25 @@ return function(forma)
 
   local regiones = {}
   for i, d in ipairs(forma.regiones) do
-    local r = { nombre = d[1], fuente = d[2], dir = d[3], tam = d[4], espacio = espacio(d[2]), al_vblank = d.al_vblank, paginas = {} }
+    local r = { nombre = d[1], fuente = d[2], dir = d[3], tam = d[4], propia = d.leer, al_vblank = d.al_vblank, paginas = {} }
+    if not r.propia then r.espacio = espacio(r.fuente) end
     for _, o in ipairs(regiones) do
       if not r.de and o.fuente == r.fuente and r.dir >= o.dir and r.dir + r.tam <= o.dir + o.tam then r.de = o end
     end
     if r.al_vblank then r.datos = string.rep("\0", r.tam) end
     regiones[i] = r
   end
-  local function leer(r) r.datos = r.espacio:read_range(r.dir, r.dir + r.tam - 1, 8) end
+  local function leer(r)
+    if r.propia then r.datos = r.propia() else r.datos = r.espacio:read_range(r.dir, r.dir + r.tam - 1, 8) end
+  end
 
   -- "wb": finales de línea LF también en Windows, como pide el formato
   local f = assert(io.open(ruta, "wb"))
   f:write("# oraculo 1\n# juego ", forma.juego, "\n# set ", emu.romname(), "\n# emisor mame ", emu.app_version(), "\n")
   f:write(string.format("# irq main " .. direccion(main) .. "\n# hash %s\n", rutina, hash))
   for _, r in ipairs(regiones) do
-    f:write(string.format("# region %s %s " .. direccion(r.espacio) .. " %x\n", r.nombre, r.fuente, r.dir, r.tam))
+    local forma_dir = r.espacio and direccion(r.espacio) or "%04x"
+    f:write(string.format("# region %s %s " .. forma_dir .. " %x\n", r.nombre, r.fuente, r.dir, r.tam))
   end
   if forma.nota then f:write("# nota ", forma.nota, "\n") end
   if entrada.texto then f:write("# entrada ", entrada.texto, "\n") end

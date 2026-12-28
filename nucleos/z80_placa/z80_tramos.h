@@ -6,7 +6,8 @@
  *
  * Una placa puede llevar varios. El z80_host.h pone en Z80_HOST una estructura con un Z80Tramos dentro, no la placa entera: así el núcleo se
  * compila una sola vez para todos, y su bus dice de cuál se trata. El bus de memoria (z80_read y z80_write) pasa cada acceso por
- * z80_tramos_turno, y las escrituras, además, por z80_tramos_orden. Los de E/S (z80_in y z80_out) no están previstos.
+ * z80_tramos_turno, y las escrituras, además, por z80_tramos_orden. El de E/S (z80_in y z80_out) pasa los suyos por z80_tramos_turno_es, con
+ * el ciclo que dice Z80_IO_AT.
  */
 #ifndef Z80_TRAMOS_H
 #define Z80_TRAMOS_H
@@ -26,6 +27,7 @@ typedef struct {
     uint8_t  otra_vez;          /* ya leyó dos veces el código que sigue a un prefijo DD o FD */
     uint8_t  tipo;              /* Z80_ES_* */
     uint8_t  no_cabe, a_medias;
+    uint8_t  es, es_ciclo;      /* 1 + el número de acceso que es de E/S (0: ninguno), y su ciclo desde que empieza la instrucción */
 } Z80Paso;
 
 typedef struct {
@@ -44,7 +46,7 @@ enum { Z80_ES_INSTRUCCION, Z80_ES_NMI, Z80_ES_IRQ, Z80_ES_HALT };
 
 /* Los ciclos T que van desde que empieza la instrucción hasta su acceso a memoria número `n`, contando los de sus códigos. `b` es lo que dieron los
  * anteriores. Va en el orden del chip; nucleos/z80 hace al revés las dos escrituras de EX (SP),HL. Cada acceso dura 3 ciclos y el de un código, 4:
- * aquí está lo que se sale de eso */
+ * aquí está lo que se sale de eso. Los de E/S no se cuentan: su ciclo lo da Z80_IO_AT (ver z80_tramos_ciclo) */
 static inline int z80_ciclo_acceso(const uint8_t *b, int n)
 {
     int t = 0;
@@ -79,6 +81,10 @@ static inline int z80_ciclo_entrada(int tipo, int n) { return (tipo == Z80_ES_NM
 static inline uint64_t z80_tramos_ciclo(const Z80Tramos *t, int n)
 {
     const Z80Paso *p = &t->paso;
+    if (p->es) {
+        if (n == p->es - 1) return t->cyc + p->es_ciclo;
+        if (n >= p->es) n--;            /* INI lee el puerto y luego escribe en memoria */
+    }
     return t->cyc + (uint64_t)(p->tipo == Z80_ES_INSTRUCCION ? z80_ciclo_acceso(p->leido, n) : z80_ciclo_entrada(p->tipo, n));
 }
 
@@ -107,6 +113,18 @@ static inline int z80_tramos_turno(Z80Tramos *t, int *nuevo)
         *nuevo = 1;
     }
     return n % Z80_ACCESOS;
+}
+
+/* Lo mismo para una E/S. El núcleo anuncia cada una con Z80_IO_AT justo antes de hacerla: `ciclo` es el de su ciclo de máquina, contado desde
+ * que empieza la instrucción */
+static inline int z80_tramos_turno_es(Z80Tramos *t, int ciclo, int *nuevo)
+{
+    Z80Paso *p = &t->paso;
+    *nuevo = 0;
+    if (p->no_cabe) return -1;
+    p->es = (uint8_t)(p->van + 1);
+    p->es_ciclo = (uint8_t)ciclo;
+    return z80_tramos_turno(t, nuevo);
 }
 
 /* Lo que de verdad toca escribir ahora. nucleos/z80 hace al revés las dos escrituras de EX (SP),HL, y el chip empieza por el byte alto: si el tramo
@@ -139,7 +157,7 @@ static inline uint64_t z80_tramos_para(Z80Tramos *t, uint64_t sigue)
     else {                              /* un HALT lee códigos aunque no les haga caso */
         const int codigo = n < 2 || (n == 2 && (b0 == 0xCB || b0 == 0xDD || b0 == 0xED || b0 == 0xFD));
         const uint64_t c = n ? z80_tramos_ciclo(t, n - 1) : t->cyc;
-        t->tras = c + (codigo ? 4 : 3);
+        t->tras = c + (codigo || (p->es && n == p->es) ? 4 : 3);     /* el de E/S dura 4, como el de un código */
         if (codigo && t->fin <= c + 2) return c + 2;
     }
     if (t->fin <= t->tras) return t->tras;
@@ -171,7 +189,7 @@ static inline uint32_t z80_tramos_correr(struct Z80_HOST *g, Z80Tramos *t, uint6
             t->nmi_pide = 0;
             p->tipo = z->nmi ? Z80_ES_NMI : z->irq && z->iff1 && !z->ei ? Z80_ES_IRQ : z->halted ? Z80_ES_HALT : Z80_ES_INSTRUCCION;
             p->antes = *z;
-            p->hechos = 0;
+            p->hechos = p->es = 0;
         }
         p->van = p->otra_vez = p->no_cabe = 0;
         const uint64_t termina = t->cyc + (uint64_t)z80_step(g, &t->cpu);
